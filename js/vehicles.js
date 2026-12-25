@@ -1,17 +1,16 @@
-// 車輛：kapcai 摩托車、小型掀背車。模型朝 +Z；右駕（駕駛在模型的 -X 側）
-import { clamp, damp, mat, mesh, rod, plateTexture } from './util.js';
+// 車輛：物理和把車身組成可以開的車（摩托車在 scooter.js，汽車車身在 cars.js）。模型朝 +Z；右駕（駕駛在模型的 -X 側）
+import { clamp, damp, mat, rod, plateTexture } from './util.js';
 import { SIT_HIP } from './character.js';
 import { CAR_TYPES, parkedCarGeometry, buildCar, addWheel, Shell, PART_COLORS } from './cars.js';
 const GRAVITY = 16;
 const THREE = window.THREE;
 
 const tireMat = () => mat(0x1b1c1f, { roughness: 0.95 });
-const chrome = () => mat(0xb9bfc4, { roughness: 0.3, metalness: 0.8 });
 
 // ============================================================
 // 物理：街機式手感。速度拆成「前進」和「側滑」，抓地力負責把側滑吃掉
 // ============================================================
-class Vehicle {
+export class Vehicle {
   constructor(kind, P) {
     this.kind = kind;
     this.P = P;
@@ -171,134 +170,8 @@ class Vehicle {
   get speedKmh() { return Math.abs(this.vf) * 3.6; }
 }
 
-// ============================================================
-// Kapcai（underbone 小摩托）
-// ============================================================
-export function createScooter() {
-  const v = new Vehicle('scooter', {
-    label: '摩托車', mass: 110, wheelbase: 1.24, wheelR: 0.3,
-    maxSpeed: 30, accel: 8.2, brake: 15, maxReverse: 2.2, reverseAccel: 4,
-    roll: 0.35, drag: 0.0012, hbDecel: 5.5,
-    grip: 9.5, gripDrift: 2.6, maxSteer: 0.62, latAcc: 9.5,
-    steerRate: 3.6, steerReturn: 6.5, bounce: 0.25, diveK: 0.004,
-    circles: [-0.5, 0.45], radius: 0.42,
-    seatPos: [0, 0.93 - SIT_HIP, -0.3], exit: [[0.85, 0, -0.1], [-0.85, 0, -0.1], [0, 0, -1.5]],
-    reach: 2.1, camDist: 5.6, camHeight: 1.25,
-  });
-  const red = mat(0xc9211e, { roughness: 0.45, metalness: 0.1 });
-  const white = mat(0xf1efe9, { roughness: 0.5 });
-  const dark = mat(0x1e2023, { roughness: 0.7 });
-  const grey = mat(0x7a7f85, { roughness: 0.5, metalness: 0.5 });
-  const cr = chrome();
-  const B = v.body;
-
-  function wheel() {
-    const g = new THREE.Group();
-    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.252, 0.048, 8, 22), tireMat());
-    tire.rotation.y = Math.PI / 2;
-    tire.castShadow = true;
-    g.add(tire);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 8), grey);
-    hub.rotation.z = Math.PI / 2;
-    g.add(hub);
-    for (let i = 0; i < 3; i++) {
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.47, 0.028), cr);
-      spoke.rotation.x = (i * Math.PI) / 3;
-      g.add(spoke);
-    }
-    return g;
-  }
-
-  // 後半車身
-  const rear = wheel();
-  rear.position.set(0, 0.3, -0.62);
-  B.add(rear);
-  v.spinners.push(rear);
-
-  B.add(rod([0, 0.86, 0.42], [0, 0.5, -0.02], 0.075, red, 10)); // 主樑
-  B.add(mesh(new THREE.BoxGeometry(0.21, 0.17, 0.5), red, 0, 0.5, -0.06));
-  B.add(mesh(new THREE.BoxGeometry(0.25, 0.2, 0.3), grey, 0, 0.34, 0.04)); // 引擎
-  B.add(rod([0, 0.37, 0.16], [0, 0.42, 0.36], 0.075, grey, 10));
-  const tail = mesh(new THREE.BoxGeometry(0.27, 0.2, 0.72), red, 0, 0.64, -0.46);
-  B.add(tail);
-  const tip = mesh(new THREE.BoxGeometry(0.2, 0.13, 0.24), red, 0, 0.7, -0.88);
-  tip.rotation.x = -0.22;
-  B.add(tip);
-  B.add(mesh(new THREE.BoxGeometry(0.15, 0.06, 0.04), mat(0xff3b30, { emissive: 0x8a0f0a }), 0, 0.72, -1.0, false));
-  const seat = mesh(new THREE.CapsuleGeometry(0.115, 0.5, 4, 12), dark, 0, 0.79, -0.38);
-  seat.rotation.x = Math.PI / 2;
-  seat.scale.set(1.2, 1, 0.5);
-  B.add(seat);
-  B.add(mesh(new THREE.BoxGeometry(0.17, 0.02, 0.42), dark, 0, 0.61, -0.78)); // 後土除
-  for (const s of [1, -1]) {
-    B.add(rod([s * 0.115, 0.62, -0.5], [s * 0.095, 0.32, -0.62], 0.022, cr));
-    B.add(rod([s * 0.085, 0.34, -0.1], [s * 0.085, 0.3, -0.62], 0.022, grey));
-  }
-  B.add(rod([-0.15, 0.3, 0.02], [-0.18, 0.37, -0.82], 0.048, cr, 10)); // 排氣管（右側）
-  B.add(mesh(new THREE.BoxGeometry(0.02, 0.11, 0.5), dark, 0.11, 0.33, -0.36, false)); // 鏈條蓋
-  B.add(rod([-0.25, 0.3, 0.03], [0.25, 0.3, 0.03], 0.016, dark));
-  // 腿盾
-  const shield = mesh(new THREE.BoxGeometry(0.4, 0.5, 0.05), white, 0, 0.64, 0.38);
-  shield.rotation.x = -0.24;
-  B.add(shield);
-  for (const s of [1, -1]) {
-    const wing = mesh(new THREE.BoxGeometry(0.05, 0.44, 0.17), white, s * 0.2, 0.62, 0.31);
-    wing.rotation.x = -0.24;
-    B.add(wing);
-  }
-  // 後車牌（機車牌是兩行）
-  const plate = mesh(new THREE.PlaneGeometry(0.2, 0.125), mat(0xffffff, { map: plateTexture(['QAA', '8128']), roughness: 0.5 }), 0, 0.5, -1.02, false);
-  plate.rotation.y = Math.PI;
-  B.add(plate);
-  // 側柱
-  v.stand = rod([0.09, 0.3, -0.16], [0.26, 0.02, -0.2], 0.014, dark);
-  B.add(v.stand);
-
-  // 前叉、龍頭（會轉）
-  const S = new THREE.Group();
-  S.position.set(0, 0, 0.5);
-  B.add(S);
-  v.steerPivots.push(S);
-  const front = wheel();
-  front.position.set(0, 0.3, 0.12);
-  S.add(front);
-  v.spinners.push(front);
-  for (const s of [1, -1]) S.add(rod([s * 0.075, 0.3, 0.12], [s * 0.075, 0.95, -0.05], 0.022, cr));
-  // 前土除：把半圈圓環立起來，蓋在前輪上方
-  const fenderGeo = new THREE.TorusGeometry(0.325, 0.05, 6, 14, Math.PI * 0.8);
-  fenderGeo.rotateY(-Math.PI / 2);
-  fenderGeo.rotateX(-0.31);
-  const fender = new THREE.Mesh(fenderGeo, red);
-  fender.position.set(0, 0.3, 0.12);
-  fender.scale.x = 1.6;
-  fender.castShadow = true;
-  S.add(fender);
-  S.add(mesh(new THREE.BoxGeometry(0.31, 0.17, 0.24), red, 0, 1.0, -0.01));
-  S.add(mesh(new THREE.BoxGeometry(0.22, 0.03, 0.12), dark, 0, 1.095, -0.05, false)); // 儀表
-  const lamp = mesh(new THREE.SphereGeometry(0.09, 14, 10), mat(0xfff6d8, { emissive: 0xb89a4a, roughness: 0.3 }), 0, 0.99, 0.11, false);
-  lamp.scale.set(1.05, 0.9, 0.5);
-  S.add(lamp);
-  S.add(rod([-0.31, 1.05, -0.07], [0.31, 1.05, -0.07], 0.016, cr));
-  for (const s of [1, -1]) {
-    S.add(rod([s * 0.22, 1.05, -0.07], [s * 0.34, 1.05, -0.07], 0.024, dark));
-    S.add(rod([s * 0.2, 1.05, -0.07], [s * 0.31, 1.27, -0.11], 0.008, dark));
-    const mir = mesh(new THREE.SphereGeometry(0.06, 10, 8), dark, s * 0.31, 1.28, -0.11, false);
-    mir.scale.set(1, 0.72, 0.25);
-    S.add(mir);
-  }
-  // 前籃（raga）
-  const basketGeo = new THREE.BoxGeometry(0.36, 0.22, 0.26);
-  const basket = new THREE.Mesh(basketGeo, new THREE.MeshStandardMaterial({ color: 0x25272b, transparent: true, opacity: 0.42, roughness: 0.8, side: THREE.DoubleSide, depthWrite: false }));
-  basket.position.set(0, 0.84, 0.3);
-  basket.add(new THREE.LineSegments(new THREE.EdgesGeometry(basketGeo), new THREE.LineBasicMaterial({ color: 0x17181a })));
-  S.add(basket);
-
-  const spot = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
-  v.anchors = { handL: spot(S, 0.27, 1.07, -0.1), handR: spot(S, -0.27, 1.07, -0.1), footL: spot(B, 0.21, 0.41, 0.0), footR: spot(B, -0.21, 0.41, 0.0) };
-  v.lean = 0.24; // 騎車時上半身往前傾
-  v.seat.position.set(...v.P.seatPos);
-  return v;
-}
+// Kapcai（摩托車）的造型在 scooter.js
+export { createScooter, parkedScooterGeometry, SCOOTER_COLORS } from './scooter.js';
 
 // ============================================================
 // 汽車：車身在 cars.js，這裡把它組成可以開的車

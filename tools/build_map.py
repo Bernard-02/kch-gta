@@ -1,0 +1,503 @@
+#!/usr/bin/env python3
+"""把 OpenStreetMap 匯出的 .osm 檔轉成遊戲用的 data/kuching.json。
+
+用法：python3 tools/build_map.py map.osm data/kuching.json
+
+座標：x = 東（公尺）、y = 北（公尺），原點在匯出範圍的中心。
+"""
+import json, math, random, sys
+import xml.etree.ElementTree as ET
+from PIL import Image, ImageDraw
+
+SRC, OUT = sys.argv[1], sys.argv[2]
+random.seed(20261225)
+root = ET.parse(SRC).getroot()
+B = root.find('bounds').attrib
+minlat, minlon, maxlat, maxlon = (float(B[k]) for k in ('minlat', 'minlon', 'maxlat', 'maxlon'))
+lat0, lon0 = (minlat + maxlat) / 2, (minlon + maxlon) / 2
+MX, MY = 111320 * math.cos(math.radians(lat0)), 110574
+HX, HY = (maxlon - minlon) * MX / 2, (maxlat - minlat) * MY / 2
+
+
+def tags(e):
+    return {t.get('k'): t.get('v') for t in e.findall('tag')}
+
+
+NODE, NODETAGS = {}, {}
+for n in root.findall('node'):
+    NODE[n.get('id')] = ((float(n.get('lon')) - lon0) * MX, (float(n.get('lat')) - lat0) * MY)
+    tg = tags(n)
+    if tg:
+        NODETAGS[n.get('id')] = tg
+WAYS = {w.get('id'): (tags(w), [nd.get('ref') for nd in w.findall('nd')]) for w in root.findall('way')}
+
+
+def pts_of(wid):
+    return [NODE[n] for n in WAYS[wid][1]]
+
+
+def rnd(p):
+    return [round(p[0], 1), round(p[1], 1)]
+
+
+def flat(pts):
+    out = []
+    for p in pts:
+        out += rnd(p)
+    return out
+
+
+def area(poly):
+    return sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1] for i in range(len(poly))) / 2
+
+
+def centroid(poly):
+    return (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))
+
+
+def ring(pts):
+    """去掉重複的收尾點，轉成逆時針。"""
+    p = list(pts)
+    if len(p) > 1 and p[0] == p[-1]:
+        p = p[:-1]
+    if area(p) < 0:
+        p.reverse()
+    return p
+
+
+def inside(p, m=0.0):
+    return abs(p[0]) <= HX + m and abs(p[1]) <= HY + m
+
+
+def seg_dist(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L2 = dx * dx + dy * dy
+    t = 0 if L2 == 0 else max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2))
+    return math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t)
+
+
+def line_dist(p, line):
+    return min(seg_dist(p, line[i], line[i + 1]) for i in range(len(line) - 1))
+
+
+def zh(tg):
+    return tg.get('name:zh-Hant') or tg.get('name:zh') or ''
+
+
+# ------------------------------------------------------------ 河
+def bank_run(wid):
+    pts = pts_of(wid)
+    idx = [i for i, p in enumerate(pts) if inside(p)]
+    a, b = idx[0], idx[-1]
+    while a > 0 and abs(pts[a][0]) < 1000:
+        a -= 1
+    while b < len(pts) - 1 and abs(pts[b][0]) < 1000:
+        b += 1
+    run = pts[a:b + 1]
+    if run[0][0] > run[-1][0]:
+        run.reverse()
+    return run  # 西 → 東
+
+
+runs = [bank_run('53820020'), bank_run('799103676')]
+runs.sort(key=lambda r: sum(p[1] for p in r if inside(p)) / max(1, sum(1 for p in r if inside(p))))
+SOUTH, NORTH = runs
+print('river: south bank', len(SOUTH), 'pts, north bank', len(NORTH), 'pts')
+
+# ------------------------------------------------------------ 橋
+BRIDGE_IDS = ['634697570', '779037132', '568501299']
+bridge = []
+for wid in BRIDGE_IDS:
+    p = pts_of(wid)
+    bridge += p if not bridge else p[1:]
+if bridge[0][1] > bridge[-1][1]:
+    bridge.reverse()  # 南 → 北
+BRIDGE_W = 3.6
+print('bridge', len(bridge), 'pts, length', round(sum(math.dist(bridge[i], bridge[i + 1]) for i in range(len(bridge) - 1))))
+
+# ------------------------------------------------------------ 路
+WIDTH = {'primary': 11, 'primary_link': 6, 'secondary': 9, 'secondary_link': 5.5, 'tertiary': 7.5, 'residential': 6.5,
+         'unclassified': 6.5, 'service': 4.2, 'track': 3, 'pedestrian': 6, 'footway': 2.4, 'path': 1.8, 'steps': 2.4}
+CAR = {'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'residential', 'unclassified', 'service', 'track'}
+STREET_ZH = {'Jalan Carpenter': '亞答街', 'Jalan Main Bazaar': '海唇街', 'Jalan India': '印度街', 'Jalan Padungan': '浮羅岸',
+             'Jalan Ewe Hai': '友海街', 'Lebuh Wayang': '花香街', 'Jalan Gambier': '甘蜜街', 'Jalan China': '大井巷'}
+roads, peds = [], []
+for wid, (tg, nds) in WAYS.items():
+    h = tg.get('highway')
+    if h not in WIDTH or wid in BRIDGE_IDS or tg.get('tunnel') or tg.get('area') == 'yes':
+        continue
+    pts = [NODE[n] for n in nds]
+    if not any(inside(p, 60) for p in pts):
+        continue
+    one = tg.get('oneway') == 'yes' or tg.get('junction') == 'roundabout'
+    w = WIDTH[h]
+    if h in CAR:
+        if tg.get('lanes'):
+            w = int(tg['lanes']) * 3.3 + 0.8
+        elif one and h in ('primary', 'secondary'):
+            w = 7.6
+        elif h == 'service':
+            w = {'alley': 3.4, 'parking_aisle': 4.8, 'driveway': 3.6}.get(tg.get('service'), 4.2)
+    # 範圍外太遠的部分切掉
+    run = []
+    for p in pts + [None]:
+        if p is not None and inside(p, 320):
+            run.append(p)
+        else:
+            if len(run) > 1:
+                rec = {'t': h, 'w': round(w, 1), 'p': flat(run)}
+                if tg.get('name'):
+                    rec['n'] = tg['name']
+                    if STREET_ZH.get(tg['name']) or tg.get('name:zh-Hant'):
+                        rec['z'] = STREET_ZH.get(tg['name']) or tg['name:zh-Hant']
+                if one:
+                    rec['o'] = 1
+                (roads if h in CAR else peds).append(rec)
+            run = []
+print('roads', len(roads), 'pedestrian ways', len(peds))
+
+# ------------------------------------------------------------ 建築
+LEVELS = {'Hilton Kuching': 15, 'Riverside Majestic Hotel': 17, 'Harbour View Hotel': 14, 'Merdeka Palace Hotel & Suites': 16,
+          'Abell Hotel': 12, 'Imperial Riverbank Hotel Kuching': 10, 'Menara SEDC': 10, 'Wisma Bukit Mata Kuching': 21,
+          'Tun Jugah Mall': 7, 'Sarawak Plaza': 5, 'Centrepoint Shopping Centre': 4, 'Plaza Merdeka': 8, 'City Inn': 4,
+          'Lagenda': 8, 'The Hills': 7, 'Plaza Aurora': 6, 'Wisma Hasil': 12, 'UTC Kuching (Urban Transformation Centre)': 6,
+          'Yayasan Sarawak Building': 8, 'PELITA Car Park Complex': 5, 'Saujana Car Park Complex': 6, 'Sheraton Kuching Hotel': 10,
+          'Riverside Shopping Complex': 4, 'Block G': 4, 'Electra House': 4}
+HERITAGE = {'Old Court House', 'Fort Margherita', 'Kuching Square Tower', 'Round Tower', 'The Pavilion', 'Pejabat Pos Besar Kuching',
+            'Chinese History Museum', 'Kuching Waterfront Management Office', 'Songket and Keringkam Gallery'}
+ZH = {'Old Court House': '古晉舊法庭', 'Fort Margherita': '瑪格麗塔堡', 'Kuching Square Tower': '方塔', 'Round Tower': '圓塔',
+      'Pejabat Pos Besar Kuching': '郵政總局', 'Chinese History Museum': '華族歷史文物館', 'Tua Pek Kong Temple': '大伯公廟',
+      'Hong San Si Temple': '鳳山寺', 'Hiang Thian Siang Ti Temple': '上帝廟', 'Masjid India Bandar Kuching': '印度清真寺',
+      'Sarawak State Assembly': '砂拉越州議會大廈', 'Plaza Merdeka': '獨立廣場購物中心', 'Padang Merdeka': '獨立廣場'}
+
+river_mid_south = lambda p: line_dist(p, SOUTH) < line_dist(p, NORTH)  # noqa: E731
+
+
+def is_north(p):
+    # 在北岸線的北邊
+    best, by = 1e9, 0
+    for i in range(len(NORTH) - 1):
+        a, b = NORTH[i], NORTH[i + 1]
+        if min(a[0], b[0]) - 1 <= p[0] <= max(a[0], b[0]) + 1 and abs(b[0] - a[0]) > 1e-6:
+            y = a[1] + (b[1] - a[1]) * (p[0] - a[0]) / (b[0] - a[0])
+            if abs(p[1] - y) < best:
+                best, by = abs(p[1] - y), y
+    return p[1] > by if best < 1e9 else p[1] > 100
+
+
+buildings, special = [], {}
+
+
+def add_building(tg, poly, wid):
+    if len(poly) < 3:
+        return
+    c = centroid(poly)
+    if not inside(c, 120):
+        return
+    name, kind_tag, a = tg.get('name', ''), tg.get('building', 'yes'), abs(area(poly))
+    if tg.get('man_made') == 'ceremonial_gate':
+        special['gate'] = {'x': round(c[0], 1), 'y': round(c[1], 1), 'p': flat(poly)}
+        return
+    if name == 'Sarawak State Assembly':
+        special['dun'] = {'p': flat(poly), 'x': round(c[0], 1), 'y': round(c[1], 1)}
+        return
+    north = is_north(c)
+    if kind_tag == 'roof':
+        kind, lv = 'roof', 1
+    elif kind_tag == 'mosque':
+        kind, lv = 'mosque', 2
+    elif 'Temple' in name:
+        kind, lv = 'temple', 1
+    elif kind_tag == 'parking':
+        kind, lv = 'parking', LEVELS.get(name, 4)
+    elif name in HERITAGE or 'Cathedral' in name or tg.get('amenity') == 'school' or (north and a > 60):
+        kind, lv = 'heritage', int(tg.get('building:levels', 2))
+    elif name in LEVELS or kind_tag in ('hotel', 'office') or tg.get('tourism') == 'hotel' or a > 5200:
+        kind, lv = 'modern', LEVELS.get(name, int(tg.get('building:levels', 0)) or (5 if a > 5200 else 8))
+    elif kind_tag in ('toilets',) or a < 45:
+        kind, lv = 'small', 1
+    else:
+        kind = 'shophouse'
+        lv = int(tg.get('building:levels', 0)) or (2 if (c[0] < -60 and random.random() < 0.7) else 3)
+        if lv > 4:
+            kind = 'modern'
+    if tg.get('building:levels') and kind in ('modern', 'heritage'):
+        lv = int(tg['building:levels'])
+    rec = {'k': kind, 'lv': lv, 'p': flat(poly), 'id': int(wid) % 100000}
+    if name:
+        rec['n'] = name
+        if zh(tg) or name in ZH:
+            rec['z'] = ZH.get(name) or zh(tg)
+    buildings.append(rec)
+
+
+for wid, (tg, nds) in WAYS.items():
+    if 'building' in tg:
+        add_building(tg, ring([NODE[n] for n in nds]), wid)
+for rel in root.findall('relation'):
+    tg = tags(rel)
+    if tg.get('type') == 'multipolygon' and 'building' in tg:
+        for m in rel.findall('member'):
+            if m.get('role') == 'outer' and m.get('ref') in WAYS:
+                add_building(tg, ring(pts_of(m.get('ref'))), m.get('ref'))
+# 只標成「場地」的廟：把範圍縮小當成建築
+for wid, (tg, nds) in WAYS.items():
+    if 'building' not in tg and tg.get('amenity') == 'place_of_worship' and 'Temple' in tg.get('name', ''):
+        poly = ring([NODE[n] for n in nds])
+        c = centroid(poly)
+        add_building({'name': tg['name'], 'building': 'yes'}, [(c[0] + (p[0] - c[0]) * 0.72, c[1] + (p[1] - c[1]) * 0.72) for p in poly], wid)
+print('buildings', len(buildings), {k: sum(1 for b in buildings if b['k'] == k) for k in sorted({b['k'] for b in buildings})}, 'special', list(special))
+
+# ------------------------------------------------------------ 綠地、停車場、碼頭、行樹
+parks, parking, piers, tree_rows = [], [], [], []
+for wid, (tg, nds) in WAYS.items():
+    pts = [NODE[n] for n in nds]
+    if not any(inside(p, 40) for p in pts):
+        continue
+    if tg.get('leisure') in ('park', 'pitch') or tg.get('landuse') in ('grass', 'recreation_ground') or tg.get('natural') == 'wood':
+        if len(pts) > 3 and pts[0] == pts[-1]:
+            parks.append({'p': flat(ring(pts)), 'n': tg.get('name', ''), 'w': 1 if tg.get('natural') == 'wood' else 0})
+    elif tg.get('amenity') == 'parking' and 'building' not in tg and len(pts) > 3 and pts[0] == pts[-1]:
+        parking.append(flat(ring(pts)))
+    elif tg.get('man_made') == 'pier':
+        piers.append(flat(pts))
+    elif tg.get('natural') == 'tree_row':
+        tree_rows.append(pts)
+
+# ------------------------------------------------------------ 佔用圖（1 px = 1 m），用來擺樹、甘榜屋、出生點
+PAD = 160
+GW, GH = int(2 * (HX + PAD)), int(2 * (HY + PAD))
+occ = Image.new('L', (GW, GH), 0)
+dr = ImageDraw.Draw(occ)
+
+
+def px(p):
+    return (p[0] + HX + PAD, GH - (p[1] + HY + PAD))
+
+
+def unflat(f):
+    return [(f[i], f[i + 1]) for i in range(0, len(f), 2)]
+
+
+water = SOUTH + NORTH[::-1]
+dr.polygon([px(p) for p in water], fill=3)
+for r in roads + peds:
+    dr.line([px(p) for p in unflat(r['p'])], fill=1, width=int(r['w'] + 3), joint='curve')
+for b in buildings:
+    dr.polygon([px(p) for p in unflat(b['p'])], fill=2)
+for k in special.values():
+    dr.polygon([px(p) for p in unflat(k['p'])], fill=2)
+dr.line([px(p) for p in bridge], fill=1, width=8)
+OCC = occ.load()
+
+
+def free(p, r=2, ok=(0,)):
+    x, y = px(p)
+    for dx in (-r, 0, r):
+        for dy in (-r, 0, r):
+            xx, yy = int(x + dx), int(y + dy)
+            if not (0 <= xx < GW and 0 <= yy < GH) or OCC[xx, yy] not in ok:
+                return False
+    return True
+
+
+def claim(p, r):
+    x, y = px(p)
+    dr.ellipse([x - r, y - r, x + r, y + r], fill=4)
+
+
+def poly_contains(poly, p):
+    c = False
+    for i in range(len(poly)):
+        a, b = poly[i], poly[(i + 1) % len(poly)]
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]):
+            c = not c
+    return c
+
+
+def along(line, step, offset=0.0):
+    """沿折線每 step 公尺取一點，回傳 (點, 方向)。offset > 0 往左偏。"""
+    out, carry = [], step / 2
+    for i in range(len(line) - 1):
+        a, b = line[i], line[i + 1]
+        L = math.dist(a, b)
+        if L < 1e-6:
+            continue
+        ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+        d = carry
+        while d < L:
+            out.append(((a[0] + ux * d - uy * offset, a[1] + uy * d + ux * offset), (ux, uy)))
+            d += step
+        carry = d - L
+    return out
+
+
+# 甘榜屋：北岸的路兩旁
+houses = []
+for r in roads:
+    line = unflat(r['p'])
+    if r['t'] not in ('residential', 'service', 'unclassified', 'track') or not is_north(line[len(line) // 2]):
+        continue
+    for side in (1, -1):
+        for p, u in along(line, 11 + random.random() * 2, side * (r['w'] / 2 + 6)):
+            if not inside(p, -8) or not is_north(p) or not free(p, 4) or random.random() < 0.1:
+                continue
+            houses.append([round(p[0], 1), round(p[1], 1), round(math.atan2(u[1], u[0]), 2), round(6.5 + random.random() * 3, 1), round(7.5 + random.random() * 3.5, 1), random.randrange(6)])
+            claim(p, 6)
+print('kampung houses', len(houses))
+
+# 樹：0 椰樹、1 雨樹、2 小樹
+trees = []
+
+
+def tree(p, kind, r=3):
+    if inside(p, -3) and free(p, 2):
+        trees.append([round(p[0], 1), round(p[1], 1), kind, round(0.8 + random.random() * 0.5, 2)])
+        claim(p, r)
+
+
+for row in tree_rows:
+    for p, _ in along(row, 9):
+        tree(p, 1)
+for p, _ in along(SOUTH, 15, -7):  # 河濱步道
+    if p[0] < 420:
+        tree(p, 0 if random.random() < 0.65 else 1)
+for pk in parks:
+    poly = unflat(pk['p'])
+    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+    n = int(abs(area(poly)) / (160 if pk['w'] else 420))
+    edge_only = 'Padang' in pk['n']
+    for _ in range(n * 6):
+        if n <= 0:
+            break
+        p = (random.uniform(min(xs), max(xs)), random.uniform(min(ys), max(ys)))
+        if not poly_contains(poly, p):
+            continue
+        if edge_only and line_dist(p, poly + [poly[0]]) > 9:
+            continue
+        before = len(trees)
+        tree(p, 1 if random.random() < 0.6 else 2, 4)
+        n -= len(trees) - before
+for _ in range(5200):  # 北岸的樹林
+    p = (random.uniform(-HX, HX), random.uniform(-HY, HY))
+    if is_north(p) and len(trees) < 760:
+        tree(p, random.choice((0, 0, 1, 2, 2)), 4)
+south_extra = 0
+for _ in range(3000):  # 南岸零星的樹
+    p = (random.uniform(-HX, HX), random.uniform(-HY, HY))
+    if not is_north(p) and south_extra < 90 and free(p, 4):
+        before = len(trees)
+        tree(p, random.choice((0, 1, 2)), 5)
+        south_extra += len(trees) - before
+print('trees', len(trees))
+
+# ------------------------------------------------------------ 地標、出生點
+pois = []
+for nid, tg in NODETAGS.items():
+    p = NODE[nid]
+    if not inside(p):
+        continue
+    n = tg.get('name', '')
+    if tg.get('tourism') == 'artwork' and 'Cat' in n and 'artwork' not in n:
+        pois.append({'k': 'cat', 'x': round(p[0], 1), 'y': round(p[1], 1), 'n': 'Cat Statue', 'z': '貓雕像'})
+    elif 'Flag Pole' in n:
+        pois.append({'k': 'flag', 'x': round(p[0], 1), 'y': round(p[1], 1), 'n': 'Ibu Pertiwi', 'z': '大旗桿'})
+    elif n == 'Kuching Sign':
+        pois.append({'k': 'sign', 'x': round(p[0], 1), 'y': round(p[1], 1), 'n': 'Kuching Sign', 'z': ''})
+    elif n == 'Brooke Memorial':
+        pois.append({'k': 'memorial', 'x': round(p[0], 1), 'y': round(p[1], 1), 'n': n, 'z': '布洛克紀念碑'})
+for b in buildings:
+    if b.get('n') and (b['k'] in ('heritage', 'temple', 'mosque') or b['n'] in ZH):
+        c = centroid(unflat(b['p']))
+        pois.append({'k': 'place', 'x': round(c[0], 1), 'y': round(c[1], 1), 'n': b['n'], 'z': b.get('z', '')})
+for pk in parks:
+    if pk['n'] in ZH:
+        c = centroid(unflat(pk['p']))
+        pois.append({'k': 'place', 'x': round(c[0], 1), 'y': round(c[1], 1), 'n': pk['n'], 'z': ZH[pk['n']], 'r': 90})
+if 'dun' in special:
+    pois.append({'k': 'place', 'x': special['dun']['x'], 'y': special['dun']['y'], 'n': 'Dewan Undangan Negeri Sarawak', 'z': '砂拉越州議會大廈', 'r': 110})
+if 'gate' in special:
+    pois.append({'k': 'place', 'x': special['gate']['x'], 'y': special['gate']['y'], 'n': 'Carpenter Street', 'z': '亞答街牌坊', 'r': 30})
+mid = bridge[len(bridge) // 2]
+pois.append({'k': 'place', 'x': round(mid[0], 1), 'y': round(mid[1], 1), 'n': 'Jambatan Darul Hana', 'z': '達魯哈納橋', 'r': 150})
+
+
+def road_named(name):
+    best = None
+    for r in roads:
+        if r.get('n') == name:
+            line = unflat(r['p'])
+            if not inside(line[len(line) // 2], -25):
+                continue
+            L = sum(math.dist(line[i], line[i + 1]) for i in range(len(line) - 1))
+            if best is None or L > best[0]:
+                best = (L, r, line)
+    return best
+
+
+def park_spot(name, frac, kind, color=None, side=1):
+    got = road_named(name)
+    if not got:
+        return None
+    L, r, line = got
+    d, acc = L * frac, 0
+    for i in range(len(line) - 1):
+        a, b = line[i], line[i + 1]
+        s = math.dist(a, b)
+        if acc + s >= d and s > 0:
+            t = (d - acc) / s
+            ux, uy = (b[0] - a[0]) / s, (b[1] - a[1]) / s
+            off = side * (r['w'] / 2 - (0.6 if kind == 'scooter' else 1.15))
+            p = (a[0] + (b[0] - a[0]) * t - uy * off, a[1] + (b[1] - a[1]) * t + ux * off)
+            rec = {'k': kind, 'x': round(p[0], 1), 'y': round(p[1], 1), 'h': round(math.atan2(ux, -uy), 3)}
+            if color:
+                rec['c'] = color
+            return rec, (ux, uy), r
+        acc += s
+    return None
+
+
+spawns = []
+start = None
+got = park_spot('Jalan Main Bazaar', 0.42, 'scooter')
+if got:
+    spawns.append(got[0])
+    u = got[1]
+    line_of_start = unflat(got[2]['p'])
+    start_clear = got[2]['w'] / 2 + 1.5
+    car = park_spot('Jalan Main Bazaar', 0.47, 'car', 0x2460c8)
+    spawns.append(car[0])
+    # 玩家站在靠河的那一側人行道
+    sx, sy = got[0]['x'], got[0]['y']
+    cands = []
+    for side in (1, -1):
+        for d in (4.5, 6, 8, 10):
+            p = (sx - u[1] * side * d + u[0] * 2.5, sy + u[0] * side * d + u[1] * 2.5)
+            if free(p, 1, (0, 1)) and line_dist(p, line_of_start) > start_clear:
+                cands.append(p)
+                break
+    if cands:
+        p = min(cands, key=lambda q: line_dist(q, SOUTH))  # 靠河的那一側
+        start = {'x': round(p[0], 1), 'y': round(p[1], 1)}
+for name, frac, kind, color in [('Jalan Padungan', 0.3, 'car', 0xd9d6cf), ('Jalan Padungan', 0.62, 'scooter', None),
+                                ('Jalan Carpenter', 0.5, 'scooter', None), ('Jalan Tunku Abdul Rahman', 0.35, 'car', 0xb3261e),
+                                ('Jalan Gambier', 0.5, 'car', 0x2f7d4f), ('Jalan India', 0.5, 'scooter', None),
+                                ('Jalan Ewe Hai', 0.4, 'car', 0xe0a11b), ('Lorong Gersik 3', 0.5, 'scooter', None),
+                                ('Jalan Song Thian Cheok', 0.5, 'car', 0x4a4f57), ('Lebuh Wayang', 0.5, 'scooter', None)]:
+    g = park_spot(name, frac, kind, color)
+    if g and inside((g[0]['x'], g[0]['y']), -15):
+        spawns.append(g[0])
+print('spawns', len(spawns), 'start', start)
+
+data = {
+    'hx': round(HX, 1), 'hy': round(HY, 1),
+    'south': flat(SOUTH), 'north': flat(NORTH),
+    'bridge': {'p': flat(bridge), 'w': BRIDGE_W},
+    'roads': roads, 'peds': peds, 'buildings': buildings, 'special': special,
+    'parks': parks, 'parking': parking, 'piers': piers,
+    'houses': houses, 'trees': trees, 'pois': pois, 'spawns': spawns, 'start': start,
+}
+with open(OUT, 'w', encoding='utf-8') as f:
+    json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
+print('wrote', OUT)
+occ.point(lambda v: v * 60).save(OUT.replace('.json', '-occupancy.png'))

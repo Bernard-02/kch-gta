@@ -1,0 +1,61 @@
+# 古晉狂飆（Kuching Rush）— 交接說明
+
+給接手這個專案的任何 agent 看。動手前先讀完。
+
+## 這是什麼
+瀏覽器裡的 GTA 式開放世界遊戲，仿《臺北狂飆》，場景是砂拉越古晉老城區（之後擴到其他馬來西亞城市）。
+可以走路、搶摩托車和汽車。主線任務還沒定。之後要部署到使用者的 GitHub + Vercel。
+
+## 使用者的標準（最重要）
+- 畫面要「精緻的 low poly」：至少 PS2 版 GTA 的水準，不能是幾個基本形狀拼起來的東西。
+- 要像古晉、像馬來西亞：照真實地圖，車是當地常見車型的樣子，人物要有華人、馬來人、印度人、原住民。
+- 使用者不寫程式，只看成果。每次交付前自己看截圖檢查，不要等他發現問題。
+- 回覆用繁體中文，白話，不講技術細節。
+
+## 技術
+- Three.js r149 UMD（全域 `THREE`，從 jsDelivr 載入），自己的程式是 ES modules，沒有打包工具。
+- `THREE.ColorManagement.legacyMode = false`、`outputEncoding = sRGBEncoding`、不用 tone mapping。
+- 座標：資料是（東, 北）公尺；世界 x = 東、z = −北、y 向上。朝向 h：前方 = (sin h, cos h)。模型朝 +Z，模型的左邊是 +X。右駕、靠左行駛。
+
+## 檔案
+- `index.html`：HUD 和載入畫面。
+- `js/main.js`：主迴圈、輸入→物理→動作→鏡頭→介面。`window.__kr` 是測試入口。
+- `js/world.js`：從 `data/kuching.json` 生成城市（路、路緣、人行道、建築、招牌、路燈、路邊停車、碰撞、小地圖）。檔案很大，同時只能有一個人改。
+- `js/facade.js`：建築外牆貼圖圖集（十六種店面）。`js/landmarks.js`：地標。
+- `js/cars.js`：汽車車身（橫切面疊出來的殼 + 表面貼片），六種車款，lod 2/1/0。`js/vehicles.js`：車輛物理、摩托車、把車身組成可開的車。
+- `js/character.js`：主角（Rocketbox 人物 + 動作混合 + 坐車時手腳 IK）。
+- `tools/build_map.py`：OSM → `data/kuching.json`。`tools/bake_hero.py`：GLB → `data/hero*.`。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 6 版。
+- `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。
+
+## 怎麼測
+```
+python3 -I tools/build.py 6          # 測試時不要改版號
+python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS], ...]，檔名空字串就不截圖
+```
+頁面裡可用：`sim(假輸入, 秒)`、`look(相機位置xyz, 看向xyz)`、`tp(x, z, yaw)`、`__kr.world / player / vehicles / char`。
+截圖存在 `shots/`。每次改完都要：`node --check js/*.js`、跑一次確認主控台沒有錯誤、**用 Read 看截圖**。
+工作區沒有 GPU，Chrome 用 swiftshader，跑得慢是正常的。
+
+## 規矩
+- 只有主 agent 發佈到 artifact 和改版號。子 agent 只改程式、跑測試、回報。
+- 一次只做交辦的範圍，不要順手重構別的檔案。
+- 新的外觀元件先在獨立場景裡擺出來截圖檢查（參考 `cars.js` 的做法），再放進城市。
+- 面數有預算：整個場景目前約 86 萬三角形，手機要能跑。大量重複的東西用 InstancedMesh，遠處用簡化版。
+- 素材只用授權清楚的：Microsoft Rocketbox（MIT，人物與動作，`/home/claude/rocketbox` 有 clone）、Kenney / Quaternius / KayKit（CC0）。街景照片只能當參考，不能當貼圖。不做有廠牌標誌的車。
+- 店名、招牌都用虛構的。
+
+## 踩過的坑
+- AnimationMixer 在動作靜止時不會每格重寫骨頭，所以對骨頭做的累加調整要自己先還原（見 `character.js` 的 `sitPose`）。
+- artifact 上 `.bin` 會被當下載檔，二進位資料包成 base64 放在 `.json` 裡。
+- FBX → GLB 用 `/home/claude/conv/node_modules/fbx2gltf`；Rocketbox 的動作檔即使在 `motextr_xy` 資料夾，根骨頭仍帶前進位移，烘焙時要拿掉。
+- 貼片要比車殼往外推幾公釐並加 polygonOffset，不然遠看會閃。
+
+## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
+1. 路人：從 Rocketbox 挑約十個合適的人物，站在街上、沿人行道走。
+2. 車流：其他車沿路行駛，會停讓。
+3. 摩托車（kapcai）重做到跟汽車同等細緻。
+4. 店屋立體細節：五腳基的柱子和走廊真的凹進去。
+5. 斑馬線、紅綠燈、路口。
+6. 警察通緝、下雨、上下車動畫、任務。
+7. 部署到 GitHub + Vercel。

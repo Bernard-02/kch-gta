@@ -1,0 +1,48 @@
+# 用法：python3 kr.py steps.json   steps = [[name, js], ...]；每一步執行 js 後截圖（name 為空就不截）
+import asyncio, json, sys, subprocess, time, os
+from playwright.async_api import async_playwright
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.join(HERE, 'dist')
+OUT = os.path.join(HERE, 'shots')
+os.makedirs(OUT, exist_ok=True)
+THREE_LOCAL = '/home/claude/kr-test/package/build/three.min.js'
+async def main(steps, vw=1280, vh=720):
+    srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(0.8)
+    logs = []
+    try:
+        async with async_playwright() as p:
+            b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-proxy-server'])
+            ctx = await b.new_context(viewport={'width': vw, 'height': vh}, device_scale_factor=1)
+            page = await ctx.new_page()
+            page.on('console', lambda m: logs.append(f'{m.type}: {m.text}'))
+            page.on('pageerror', lambda e: logs.append(f'PAGEERROR: {e}'))
+            async def route(r):
+                u = r.request.url
+                if 'three.min.js' in u: await r.fulfill(path=THREE_LOCAL, content_type='application/javascript')
+                elif 'fonts.g' in u: await r.abort()
+                else: await r.continue_()
+            await page.route('**/*', route)
+            await page.goto('http://127.0.0.1:8765/index.html')
+            await page.wait_for_function('window.__kr || !document.getElementById("fatal").hidden', timeout=60000)
+            if not await page.evaluate('!!window.__kr'):
+                print('FATAL: ' + await page.inner_text('#fatal'))
+            else:
+                await page.evaluate('''() => { const k = __kr; k.dbg.paused = true;
+                  window.sim = (fake, secs) => { k.dbg.fake = fake || {}; const n = Math.round(secs*60); for (let i=0;i<n;i++) k.tick(1/60); k.render(); const p=k.player, v=p.vehicle; return {x:+p.x.toFixed(1), y:+p.y.toFixed(2), z:+p.z.toFixed(1), veh: v? v.kind:null, kmh: v? Math.round(v.speedKmh):null}; };
+                  window.look = (px,py,pz, lx,ly,lz) => { k.camera.position.set(px,py,pz); k.camera.lookAt(lx,ly,lz); k.render(); return 1; };
+                  window.tp = (x,z,yaw) => { k.player.x=x; k.player.z=z; if (yaw!==undefined) { k.player.yaw=yaw; k.cam.yaw=yaw; } return sim({}, 0.4); };
+                }''')
+                for name, js in steps:
+                    try:
+                        r = await page.evaluate(js)
+                        if r is not None: print(name or '-', json.dumps(r, ensure_ascii=False)[:600])
+                    except Exception as e:
+                        print(name, 'ERR', str(e)[:400])
+                    if name: await page.screenshot(path=f'{OUT}/{name}.jpg', type='jpeg', quality=82)
+            await b.close()
+    finally:
+        srv.terminate()
+    print('\n'.join(logs[:30]) if logs else 'no console output')
+if __name__ == '__main__':
+    asyncio.run(main(json.load(open(sys.argv[1]))))

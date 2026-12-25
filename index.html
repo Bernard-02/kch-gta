@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>古晉狂飆</title>
+<meta name="claude:search" content="古晉狂飆（Kuching Rush）試玩版，瀏覽器裡的 3D 開放世界遊戲原型。在照真實地圖生成的古晉老城區裡走路、跑步，騎 kapcai 摩托車，或把路邊停的車開走（迷你小車、掀背車、房車、七人座、休旅車、皮卡），逛海唇街、亞答街、砂拉越河濱和達魯哈納橋。有小地圖和街名顯示，支援鍵盤滑鼠和手機觸控。類似 GTA 的城市駕駛遊戲。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&display=swap">
+<style>
+/* 版面：全螢幕 3D 畫面，上面疊一層 HUD。HUD 的語彙取自馬來西亞的路牌（藍底白框）和車牌（黑底白字） */
+:root{--plate:#0d1012;--ink:#f4f4ee;--sign:#0c5aa6;--accent:#ffd21f;--alert:#d8322a;--glass:rgba(13,16,18,.72);--line:rgba(244,244,238,.28);
+  --f-num:"Barlow Condensed","Arial Narrow",sans-serif;--f-ui:"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;color-scheme:dark}
+html,body{height:100%;margin:0;overflow:hidden;background:#8fc4ea;color:var(--ink);font:14px/1.5 var(--f-ui);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-mode="foot">
+
+<style>
+#view,#zone{position:fixed;inset:0;width:100%;height:100%;display:block}
+#zone{touch-action:none;cursor:grab}
+#zone:active{cursor:grabbing}
+#loading,#fatal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;text-align:center;background:#8fc4ea;color:var(--plate);font-size:16px;font-weight:700}
+#fatal{background:var(--plate);color:var(--ink);font-weight:500;line-height:1.7}
+</style>
+<canvas id="view" aria-label="古晉狂飆遊戲畫面"></canvas>
+<div id="zone"></div>
+<div id="loading">載入古晉老城區中…</div>
+<div id="fatal" hidden></div>
+
+<style>
+.top{position:fixed;z-index:5;top:max(12px,env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));
+  display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
+.sign{background:var(--sign);border-radius:9px;padding:3px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.sign-in{border:2px solid #fff;border-radius:7px;padding:5px 12px 6px}
+.sign h1{margin:0;font-size:21px;line-height:1.15;font-weight:900;letter-spacing:.06em;color:#fff}
+.sign p{white-space:nowrap;margin:1px 0 0;font:500 12px/1.2 var(--f-num);letter-spacing:.14em;text-transform:uppercase;color:#dbe9f7}
+.tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;pointer-events:auto}
+.tools button{white-space:nowrap;background:var(--glass);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:13px;font-weight:600;cursor:pointer;min-height:34px}
+.tools button:hover{border-color:var(--ink)}
+body.touch .tools{flex-wrap:nowrap}
+body.touch .tools button{padding:6px 8px;font-size:12px}
+body.touch .sign h1{font-size:19px}
+body.touch .sign p{font-size:11px;letter-spacing:.1em}
+.sign{flex:none}
+</style>
+<header class="top">
+  <div class="sign"><div class="sign-in">
+    <h1>古晉狂飆</h1>
+    <p>Kuching Rush · 老城區試玩 · <span id="build">開發版</span></p>
+  </div></div>
+  <div class="tools">
+    <button type="button" id="btnHelp">說明</button>
+    <button type="button" id="btnSound" aria-pressed="true">聲音：開</button>
+    <button type="button" id="btnReset">重來</button>
+  </div>
+</header>
+
+<style>
+#help{position:fixed;z-index:6;right:max(12px,env(safe-area-inset-right,0px));top:max(56px,calc(env(safe-area-inset-top,0px) + 56px));width:min(264px,calc(100vw - 24px));
+  background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:8px 12px 10px}
+#help.closed{display:none}
+#help h2{margin:6px 0 1px;font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--accent)}
+#help h2:first-child{margin-top:0}
+#help dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:0 10px;font-size:12.5px;line-height:1.45}
+#help dt{font:700 13.5px/1.45 var(--f-num);letter-spacing:.04em;white-space:nowrap}
+#help dd{margin:0;color:#d7d8d2}
+#help .for-touch{display:none}
+body.touch #help .for-touch{display:block}
+body.touch #help .for-keys{display:none}
+</style>
+<section id="help" class="closed" aria-label="操作說明">
+  <div class="for-keys">
+    <h2>走路</h2>
+    <dl><dt>W A S D</dt><dd>移動</dd><dt>SHIFT</dt><dd>跑</dd><dt>空白鍵</dt><dd>跳</dd><dt>F</dt><dd>上車、下車</dd></dl>
+    <h2>騎車、開車</h2>
+    <dl><dt>W / S</dt><dd>油門／煞車、倒車</dd><dt>A / D</dt><dd>轉向</dd><dt>空白鍵</dt><dd>手煞車（甩尾）</dd><dt>H</dt><dd>喇叭</dd></dl>
+    <h2>其他</h2>
+    <dl><dt>滑鼠拖曳</dt><dd>轉視角</dd><dt>滾輪</dt><dd>拉近、拉遠</dd><dt>R</dt><dd>回到海唇街起點</dd></dl>
+  </div>
+  <div class="for-touch">
+    <h2>手機操作</h2>
+    <dl><dt>左半邊拖曳</dt><dd>移動；開車時往上是油門、往下是煞車</dd><dt>右半邊拖曳</dt><dd>轉視角</dd><dt>右下按鈕</dt><dd>上下車、跑／手煞車、跳／喇叭</dd></dl>
+  </div>
+  <p style="margin:10px 0 0;font-size:11px;line-height:1.5;opacity:.7">人物模型與動作：Microsoft Rocketbox（MIT 授權）。路邊停的車都可以開走。</p>
+</section>
+
+<style>
+#speed{position:fixed;z-index:5;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));
+  background:var(--plate);border:2px solid #d9d9d4;border-radius:7px;padding:2px 14px 4px;display:flex;align-items:baseline;gap:7px;box-shadow:0 2px 0 rgba(0,0,0,.3)}
+#speed b{font:700 56px/1 var(--f-num);font-variant-numeric:tabular-nums;min-width:1.55em;text-align:right;letter-spacing:.01em}
+#speed span{font:500 15px/1 var(--f-num);letter-spacing:.12em;color:#c9cac4}
+body[data-mode="foot"] #speed{display:none}
+body.touch #speed{top:max(78px,calc(env(safe-area-inset-top,0px) + 78px));bottom:auto;left:max(12px,env(safe-area-inset-left,0px));right:auto;padding:1px 10px 3px}
+body.touch #speed b{font-size:40px}
+#prompt{position:fixed;z-index:5;left:50%;bottom:max(22px,calc(env(safe-area-inset-bottom,0px) + 22px));transform:translateX(-50%);
+  display:flex;align-items:center;gap:9px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:6px 16px 6px 7px;font-size:15px;font-weight:700;white-space:nowrap}
+#prompt kbd{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--plate);font:700 18px/1 var(--f-num)}
+body.touch #prompt{display:none}
+#toast{position:fixed;z-index:6;left:50%;top:max(74px,calc(env(safe-area-inset-top,0px) + 74px));transform:translateX(-50%);max-width:calc(100vw - 32px);
+  background:var(--alert);color:#fff;border-radius:7px;padding:7px 14px;font-weight:700;text-align:center}
+</style>
+<div id="speed" aria-label="時速"><b id="kmh">0</b><span>KM/H</span></div>
+<div id="prompt" hidden><kbd>F</kbd><span id="promptText"></span></div>
+<div id="toast" role="status" hidden></div>
+<div id="hint">W A S D 移動　·　滑鼠拖曳轉視角　·　F 上車　·　右上角「說明」看全部按鍵</div>
+
+<style>
+#nav{position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:flex-start;gap:7px;pointer-events:none}
+#minimap{width:176px;height:176px;border-radius:50%;border:3px solid var(--plate);box-shadow:0 0 0 2px #d9d9d4;background:#dfe3d2}
+#street .sign-in{padding:3px 10px 4px;display:flex;align-items:baseline;gap:8px}
+#street b{font:700 19px/1.2 var(--f-num);letter-spacing:.04em;color:#fff;white-space:nowrap}
+#street span{font-size:14px;font-weight:700;color:#dbe9f7;white-space:nowrap}
+#place{background:var(--accent);color:var(--plate);border-radius:6px;padding:3px 10px;font-size:13px;font-weight:800;max-width:min(320px,70vw)}
+#hint{position:fixed;z-index:5;left:50%;bottom:max(70px,calc(env(safe-area-inset-bottom,0px) + 70px));transform:translateX(-50%);max-width:calc(100vw - 32px);
+  background:var(--glass);border:1px solid var(--line);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-align:center}
+body.touch #hint{display:none}
+body.touch #nav{left:auto;bottom:auto;right:max(12px,env(safe-area-inset-right,0px));top:max(54px,calc(env(safe-area-inset-top,0px) + 54px));align-items:flex-end}
+body.touch #minimap{width:108px;height:108px}
+body.touch #street b{font-size:15px}
+body.touch #street span{font-size:12px}
+</style>
+<div id="nav">
+  <div id="place" hidden></div>
+  <div id="street" class="sign" hidden><div class="sign-in"><b id="streetName"></b><span id="streetZh"></span></div></div>
+  <canvas id="minimap" width="352" height="352" aria-label="小地圖"></canvas>
+</div>
+
+<style>
+#stick{position:fixed;z-index:4;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;border:2px solid rgba(244,244,238,.55);background:rgba(13,16,18,.25);pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:rgba(244,244,238,.85);transform:translate(-50%,-50%)}
+#pad{position:fixed;z-index:5;right:max(14px,env(safe-area-inset-right,0px));bottom:max(18px,calc(env(safe-area-inset-bottom,0px) + 18px));width:190px;height:170px;display:none;pointer-events:none}
+body.touch #pad{display:block}
+#pad button{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(244,244,238,.7);background:var(--glass);font-size:15px;font-weight:800;touch-action:none;padding:0}
+#pad button.on{background:rgba(244,244,238,.9);color:var(--plate)}
+#btnAct{right:0;bottom:0;width:84px;height:84px;background:var(--accent)!important;color:var(--plate)!important;border-color:var(--plate)!important;font-size:17px!important}
+#btnAct:disabled{opacity:.32}
+#btnB{right:96px;bottom:4px;width:66px;height:66px}
+#btnC{right:20px;bottom:96px;width:66px;height:66px}
+</style>
+<div id="stick" hidden><div id="knob"></div></div>
+<div id="pad">
+  <button type="button" id="btnC">跳</button>
+  <button type="button" id="btnB">跑</button>
+  <button type="button" id="btnAct" disabled>上車</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

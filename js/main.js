@@ -1,0 +1,404 @@
+// 古晉狂飆：主程式（輸入 → 物理 → 動作 → 鏡頭 → 介面）
+import { clamp, damp, dampAngle } from './util.js';
+import { createWorld, GRAVITY } from './world.js';
+import { createCharacter, loadHero } from './character.js';
+import { createScooter, createCar } from './vehicles.js';
+import { createInput } from './input.js';
+import { createAudio } from './audio.js';
+
+const $ = (id) => document.getElementById(id);
+const THREE = window.THREE;
+
+function fatal(msg) {
+  const el = $('fatal');
+  el.textContent = msg;
+  el.hidden = false;
+}
+
+async function start(saved) {
+  if (!THREE) return fatal('3D 函式庫沒有載入成功，請重新整理頁面再試一次。');
+  if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
+
+  // ---------- 畫面 ----------
+  const canvas = $('view');
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  } catch (e) {
+    return fatal('這個瀏覽器沒有開啟 WebGL，沒辦法顯示 3D 畫面。請換一個瀏覽器試試。');
+  }
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(58, 1, 0.15, 6000);
+  let world, heroData;
+  try {
+    [world, heroData] = await Promise.all([createWorld(scene), loadHero()]);
+  } catch (e) {
+    console.error(e);
+    return fatal('古晉的地圖資料沒有載入成功，請重新整理頁面再試一次。');
+  }
+  const BX = world.bounds.hx, BZ = world.bounds.hz;
+
+  // 車子照地圖資料停在各條街上；前兩台就在出生點旁邊
+  const CAR_ORDER = ['hatch', 'pickup', 'sedan', 'suv', 'mpv', 'mini'];
+  let carN = 0;
+  const vehicles = world.spawns.map((sp) => {
+    const v = sp.kind === 'car' ? createCar(carN ? sp.color : 0xf2f1ec, CAR_ORDER[carN++ % CAR_ORDER.length]) : createScooter();
+    v.home = sp;
+    scene.add(v.group);
+    return v;
+  });
+  world.vehicles = vehicles;
+
+  const char = createCharacter(heroData);
+  scene.add(char.root);
+
+  const player = { x: 0, y: 0, z: 0, h: 0, vy: 0, speed: 0, mx: 0, mz: 0, grounded: true, vehicle: null };
+  const cam = { yaw: 0, pitch: 0.2, dist: 4.8, zoom: 1, tx: 0, ty: 1.35, tz: 0, fov: 58, clip: 1 };
+
+  function resetAll() {
+    if (player.vehicle) leave(true);
+    for (const v of vehicles) {
+      v.place(v.home.x, v.home.z, v.home.h);
+      if (v.kind === 'scooter') v.roll = -0.19;
+    }
+    const st = world.start;
+    Object.assign(player, { x: st.x, y: 0, z: st.z, h: st.yaw, vy: 0, speed: 0, grounded: true });
+    Object.assign(cam, { yaw: st.yaw, pitch: 0.2, tx: player.x, ty: 1.35, tz: player.z, clip: 1 });
+  }
+
+  // ---------- 介面 ----------
+  const ui = {
+    zone: $('zone'), stick: $('stick'), knob: $('knob'),
+    btnAct: $('btnAct'), btnB: $('btnB'), btnC: $('btnC'),
+  };
+  const input = createInput(ui);
+  const audio = createAudio();
+  input.onFirstGesture = () => audio.start();
+  const body = document.body;
+  const setTouchUI = (on) => {
+    body.classList.toggle('touch', on);
+    if (on) $('help').classList.add('closed');
+  };
+  input.onTouchMode = setTouchUI;
+  setTouchUI(input.isTouch());
+
+  const soundBtn = $('btnSound');
+  const paintSound = () => { soundBtn.textContent = audio.muted ? '聲音：關' : '聲音：開'; soundBtn.setAttribute('aria-pressed', String(!audio.muted)); };
+  soundBtn.addEventListener('click', () => { audio.toggle(); paintSound(); });
+  paintSound();
+  $('btnHelp').addEventListener('click', () => $('help').classList.toggle('closed'));
+  $('btnReset').addEventListener('click', resetAll);
+
+  let toastTimer = 0;
+  function toast(text) {
+    const el = $('toast');
+    el.textContent = text;
+    el.hidden = false;
+    toastTimer = 1.8;
+  }
+
+  const hud = { kmh: -1, prompt: '', act: '', mode: '', street: null, place: null, tick: 0, moved: 0 };
+  const mini = $('minimap'), mctx = mini.getContext('2d');
+  function paintNav() {
+    const st = world.streetAt(player.x, player.z);
+    if (st !== hud.street) {
+      hud.street = st;
+      $('street').hidden = !st;
+      if (st) { $('streetName').textContent = st.n; $('streetZh').textContent = st.z || ''; }
+    }
+    const pl = world.placeAt(player.x, player.z);
+    if (pl !== hud.place) {
+      hud.place = pl;
+      $('place').hidden = !pl;
+      if (pl) $('place').textContent = pl.z ? `${pl.z} · ${pl.n}` : pl.n;
+    }
+    // 小地圖：北朝上，顯示玩家周圍 300 公尺
+    const S = mini.width, span = 300, k = S / span;
+    mctx.fillStyle = '#dfe3d2';
+    mctx.fillRect(0, 0, S, S);
+    mctx.drawImage(world.minimap, player.x + BX - span / 2, player.z + BZ - span / 2, span, span, 0, 0, S, S);
+    for (const v of vehicles) {
+      if (v === player.vehicle) continue;
+      const dx = (v.x - player.x) * k + S / 2, dz = (v.z - player.z) * k + S / 2;
+      if (dx < 0 || dz < 0 || dx > S || dz > S) continue;
+      mctx.fillStyle = v.kind === 'car' ? '#0c5aa6' : '#d8322a';
+      mctx.beginPath(); mctx.arc(dx, dz, 5, 0, Math.PI * 2); mctx.fill();
+    }
+    mctx.save();
+    mctx.translate(S / 2, S / 2);
+    mctx.rotate(Math.PI - player.h);
+    mctx.fillStyle = '#0d1012';
+    mctx.strokeStyle = '#ffd21f';
+    mctx.lineWidth = 3;
+    mctx.beginPath(); mctx.moveTo(0, -15); mctx.lineTo(10, 11); mctx.lineTo(0, 5); mctx.lineTo(-10, 11); mctx.closePath();
+    mctx.fill(); mctx.stroke();
+    mctx.restore();
+  }
+  function paintHud(near) {
+    const v = player.vehicle;
+    const mode = v ? v.kind : 'foot';
+    if (mode !== hud.mode) {
+      hud.mode = mode;
+      body.dataset.mode = mode;
+      ui.btnB.textContent = v ? '手煞' : '跑';
+      ui.btnC.textContent = v ? '喇叭' : '跳';
+    }
+    const kmh = v ? Math.round(v.speedKmh) : -1;
+    if (kmh !== hud.kmh) { hud.kmh = kmh; $('kmh').textContent = kmh < 0 ? '0' : String(kmh); }
+    const act = v ? '下車' : near ? (near.kind === 'scooter' ? '騎車' : '上車') : '';
+    if (act !== hud.act) {
+      hud.act = act;
+      ui.btnAct.textContent = act || '上車';
+      ui.btnAct.disabled = !act;
+      $('promptText').textContent = v ? '下車' : near ? (near.kind === 'scooter' ? '騎上摩托車' : '坐進汽車') : '';
+      $('prompt').hidden = !act;
+    }
+  }
+
+  // ---------- 上車、下車 ----------
+  function nearestVehicle() {
+    let best = null, bd = 1e9;
+    for (const v of vehicles) {
+      const d = Math.hypot(v.x - player.x, v.z - player.z);
+      if (d < v.P.reach && d < bd && Math.abs(v.y - player.y) < 1.2) { best = v; bd = d; }
+    }
+    // 路邊停著的車也可以開走
+    if (player.y < 1) {
+      for (const p of world.parked) {
+        if (p.taken) continue;
+        const d = Math.hypot(p.x - player.x, p.z - player.z);
+        if (d < 3 && d < bd) { best = { kind: 'car', parked: p }; bd = d; }
+      }
+    }
+    return best;
+  }
+  function board(v) {
+    player.vehicle = v;
+    v.occupied = true;
+    v.seat.add(char.root);
+    char.root.position.set(0, 0, 0);
+    char.root.rotation.set(0, 0, 0);
+    char.setHelmet(v.kind === 'scooter');
+    player.speed = 0;
+  }
+  function leave(force) {
+    const v = player.vehicle;
+    if (!v) return;
+    if (!force && Math.abs(v.vf) > 5) return toast('車速太快，先減速再下車');
+    const sh = Math.sin(v.h), ch = Math.cos(v.h);
+    let px = v.x, pz = v.z;
+    for (const [lx, , lz] of v.P.exit) {
+      px = v.x + ch * lx + sh * lz;
+      pz = v.z - sh * lx + ch * lz;
+      if (world.isFree(px, pz, 0.32, v.y)) break;
+    }
+    v.occupied = false;
+    player.vehicle = null;
+    scene.add(char.root);
+    char.setHelmet(false);
+    Object.assign(player, { x: px, z: pz, y: Math.max(v.y, world.groundAt(px, pz, v.y)), h: v.h, speed: 0, vy: 0, grounded: false });
+  }
+
+  // ---------- 走路 ----------
+  function stepFoot(dt, inp) {
+    const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
+    const dx = fx * inp.my - fz * inp.mx, dz = fz * inp.my + fx * inp.mx;
+    const mag = Math.min(1, Math.hypot(dx, dz));
+    let target = 0;
+    if (mag > 0.05) {
+      player.mx = dx / Math.hypot(dx, dz); player.mz = dz / Math.hypot(dx, dz);
+      player.h = dampAngle(player.h, Math.atan2(dx, dz), 13, dt);
+      target = mag * (inp.sprint ? 6.2 : 3.1);
+    }
+    const acc = (target > player.speed ? 20 : 30) * dt;
+    player.speed += clamp(target - player.speed, -acc, acc);
+    if (inp.jump && player.grounded) { player.vy = 5.6; player.grounded = false; }
+
+    let nx = player.x + player.mx * player.speed * dt, nz = player.z + player.mz * player.speed * dt;
+    const r = world.resolveCircle(nx, nz, 0.3, null, player.y);
+    nx = r.x; nz = r.z;
+    let g = world.groundAt(nx, nz, player.y);
+    if (g - player.y > 0.45) { nx = player.x; nz = player.z; g = world.groundAt(nx, nz, player.y); }
+    player.x = nx; player.z = nz;
+    if (player.grounded && g >= player.y - 0.3) {
+      player.y = g;
+    } else {
+      player.grounded = false;
+      player.vy -= GRAVITY * dt;
+      player.y += player.vy * dt;
+      if (player.y <= g) { player.y = g; player.vy = 0; player.grounded = true; }
+    }
+  }
+
+  // ---------- 一格物理 ----------
+  const movers = [];
+  function physics(dt, inp) {
+    const v = player.vehicle;
+    for (const veh of vehicles) {
+      if (veh === v) {
+        veh.update(dt, { throttle: Math.max(0, inp.my), brake: Math.max(0, -inp.my), steer: -inp.mx, handbrake: inp.handbrake }, world);
+      } else {
+        veh.update(dt, null, world);
+      }
+    }
+    if (v) {
+      Object.assign(player, { x: v.x, y: v.y, z: v.z, h: v.h });
+    } else {
+      stepFoot(dt, inp);
+    }
+    movers.length = 0;
+    if (!v) movers.push({ x: player.x, z: player.z, r: 0.3, vx: player.mx * player.speed, vz: player.mz * player.speed });
+    for (const veh of vehicles) {
+      const sh = Math.sin(veh.h), ch = Math.cos(veh.h);
+      for (const o of veh.P.circles) movers.push({ x: veh.x + sh * o, z: veh.z + ch * o, r: veh.P.radius, vx: veh.vx, vz: veh.vz });
+    }
+    world.update(dt, movers);
+  }
+
+  // ---------- 鏡頭：平順跟隨，不晃動 ----------
+  let portrait = false;
+  function stepCamera(dt, inp) {
+    const v = player.vehicle;
+    cam.yaw -= inp.lookDX * 0.0052;
+    cam.pitch = clamp(cam.pitch + inp.lookDY * 0.004, -0.04, 1.25);
+    cam.zoom = clamp(cam.zoom + inp.zoom * 0.1, 0.4, 1.9);
+    if (v && inp.sinceLook > 1.2 && Math.abs(v.vf) > 1.5) {
+      const want = v.h + (v.vf < -1.5 ? Math.PI : 0);
+      cam.yaw = dampAngle(cam.yaw, want, 2.8 * Math.min(1, Math.abs(v.vf) / 8), dt);
+    }
+    const tx = player.x, tz = player.z, ty = player.y + (v ? v.P.camHeight : 1.35);
+    cam.tx = damp(cam.tx, tx, 16, dt);
+    cam.tz = damp(cam.tz, tz, 16, dt);
+    cam.ty = damp(cam.ty, ty, 9, dt);
+    const sp = v ? Math.abs(v.vf) : 0;
+    const want = (v ? v.P.camDist + sp * 0.06 : 4.7) * cam.zoom * (portrait ? 1.12 : 1);
+    cam.dist = damp(cam.dist, want, 4, dt);
+    const cp = Math.cos(cam.pitch);
+    // 鏡頭被高牆擋住時往前收，不要穿進建築裡
+    const wx = cam.tx - Math.sin(cam.yaw) * cp * cam.dist, wz = cam.tz - Math.cos(cam.yaw) * cp * cam.dist;
+    const hit = world.cameraClip(cam.tx, cam.tz, wx, wz);
+    const clipTo = hit < 1 ? Math.max(Math.min(1, 1.5 / Math.max(cam.dist * cp, 0.01)), hit - 0.06) : 1;
+    cam.clip = clipTo < cam.clip ? clipTo : damp(cam.clip, clipTo, 5, dt);
+    const m = 1;
+    const cx = clamp(cam.tx + (wx - cam.tx) * cam.clip, -BX + m, BX - m);
+    const cz = clamp(cam.tz + (wz - cam.tz) * cam.clip, -BZ + m, BZ - m);
+    const cy = Math.max(cam.ty + Math.sin(cam.pitch) * cam.dist * cam.clip, world.groundAt(cx, cz, cam.ty) + 0.3);
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(cam.tx, cam.ty + 0.2, cam.tz);
+    const fov = (portrait ? 70 : 58) + Math.min(14, sp * 0.38);
+    cam.fov = damp(cam.fov, fov, 4, dt);
+    if (Math.abs(camera.fov - cam.fov) > 0.01) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+    world.sky.position.copy(camera.position);
+    const sx = Math.round(cam.tx / 2) * 2, sz = Math.round(cam.tz / 2) * 2;
+    world.sun.target.position.set(sx, 0, sz);
+    world.sun.position.set(sx, 0, sz).add(world.sunOffset);
+  }
+
+  // ---------- 主迴圈 ----------
+  const dbg = { paused: false, fake: null };
+  function tick(dt) {
+    const real = input.read();
+    const inp = dbg.fake ? { ...real, ...dbg.fake } : real;
+    if (dbg.fake) { dbg.fake.action = false; dbg.fake.jump = false; }
+    if (inp.reset) resetAll();
+    if (inp.action) {
+      if (player.vehicle) leave(false);
+      else {
+        let n = nearestVehicle();
+        if (n && n.parked) {
+          const p = n.parked;
+          n = createCar(p.color, p.type);
+          n.home = { x: p.x, z: p.z, h: p.h };
+          n.place(p.x, p.z, p.h);
+          scene.add(n.group);
+          vehicles.push(n);
+          world.takeParked(p);
+          hud.parkedDirty = true;
+        }
+        if (n) board(n);
+      }
+    }
+    const n = Math.max(1, Math.ceil(dt / 0.0125));
+    for (let i = 0; i < n; i++) physics(dt / n, i === 0 ? inp : { ...inp, jump: false });
+
+    const v = player.vehicle;
+    if (!v) {
+      char.root.position.set(player.x, player.y, player.z);
+      char.root.rotation.y = player.h;
+    }
+    char.update(dt, { mode: v ? v.kind : 'foot', speed: player.speed, grounded: player.grounded, anchors: v ? v.anchors : null, lean: v ? v.lean || 0 : 0 });
+    stepCamera(dt, inp);
+    paintHud(v ? null : nearestVehicle());
+    if (hud.tick % 12 === 0 || hud.parkedDirty) { world.updateParked(camera.position.x, camera.position.z); hud.parkedDirty = false; }
+    if (hud.tick++ % 3 === 0) paintNav();
+    if (hud.moved >= 0) {
+      hud.moved += (v ? Math.abs(v.vf) : player.speed) * dt;
+      if (hud.moved > 6) { hud.moved = -1; $('hint').hidden = true; }
+    }
+    audio.engine(v ? v.kind : null, v ? Math.abs(v.vf) / v.P.maxSpeed : 0, v ? Math.max(0, inp.my) : 0, inp.horn);
+    if (toastTimer > 0 && (toastTimer -= dt) <= 0) $('toast').hidden = true;
+  }
+
+  function resize() {
+    const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
+    portrait = h > w;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, input.isTouch() ? 1.75 : 2));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+
+  resetAll();
+  if (saved && typeof saved.x === 'number') {
+    if (world.isFree(saved.x, saved.z, 0.4)) {
+      Object.assign(player, { x: saved.x, z: saved.z, h: saved.h || 0 });
+      Object.assign(cam, { yaw: saved.yaw || 0, tx: player.x, tz: player.z });
+    }
+  }
+  resize();
+  tick(1 / 60);
+  renderer.render(scene, camera);
+  $('loading').hidden = true;
+
+  let last = performance.now();
+  const perf = { n: 0, t: 0, level: 0 };
+  function frame(t) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (t - last) / 1000);
+    last = t;
+    if (dbg.paused || dt <= 0) return;
+    tick(dt);
+    renderer.render(scene, camera);
+    // 跑得太慢的裝置自動降畫質：先關陰影，再降解析度
+    if (perf.level < 2 && (perf.n += 1) > 20) {
+      perf.t += dt;
+      if (perf.n >= 110) {
+        const fps = (perf.n - 20) / perf.t;
+        if (fps < 27) {
+          perf.level++;
+          if (perf.level === 1) world.sun.castShadow = false;
+          else renderer.setPixelRatio(1);
+          perf.n = 0; perf.t = 0;
+        } else perf.level = 2;
+      }
+    }
+  }
+  requestAnimationFrame(frame);
+
+  // 頁面更新時記住位置
+  if (window.claude && window.claude.hot && window.claude.hot.snapshot) {
+    window.claude.hot.snapshot(() => ({ x: player.x, z: player.z, h: player.h, yaw: cam.yaw }));
+  }
+  // 測試用
+  window.__kr = { dbg, player, cam, camera, scene, vehicles, world, char, tick, resetAll, render: () => renderer.render(scene, camera) };
+}
+
+const hot = window.claude && window.claude.hot;
+const boot = (d) => start(d).catch((e) => { console.error(e); fatal('遊戲啟動失敗，請重新整理頁面再試一次。'); });
+if (hot && hot.ready) hot.ready(boot);
+else boot((hot && hot.data) || {});

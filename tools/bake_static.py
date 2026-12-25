@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """把一個靜態的 GLB 模型（地標）轉成遊戲用的精簡檔。
 
-用法：python3 -I tools/bake_static.py <模型.glb> js/data <名稱> [--drop "節點,節點"] [--detail "節點,節點"]
+用法：python3 -I tools/bake_static.py <模型.glb> js/data <名稱> [--drop "節點,節點"] [--detail "節點,節點"] [--far 遠景版.glb]
   --drop    不要的節點（例如模型自帶的馬路）
   --detail  小東西（燈籠、雕花…），遊戲裡離遠了就不畫
+  --far     減面過的遠景版（另一個 GLB，材質名稱要跟原模型一樣）；遊戲裡離遠了換成這個
 
 輸出：
   <名稱>.json        目錄：量化範圍、材質、每一塊資料的位置
@@ -56,30 +57,38 @@ class GLB:
         return im.get('mimeType', ''), self.bin[o:o + bv['byteLength']]
 
 
-def main(src, out_dir, name, drop=(), detail=()):
+def main(src, out_dir, name, drop=(), detail=(), far=None):
     G = GLB(src)
     J = G.j
     groups = {}   # (群組, 材質) -> [pos, col, uv, idx]
     kept = []
-    for n in J['nodes']:
-        if 'mesh' not in n or n.get('name') in drop:
-            continue
-        assert not any(k in n for k in ('translation', 'rotation', 'scale', 'matrix', 'children')), '這支工具只處理沒有位移、沒有階層的節點：' + str(n.get('name'))
-        g = 'detail' if n.get('name') in detail else 'core'
-        kept.append((n.get('name'), g))
-        for pr in J['meshes'][n['mesh']]['primitives']:
-            assert pr.get('mode', 4) == 4
-            P = G.acc(pr['attributes']['POSITION']).astype(np.float64)
-            nv = len(P)
-            if 'COLOR_0' in pr['attributes']:
-                C = G.acc(pr['attributes']['COLOR_0'])
-                C = (C[:, :3].astype(np.float64) / (255 if C.dtype == np.uint8 else 65535 if C.dtype == np.uint16 else 1))
-            else:
-                C = np.ones((nv, 3))
-            U = G.acc(pr['attributes']['TEXCOORD_0']).astype(np.float64) if 'TEXCOORD_0' in pr['attributes'] else np.zeros((nv, 2))
-            I = G.acc(pr['indices']).ravel().astype(np.int64) if 'indices' in pr else np.arange(nv)
-            slot = groups.setdefault((g, pr.get('material', 0)), [[], [], [], [], 0])
-            slot[0].append(P); slot[1].append(C); slot[2].append(U); slot[3].append(I + slot[4]); slot[4] += nv
+    mat_names = [m.get('name', '') for m in J.get('materials', [])]
+
+    def collect(glb, group_of, mat_of):
+        for n in glb.j['nodes']:
+            if 'mesh' not in n or n.get('name') in drop:
+                continue
+            assert not any(k in n for k in ('translation', 'rotation', 'scale', 'matrix', 'children')), '這支工具只處理沒有位移、沒有階層的節點：' + str(n.get('name'))
+            g = group_of(n.get('name'))
+            kept.append((n.get('name'), g))
+            for pr in glb.j['meshes'][n['mesh']]['primitives']:
+                assert pr.get('mode', 4) == 4
+                P = glb.acc(pr['attributes']['POSITION']).astype(np.float64)
+                nv = len(P)
+                if 'COLOR_0' in pr['attributes']:
+                    C = glb.acc(pr['attributes']['COLOR_0'])
+                    C = (C[:, :3].astype(np.float64) / (255 if C.dtype == np.uint8 else 65535 if C.dtype == np.uint16 else 1))
+                else:
+                    C = np.ones((nv, 3))
+                U = glb.acc(pr['attributes']['TEXCOORD_0']).astype(np.float64) if 'TEXCOORD_0' in pr['attributes'] else np.zeros((nv, 2))
+                I = glb.acc(pr['indices']).ravel().astype(np.int64) if 'indices' in pr else np.arange(nv)
+                slot = groups.setdefault((g, mat_of(pr.get('material', 0))), [[], [], [], [], 0])
+                slot[0].append(P); slot[1].append(C); slot[2].append(U); slot[3].append(I + slot[4]); slot[4] += nv
+
+    collect(G, lambda nm: 'detail' if nm in detail else 'core', lambda m: m)
+    if far:
+        F = GLB(far)
+        collect(F, lambda nm: 'far', lambda m: mat_names.index(F.j['materials'][m].get('name', '')))  # 用材質名稱對回原模型的材質
     allP = np.concatenate([np.concatenate(s[0]) for s in groups.values()])
     lo, hi = allP.min(0), allP.max(0)
     umax = max(np.abs(np.concatenate(s[2])).max() for s in groups.values())
@@ -135,15 +144,15 @@ def main(src, out_dir, name, drop=(), detail=()):
     json.dump({'b64': base64.b64encode(bytes(buf)).decode()}, open(f'{out_dir}/{name}_mesh.json', 'w'))
     tris = sum(c['ni'] for c in chunks) // 3
     print(f'{name}: 保留 {len(kept)} 個節點、{sum(c["nv"] for c in chunks)} 個點、{tris} 個三角形（常駐 {sum(c["ni"] for c in chunks if c["g"] == "core") // 3}、細節 {sum(c["ni"] for c in chunks if c["g"] == "detail") // 3}），'
-          f'{len(chunks)} 塊，資料 {len(buf) / 1e6:.2f} MB，UV 最大 {umax:.1f}（x{uv_scale}），用到的材質 {sorted(used)}')
+          f'遠景版 {sum(c["ni"] for c in chunks if c["g"] == "far") // 3}；{len(chunks)} 塊，資料 {len(buf) / 1e6:.2f} MB，UV 最大 {umax:.1f}（x{uv_scale}），用到的材質 {sorted(used)}')
     print('  外框', head['min'], head['max'])
 
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    opt = {'--drop': (), '--detail': ()}
+    opt = {'--drop': (), '--detail': (), '--far': None}
     while len(a) > 3:
         k, v = a[3], a[4]
-        opt[k] = tuple(s.strip() for s in v.split(','))
+        opt[k] = v if k == '--far' else tuple(s.strip() for s in v.split(','))
         a = a[:3] + a[5:]
-    main(a[0], a[1], a[2], opt['--drop'], opt['--detail'])
+    main(a[0], a[1], a[2], opt['--drop'], opt['--detail'], opt['--far'])

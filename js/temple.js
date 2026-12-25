@@ -117,10 +117,11 @@ export async function loadTemple(scene, world) {
     if (m.emissive) { mat.emissive = new THREE.Color().fromArray(m.emissive); mat.emissiveIntensity = 1.6; }
     return mat;
   }));
-  const root = new THREE.Group(), detail = new THREE.Group();
+  // 三組：core 整座廟、detail 燈籠雕花這些小東西、far 減面過的遠景版（約七千面，原本是六萬面）
+  const root = new THREE.Group(), G = { core: new THREE.Group(), detail: new THREE.Group(), far: new THREE.Group() };
   root.position.set(TEMPLE.x, 0, TEMPLE.z);
   root.rotation.y = TEMPLE.yaw;
-  root.add(detail);
+  root.add(G.core, G.detail, G.far);
   const half = head.max.map((v, i) => (v - head.min[i]) / 2), mid = head.max.map((v, i) => (v + head.min[i]) / 2);
   for (const c of head.chunks) {
     const g = new THREE.BufferGeometry();
@@ -133,16 +134,19 @@ export async function loadTemple(scene, world) {
     const mesh = new THREE.Mesh(g, mats[c.m]);
     mesh.scale.fromArray(half); mesh.position.fromArray(mid); // 位置存成 -1..1，這裡還原成公尺
     mesh.castShadow = c.g === 'core'; mesh.receiveShadow = true;
-    (c.g === 'core' ? root : detail).add(mesh);
+    G[c.g].add(mesh);
   }
+  G.core.visible = G.detail.visible = false; // 先當成在遠處，下面第一次更新就會換成對的
   scene.add(root);
-  // 燈籠、雕花這些小東西離遠了就不畫
+  // 走近（約 150 公尺內）才畫完整的廟和小東西，遠看用減面版；切換的距離前後錯開 20 公尺，站在邊界上才不會一直跳
   const prev = world.updateParked;
+  let near = false;
   world.updateParked = (cx, cz) => {
     prev(cx, cz);
     const d = Math.hypot(cx - TEMPLE.x, cz - TEMPLE.z);
-    detail.visible = d < 170;
-    root.visible = d < 380; // 再遠就整座不畫（中間隔著好幾排樓，本來就看不到）
+    if (near ? d > 160 : d < 140) near = !near;
+    G.core.visible = G.detail.visible = near;
+    G.far.visible = !near && d < 600;
   };
   world.temple = root;
   return root;

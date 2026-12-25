@@ -32,6 +32,7 @@
   - `world.anim`：每格呼叫的動畫清單 `(time, dt) => {}`。`world.parked`：路邊停著、可以開走的車和摩托車（摩托車的 `kind` 是 `'scooter'`）。
 - `js/facade.js`：建築外牆貼圖圖集（十六種店面）。`js/landmarks.js`：地標。
 - `js/temple.js`：大伯公廟。模型是使用者給的（原檔 `assets/temple/Kuching_Temple_v2.glb`，ChatGPT 生成：13 個部件、6.2 萬面、頂點色 + 5 張貼圖），用 `tools/bake_static.py` 轉成 `js/data/temple*`（位置和 UV 壓成 16 位元、沒有法線所以用 flatShading）。開場後在背景載入（`world.templeReady`），不擋開場。
+  - 重新轉檔：`python3 -I tools/bake_static.py assets/temple/Kuching_Temple_v2.glb js/data temple --drop "Street apron" --detail "Festival,Lanterns and trim,Carved stonework,Incense burner,Street lamps" --far assets/temple/Kuching_Temple_v2_far.glb`
   - 擺放位置和朝向在檔案最上面的 `TEMPLE`。碰撞和地面高度是照模型手寫的（`setupTemple`）：2.8 公尺高的平台、兩側樓梯走得上去、大殿前的圓形台階、欄杆、柱子、香爐。模型自帶的馬路（Street apron）沒有用。
   - 之後的地標照這個做法：`world.addGround(fn)` 登記走得上去的高度、`world.addKeepOut(fn)` 讓路燈護柱花槽不要長在範圍裡、有高度範圍的牆用 `world.addSeg(..., tall, y0, y1)`（街上的人車和平台上的人各碰各的牆，鏡頭也照高度判斷）。
 - `js/env.js`：色調映射、光線、環境貼圖。`js/materials.js`：載入時用 canvas 生成的材質（舊灰泥、鐵捲門、木百葉、地磚、屋瓦…，部分有法線貼圖）和一層依世界座標的髒污。
@@ -85,7 +86,7 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 
 ## 第 11 版做了什麼（2026-12-26）
 - 大伯公廟換成使用者給的模型（見 `js/temple.js`）：弧形龍壁畫擋土牆、欄杆、大殿、偏殿、亭子、燈籠。可以從兩側樓梯走上平台、走到大殿門口；車撞不進擋土牆，摩托車騎得上樓梯。
-- 起點視角多了約 4.3 萬面（廟在 260 公尺外還是在畫）。可以再省：用 Blender 做一個減面的遠景版（150 公尺外換上去）。
+- 廟有遠景版：約 150 公尺外換成減面過的版本（6 萬面 → 7 千面，`tools/blender/temple_far.py` 用 Blender 減面，`bake_static.py --far` 一起打包），600 公尺外不畫。起點視角只多 7 千面。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 1. 地標：達魯哈納橋（黃金橋）、喜來登。使用者可以再請 ChatGPT 生成模型，收到後照大伯公廟的流程（先看內容確認是對的檔案 → Blender 算預覽圖 → `bake_static.py` → 手寫碰撞）。另外兩間廟（鳳山寺、上帝廟）還是紅方塊加綠屋頂。

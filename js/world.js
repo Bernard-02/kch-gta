@@ -978,6 +978,8 @@ export async function createWorld(scene) {
         break;
       }
     }
+    // 起點的摩托車車頭稍微朝馬路斜出去：騎上去直直往前，不會撞上前面那台停在路邊的車
+    if (s0.kind === 'scooter') { s0.h0 = s0.h; s0.h -= 0.18; }
   }
 
   // ------------------------------------------------------------ 店屋的材質；燈籠
@@ -1076,7 +1078,11 @@ export async function createWorld(scene) {
             let clear = true;
             for (const t of [-2.6, 0, 2.6]) if (world.roadDist(x + ux * t, z - uy * t, ri) < 1.4) clear = false;
             if (!clear || world.resolveCircle(x, z, 1.05, null).hit) continue;
-            if (world.spawns.some((sp) => Math.hypot(sp.x - x, sp.z - z) < 7)) continue;
+            // 出生點的車旁邊不停車；車頭前方 36 公尺的路邊也清空，上車按前進不會馬上撞到停著的車
+            if (world.spawns.some((sp) => {
+              const hh = sp.h0 === undefined ? sp.h : sp.h0, dx = x - sp.x, dz = z - sp.z, f = dx * Math.sin(hh) + dz * Math.cos(hh), l = Math.abs(dx * Math.cos(hh) - dz * Math.sin(hh));
+              return Math.hypot(dx, dz) < 7 || (f > 0 && f < 36 && l < 2.8);
+            })) continue;
             const facing = r.o || side > 0 ? 1 : -1;
             const type = TYPES[(hk >>> 8) % TYPES.length];
             const h = Math.atan2(ux * facing, -uy * facing);

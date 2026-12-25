@@ -27,19 +27,24 @@
 - `js/data/`：地圖、人物模型、貼圖。程式用 `new URL('data/…', import.meta.url)` 讀取。
 - `js/main.js`：主迴圈、輸入→物理→動作→鏡頭→介面。`window.__kr` 是測試入口。
 - `js/world.js`：從 `js/data/kuching.json` 生成城市（路、路緣、人行道、建築、招牌、路燈、路邊停車、碰撞、小地圖）。檔案很大，同時只能有一個人改。
+  - 路面不是一條一條畫的：`tools/build_roads.py` 先把所有的路合成一整片（`D.surf`，三角形）並算出連續的路緣石線（`D.kerbs`，路面在左手邊），遊戲直接照畫。**改了路的資料（或重跑 `build_map.py`）之後一定要重跑 `python3 -I tools/build_roads.py js/data/kuching.json`**。
+  - `world.roadDist(x, z)`：離車道邊緣多遠（負的在路上，路口補的柏油也算）。`world.onRoad(x, z)`：在不在柏油上。`world.kerbCross(x0, z0, x1, z1)`：這一步有沒有壓過路緣石（車子用它來顛一下、掉速，見 `vehicles.js`）。
+  - `world.anim`：每格呼叫的動畫清單 `(time, dt) => {}`。`world.parked`：路邊停著、可以開走的車和摩托車（摩托車的 `kind` 是 `'scooter'`）。
 - `js/facade.js`：建築外牆貼圖圖集（十六種店面）。`js/landmarks.js`：地標。
 - `js/env.js`：色調映射、光線、環境貼圖。`js/materials.js`：載入時用 canvas 生成的材質（舊灰泥、鐵捲門、木百葉、地磚、屋瓦…，部分有法線貼圖）和一層依世界座標的髒污。
 - `js/shophouse.js`：店屋的立體部分（真的凹進去的五腳基、店內、凹窗與百葉、簷口、盒狀招牌、遮雨棚、冷氣、水管電線）。`js/street.js`：街道小物（護柱、花槽、路邊裝飾用的摩托車、垃圾桶、標誌桿、水溝蓋、導盲磚、車底陰影）。
-- `js/scooter.js`：摩托車（kapcai）車身，七種配色，另有路邊停放用的簡化版 `parkedScooterGeometry`（還沒擺進城市）。
+- `js/scooter.js`：摩托車（kapcai）車身，七種配色，另有路邊停放用的簡化版 `parkedScooterGeometry`。
+- `js/trees.js`：樹（2 種雨樹、3 種行道樹、2 種椰子樹；葉片、風、影子、近／中／遠三段細緻度，最遠是面向鏡頭的貼片）。模型由 `tools/bake_trees.mjs` + `tools/bake_trees.py` 離線生成（用 ez-tree，MIT），資料在 `js/data/tree*`。
+- `js/cloth.js`：會飄的布（大旗、燈桿旗），飄動在頂點著色器裡算；`WIND` 這個 uniform 可以接給別的東西（燈籠、遮雨棚還沒接）。
 - `js/cars.js`：汽車車身（橫切面疊出來的殼 + 表面貼片），六種車款，lod 2/1/0。`js/vehicles.js`：車輛物理、摩托車、把車身組成可開的車。
 - `js/character.js`：主角（Rocketbox 人物 + 動作混合 + 坐車時手腳 IK）。
-- `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/bake_hero.py`：GLB → `js/data/hero*`。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 9 版。
+- `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 10 版。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。
 
 ## 怎麼測
 ```
-python3 -I tools/build.py 9          # 測試時不要改版號
+python3 -I tools/build.py 10         # 測試時不要改版號
 python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS], ...]，檔名空字串就不截圖
 ```
 頁面裡可用：`sim(假輸入, 秒)`、`look(相機位置xyz, 看向xyz)`、`tp(x, z, yaw)`、`__kr.world / player / vehicles / char`。
@@ -50,7 +55,7 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 只有主 agent 發佈到 artifact 和改版號。子 agent 只改程式、跑測試、回報。
 - 一次只做交辦的範圍，不要順手重構別的檔案。
 - 新的外觀元件先在獨立場景裡擺出來截圖檢查（參考 `cars.js` 的做法），再放進城市。
-- 面數有預算：整個場景目前約 111 萬三角形（第 9 版起點視角），著色器約 58 種，已經偏重，還沒在真的手機或顯示卡上量過；加東西前先想能不能省。大量重複的東西用 InstancedMesh，遠處用簡化版。
+- 面數有預算：整個場景目前約 92 萬三角形、750 次繪製（第 10 版起點視角），著色器約 58 種，已經偏重，還沒在真的手機或顯示卡上量過；加東西前先想能不能省。大量重複的東西用 InstancedMesh，遠處用簡化版。
 - 素材只用授權清楚的：Microsoft Rocketbox（MIT，人物與動作，`/home/claude/rocketbox` 有 clone）、Kenney / Quaternius / KayKit（CC0）。街景照片只能當參考，不能當貼圖。不做有廠牌標誌的車。
 - 店名、招牌都用虛構的。
 
@@ -59,18 +64,28 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - artifact 上 `.bin` 會被當下載檔，二進位資料包成 base64 放在 `.json` 裡。
 - FBX → GLB 用 `/home/claude/conv/node_modules/fbx2gltf`；Rocketbox 的動作檔即使在 `motextr_xy` 資料夾，根骨頭仍帶前進位移，烘焙時要拿掉。
 - 貼片要比車殼往外推幾公釐並加 polygonOffset，不然遠看會閃。
+- 路不能一條一條各畫各的：兩條路在路口分岔、匯合的地方會留下沒蓋到的三角形（露出地磚），各自的路緣石也會斷成碎塊卡在路口中間。使用者抱怨過兩次，現在由 `tools/build_roads.py` 合成整片路面。
+- 碰撞用的圓要登記到它蓋到的每一格（`addCircle`），只登記圓心那格的話，站在隔壁格的人查不到它，會直接走進去。
+- 使用者傳檔案時可能選錯：2026-12-25 說是「大伯公廟」的 `Kuching_01.glb` 其實是之前那個人物模型（MD5 相同）。收到模型先看內容（節點名稱、面數、有沒有貼圖）再動手。
 
 ## 使用者定下的畫面標準（2026-12-25）
 - 參考圖在 `/home/claude/refs/taipei-rush-street.png`（《臺北狂飆》街景）。目標是「有點 low 但不簡陋」：寫實貼圖的人物站在店門口近看，人和建築要像同一款遊戲。
 - 主角維持寫實貼圖的 Rocketbox 人物。使用者自己給過一個純色塊風格的模型（分支 `hero-glb`），看過比較後明確不要。
 - 第 9 版已把起點那段海唇街做到位，其他店屋街道也跟著套用。還明顯落後的：車子（大片平面、玻璃單調）、現代大樓和古蹟建築（還是平牆畫窗）、樹（光滑的球）、沒有路人。
 
+## 第 10 版做了什麼（2026-12-25）
+- 路口：整片路面 + 連續的圓弧路緣石，不再露出地磚、路口中間沒有碎路緣石。
+- 車子壓過路緣石會顛一下、掉速（慢慢蹭上去會被擋得比較明顯）；護柱、花槽、路邊的車和摩托車都擋得住人和車。
+- 旗子會飄（大旗、每根燈桿上的旗），影子跟著動。
+- 樹換成真的樹。使用者提過 Unreal / Megascans 的樹：那些大多只授權在 Unreal 裡用，而且要他自己下載，所以這版是自己生成的。
+- 路邊的 415 台摩托車可以騎走（車頭朝馬路）。起點的摩托車車頭略朝馬路斜出去，前方 36 公尺的路邊不停車。
+
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
-1. 地標：大伯公廟、達魯哈納橋（黃金橋）、喜來登。使用者打算用 ChatGPT + Meshy 從照片生成模型傳進來，由我們用 Blender 減面後放進去。
+1. 地標：大伯公廟、達魯哈納橋（黃金橋）、喜來登。使用者用 ChatGPT + Meshy 生成模型；第一次傳錯檔案，等他重傳大伯公廟。收到後用 Blender 減面、縮貼圖，放到廟的位置（世界座標約 (−52, 270)，現在是紅色方塊加綠屋頂的替代品）。
 2. 車子拉到新街道的水準；使用者想要 Myvi、Axia、Hilux 這類常見車（不放廠牌標誌）。
 3. 現代大樓、古蹟建築的立面深度和材質。
 4. 路人：先把一個做好再鋪開（使用者要求）。Rocketbox 人物可用 Blender 減面做輕量版。
-5. 路邊的摩托車現在只是裝飾，要能騎走（跟路邊的車一樣）。
-6. 車流、斑馬線、紅綠燈、路口。
+5. 車流、斑馬線、紅綠燈。
+6. 燈籠、遮雨棚跟著風擺動（接 `cloth.js` 的 `WIND`）；人行道做成真的高起來（現在只有路緣石高起來）。
 7. 警察通緝、下雨、上下車動畫、任務。
 8. 在真的手機和顯示卡上量效能；Vercel 部署（repo `Bernard-02/kch-gta` 已可直接部署）。

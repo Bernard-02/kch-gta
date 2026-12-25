@@ -71,6 +71,9 @@ body.touch .sign p{font-size:11px;letter-spacing:.1em}
 #help dt{font:700 13.5px/1.45 var(--f-num);letter-spacing:.04em;white-space:nowrap}
 #help dd{margin:0;color:#d7d8d2}
 #help .for-touch{display:none}
+#btnLook{width:100%;min-height:36px;margin-top:10px;background:rgba(244,244,238,.1);border:1px solid var(--line);border-radius:7px;font-size:13px;font-weight:700;cursor:pointer}
+#btnLook:hover{border-color:var(--ink)}
+body.touch #btnLook{min-height:44px}
 body.touch #help .for-touch{display:block}
 body.touch #help .for-keys{display:none}
 </style>
@@ -81,12 +84,13 @@ body.touch #help .for-keys{display:none}
     <h2>騎車、開車</h2>
     <dl><dt>W / S</dt><dd>油門／煞車、倒車</dd><dt>A / D</dt><dd>轉向</dd><dt>空白鍵</dt><dd>手煞車（甩尾）</dd><dt>H</dt><dd>喇叭</dd></dl>
     <h2>其他</h2>
-    <dl><dt>滑鼠拖曳</dt><dd>轉視角</dd><dt>滾輪</dt><dd>拉近、拉遠</dd><dt>R</dt><dd>回到海唇街起點</dd></dl>
+    <dl><dt>滑鼠拖曳</dt><dd>轉視角</dd><dt>滾輪</dt><dd>拉近、拉遠</dd><dt>C</dt><dd>換角色</dd><dt>R</dt><dd>回到海唇街起點</dd></dl>
   </div>
   <div class="for-touch">
     <h2>手機操作</h2>
     <dl><dt>左半邊拖曳</dt><dd>移動；開車時往上是油門、往下是煞車</dd><dt>右半邊拖曳</dt><dd>轉視角</dd><dt>右下按鈕</dt><dd>上下車、跑／手煞車、跳／喇叭</dd></dl>
   </div>
+  <button type="button" id="btnLook">換角色</button>
   <p style="margin:10px 0 0;font-size:11px;line-height:1.5;opacity:.7">人物模型與動作：Microsoft Rocketbox（MIT 授權）。樹：以 ez-tree（MIT 授權）生成枝幹，樹皮貼圖來自 Poly Haven（CC0）。路邊停的車和摩托車都可以開走。</p>
 </section>
 

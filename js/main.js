@@ -58,6 +58,15 @@ async function start(saved) {
 
   const char = createCharacter(heroData);
   scene.add(char.root);
+  // 主角的兩種造型（A = 原本的人物，B = 使用者的模型），記住上次選的；瀏覽器不給存就每次從 B 開始
+  const LOOK_KEY = 'kr-look';
+  let savedLook = null;
+  try { savedLook = localStorage.getItem(LOOK_KEY); } catch (e) { /* 不能存也沒關係 */ }
+  char.setLook(savedLook === 'A' ? 'A' : 'B');
+  function swapLook() {
+    char.setLook(char.look === 'A' ? 'B' : 'A');
+    try { localStorage.setItem(LOOK_KEY, char.look); } catch (e) { /* 不能存也沒關係 */ }
+  }
 
   const player = { x: 0, y: 0, z: 0, h: 0, vy: 0, speed: 0, mx: 0, mz: 0, grounded: true, vehicle: null };
   const cam = { yaw: 0, pitch: 0.2, dist: 4.8, zoom: 1, tx: 0, ty: 1.35, tz: 0, fov: 58, clip: 1 };
@@ -95,6 +104,7 @@ async function start(saved) {
   paintSound();
   $('btnHelp').addEventListener('click', () => $('help').classList.toggle('closed'));
   $('btnReset').addEventListener('click', resetAll);
+  $('btnLook').addEventListener('click', swapLook);
 
   let toastTimer = 0;
   function toast(text) {
@@ -305,8 +315,9 @@ async function start(saved) {
   function tick(dt) {
     const real = input.read();
     const inp = dbg.fake ? { ...real, ...dbg.fake } : real;
-    if (dbg.fake) { dbg.fake.action = false; dbg.fake.jump = false; }
+    if (dbg.fake) { dbg.fake.action = false; dbg.fake.jump = false; dbg.fake.look = false; }
     if (inp.reset) resetAll();
+    if (inp.look) swapLook();
     if (inp.action) {
       if (player.vehicle) leave(false);
       else {

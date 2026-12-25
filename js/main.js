@@ -169,12 +169,12 @@ async function start(saved) {
       const d = Math.hypot(v.x - player.x, v.z - player.z);
       if (d < v.P.reach && d < bd && Math.abs(v.y - player.y) < 1.2) { best = v; bd = d; }
     }
-    // 路邊停著的車也可以開走
+    // 路邊停著的車和摩托車也可以開走
     if (player.y < 1) {
       for (const p of world.parked) {
         if (p.taken) continue;
         const d = Math.hypot(p.x - player.x, p.z - player.z);
-        if (d < 3 && d < bd) { best = { kind: 'car', parked: p }; bd = d; }
+        if (d < (p.kind === 'scooter' ? 2.1 : 3) && d < bd) { best = { kind: p.kind || 'car', parked: p }; bd = d; }
       }
     }
     return best;
@@ -313,9 +313,10 @@ async function start(saved) {
         let n = nearestVehicle();
         if (n && n.parked) {
           const p = n.parked;
-          n = createCar(p.color, p.type);
+          n = p.kind === 'scooter' ? createScooter(p.color) : createCar(p.color, p.type);
           n.home = { x: p.x, z: p.z, h: p.h };
           n.place(p.x, p.z, p.h);
+          if (p.kind === 'scooter') n.roll = -0.19; // 從側柱上扶正
           scene.add(n.group);
           vehicles.push(n);
           world.takeParked(p);

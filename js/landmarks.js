@@ -1,5 +1,6 @@
 // 古晉地標：州議會大廈、達魯哈納橋、貓雕像、亞答街牌坊、大旗桿、路牌等
 import { mat, rod, canvasTexture } from './util.js';
+import { WIND, bigFlag, hangLampBanners } from './cloth.js';
 const THREE = window.THREE;
 
 function taperRod(a, b, r0, r1, material, seg = 10) {
@@ -251,12 +252,7 @@ export function buildLandmarks(scene, world, D, api) {
       const Hp = 82;
       scene.add(taperRod([x, 0, z], [x, Hp, z], 0.7, 0.28, mat(0xe6e6e2, { metalness: 0.5, roughness: 0.4 }), 10));
       scene.add(M(new THREE.CylinderGeometry(2.6, 3, 1, 16), mat(0xd9d4c6), x, 0.5, z));
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(20, 10, 10, 1), new THREE.MeshStandardMaterial({ map: sarawakFlag(), side: THREE.DoubleSide, roughness: 0.8 }));
-      const pos = flag.geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 0.55) * 0.7);
-      flag.geometry.computeVertexNormals();
-      flag.position.set(x + 10.3, Hp - 6, z);
-      scene.add(flag);
+      scene.add(bigFlag(sarawakFlag(), 20, 10, x + 0.3, Hp - 6, z));
       world.addCircle(x, z, 3);
     } else if (p.k === 'sign') {
       const tex = canvasTexture(1024, 200, (g, w, h) => {
@@ -281,6 +277,10 @@ export function buildLandmarks(scene, world, D, api) {
       world.addCircle(x, z, 2);
     }
   }
+
+  // ---------- 旗子：燈桿旗，以及推動所有旗子的風 ----------
+  hangLampBanners(scene, world);
+  world.anim.push((t) => { WIND.value = t; });
 
   // ---------- 路牌（藍底白字）----------
   {

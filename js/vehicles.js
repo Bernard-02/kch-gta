@@ -23,6 +23,7 @@ export class Vehicle {
     this.occupied = false;
     this.impact = 0;
     this.wheelSpin = 0;
+    this.liftF = 0; this.liftVF = 0; this.liftR = 0; this.liftVR = 0; // 壓到路緣石時前、後輪被頂起來的高度和速度
 
     this.group = new THREE.Group(); // 位置 + 車頭方向
     this.slope = new THREE.Group(); // 斜坡俯仰
@@ -39,6 +40,7 @@ export class Vehicle {
     this.x = x; this.z = z; this.h = h; this.y = 0;
     this.vx = this.vy = this.vz = 0;
     this.steer = 0; this.yawRate = 0; this.pitch = 0; this.roll = 0;
+    this.liftF = this.liftVF = this.liftR = this.liftVR = 0;
     this.grounded = true;
     this.sync(0);
   }
@@ -115,6 +117,18 @@ export class Vehicle {
       this.vx *= -0.3; this.vz *= -0.3;
       g = world.groundAt(nx, nz, this.y);
     }
+    // 路緣石：前軸或後軸壓過去時車身被頂一下、掉一點速度（慢慢蹭過去會被擋得更明顯）
+    if (world.kerbCross && this.grounded && this.y < 0.5) {
+      const hw = P.wheelbase / 2, sp = Math.hypot(this.vx, this.vz);
+      if (sp > 0.05) for (const o of [hw, -hw]) {
+        if (!world.kerbCross(this.x + s2 * o, this.z + c2 * o, nx + s2 * o, nz + c2 * o)) continue;
+        const keep = sp < 1.6 ? 0.55 : this.kind === 'scooter' ? 0.86 : 0.9;
+        this.vx *= keep; this.vz *= keep;
+        const kick = clamp(3.6 + sp * 0.22, 3.6, 7);
+        if (o > 0) this.liftVF += kick; else this.liftVR += kick;
+        this.kerbHit = sp;
+      }
+    }
     this.x = nx; this.z = nz;
 
     if (this.grounded && g >= this.y - 0.22) {
@@ -151,14 +165,18 @@ export class Vehicle {
     this.roll = damp(this.roll, targetRoll, this.kind === 'scooter' ? 9 : 6, dt);
     this.dive = damp(this.dive, clamp(this.accelG * P.diveK, -0.07, 0.06), 7, dt);
 
+    // 被路緣石頂起來的部分像彈簧一樣落回去
+    this.liftVF += (-260 * this.liftF - 24 * this.liftVF) * dt; this.liftF = clamp(this.liftF + this.liftVF * dt, -0.03, 0.2);
+    this.liftVR += (-260 * this.liftR - 24 * this.liftVR) * dt; this.liftR = clamp(this.liftR + this.liftVR * dt, -0.03, 0.2);
+
     this.wheelSpin += (vf / P.wheelR) * dt;
     this.sync(dt);
   }
 
   sync() {
-    this.group.position.set(this.x, this.y, this.z);
+    this.group.position.set(this.x, this.y + (this.liftF + this.liftR) / 2, this.z);
     this.group.rotation.y = this.h;
-    this.slope.rotation.x = this.pitch;
+    this.slope.rotation.x = this.pitch - Math.atan2(this.liftF - this.liftR, this.P.wheelbase);
     this.body.rotation.z = this.roll;
     this.body.rotation.x = -this.dive;
     for (const w of this.spinners) w.rotation.x = this.wheelSpin;

@@ -388,7 +388,7 @@ export async function createWorld(scene) {
     }
     for (const r of D.roads) {
       const line = unflat(r.p);
-      strip(road, line, r.w, 0.036, 6);
+      if (!D.surf) strip(road, line, r.w, 0.036, 6);
       if (r.w >= 6 && r.t !== 'service') dashes(line, 0.05, 3, 6, 0.16);
       indexStreet(r, line);
       for (let i = 0; i < line.length - 1; i++) {
@@ -407,21 +407,58 @@ export async function createWorld(scene) {
     for (const r of D.peds) { const line = unflat(r.p); strip(ped, line, r.w, 0.024, 3.2); indexStreet(r, line); }
     for (const p of D.piers) strip(pier, unflat(p), 3, 0.06, 3);
 
+    // 整片路面（tools/build_roads.py 算的）：所有的路合成一片再切成三角形，路口分岔、匯合的地方也是完整的柏油，轉角是圓弧
+    const surfTris = [], surfGrid = new Map();
+    if (D.surf) {
+      const V = D.surf.v, I = D.surf.i, k0 = road.count;
+      for (let i = 0; i < V.length; i += 2) { road.p.push(V[i], 0.036, -V[i + 1]); road.n.push(0, 1, 0); road.c.push(1, 1, 1); road.u.push(V[i] / 6, -V[i + 1] / 6); }
+      for (let i = 0; i < I.length; i += 3) {
+        const a = I[i], b = I[i + 1], c = I[i + 2];
+        const t = [V[a * 2], -V[a * 2 + 1], V[b * 2], -V[b * 2 + 1], V[c * 2], -V[c * 2 + 1]];
+        const upward = (t[2] - t[0]) * (t[5] - t[1]) - (t[3] - t[1]) * (t[4] - t[0]) < 0; // 面要朝上
+        if (upward) road.i.push(k0 + a, k0 + b, k0 + c); else road.i.push(k0 + a, k0 + c, k0 + b);
+        const id = surfTris.push(t) - 1;
+        const x0 = Math.floor(Math.min(t[0], t[2], t[4]) / SG), x1 = Math.floor(Math.max(t[0], t[2], t[4]) / SG);
+        const z0 = Math.floor(Math.min(t[1], t[3], t[5]) / SG), z1 = Math.floor(Math.max(t[1], t[3], t[5]) / SG);
+        for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+          const kk = key(cx, cz);
+          let arr = surfGrid.get(kk);
+          if (!arr) surfGrid.set(kk, (arr = []));
+          arr.push(id);
+        }
+      }
+    }
+    const inSurf = (x, z) => {
+      const sl = surfGrid.get(key(Math.floor(x / SG), Math.floor(z / SG)));
+      if (!sl) return false;
+      for (const id of sl) {
+        const t = surfTris[id];
+        const d1 = (x - t[2]) * (t[1] - t[3]) - (t[0] - t[2]) * (z - t[3]);
+        const d2 = (x - t[4]) * (t[3] - t[5]) - (t[2] - t[4]) * (z - t[5]);
+        const d3 = (x - t[0]) * (t[5] - t[1]) - (t[4] - t[0]) * (z - t[1]);
+        if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true;
+      }
+      return false;
+    };
+    world.onRoad = inSurf;
+
     // 離最近車道邊緣的距離（負的代表在路面上）；skipRoad 可以排除自己那條路
     world.roadDist = (x, z, skipRoad = -1) => {
-      let best = 1e9;
+      let best = 1e9, all = 1e9;
       const cx0 = Math.floor(x / SG), cz0 = Math.floor(z / SG);
       for (let cx = cx0 - 1; cx <= cx0 + 1; cx++) for (let cz = cz0 - 1; cz <= cz0 + 1; cz++) {
         const sl = roadGrid.get(key(cx, cz));
         if (!sl) continue;
         for (const id of sl) {
           const q = roadSegs[id];
-          if (q[5] === skipRoad) continue;
           const dx = q[2] - q[0], dz = q[3] - q[1], L2 = dx * dx + dz * dz;
           const t = L2 ? clamp(((x - q[0]) * dx + (z - q[1]) * dz) / L2, 0, 1) : 0;
-          best = Math.min(best, Math.hypot(x - q[0] - dx * t, z - q[1] - dz * t) - q[4] / 2);
+          const d = Math.hypot(x - q[0] - dx * t, z - q[1] - dz * t) - q[4] / 2;
+          all = Math.min(all, d);
+          if (q[5] !== skipRoad) best = Math.min(best, d);
         }
       }
+      if (best > -0.4 && all > 0.12 && inSurf(x, z)) best = -0.4; // 不在任何一條路的帶狀範圍裡、卻在柏油上：路口補上的部分
       return best;
     };
 
@@ -446,7 +483,7 @@ export async function createWorld(scene) {
             // 人行道（被別條路蓋住的部分反正看不到）
             ped.quad(at(t0, r.w / 2 + KW, 0.028), at(t1, r.w / 2 + KW, 0.028), at(t1, r.w / 2 + KW + WALK, 0.028), at(t0, r.w / 2 + KW + WALK, 0.028),
               [d0 / 3.2, 0, d1 / 3.2, WALK / 3.2], null, [0, 1, 0]);
-            if (clearOf < 0.45) continue; // 路口：不放路緣和黃線
+            if (D.kerbs || clearOf < 0.45) continue; // 有整理過的路緣石線就用那個（見下面）；舊做法：路口不放路緣和黃線
             const u = [d0 / 2, 0, d1 / 2, 1];
             kerb.quad(at(t0, r.w / 2, 0.02), at(t1, r.w / 2, 0.02), at(t1, r.w / 2, KH), at(t0, r.w / 2, KH), u);
             kerb.quad(at(t0, r.w / 2, KH), at(t1, r.w / 2, KH), at(t1, r.w / 2 + KW, KH), at(t0, r.w / 2 + KW, KH), u, null, [0, 1, 0]);
@@ -457,6 +494,68 @@ export async function createWorld(scene) {
         }
       }
     });
+    // 連續的路緣石線（tools/build_roads.py 算的）：沿著整片路面的外框走，轉角是圓弧，分隔島和安全島是一整圈。
+    // 每條線的方向是「路面在左手邊」，所以路緣石往右手邊長出去。
+    const kerbSegs = [], kerbGrid = new Map();
+    for (const flat of D.kerbs || []) {
+      const P = unflat(flat), n = P.length;
+      if (n < 2) continue;
+      const closed = Math.hypot(P[0][0] - P[n - 1][0], P[0][1] - P[n - 1][1]) < 0.01;
+      // 每個點往外的方向（相鄰兩段的平均，轉角處稍微拉長，路緣石寬度才不會縮水）
+      const N = [];
+      for (let i = 0; i < n; i++) {
+        const a = P[closed ? (i - 1 + (i === 0 ? n - 1 : 0) + n) % n : Math.max(0, i - 1)], b = P[i], c = P[closed ? (i + 1 === n ? 1 : i + 1) : Math.min(n - 1, i + 1)];
+        let x1 = b[0] - a[0], y1 = b[1] - a[1], x2 = c[0] - b[0], y2 = c[1] - b[1];
+        const l1 = Math.hypot(x1, y1), l2 = Math.hypot(x2, y2);
+        if (l1 < 1e-6) { x1 = x2; y1 = y2; } else { x1 /= l1; y1 /= l1; }
+        if (l2 < 1e-6) { x2 = x1; y2 = y1; } else { x2 /= l2; y2 /= l2; }
+        let mx = y1 + y2, my = -(x1 + x2);
+        const ml = Math.hypot(mx, my);
+        if (ml < 1e-6) { mx = y1; my = -x1; } else { mx /= ml; my /= ml; }
+        const k = Math.min(1.8, 1 / Math.max(0.3, mx * y1 + my * -x1));
+        N.push([mx * k, my * k]);
+      }
+      const at = (i, off, y) => [P[i][0] + N[i][0] * off, y, -(P[i][1] + N[i][1] * off)];
+      let dist = 0;
+      for (let i = 0; i < n - 1; i++) {
+        const L = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]);
+        if (L < 1e-4) continue;
+        const u = [dist / 2, 0, (dist + L) / 2, 1];
+        kerb.quad(at(i + 1, 0, 0.02), at(i, 0, 0.02), at(i, 0, KH), at(i + 1, 0, KH), [u[2], 0, u[0], 1]);
+        kerb.quad(at(i + 1, 0, KH), at(i, 0, KH), at(i, KW, KH), at(i + 1, KW, KH), [u[2], 0, u[0], 1], null, [0, 1, 0]);
+        kerb.quad(at(i, KW, 0.02), at(i + 1, KW, 0.02), at(i + 1, KW, KH), at(i, KW, KH), u);
+        marks.quad(at(i + 1, -0.34, 0.05), at(i, -0.34, 0.05), at(i, -0.22, 0.05), at(i + 1, -0.22, 0.05), null, YELLOW, [0, 1, 0]);
+        dist += L;
+        // 中線放進格子，給車子壓到路緣石時查
+        const a = at(i, KW / 2, 0), b = at(i + 1, KW / 2, 0), id = kerbSegs.push([a[0], a[2], b[0], b[2]]) - 1;
+        const x0 = Math.floor(Math.min(a[0], b[0]) / SG), x1 = Math.floor(Math.max(a[0], b[0]) / SG);
+        const z0 = Math.floor(Math.min(a[2], b[2]) / SG), z1 = Math.floor(Math.max(a[2], b[2]) / SG);
+        for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+          const kk = key(cx, cz);
+          let arr = kerbGrid.get(kk);
+          if (!arr) kerbGrid.set(kk, (arr = []));
+          arr.push(id);
+        }
+      }
+      if (!closed) for (const i of [0, n - 1]) kerb.quad(at(i, 0, 0.02), at(i, KW, 0.02), at(i, KW, KH), at(i, 0, KH), [0, 0, 0.15, 1]); // 兩頭封起來
+    }
+    // 從 (x0,z0) 移動到 (x1,z1) 有沒有壓過路緣石
+    world.kerbCross = (x0, z0, x1, z1) => {
+      const cx0 = Math.floor(Math.min(x0, x1) / SG), cx1 = Math.floor(Math.max(x0, x1) / SG), cz0 = Math.floor(Math.min(z0, z1) / SG), cz1 = Math.floor(Math.max(z0, z1) / SG);
+      const dx = x1 - x0, dz = z1 - z0;
+      for (let cx = cx0; cx <= cx1; cx++) for (let cz = cz0; cz <= cz1; cz++) {
+        const sl = kerbGrid.get(key(cx, cz));
+        if (!sl) continue;
+        for (const id of sl) {
+          const q = kerbSegs[id], ex = q[2] - q[0], ez = q[3] - q[1];
+          const den = dx * ez - dz * ex;
+          if (Math.abs(den) < 1e-9) continue;
+          const t = ((q[0] - x0) * ez - (q[1] - z0) * ex) / den, s2 = ((q[0] - x0) * dz - (q[1] - z0) * dx) / den;
+          if (t >= 0 && t <= 1 && s2 >= 0 && s2 <= 1) return true;
+        }
+      }
+      return false;
+    };
     const km = add(kerb, MT.weather(new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.9, side: THREE.DoubleSide }), 'ground', 0.7));
     if (km) km.receiveShadow = true;
     add(ped, layer(brickTex, 2, 0xffffff, { normalMap: brick.normalMap, roughness: 0.86 }));
@@ -1193,6 +1292,12 @@ export async function createWorld(scene) {
     for (const r of D.roads) { path(unflat(r.p)); g.lineWidth = r.w + 2; g.stroke(); }
     g.strokeStyle = '#ffffff';
     for (const r of D.roads) { path(unflat(r.p)); g.lineWidth = r.w; g.stroke(); }
+    if (D.surf) { // 路口補上的柏油也畫進去
+      const V = D.surf.v, I = D.surf.i;
+      g.fillStyle = '#ffffff'; g.beginPath();
+      for (let i = 0; i < I.length; i += 3) { g.moveTo(X(V[I[i] * 2]), Y(V[I[i] * 2 + 1])); g.lineTo(X(V[I[i + 1] * 2]), Y(V[I[i + 1] * 2 + 1])); g.lineTo(X(V[I[i + 2] * 2]), Y(V[I[i + 2] * 2 + 1])); g.closePath(); }
+      g.fill();
+    }
     for (const b of D.buildings) {
       path(unflat(b.p), true);
       g.fillStyle = { heritage: '#d9cbb0', temple: '#d88a7a', mosque: '#cfd8d2', modern: '#b9c0c8' }[b.k] || '#d9b08f';

@@ -16,13 +16,15 @@ const TOP = 2.8;                 // 平台高度
 const ARC = { z: -7, r: 17.12 }; // 正面弧形的圓心（在 z 軸上）和半徑
 const STAIR = { x0: 14.31, x1: 17.29, z0: 2.19, z1: -3.81, end: -7.36 }; // 樓梯：z0 是最下面、z1 是最上面，再往後到 end 是平台
 
-// 模型座標上某一點的地面高度；不在廟的範圍內回傳 -1
-function heightAt(mx, mz) {
+// 模型座標上某一點的地面高度；不在廟的範圍內回傳 -1。
+// 樓梯對人和車來說是一道斜坡（走起來才順）；steps = true 時回傳一階一階的高度，給腳掌踩（16 階，每階高 0.175、深 0.4）
+function heightAt(mx, mz, steps) {
   const ax = Math.abs(mx);
   if (ax > STAIR.x1 || mz < -12 || mz > 10.2) return -1;
   if (ax >= STAIR.x0) { // 兩側：樓梯和樓梯頂的平台
     if (mz > STAIR.z0 || mz < STAIR.end) return -1;
-    return mz >= STAIR.z1 ? (TOP * (STAIR.z0 - mz)) / (STAIR.z0 - STAIR.z1) : TOP;
+    if (mz < STAIR.z1) return TOP;
+    return steps ? Math.min(TOP, Math.ceil((STAIR.z0 - mz) / 0.4) * 0.175) : (TOP * (STAIR.z0 - mz)) / (STAIR.z0 - STAIR.z1);
   }
   if (mz > STAIR.z0 && mx * mx + (mz - ARC.z) * (mz - ARC.z) > ARC.r * ARC.r) return -1;
   // 平台上：大殿前面是一圈一圈往上的圓形台階（香爐在正中間），後半是大殿的地板
@@ -35,10 +37,10 @@ function heightAt(mx, mz) {
 
 export function setupTemple(world) {
   world.templeSite = TEMPLE;
-  world.addGround((x, z) => {
+  world.addGround((x, z, y, steps) => {
     if (Math.abs(x - TEMPLE.x) > 24 || Math.abs(z - TEMPLE.z) > 24) return -1;
     const [mx, mz] = toModel(x, z);
-    return heightAt(mx, mz);
+    return heightAt(mx, mz, steps);
   });
   // 路燈、護柱、花槽、路牌這些街道小物不要長在廟的範圍裡
   world.addKeepOut((x, z, r = 0) => {

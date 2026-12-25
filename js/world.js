@@ -873,13 +873,14 @@ export async function createWorld(scene) {
 
   // ------------------------------------------------------------ 查詢
   // 腳下的地面高度。y 是目前的高度：只算「踩得到」的那一層橋面，頭頂上的橋不算
-  world.groundAt = (x, z, y = 0) => {
+  // steps = true：樓梯回傳一階一階的高度（給腳掌踩）；平常樓梯是一道斜坡
+  world.groundAt = (x, z, y = 0, steps = false) => {
     let h = y < 1.4 && world.arcadeAt(x, z) ? 0.14 : 0;
     for (const c of bridge.near(x, z, BW / 2 + 0.3)) {
       const bh = bridge.height(c[1]);
       if (bh <= y + 1.3 && bh > h) h = bh;
     }
-    for (const f of extraGround) { const e = f(x, z, y); if (e > h) h = e; }
+    for (const f of extraGround) { const e = f(x, z, y, steps); if (e > h) h = e; }
     return h;
   };
 

@@ -143,12 +143,12 @@ export function createCharacter(data) {
     band.scale.set(1, 1.12, 1);
     band.position.y = -0.045;
     const visor = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.09), mat(0x1c1e21, { roughness: 0.6 }));
-    visor.position.set(0, -0.012, 0.165);
-    visor.rotation.x = 0.25;
+    visor.position.set(0, 0.03, 0.155);
+    visor.rotation.x = 0.12;
     helmet.add(shell, band, visor);
     const head = B.Bip01_Head.getWorldPosition(V());
     root.worldToLocal(head);
-    helmet.position.set(0, head.y / HERO_SCALE + 0.105, head.z / HERO_SCALE + 0.02);
+    helmet.position.set(0, head.y / HERO_SCALE + 0.15, head.z / HERO_SCALE + 0.01);
     rig.add(helmet);
     rig.updateWorldMatrix(true, true);
     B.Bip01_Head.attach(helmet);
@@ -156,6 +156,12 @@ export function createCharacter(data) {
     shell.castShadow = true;
   }
 
+  // 握住把手、方向盤時手指要彎起來（四指三個關節都繞自己的 Z 軸彎）
+  const curl = [];
+  for (const sd of ['L', 'R']) for (let f = 1; f <= 4; f++) for (const [j, a] of [['', 0.9], ['1', 1.15], ['2', 0.6]]) {
+    const b = B[`Bip01_${sd}_Finger${f}${j}`];
+    if (b) curl.push([b, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a)]);
+  }
   const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const pole = V(), right = V(), up = V(), fwd = V(), tgt = V();
   let phase = 0, idleT = 0;
@@ -197,6 +203,7 @@ export function createCharacter(data) {
 
     if (seated && st.anchors) {
       for (const [bone, q] of sitPose) bone.quaternion.copy(q);
+      for (const [bone, q] of curl) bone.quaternion.multiply(q);
       root.updateWorldMatrix(true, true);
       const m = root.matrixWorld.elements;
       right.set(m[0], m[1], m[2]).normalize(); up.set(m[4], m[5], m[6]).normalize(); fwd.set(m[8], m[9], m[10]).normalize();

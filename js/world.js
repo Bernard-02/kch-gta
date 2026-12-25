@@ -1,5 +1,6 @@
 // 古晉老城區：由 OpenStreetMap 的真實資料（data/kuching.json）生成街道、建築、砂拉越河。
 // 資料座標是 (東, 北)，遊戲世界是 x = 東、z = -北、y = 高度。
+import { buildTrees } from './trees.js';
 import { clamp, seeded, mat, canvasTexture, mergeColored } from './util.js';
 import { parkedCarGeometry } from './vehicles.js';
 import { makeFacadeAtlas, makeShopAtlas, makeSignAtlas, makeUpperAtlas, CELL, cellUV, FH } from './facade.js';
@@ -749,47 +750,11 @@ export async function createWorld(scene) {
     if (m) m.castShadow = false;
   }
 
-  // ------------------------------------------------------------ 樹
+  // ------------------------------------------------------------ 樹（模型、遠近版本、風、影子都在 trees.js）
   {
-    const trunkMat = mat(0x7a6248), leafMat = MT.weather(mat(0x4a7f3a, { side: THREE.DoubleSide }), 'ground', 0.5), leaf2 = MT.weather(mat(0x527c38, { side: THREE.DoubleSide }), 'leaf'), leaf3 = MT.weather(mat(0x557634, { side: THREE.DoubleSide }), 'leaf');
-    const T = (g, x, y, z) => { g.translate(x, y, z); return g; };
-    // 椰樹
-    const fronds = [];
-    for (let i = 0; i < 8; i++) {
-      const g = new THREE.ConeGeometry(0.62, 3.8, 4);
-      g.translate(0, 1.9, 0); g.scale(1, 1, 0.16);
-      g.rotateX(1.2 + (i % 3) * 0.2); g.rotateY((i / 8) * Math.PI * 2);
-      fronds.push(T(g, 0, 7.4, 0));
-    }
-    const palm = [T(new THREE.CylinderGeometry(0.14, 0.22, 7.4, 6), 0, 3.7, 0), mergeGeos(fronds)];
-    // 雨樹：寬寬的樹冠
-    const canopy = [];
-    for (const [x, y, z, r] of [[0, 6.4, 0, 3.4], [2.6, 5.8, 0.8, 2.6], [-2.4, 5.9, -0.9, 2.7], [0.4, 5.7, 2.6, 2.5], [-0.6, 5.8, -2.6, 2.4]]) {
-      const g = new THREE.IcosahedronGeometry(r, 1);
-      g.scale(1, 0.62, 1);
-      canopy.push(T(g, x, y, z));
-    }
-    const rain = [T(new THREE.CylinderGeometry(0.3, 0.42, 4.6, 7), 0, 2.3, 0), mergeGeos(canopy)];
-    const sg = new THREE.IcosahedronGeometry(1.9, 1);
-    const small = [T(new THREE.CylinderGeometry(0.13, 0.18, 2.6, 6), 0, 1.3, 0), T(sg, 0, 3.7, 0)];
-    const kinds = [[palm, leafMat, 0.3], [rain, leaf2, 0.45], [small, leaf3, 0.25]];
-    const dummy = new THREE.Object3D();
-    kinds.forEach(([geos, lm, cr], kind) => {
-      const list = D.trees.filter((t) => t[2] === kind);
-      if (!list.length) return;
-      const tr = new THREE.InstancedMesh(geos[0], trunkMat, list.length), lf = new THREE.InstancedMesh(geos[1], lm, list.length);
-      list.forEach((t, i) => {
-        dummy.position.set(t[0], 0, -t[1]);
-        dummy.rotation.set(0, hash(i * 7 + kind) % 628 / 100, 0);
-        dummy.scale.setScalar(t[3]);
-        dummy.updateMatrix();
-        tr.setMatrixAt(i, dummy.matrix); lf.setMatrixAt(i, dummy.matrix);
-        addCircle(t[0], -t[1], cr * t[3]);
-      });
-      tr.castShadow = lf.castShadow = true;
-      lf.receiveShadow = true;
-      scene.add(tr, lf);
-    });
+    const parks = D.parks.map((p) => unflat(p.p));
+    const paved = (x, z) => world.roadDist(x, z, -1) > 0.9 && inPoly(SOUTH.concat([[SOUTH[SOUTH.length - 1][0], -FAR], [SOUTH[0][0], -FAR]]), x, -z) && !parks.some((p) => inPoly(p, x, -z));
+    await buildTrees(scene, world, D.trees, { hash, addCircle, paved });
   }
 
   // ------------------------------------------------------------ 查詢

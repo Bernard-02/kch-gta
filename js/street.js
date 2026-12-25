@@ -36,7 +36,7 @@ export function dressStreets(scene, world, D, o) {
     F.box(B, -L, L, 0, 0.44, -0.22, 0.22, CONC, 'fblr', 1.5); F.box(B, -L - 0.04, L + 0.04, 0.44, 0.5, -0.26, 0.26, C('#c4bfb2'), 'fblrt', 1.5);
     F.box(pr(x, z), -L + 0.05, L - 0.05, 0.5, 0.505, -0.18, 0.18, C('#3b2c20'), 't', 0);
     shrub(...F.p(-0.3, 0, 0).filter((_, i) => i !== 1), 0.5, 0.78, 0.68, k, k & 1); shrub(...F.p(0.3, 0, 0).filter((_, i) => i !== 1), 0.5, 0.82, 0.62, k + 2, k & 2);
-    world.addCircle(...F.p(-0.35, 0, 0).filter((_, i) => i !== 1), 0.3); world.addCircle(...F.p(0.35, 0, 0).filter((_, i) => i !== 1), 0.3);
+    for (const o of [-0.35, 0, 0.35]) world.addCircle(x + tx * o, z + tz * o, 0.3);
     lay(shade, x, z, tx, tz, 1.9, 1.1, SOFT);
   }
   function pot(x, z, y, k, big = 1) {
@@ -57,7 +57,8 @@ export function dressStreets(scene, world, D, o) {
     F.box(B, -0.5, 0.5, 0.12, 1.25, -0.2, 0.2, g, 'fblr', 0); F.box(B, -0.55, 0.55, 1.25, 1.31, -0.25, 0.25, C('#8a958e'), 'fblrt', 0); F.box(fine.get(x, z, 'plaster'), -0.56, 0.56, 0, 0.12, -0.26, 0.26, CONC, 'fblrt', 1.5);
     F.box(B, -0.005, 0.005, 0.15, 1.22, 0.2, 0.203, C('#3a423e'), 'f', 0); F.box(B, 0.05, 0.1, 0.66, 0.8, 0.2, 0.22, C('#3a423e'), 'flr', 0); for (let k = 0; k < 4; k++) F.box(B, -0.4, -0.12, 0.3 + k * 0.06, 0.33 + k * 0.06, 0.2, 0.203, C('#4a534e'), 'f', 0);
     F.box(B, 0.18, 0.4, 0.86, 1.06, 0.2, 0.203, C('#c9a23c'), 'f', 0);
-    world.addCircle(...[x - tx * 0.3, z - tz * 0.3], 0.27); world.addCircle(x + tx * 0.3, z + tz * 0.3, 0.27); lay(shade, x, z, tx, tz, 1.6, 0.9, SOFT);
+    for (const o of [-0.3, 0, 0.3]) world.addCircle(x + tx * o, z + tz * o, 0.27);
+    lay(shade, x, z, tx, tz, 1.6, 0.9, SOFT);
   }
 
   // ---------- 店屋門口：沿著店面排的鋪面、水溝蓋、機車、花盆 ----------
@@ -83,8 +84,10 @@ export function dressStreets(scene, world, D, o) {
       for (let i = 0; i < c; i++) {
         const [x, z] = at(w * 0.5 + (i - (c - 1) / 2) * 0.82, z0);
         if (!free(x, z, 0.55) || !keep(x, z, 3)) continue;
-        bikes.push({ x, z, h: Math.atan2(-F.nx, -F.nz) + lean + ((k >>> (i + 14)) & 3) * 0.05, c: SCOOTER_COLORS[(k >>> (i * 3 + 16)) % SCOOTER_COLORS.length] });
-        world.addCircle(x, z, 0.42);
+        const yaw = Math.atan2(-F.nx, -F.nz) + lean + ((k >>> (i + 14)) & 3) * 0.05, sc = SCOOTER_COLORS[(k >>> (i * 3 + 16)) % SCOOTER_COLORS.length];
+        // 碰撞：沿著車身排四個小圓，整台車從頭到尾都擋得住
+        const ids = [-0.66, -0.22, 0.22, 0.66].map((o) => world.addCircle(x + Math.sin(yaw) * o, z + Math.cos(yaw) * o, 0.27));
+        bikes.push({ kind: 'scooter', x, z, h: yaw, c: sc, color: sc.paint, ids, taken: false });
       }
     } else if ((k >>> 5) % 100 < 26) { const [x, z] = at(w * 0.5, 0.95); if (free(x, z, 0.7) && keep(x, z, 2.5)) planter(x, z, F.tx, F.tz, k % 7); }
     else if ((k >>> 5) % 100 < 36) { const [x, z] = at(w * 0.14, 0.55); if (free(x, z, 0.4)) bin(x, z, F.tx, F.tz); }
@@ -155,6 +158,9 @@ export function dressStreets(scene, world, D, o) {
     pm.castShadow = true; scene.add(pm);
   }
 
+  // 路邊的汽車原本只有車頭、車尾兩個圓，人和摩托車可以從車身中間穿過去：中間補一個（開走時一起拿掉）
+  for (const p of world.parked) p.ids.push(world.addCircle(p.x, p.z, 0.95));
+
   // ---------- 路邊的摩托車：近的用細緻版，遠的簡化 ----------
   if (bikes.length) {
     const paintM = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.2, side: THREE.DoubleSide }), rest = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, side: THREE.DoubleSide });
@@ -168,9 +174,10 @@ export function dressStreets(scene, world, D, o) {
       }
       return out;
     });
-    for (const b of bikes) { dm.position.set(b.x, 0.03, b.z); dm.rotation.set(0, b.h, 0); dm.scale.setScalar(1); dm.updateMatrix(); b.m = dm.matrix.clone(); b.pc = C(b.c.paint); b.ac = C(b.c.accent || b.c.paint); lay(shade, b.x, b.z, Math.sin(b.h), Math.cos(b.h), 2.3, 1.0, SOFT); }
+    for (const b of bikes) { dm.position.set(b.x, 0.03, b.z); dm.rotation.set(0, b.h, 0); dm.scale.setScalar(1); dm.updateMatrix(); b.m = dm.matrix.clone(); b.pc = C(b.c.paint); b.ac = C(b.c.accent || b.c.paint); }
+    world.parked.push(...bikes); // 跟路邊的汽車放在同一份清單，主程式就能一起找、一起開走（world.takeParked）
     world.updateNear = (cx, cz) => {
-      const n = [0, 0], dist = (b) => Math.hypot(b.x - cx, b.z - cz), list = bikes.filter((b) => dist(b) < 130).sort((p, q) => dist(p) - dist(q));
+      const n = [0, 0], dist = (b) => Math.hypot(b.x - cx, b.z - cz), list = bikes.filter((b) => !b.taken && dist(b) < 130).sort((p, q) => dist(p) - dist(q));
       for (const b of list) {
         const s = dist(b) < 32 && n[0] < 14 ? 0 : 1;
         for (const im of sets[s]) { im.setMatrixAt(n[s], b.m); if (im.instanceColor) im.setColorAt(n[s], im.key === 'paint' ? b.pc : b.ac); }
@@ -183,7 +190,7 @@ export function dressStreets(scene, world, D, o) {
   // ---------- 車底的陰影（停著的車寫死在地上；能動的車每格跟著走） ----------
   const shadeM = new THREE.MeshBasicMaterial({ map: shadeTex, blending: THREE.MultiplyBlending, toneMapped: false, fog: false, depthFunc: THREE.AlwaysDepth, depthWrite: false });
   shadeM.userData.order = 3.6;
-  const blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadeM, 420);
+  const blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadeM, 600);
   { const u = blob.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.004 + u.getX(i) * 0.492, 0.01 + u.getY(i) * 0.98); }
   blob.frustumCulled = false; blob.renderOrder = -9 + 3.6; scene.add(blob);
   let pn = 0;
@@ -192,12 +199,15 @@ export function dressStreets(scene, world, D, o) {
   world.updateParked = (cx, cz) => {
     prev(cx, cz);
     pn = 0;
-    for (const p of world.parked) if (!p.taken && pn < 380 && Math.hypot(p.x - cx, p.z - cz) < 260) setBlob(pn++, p.x, 0.05, p.z, p.h, 2.5, p.type === 'pickup' ? 6.2 : 5.2);
+    for (const p of world.parked) {
+      const bike = p.kind === 'scooter';
+      if (!p.taken && pn < 520 && Math.hypot(p.x - cx, p.z - cz) < (bike ? 130 : 260)) setBlob(pn++, p.x, 0.05, p.z, p.h, bike ? 1.0 : 2.5, bike ? 2.3 : p.type === 'pickup' ? 6.2 : 5.2);
+    }
     world.updateShade();
   };
   world.updateShade = (movers) => {
     let n = pn;
-    for (const v of world.vehicles) if (n < 418 && v.y < 0.4) setBlob(n++, v.x, 0.05, v.z, v.h, v.kind === 'car' ? 2.5 : 1.0, v.kind === 'car' ? 5.2 : 2.3);
+    for (const v of world.vehicles) if (n < 598 && v.y < 0.4) setBlob(n++, v.x, 0.05, v.z, v.h, v.kind === 'car' ? 2.5 : 1.0, v.kind === 'car' ? 5.2 : 2.3);
     if (movers && movers[0] && movers[0].r === 0.3) setBlob(n++, movers[0].x, 0.05, movers[0].z, 0, 0.85, 0.85);
     blob.count = n; blob.instanceMatrix.needsUpdate = true;
   };

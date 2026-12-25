@@ -1098,12 +1098,9 @@ export async function createWorld(scene) {
       [new THREE.TubeGeometry(armPath, 10, 0.045, 6), STEEL],
       [G(headGeo, 2.6, 8.99, 0), DARK],
       [G(new THREE.BoxGeometry(0.78, 0.03, 0.26), 2.62, 8.925, 0), 0xfff1c2],
-      // 燈桿上的旗座和一面小旗
+      // 燈桿上的旗座（旗子是會飄的布，在 cloth.js）
       [G(new THREE.BoxGeometry(0.5, 0.03, 0.03), -0.28, 5.6, 0), DARK],
       [G(new THREE.BoxGeometry(0.5, 0.03, 0.03), -0.28, 4.3, 0), DARK],
-      [G(new THREE.BoxGeometry(0.44, 1.24, 0.012), -0.3, 4.95, 0), 0xf2c21a],
-      [G(new THREE.BoxGeometry(0.44, 0.3, 0.016), -0.3, 4.95, 0), 0xc1241d],
-      [G(new THREE.BoxGeometry(0.44, 0.3, 0.016), -0.3, 5.25, 0), 0x17181a],
     ]);
     const spots = [];
     world.lamps = spots;

@@ -18,19 +18,20 @@
 - 座標：資料是（東, 北）公尺；世界 x = 東、z = −北、y 向上。朝向 h：前方 = (sin h, cos h)。模型朝 +Z，模型的左邊是 +X。右駕、靠左行駛。
 
 ## 檔案
-- `index.html`：HUD 和載入畫面。
+- `index.html`：HUD 和載入畫面。整個 repo 根目錄可以直接當靜態網站部署（Vercel 不需要建置步驟）。
+- `js/data/`：地圖、人物模型、貼圖。程式用 `new URL('data/…', import.meta.url)` 讀取。
 - `js/main.js`：主迴圈、輸入→物理→動作→鏡頭→介面。`window.__kr` 是測試入口。
-- `js/world.js`：從 `data/kuching.json` 生成城市（路、路緣、人行道、建築、招牌、路燈、路邊停車、碰撞、小地圖）。檔案很大，同時只能有一個人改。
+- `js/world.js`：從 `js/data/kuching.json` 生成城市（路、路緣、人行道、建築、招牌、路燈、路邊停車、碰撞、小地圖）。檔案很大，同時只能有一個人改。
 - `js/facade.js`：建築外牆貼圖圖集（十六種店面）。`js/landmarks.js`：地標。
 - `js/cars.js`：汽車車身（橫切面疊出來的殼 + 表面貼片），六種車款，lod 2/1/0。`js/vehicles.js`：車輛物理、摩托車、把車身組成可開的車。
 - `js/character.js`：主角（Rocketbox 人物 + 動作混合 + 坐車時手腳 IK）。
-- `tools/build_map.py`：OSM → `data/kuching.json`。`tools/bake_hero.py`：GLB → `data/hero*.`。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 6 版。
+- `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/bake_hero.py`：GLB → `js/data/hero*`。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 7 版。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。
 
 ## 怎麼測
 ```
-python3 -I tools/build.py 6          # 測試時不要改版號
+python3 -I tools/build.py 7          # 測試時不要改版號
 python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS], ...]，檔名空字串就不截圖
 ```
 頁面裡可用：`sim(假輸入, 秒)`、`look(相機位置xyz, 看向xyz)`、`tp(x, z, yaw)`、`__kr.world / player / vehicles / char`。

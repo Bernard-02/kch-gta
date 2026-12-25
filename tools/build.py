@@ -9,9 +9,8 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 dist = os.path.join(root, 'dist')
 shutil.rmtree(dist, ignore_errors=True)
 os.makedirs(dist)
+# 資料（地圖、人物模型、貼圖）在 js/data/ 裡，跟程式一起複製進版本資料夾
 shutil.copytree(os.path.join(root, 'js'), os.path.join(dist, f'v{n}'))
-# 資料（地圖、人物模型、貼圖）也放在同一個版本資料夾裡
-shutil.copytree(os.path.join(root, 'data'), os.path.join(dist, f'v{n}', 'data'))
 html = open(os.path.join(root, 'index.html'), encoding='utf-8').read()
 assert 'src="js/main.js"' in html and '>開發版<' in html
 html = html.replace('src="js/main.js"', f'src="v{n}/main.js"').replace('>開發版<', f'>第 {n} 版<')

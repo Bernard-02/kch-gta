@@ -7,7 +7,9 @@ OUT = os.path.join(HERE, 'shots')
 os.makedirs(OUT, exist_ok=True)
 THREE_LOCAL = '/home/claude/kr-test/package/build/three.min.js'
 async def main(steps, vw=1280, vh=720):
-    srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8765', '--bind', '127.0.0.1'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    import socket
+    sk = socket.socket(); sk.bind(('127.0.0.1', 0)); PORT = sk.getsockname()[1]; sk.close()  # 每次用一個空的埠，兩個人同時測才不會撞
+    srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT), '--bind', '127.0.0.1'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
     logs = []
     try:
@@ -23,7 +25,7 @@ async def main(steps, vw=1280, vh=720):
                 elif 'fonts.g' in u: await r.abort()
                 else: await r.continue_()
             await page.route('**/*', route)
-            await page.goto('http://127.0.0.1:8765/index.html')
+            await page.goto(f'http://127.0.0.1:{PORT}/index.html')
             await page.wait_for_function('window.__kr || !document.getElementById("fatal").hidden', timeout=60000)
             if not await page.evaluate('!!window.__kr'):
                 print('FATAL: ' + await page.inner_text('#fatal'))

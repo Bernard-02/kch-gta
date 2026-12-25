@@ -96,6 +96,7 @@ def main(path, debug=None):
     Kf = Kf.intersection(surface.buffer(0.01)).union(K)
     Kf = Kf.buffer(0.02).buffer(-0.02)
     lanes = unary_union(plain).buffer(0.35) if plain else None
+    deep = surface.buffer(-0.25)   # 路緣石只能在路面的邊上；跑進柏油裡面的部分（巷口、便道口被補寬的地方）切掉
     half = D['hx'] + 25, D['hy'] + 25
     kerbs = []
     for poly in polys(Kf):
@@ -103,6 +104,7 @@ def main(path, debug=None):
             line = LineString(ring.coords)
             if lanes is not None:
                 line = line.difference(lanes)
+            line = line.difference(deep)
             for seg in ([line] if isinstance(line, LineString) else list(getattr(line, 'geoms', []))):
                 if seg.is_empty or seg.length < 3.0:   # 兩個巷口之間剩下的一小截不放，免得路中間冒出一塊碎路緣石
                     continue

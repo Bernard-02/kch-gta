@@ -364,6 +364,8 @@ async function start(saved) {
   }
   resize();
   tick(1 / 60);
+  // 先把所有材質的著色器編譯好（還在載入畫面時做），免得玩到一半第一次看到某種材質時卡一下
+  try { renderer.compile(scene, camera); } catch (e) { /* 編譯失敗不影響遊戲，照常畫 */ }
   renderer.render(scene, camera);
   $('loading').hidden = true;
 

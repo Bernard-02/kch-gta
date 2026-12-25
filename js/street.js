@@ -84,7 +84,8 @@ export function dressStreets(scene, world, D, o) {
       for (let i = 0; i < c; i++) {
         const [x, z] = at(w * 0.5 + (i - (c - 1) / 2) * 0.82, z0);
         if (!free(x, z, 0.55) || !keep(x, z, 3)) continue;
-        const yaw = Math.atan2(-F.nx, -F.nz) + lean + ((k >>> (i + 14)) & 3) * 0.05, sc = SCOOTER_COLORS[(k >>> (i * 3 + 16)) % SCOOTER_COLORS.length];
+        const yaw = Math.atan2(F.nx, F.nz) + lean + ((k >>> (i + 14)) & 3) * 0.05, sc = SCOOTER_COLORS[(k >>> (i * 3 + 16)) % SCOOTER_COLORS.length];
+        // 車頭朝馬路（騎上去按前進就能直接騎走，不會一頭撞上騎樓柱子）
         // 碰撞：沿著車身排四個小圓，整台車從頭到尾都擋得住
         const ids = [-0.66, -0.22, 0.22, 0.66].map((o) => world.addCircle(x + Math.sin(yaw) * o, z + Math.cos(yaw) * o, 0.27));
         bikes.push({ kind: 'scooter', x, z, h: yaw, c: sc, color: sc.paint, ids, taken: false });

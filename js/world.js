@@ -241,10 +241,13 @@ export async function createWorld(scene) {
   function addCircle(x, z, r) {
     const id = circles.length;
     circles.push([x, z, r]);
-    const k = key(Math.floor(x / CS), Math.floor(z / CS));
-    let a = circGrid.get(k);
-    if (!a) circGrid.set(k, (a = []));
-    a.push(id);
+    // 圓蓋到的每一格都要登記：只登記圓心那一格的話，站在隔壁格的人會查不到它，直接走進去
+    for (let cx = Math.floor((x - r) / CS); cx <= Math.floor((x + r) / CS); cx++) for (let cz = Math.floor((z - r) / CS); cz <= Math.floor((z + r) / CS); cz++) {
+      const k = key(cx, cz);
+      let a = circGrid.get(k);
+      if (!a) circGrid.set(k, (a = []));
+      a.push(id);
+    }
     return id;
   }
   const wallPoly = (poly, tall = true) => { for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; addSeg(a[0], -a[1], b[0], -b[1], tall); } };

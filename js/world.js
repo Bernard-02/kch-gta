@@ -153,21 +153,39 @@ export async function createWorld(scene) {
   world.sun = sun;
   world.sunOffset = new THREE.Vector3(-92, 130, -38);
 
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
-  const puff = new THREE.IcosahedronGeometry(1, 1);
-  for (let i = 0; i < 10; i++) {
-    const g = new THREE.Group();
-    const n = 4 + Math.floor(rnd() * 4);
-    for (let k = 0; k < n; k++) {
-      const p = new THREE.Mesh(puff, cloudMat);
-      p.position.set((k - n / 2) * 30 + rnd() * 12, rnd() * 10, rnd() * 26);
-      p.scale.set(30 + rnd() * 26, 12 + rnd() * 10, 22 + rnd() * 16);
-      g.add(p);
+  // 雲：畫幾張柔邊的積雲貼圖（上緣一球一球、底部平而偏灰），用永遠面向鏡頭的看板擺在遠處
+  const cloudTex = [0, 1, 2, 3].map((v) => canvasTexture(512, 256, (g, w, h) => {
+    const r2 = seeded(40 + v);
+    const puffs = [];
+    const lumps = 5 + Math.floor(r2() * 4);
+    for (let i = 0; i < lumps; i++) {
+      const cx = w * (0.18 + (0.64 * (i + r2() * 0.6)) / lumps), big = 0.55 + r2() * 0.45 - Math.abs(i - lumps / 2) / lumps * 0.5;
+      const top = h * (0.62 - big * 0.38);
+      for (let k = 0; k < 7; k++) puffs.push([cx + (r2() - 0.5) * w * 0.16, top + r2() * (h * 0.7 - top), (0.07 + r2() * 0.1) * w * (0.6 + big * 0.5)]);
     }
-    const a = rnd() * Math.PI * 2, d = 900 + rnd() * 700;
-    g.position.set(Math.sin(a) * d, 300 + rnd() * 160, Math.cos(a) * d);
-    g.rotation.y = rnd() * 3;
-    scene.add(g);
+    for (const [x, y, r] of puffs) {
+      const gr = g.createRadialGradient(x, y, r * 0.15, x, y, r);
+      gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+    // 底部壓平、帶一點藍灰色的陰影
+    g.globalCompositeOperation = 'source-atop';
+    const sh = g.createLinearGradient(0, h * 0.35, 0, h * 0.8);
+    sh.addColorStop(0, 'rgba(150,170,196,0)'); sh.addColorStop(1, 'rgba(150,170,196,0.5)');
+    g.fillStyle = sh; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-out';
+    const cut = g.createLinearGradient(0, h * 0.68, 0, h * 0.84);
+    cut.addColorStop(0, 'rgba(0,0,0,0)'); cut.addColorStop(1, 'rgba(0,0,0,1)');
+    g.fillStyle = cut; g.fillRect(0, h * 0.68, w, h * 0.32);
+    g.globalCompositeOperation = 'source-over';
+  }));
+  for (let i = 0; i < 22; i++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex[i % 4], transparent: true, depthWrite: false, fog: false, opacity: 0.9 + rnd() * 0.1 }));
+    const a = (i / 22) * Math.PI * 2 + rnd() * 0.25, d = 1100 + rnd() * 900, wdt = 380 + rnd() * 420;
+    sp.position.set(Math.sin(a) * d, 230 + rnd() * 330 + (d - 1100) * 0.12, Math.cos(a) * d);
+    sp.scale.set(wdt, wdt * 0.5, 1);
+    scene.add(sp);
   }
   // 遠山：山都望在北邊（-Z）
   function mountain(x, z, radius, height, sx, color, seed) {
@@ -274,12 +292,16 @@ export async function createWorld(scene) {
   });
   kerbTex.wrapS = THREE.RepeatWrapping;
   for (const t of [paveTex, grassTex, asphaltTex, brickTex]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
-  const layer = (map, k, color = 0xffffff) => mat(color, { map, roughness: 0.95, polygonOffset: k > 0, polygonOffsetFactor: -k, polygonOffsetUnits: -k * 2 });
+  // 貼在地面上的圖層（綠地、停車場、人行道、車道、標線）幾乎在同一個高度，交給深度緩衝去分誰在上面，
+  // 在真的顯示卡上遠一點就會互相搶、車道被旁邊的人行道或鋪面「吃掉」。所以改成：
+  // 底層地面先畫，其他圖層照固定順序一層一層蓋上去（不比深度，但會寫入深度，後面的建築和車才擋得住）。
+  const layer = (map, k, color = 0xffffff) => { const m = mat(color, { map, roughness: 0.95 }); m.userData.order = k; if (k > 0) m.depthFunc = THREE.AlwaysDepth; return m; };
   const add = (batch, material, shadow = false) => {
     if (!batch.count) return null;
     const m = new THREE.Mesh(batch.build(), material);
     m.receiveShadow = true;
     m.castShadow = shadow;
+    if (material.userData.order !== undefined) m.renderOrder = -9 + material.userData.order;
     scene.add(m);
     return m;
   };
@@ -1143,7 +1165,9 @@ export async function createWorld(scene) {
   if (rm) rm.frustumCulled = false;
 
   {
-    const mm = add(marks, new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xf2f0e8, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+    const markMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xf2f0e8, roughness: 0.9, side: THREE.DoubleSide, depthFunc: THREE.AlwaysDepth });
+    markMat.userData.order = 4;
+    const mm = add(marks, markMat);
     if (mm) mm.receiveShadow = true;
   }
 

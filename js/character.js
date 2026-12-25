@@ -3,6 +3,7 @@
 //   造型 B：使用者自己做的人物（tools/bake_player.py）。造型 A 的骨架當作看不見的「動作骨架」照常播放動作，每一格把姿勢轉到 B 的骨頭上。
 // 人物朝 +Z，原點在腳底。坐車時手腳用 IK 對到方向盤（或龍頭）和踏板上。
 import { clamp, damp, mat } from './util.js';
+import { createFootIK } from './footik.js';
 const THREE = window.THREE;
 
 export const HERO_SCALE = 0.95; // 身高約 173 公分
@@ -234,11 +235,17 @@ function createLookB(root, h, buf, url, bones, B) {
     return { leg: legs[s], pts: [...cell.values()] };
   });
   const ankle = V(), knee = V(), bend = V(), footQ = Q(), tv = V();
-  function plantFeet(idleW) {
+  const stairs = createFootIK({ legs: [legs.L, legs.R], hip: N.Hips, limbIK, root });
+  function plantFeet(idleW, st) {
     root.updateWorldMatrix(true, true);
-    const ground = root.matrixWorld.elements[13];
+    const base = root.matrixWorld.elements[13];
     for (const { leg, pts } of soles) {
-      let low = 1;
+      let low = 1, ground = base;
+      if (st && st.groundAt) { // 樓梯：這隻腳底下的那一階有多高
+        leg[2].getWorldPosition(ankle);
+        const dh = st.groundAt(ankle.x, ankle.z) - (st.y || 0);
+        if (Math.abs(dh) < 0.6) ground += dh;
+      }
       for (const p of pts) low = Math.min(low, tv.copy(p).applyMatrix4(leg[2].matrixWorld).y - ground);
       if (low > 0) low = Math.min(low, 0.02) * idleW; // 站著不動時兩腳都要踩實
       if (Math.abs(low) < 0.001) continue;
@@ -344,12 +351,13 @@ function createLookB(root, h, buf, url, bones, B) {
 
   return {
     rig, bones: N, clips, stride: legRatio,
-    pose(st, idleW) {
+    pose(st, idleW, dt) {
       retarget();
       const seated = st.mode !== 'foot' && st.anchors;
       setFist(seated ? 1 : clamp((st.speed - 1.6) / 3, 0, 0.75)); // 跑起來手會半握
+      stairs(dt, { on: !seated && st.grounded && !!st.groundAt, groundAt: st.groundAt, y: st.y || 0 }); // 腳掌配合樓梯、台階的高度
       if (seated) sit(st);
-      else if (st.grounded) plantFeet(idleW);
+      else if (st.grounded) plantFeet(idleW, st);
     },
     setHelmet(on) { helmet.visible = on; geo.setDrawRange(0, on ? h.bare : h.indices); },
   };
@@ -478,6 +486,7 @@ export function createCharacter(data) {
   }
   setLook('A');
 
+  const plantA = createFootIK({ legs: [legL, legR], hip: B.Bip01, limbIK, root });
   function update(dt, st) {
     last = st;
     const seated = st.mode !== 'foot';
@@ -515,7 +524,8 @@ export function createCharacter(data) {
     mixer.update(0);
 
     if (seated && st.anchors) for (const [bone, q] of sitPose) bone.quaternion.copy(q);
-    if (look === 'B') return lookB.pose(st, A.idle.w / (sum || 1));
+    plantA(dt, { on: look === 'A' && !seated && st.grounded && !!st.groundAt, groundAt: st.groundAt, y: st.y || 0 }); // 腳掌配合樓梯、台階的高度（造型 B 在自己的骨架上做）
+    if (look === 'B') return lookB.pose(st, A.idle.w / (sum || 1), dt);
     if (seated && st.anchors) {
       for (const [bone, q] of curl) bone.quaternion.multiply(q);
       root.updateWorldMatrix(true, true);

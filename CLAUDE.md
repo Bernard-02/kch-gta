@@ -41,14 +41,17 @@
 - `js/trees.js`：樹（2 種雨樹、3 種行道樹、2 種椰子樹；葉片、風、影子、近／中／遠三段細緻度，最遠是面向鏡頭的貼片）。模型由 `tools/bake_trees.mjs` + `tools/bake_trees.py` 離線生成（用 ez-tree，MIT），資料在 `js/data/tree*`。
 - `js/cloth.js`：會飄的布（大旗、燈桿旗），飄動在頂點著色器裡算；`WIND` 這個 uniform 可以接給別的東西（燈籠、遮雨棚還沒接）。
 - `js/cars.js`：汽車車身（橫切面疊出來的殼 + 表面貼片），六種車款，lod 2/1/0。`js/vehicles.js`：車輛物理、摩托車、把車身組成可開的車。
-- `js/character.js`：主角（Rocketbox 人物 + 動作混合 + 坐車時手腳 IK）。
-- `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 11 版。
+- `js/character.js`：主角。走、跑、衝刺、站、坐的動作和坐車時的手腳 IK 都算在一副「動作骨架」（Rocketbox，`Bip01_*`）上；主角有兩種造型，`char.setLook('A'|'B')`，按 C 或說明面板「換角色」切換（記在 localStorage `kr-look`，預設 B）。
+  - A = Rocketbox 人物（動作骨架自己的網格）。B = 使用者的模型（`assets/hero/Kuching_Player.glb`，ChatGPT 生成：45 根骨頭含手指、1.56 萬面、一張貼圖），用 `tools/bake_player.py` 轉成 `js/data/hero2*`；B 每格從動作骨架轉姿勢過來（`retarget`），所以不用另外做動作。**之後的新角色、路人只要骨架是同一套（Hips / Spine / Head / UpperArm / Forearm / Hand / Thigh / Shin / Foot ＋手指）就能照 B 的做法直接用。**
+  - B 坐車另算：手掌握在桿子上（`HOLD`、`GRIP`），錨點是 A 的手腕位置，不要為了 B 去移錨點。戴安全帽時 B 用 drawRange 不畫鴨舌帽。B 的貼圖只有正背面是畫的，側面顏色由 `bake_player.py` 的 `even_sides` 調過。模型自帶的出拳動作在 `char.lookB.clips`，還沒接進遊戲。
+- `js/footik.js`：腳掌配合地面高度（樓梯、台階）。兩種造型各在自己的腿上做；樓梯要給一階一階的高度：`world.groundAt(x, z, y, true)`（第四個參數），平常樓梯是斜坡。
+- `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 12 版。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。
 
 ## 怎麼測
 ```
-python3 -I tools/build.py 11         # 測試時不要改版號
+python3 -I tools/build.py 12         # 測試時不要改版號
 python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS], ...]，檔名空字串就不截圖
 ```
 頁面裡可用：`sim(假輸入, 秒)`、`look(相機位置xyz, 看向xyz)`、`tp(x, z, yaw)`、`__kr.world / player / vehicles / char`。
@@ -74,7 +77,7 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 
 ## 使用者定下的畫面標準（2026-12-25）
 - 參考圖在 `/home/claude/refs/taipei-rush-street.png`（《臺北狂飆》街景）。目標是「有點 low 但不簡陋」：寫實貼圖的人物站在店門口近看，人和建築要像同一款遊戲。
-- 主角維持寫實貼圖的 Rocketbox 人物。使用者自己給過一個純色塊風格的模型（分支 `hero-glb`），看過比較後明確不要。
+- 主角要寫實貼圖的人物。使用者給過一個純色塊風格的模型（分支 `hero-glb`），看過比較後明確不要；2026-12-26 又給了一個寫實貼圖的新角色（造型 B，橘帽、貓咪 T 恤），現在預設用它，舊的 Rocketbox 主角（造型 A）還留著可以切換，等使用者比較後決定。
 - 第 9 版已把起點那段海唇街做到位，其他店屋街道也跟著套用。還明顯落後的：車子（大片平面、玻璃單調）、現代大樓和古蹟建築（還是平牆畫窗）、樹（光滑的球）、沒有路人。
 
 ## 第 10 版做了什麼（2026-12-25）
@@ -88,12 +91,18 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 大伯公廟換成使用者給的模型（見 `js/temple.js`）：弧形龍壁畫擋土牆、欄杆、大殿、偏殿、亭子、燈籠。可以從兩側樓梯走上平台、走到大殿門口；車撞不進擋土牆，摩托車騎得上樓梯。
 - 廟有遠景版：約 150 公尺外換成減面過的版本（6 萬面 → 7 千面，`tools/blender/temple_far.py` 用 Blender 減面，`bake_static.py --far` 一起打包），600 公尺外不畫。起點視角只多 7 千面。
 
+## 第 12 版做了什麼（2026-12-26）
+- 新主角（造型 B）：使用者用 ChatGPT 做的角色，跟舊主角可以切換（C 鍵、說明面板的按鈕）。
+- 腳掌配合樓梯：上下大伯公廟的樓梯時腳會踩在每一階上，不再陷進台階裡。
+- 使用者轉述 ChatGPT 的建議（人物 → 骨架 → 動畫系統 → 走路／駕駛／戰鬥狀態，加 IK）。已經有的：走跑跳、坐車時手握方向盤／把手、腳踩踏板（IK）、共用骨架。還沒有的：開門上下車的動作、戰鬥（出拳、受傷、倒地）、拿手機。
+
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 1. 地標：達魯哈納橋（黃金橋）、喜來登。使用者可以再請 ChatGPT 生成模型，收到後照大伯公廟的流程（先看內容確認是對的檔案 → Blender 算預覽圖 → `bake_static.py` → 手寫碰撞）。另外兩間廟（鳳山寺、上帝廟）還是紅方塊加綠屋頂。
 2. 車子拉到新街道的水準；使用者想要 Myvi、Axia、Hilux 這類常見車（不放廠牌標誌）。
 3. 現代大樓、古蹟建築的立面深度和材質。
-4. 路人：先把一個做好再鋪開（使用者要求）。Rocketbox 人物可用 Blender 減面做輕量版。
-5. 車流、斑馬線、紅綠燈。
-6. 燈籠、遮雨棚跟著風擺動（接 `cloth.js` 的 `WIND`）；人行道做成真的高起來（現在只有路緣石高起來）。
-7. 警察通緝、下雨、上下車動畫、任務。
-8. 在真的手機和顯示卡上量效能；Vercel 部署（repo `Bernard-02/kch-gta` 已可直接部署）。
+4. 路人：先把一個做好再鋪開（使用者要求）。現在有現成的路：請使用者照新主角的格式再生成幾個角色（華人、馬來人、印度人、原住民），用 `bake_player.py` 轉檔、照造型 B 的做法帶動；遠處要減面版。
+5. 人物動作：上下車（開門、坐進去）、出拳（B 自帶的動作還沒接）、受傷倒地。
+6. 車流、斑馬線、紅綠燈。
+7. 燈籠、遮雨棚跟著風擺動（接 `cloth.js` 的 `WIND`）；人行道做成真的高起來（現在只有路緣石高起來）。
+8. 警察通緝、下雨、任務。
+9. 在真的手機和顯示卡上量效能；Vercel 部署（repo `Bernard-02/kch-gta` 已可直接部署）。

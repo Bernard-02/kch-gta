@@ -247,6 +247,7 @@ async function start(saved) {
     }
   }
 
+  const footGround = (x, z) => world.groundAt(x, z, player.y, true); // 給人物的腳用：腳底下踩得到的高度（樓梯是一階一階的）
   // ---------- 一格物理 ----------
   const movers = [];
   function physics(dt, inp) {
@@ -344,7 +345,7 @@ async function start(saved) {
       char.root.position.set(player.x, player.y, player.z);
       char.root.rotation.y = player.h;
     }
-    char.update(dt, { mode: v ? v.kind : 'foot', speed: player.speed, grounded: player.grounded, anchors: v ? v.anchors : null, lean: v ? v.lean || 0 : 0 });
+    char.update(dt, { mode: v ? v.kind : 'foot', speed: player.speed, grounded: player.grounded, anchors: v ? v.anchors : null, lean: v ? v.lean || 0 : 0, y: player.y, groundAt: dbg.noFootIK ? null : footGround });
     stepCamera(dt, inp);
     paintHud(v ? null : nearestVehicle());
     if (hud.tick % 12 === 0 || hud.parkedDirty) { world.updateParked(camera.position.x, camera.position.z); hud.parkedDirty = false; }

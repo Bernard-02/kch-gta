@@ -125,7 +125,8 @@ export async function createWorld(scene) {
   const D = await res.json();
   const HX = D.hx, HZ = D.hy;
   const rnd = seeded(20261225);
-  const world = { data: D, bounds: { hx: HX, hz: HZ }, vehicles: [] };
+  // anim：每一格都會呼叫的動畫清單。要隨時間動的東西（旗子、樹葉…）把函數 push 進來，參數是（累計秒數, dt）
+  const world = { data: D, bounds: { hx: HX, hz: HZ }, vehicles: [], anim: [], time: 0 };
 
   // ------------------------------------------------------------ 天空、光線
   scene.fog = new THREE.Fog(new THREE.Color(0xddd3bd).multiplyScalar(0.8), 240, 1700);
@@ -1206,9 +1207,6 @@ export async function createWorld(scene) {
 
   world.texMs = Math.round(MT.timing.total);
   world.texList = MT.timing.list;
-  // 每一格都會呼叫的動畫清單：要隨時間動的東西（旗子、樹葉…）把自己的函數 push 進 world.anim，參數是（累計秒數, dt）
-  world.anim = world.anim || [];
-  world.time = 0;
   world.update = (dt, movers) => {
     world.time += dt;
     for (const f of world.anim) f(world.time, dt);

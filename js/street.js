@@ -13,7 +13,7 @@ export function dressStreets(scene, world, D, o) {
   const { shops, unflat, decalTex, shadeTex, mats, pave, layer, add, hash } = o;
   const fine = shops.fine, core = shops.core, HX = D.hx, HZ = D.hy;
   const apron = new Batch(), decal = new Batch(), shade = new Batch();
-  const free = (x, z, r) => !world.resolveCircle(x, z, r, null).hit;
+  const free = (x, z, r) => !world.keepOut(x, z, r) && !world.resolveCircle(x, z, r, null).hit;
   const keep = (x, z, r) => Math.hypot(x - world.start.x, z - world.start.z) > r && !world.spawns.some((s) => Math.hypot(s.x - x, s.z - z) < r);
   // 平鋪在地上的一塊：中心、沿著 (ux,uz) 的長、垂直方向的寬
   const lay = (B, x, z, ux, uz, len, wid, uv, col = W1, y = 0.05) => {

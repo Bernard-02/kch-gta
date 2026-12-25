@@ -9,6 +9,7 @@ import { LIGHT, skyMaterial } from './env.js';
 import { createShophouses, GH, Frame } from './shophouse.js';
 import { dressStreets } from './street.js';
 import { buildLandmarks } from './landmarks.js';
+import { setupTemple, loadTemple, templeOutline } from './temple.js';
 const THREE = window.THREE;
 
 export const GRAVITY = 16;
@@ -254,6 +255,12 @@ export async function createWorld(scene) {
   const wallPoly = (poly, tall = true) => { for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; addSeg(a[0], -a[1], b[0], -b[1], tall); } };
   world.addSeg = addSeg;
   world.addCircle = addCircle;
+  // 地標可以登記自己的地面高度（走得上去的平台、樓梯）和「街道小物不要放在這裡」的範圍
+  const extraGround = [], keepOuts = [];
+  world.addGround = (f) => extraGround.push(f);
+  world.addKeepOut = (f) => keepOuts.push(f);
+  world.keepOut = (x, z, r = 0) => keepOuts.some((f) => f(x, z, r));
+  setupTemple(world);
 
   // ------------------------------------------------------------ 地面、河
   const SOUTH = unflat(D.south), NORTH = unflat(D.north);
@@ -408,7 +415,11 @@ export async function createWorld(scene) {
         }
       }
     }
-    for (const r of D.peds) { const line = unflat(r.p); strip(ped, line, r.w, 0.024, 3.2); indexStreet(r, line); }
+    for (const r of D.peds) {
+      const line = unflat(r.p);
+      if (line.some((q) => world.keepOut(q[0], -q[1]))) continue; // 穿過地標範圍的小步道不畫（例如繞著大伯公廟的那一段，位置跟模型對不上）
+      strip(ped, line, r.w, 0.024, 3.2); indexStreet(r, line);
+    }
     for (const p of D.piers) strip(pier, unflat(p), 3, 0.06, 3);
 
     // 整片路面（tools/build_roads.py 算的）：所有的路合成一片再切成三角形，路口分岔、匯合的地方也是完整的柏油，轉角是圓弧
@@ -663,6 +674,7 @@ export async function createWorld(scene) {
   }
   const domes = [], posts = [];
   for (const b of D.buildings) {
+    if (world.templeSite && b.n === 'Tua Pek Kong Temple') continue; // 大伯公廟用真的模型（temple.js）
     const poly = unflat(b.p), id = b.id, c = centroid(poly);
     const overWater = inWater(c[0], c[1]);
     const y0 = overWater ? -1.4 : 0;
@@ -867,6 +879,7 @@ export async function createWorld(scene) {
       const bh = bridge.height(c[1]);
       if (bh <= y + 1.3 && bh > h) h = bh;
     }
+    for (const f of extraGround) { const e = f(x, z, y); if (e > h) h = e; }
     return h;
   };
 
@@ -932,6 +945,7 @@ export async function createWorld(scene) {
       for (const id of sl) {
         const s = segs[id];
         if (!s[4] || (s[4] === 2 && cy < 3.1)) continue;
+        if (s[5] !== undefined && (cy < s[5] || cy > s[6] + 0.6)) continue; // 只在某個高度範圍的牆：鏡頭在那個高度才擋
         const sx = s[2] - s[0], sz = s[3] - s[1], den = rx * sz - rz * sx;
         if (Math.abs(den) < 1e-9) continue;
         const t = ((s[0] - tx) * sz - (s[1] - tz) * sx) / den, u = ((s[0] - tx) * rz - (s[1] - tz) * rx) / den;
@@ -1192,7 +1206,7 @@ export async function createWorld(scene) {
           const off = (r.w / 2 + 1.0) * flip;
           const x = a[0] + ux * d - uy * off, z = -(a[1] + uy * d + ux * off);
           // 燈臂朝向路中央
-          if (Math.abs(x) < HX - 3 && Math.abs(z) < HZ - 3 && world.roadDist(x, z) > 0.7 && !world.resolveCircle(x, z, 0.5, null).hit) {
+          if (Math.abs(x) < HX - 3 && Math.abs(z) < HZ - 3 && world.roadDist(x, z) > 0.7 && !world.keepOut(x, z, 0.5) && !world.resolveCircle(x, z, 0.5, null).hit) {
             spots.push([x, z, Math.atan2(-ux * flip, uy * flip)]);
             addCircle(x, z, 0.16);
           }
@@ -1211,6 +1225,7 @@ export async function createWorld(scene) {
 
   // ------------------------------------------------------------ 地標
   buildLandmarks(scene, world, D, { Batch, addWalls, addRoof, roofB, wallB, unflat, centroid, offsetPoly, COL, CELL, cellUV, domes, bridge, BRIDGE_H, streetNames });
+  world.templeReady = loadTemple(scene, world).catch((e) => { console.warn('大伯公廟載入失敗', e); return null; }); // 背景載入，不擋開場
 
   const wm = add(wallB, MT.weather(new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.88 }), 'wall', 0.8), true);
   const rm = add(roofB, MT.weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 'wall', 0.7), true);
@@ -1258,7 +1273,7 @@ export async function createWorld(scene) {
     for (const p of D.parks) { path(unflat(p.p), true); g.fill(); }
     g.lineCap = g.lineJoin = 'round';
     g.strokeStyle = '#d9b89f';
-    for (const r of D.peds) { path(unflat(r.p)); g.lineWidth = Math.max(1.5, r.w); g.stroke(); }
+    for (const r of D.peds) { const line = unflat(r.p); if (line.some((q) => world.keepOut(q[0], -q[1]))) continue; path(line); g.lineWidth = Math.max(1.5, r.w); g.stroke(); }
     g.strokeStyle = '#8f949a';
     for (const r of D.roads) { path(unflat(r.p)); g.lineWidth = r.w + 2; g.stroke(); }
     g.strokeStyle = '#ffffff';
@@ -1269,6 +1284,7 @@ export async function createWorld(scene) {
       for (let i = 0; i < I.length; i += 3) { g.moveTo(X(V[I[i] * 2]), Y(V[I[i] * 2 + 1])); g.lineTo(X(V[I[i + 1] * 2]), Y(V[I[i + 1] * 2 + 1])); g.lineTo(X(V[I[i + 2] * 2]), Y(V[I[i + 2] * 2 + 1])); g.closePath(); }
       g.fill();
     }
+    if (world.templeSite) { path(templeOutline().map(([x, z]) => [x, -z]), true); g.fillStyle = '#e9b3a4'; g.fill(); } // 大伯公廟的平台
     for (const b of D.buildings) {
       path(unflat(b.p), true);
       g.fillStyle = { heritage: '#d9cbb0', temple: '#d88a7a', mosque: '#cfd8d2', modern: '#b9c0c8' }[b.k] || '#d9b08f';

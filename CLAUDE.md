@@ -31,6 +31,9 @@
   - `world.roadDist(x, z)`：離車道邊緣多遠（負的在路上，路口補的柏油也算）。`world.onRoad(x, z)`：在不在柏油上。`world.kerbCross(x0, z0, x1, z1)`：這一步有沒有壓過路緣石（車子用它來顛一下、掉速，見 `vehicles.js`）。
   - `world.anim`：每格呼叫的動畫清單 `(time, dt) => {}`。`world.parked`：路邊停著、可以開走的車和摩托車（摩托車的 `kind` 是 `'scooter'`）。
 - `js/facade.js`：建築外牆貼圖圖集（十六種店面）。`js/landmarks.js`：地標。
+- `js/temple.js`：大伯公廟。模型是使用者給的（原檔 `assets/temple/Kuching_Temple_v2.glb`，ChatGPT 生成：13 個部件、6.2 萬面、頂點色 + 5 張貼圖），用 `tools/bake_static.py` 轉成 `js/data/temple*`（位置和 UV 壓成 16 位元、沒有法線所以用 flatShading）。開場後在背景載入（`world.templeReady`），不擋開場。
+  - 擺放位置和朝向在檔案最上面的 `TEMPLE`。碰撞和地面高度是照模型手寫的（`setupTemple`）：2.8 公尺高的平台、兩側樓梯走得上去、大殿前的圓形台階、欄杆、柱子、香爐。模型自帶的馬路（Street apron）沒有用。
+  - 之後的地標照這個做法：`world.addGround(fn)` 登記走得上去的高度、`world.addKeepOut(fn)` 讓路燈護柱花槽不要長在範圍裡、有高度範圍的牆用 `world.addSeg(..., tall, y0, y1)`（街上的人車和平台上的人各碰各的牆，鏡頭也照高度判斷）。
 - `js/env.js`：色調映射、光線、環境貼圖。`js/materials.js`：載入時用 canvas 生成的材質（舊灰泥、鐵捲門、木百葉、地磚、屋瓦…，部分有法線貼圖）和一層依世界座標的髒污。
 - `js/shophouse.js`：店屋的立體部分（真的凹進去的五腳基、店內、凹窗與百葉、簷口、盒狀招牌、遮雨棚、冷氣、水管電線）。`js/street.js`：街道小物（護柱、花槽、路邊裝飾用的摩托車、垃圾桶、標誌桿、水溝蓋、導盲磚、車底陰影）。
 - `js/scooter.js`：摩托車（kapcai）車身，七種配色，另有路邊停放用的簡化版 `parkedScooterGeometry`。
@@ -38,13 +41,13 @@
 - `js/cloth.js`：會飄的布（大旗、燈桿旗），飄動在頂點著色器裡算；`WIND` 這個 uniform 可以接給別的東西（燈籠、遮雨棚還沒接）。
 - `js/cars.js`：汽車車身（橫切面疊出來的殼 + 表面貼片），六種車款，lod 2/1/0。`js/vehicles.js`：車輛物理、摩托車、把車身組成可開的車。
 - `js/character.js`：主角（Rocketbox 人物 + 動作混合 + 坐車時手腳 IK）。
-- `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 10 版。
+- `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 11 版。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。
 
 ## 怎麼測
 ```
-python3 -I tools/build.py 10         # 測試時不要改版號
+python3 -I tools/build.py 11         # 測試時不要改版號
 python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS], ...]，檔名空字串就不截圖
 ```
 頁面裡可用：`sim(假輸入, 秒)`、`look(相機位置xyz, 看向xyz)`、`tp(x, z, yaw)`、`__kr.world / player / vehicles / char`。
@@ -80,8 +83,12 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 樹換成真的樹。使用者提過 Unreal 的免費素材（Quixel Megascans，在 Fab 上免費、石頭地面等掃描素材可用在任何引擎）：但樹（Megaplants、Megascans 樹木包）限定在 Unreal 裡用，樹種也是歐洲的，而且工作區連不上 Fab，所以這版的樹是自己生成的熱帶樹種。
 - 路邊的 415 台摩托車可以騎走（車頭朝馬路）。起點的摩托車車頭略朝馬路斜出去，前方 36 公尺的路邊不停車。
 
+## 第 11 版做了什麼（2026-12-26）
+- 大伯公廟換成使用者給的模型（見 `js/temple.js`）：弧形龍壁畫擋土牆、欄杆、大殿、偏殿、亭子、燈籠。可以從兩側樓梯走上平台、走到大殿門口；車撞不進擋土牆，摩托車騎得上樓梯。
+- 起點視角多了約 4.3 萬面（廟在 260 公尺外還是在畫）。可以再省：用 Blender 做一個減面的遠景版（150 公尺外換上去）。
+
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
-1. 地標：大伯公廟、達魯哈納橋（黃金橋）、喜來登。使用者用 ChatGPT + Meshy 生成模型；第一次傳錯檔案，等他重傳大伯公廟。收到後用 Blender 減面、縮貼圖，放到廟的位置（世界座標約 (−52, 270)，現在是紅色方塊加綠屋頂的替代品）。
+1. 地標：達魯哈納橋（黃金橋）、喜來登。使用者可以再請 ChatGPT 生成模型，收到後照大伯公廟的流程（先看內容確認是對的檔案 → Blender 算預覽圖 → `bake_static.py` → 手寫碰撞）。另外兩間廟（鳳山寺、上帝廟）還是紅方塊加綠屋頂。
 2. 車子拉到新街道的水準；使用者想要 Myvi、Axia、Hilux 這類常見車（不放廠牌標誌）。
 3. 現代大樓、古蹟建築的立面深度和材質。
 4. 路人：先把一個做好再鋪開（使用者要求）。Rocketbox 人物可用 Blender 減面做輕量版。

@@ -313,7 +313,7 @@ export function buildLandmarks(scene, world, D, api) {
         if (L < 0.5) continue;
         const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, t = end ? Math.max(0, L - 5) : Math.min(L, 5);
         const px = a[0] + ux * t - uy * (r.w / 2 + 0.9), py = a[1] + uy * t + ux * (r.w / 2 + 0.9);
-        if (Math.abs(px) > D.hx - 4 || Math.abs(py) > D.hy - 4 || world.resolveCircle(px, -py, 0.6, null).hit) continue;
+        if (Math.abs(px) > D.hx - 4 || Math.abs(py) > D.hy - 4 || world.keepOut(px, -py, 0.6) || world.resolveCircle(px, -py, 0.6, null).hit) continue;
         const g = new THREE.Group();
         g.position.set(px, 0, -py);
         g.rotation.y = Math.atan2(uy, ux);

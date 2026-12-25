@@ -2,11 +2,11 @@
 // 牆面是白底，顏色由每個開間自己的頂點色乘上去，所以同一張圖能變出一整排不同顏色的店屋。
 import { canvasTexture } from './util.js';
 
-const COLS = 8, ROWS = 4, S = 512, PX = 384; // 每格用 512 的座標畫，實際存成 384 像素
+const COLS = 4, ROWS = 4, S = 512, PX = 512;
+// 店屋臨街的那一面有自己的立體做法（見 shophouse.js），這張圖集給其他牆面用
 export const CELL = {
-  G0: 0, // 0~15：十六種店面
-  SU1: 16, SU2: 17, SU3: 18, SU4: 19, STOP: 20, MG: 21, MF1: 22, MF2: 23,
-  MTOP: 24, HG: 25, HU: 26, PF: 27, PLAIN: 28, TW: 29, KW: 30,
+  SU1: 0, SU2: 1, SU3: 2, SU4: 3, SBK: 4, MG: 5, MF1: 6, MF2: 7,
+  MTOP: 8, HG: 9, HU: 10, PF: 11, PLAIN: 12, TW: 13, KW: 14, STOP: 15,
 };
 
 // 店面清單：招牌上的字、馬來文小字、招牌底色、字色、店內樣式。店名是虛構的。
@@ -89,170 +89,146 @@ function shutterWindow(g, x, y, w, h, arched, open) {
   g.fillRect(x - 7, y + h + 7, w + 14, 5);
 }
 
-// ---------- 店內 ----------
-const IN = { x: 84, y: 150, w: S - 168, h: S - 150 };
+// ---------- 店內（後牆）：昏暗的室內，只有日光燈附近亮一點 ----------
+const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); return `rgb(${Math.min(255, (n >> 16) * k) | 0},${Math.min(255, ((n >> 8) & 255) * k) | 0},${Math.min(255, (n & 255) * k) | 0})`; };
+// 一件貨品：左亮右暗、底下一道影子、有的貼一張標籤
+function good(g, x, y, w, h, col, label) {
+  const k = rnd(0.62, 1);
+  g.fillStyle = shade(col, k); g.fillRect(x, y, w, h);
+  g.fillStyle = 'rgba(255,240,210,0.16)'; g.fillRect(x, y, Math.max(1, w * 0.2), h);
+  g.fillStyle = 'rgba(0,0,0,0.32)'; g.fillRect(x + w * 0.72, y, w * 0.28, h);
+  g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x, y + h - 2, w, 2);
+  if (label && w > 9 && h > 12) { g.fillStyle = 'rgba(238,228,204,0.75)'; g.fillRect(x + w * 0.16, y + h * 0.36, w * 0.6, h * 0.3); g.fillStyle = 'rgba(60,40,30,0.6)'; g.fillRect(x + w * 0.24, y + h * 0.46, w * 0.42, 2); }
+}
+const MIX = ['#a8332a', '#b98a2e', '#35608e', '#39764a', '#cfc6b2', '#a8642f', '#6b4a70', '#3a7f80', '#8c8474', '#7a5a3a'];
 function interior(g, kind) {
-  const { x, y, w, h } = IN;
-  const warm = g.createLinearGradient(0, y, 0, y + h);
-  warm.addColorStop(0, '#3a2c1f'); warm.addColorStop(1, '#5a452f');
-  g.fillStyle = warm;
-  g.fillRect(x, y, w, h);
-  // 日光燈
-  g.fillStyle = 'rgba(255,244,214,0.85)';
-  g.fillRect(x + 40, y + 14, w - 80, 8);
-  g.fillStyle = 'rgba(255,236,190,0.12)';
-  g.fillRect(x, y + 22, w, 90);
-  const shelfRows = (cols, palette, y0, y1, step) => {
-    for (let yy = y0; yy < y1; yy += step) {
-      g.fillStyle = '#2a1e14';
-      g.fillRect(x + 8, yy + step - 8, w - 16, 6);
-      for (let i = 0; i < cols; i++) {
-        g.fillStyle = palette[Math.floor(Math.random() * palette.length)];
-        const bw = (w - 24) / cols;
-        g.fillRect(x + 12 + i * bw, yy + rnd(4, 14), bw - 3, step - rnd(14, 22));
+  const cold = kind === 'barber' || kind === 'gold';
+  const wall = g.createLinearGradient(0, 0, 0, S);
+  wall.addColorStop(0, '#1d1a16'); wall.addColorStop(0.2, cold ? '#59605e' : '#5c5140'); wall.addColorStop(1, '#2c261f');
+  g.fillStyle = wall; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(20,14,10,${Math.random() * 0.16})`; g.fillRect(rnd(0, S), rnd(0, S), rnd(4, 50), rnd(2, 40)); }
+  const shelf = (x, y, w, rows, rh, pal, bw) => {
+    g.fillStyle = '#1c1510'; g.fillRect(x, y, w, rows * rh);
+    for (let r = 0; r < rows; r++) {
+      const base = y + (r + 1) * rh - 6;
+      let px = x + 4;
+      while (px < x + w - bw * 0.7) {
+        const ww = bw * rnd(0.55, 1.15), hh = (rh - 12) * rnd(0.5, 0.96), col = pal[Math.floor(Math.random() * pal.length)], run = Math.random() < 0.5 ? 1 + Math.floor(rnd(1, 4)) : 1;
+        for (let k = 0; k < run && px < x + w - ww; k++) { if (Math.random() > 0.07) good(g, px, base - hh, ww - 1.5, hh, col, Math.random() < 0.6); px += ww; }
       }
+      g.fillStyle = '#6a5237'; g.fillRect(x, base, w, 5); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(x, base + 5, w, 6);
     }
+    g.fillStyle = '#4a3826'; for (let k = 0; k <= 3; k++) g.fillRect(x + (w - 6) * k / 3, y, 6, rows * rh);
   };
+  const counter = (x, y, w, h, col) => { good(g, x, y, w, h, col); g.fillStyle = shade(col, 1.35); g.fillRect(x - 4, y - 6, w + 8, 8); };
   if (kind === 'kopitiam') {
-    // 地磚、圓桌、塑膠椅、飲料檔
-    g.fillStyle = '#b9a98a';
-    g.fillRect(x, y + h - 110, w, 110);
-    g.strokeStyle = 'rgba(60,45,30,0.35)';
-    for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(x + i * 44, y + h - 110); g.lineTo(x + i * 44 - 30, y + h); g.stroke(); }
-    g.fillStyle = '#d9d2c2';
-    g.fillRect(x + 12, y + 40, 120, 150);
-    g.fillStyle = '#7a4a2a';
-    g.fillRect(x + 12, y + 150, 120, 40);
-    for (let i = 0; i < 5; i++) { g.fillStyle = ['#c1241d', '#e0a11b', '#f4efe2', '#2a5f9e', '#1f5d3a'][i]; g.fillRect(x + 20 + i * 22, y + 124, 14, 26); }
-    for (const [tx, ty] of [[210, 250], [290, 300], [170, 320]]) {
-      g.fillStyle = '#efe9dc';
-      g.beginPath(); g.ellipse(x + tx, y + ty, 44, 12, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#8a8f94';
-      g.fillRect(x + tx - 3, y + ty, 6, 46);
-      for (const dx of [-52, 52]) { g.fillStyle = dx < 0 ? '#c1241d' : '#2a5f9e'; g.fillRect(x + tx + dx - 12, y + ty + 14, 24, 34); }
-    }
+    for (let y = 260; y < 400; y += 20) for (let x = 0; x < S; x += 20) { const v = rnd(150, 184); g.fillStyle = `rgb(${v},${v},${v * 0.92})`; g.fillRect(x + 1, y + 1, 18, 18); }
+    shelf(24, 110, 190, 3, 48, ['#a8332a', '#cfc6b2', '#b98a2e', '#39764a'], 16);
+    good(g, 250, 96, 92, 124, '#d8cfb8'); g.fillStyle = '#a8332a'; g.fillRect(258, 104, 76, 20); g.fillStyle = '#4a3f30'; for (let i = 0; i < 6; i++) g.fillRect(260, 134 + i * 13, 40 + (i * 17) % 30, 4);
+    good(g, 366, 100, 60, 84, '#35608e'); good(g, 436, 110, 50, 66, '#b98a2e');
+    counter(40, 300, 210, 130, '#7a5a3a'); for (let i = 0; i < 7; i++) good(g, 50 + i * 28, 262, 20, 34, i % 2 ? '#8c8474' : '#a8332a');
+    for (const x of [300, 410]) { g.fillStyle = '#c4bdac'; g.beginPath(); g.ellipse(x + 30, 380, 52, 12, 0, 0, 7); g.fill(); g.fillStyle = '#3a342c'; g.fillRect(x + 26, 384, 8, 70); for (const d of [-44, 84]) good(g, x + d - 10, 400, 26, 56, d < 0 ? '#a8332a' : '#35608e'); }
   } else if (kind === 'drawers') {
-    g.fillStyle = '#6b4226';
-    g.fillRect(x + 8, y + 34, w - 16, 190);
-    g.fillStyle = '#3d2413';
-    for (let r = 0; r < 6; r++) for (let c = 0; c < 9; c++) g.fillRect(x + 14 + c * 37, y + 40 + r * 30, 32, 25);
-    g.fillStyle = '#e0a11b';
-    for (let r = 0; r < 6; r++) for (let c = 0; c < 9; c++) g.fillRect(x + 28 + c * 37, y + 50 + r * 30, 4, 4);
-    g.fillStyle = '#8a5a35';
-    g.fillRect(x + 8, y + 250, w - 16, 112);
-    for (let i = 0; i < 6; i++) { g.fillStyle = ['#f4efe2', '#c1241d', '#e0a11b'][i % 3]; g.fillRect(x + 26 + i * 52, y + 222, 28, 30); }
-  } else if (kind === 'hardware') {
-    shelfRows(12, ['#8a8f94', '#c1241d', '#e0a11b', '#2a5f9e', '#3a3f45'], y + 34, y + 200, 56);
-    g.fillStyle = '#9aa0a4';
-    for (let i = 0; i < 7; i++) g.fillRect(x + 20 + i * 46, y + 220, 10, 140);
-    for (const [bx, c] of [[40, '#2a5f9e'], [120, '#c1241d'], [200, '#1f7a3a'], [280, '#e0a11b']]) { g.fillStyle = c; g.fillRect(x + bx, y + 300, 54, 60); }
-  } else if (kind === 'cloth') {
-    const cols = ['#c1241d', '#e0a11b', '#2a5f9e', '#1f7a3a', '#8a3b8a', '#f4efe2', '#d9792b', '#17a2a2', '#b3261e', '#f2c6d0'];
-    for (let i = 0; i < 14; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(x + 10 + i * 24, y + 36 + (i % 3) * 8, 20, 190); }
-    for (let i = 0; i < 6; i++) { g.fillStyle = cols[(i * 3 + 1) % cols.length]; g.fillRect(x + 14 + i * 56, y + 250, 48, 110); }
+    g.fillStyle = '#3a2413'; g.fillRect(14, 90, S - 28, 210);
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 15; c++) { good(g, 20 + c * 31.8, 96 + r * 29, 29, 26, '#7a4f2c'); g.fillStyle = 'rgba(226,208,170,0.65)'; g.fillRect(27 + c * 31.8, 101 + r * 29, 15, 6); g.fillStyle = '#b98a2e'; g.fillRect(32 + c * 31.8, 111 + r * 29, 4, 4); }
+    counter(24, 350, S - 48, 120, '#6b4226'); for (let i = 0; i < 12; i++) good(g, 40 + i * 37, 306, 24, 38, ['#cfc6b2', '#a8332a', '#8c6a3a'][i % 3], true);
   } else if (kind === 'gold') {
-    g.fillStyle = '#7a1f1f';
-    g.fillRect(x, y, w, h);
-    g.fillStyle = 'rgba(255,236,190,0.9)';
-    g.fillRect(x + 40, y + 14, w - 80, 8);
-    for (let r = 0; r < 2; r++) {
-      g.fillStyle = '#f4efe2';
-      g.fillRect(x + 14, y + 60 + r * 150, w - 28, 96);
-      g.fillStyle = '#e0a11b';
-      for (let i = 0; i < 26; i++) g.fillRect(x + 22 + i * 12.5, y + 72 + r * 150 + (i % 4) * 16, 8, 8);
-    }
-  } else if (kind === 'craft') {
-    const tan = ['#b98a55', '#8a5a35', '#d9b88a', '#6b4226', '#c9a16a'];
-    for (let i = 0; i < 8; i++) { g.fillStyle = tan[i % 5]; g.beginPath(); g.ellipse(x + 30 + i * 42, y + 70 + (i % 2) * 34, 18, 26, 0, 0, Math.PI * 2); g.fill(); }
-    for (let i = 0; i < 5; i++) { g.fillStyle = tan[(i + 2) % 5]; g.fillRect(x + 16 + i * 68, y + 160, 54, 76); g.fillStyle = 'rgba(0,0,0,0.25)'; for (let k = 0; k < 5; k++) g.fillRect(x + 16 + i * 68, y + 168 + k * 14, 54, 3); }
-    for (let i = 0; i < 6; i++) { g.fillStyle = tan[(i + 1) % 5]; g.beginPath(); g.ellipse(x + 34 + i * 56, y + 320, 24, 34, 0, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#561a17'; g.fillRect(0, 60, S, 260);
+    for (let r = 0; r < 2; r++) { good(g, 20, 104 + r * 104, S - 40, 84, '#8a2a24'); for (let i = 0; i < 60; i++) { g.strokeStyle = `rgba(${rnd(200, 240) | 0},${rnd(150, 185) | 0},70,0.9)`; g.lineWidth = 2; g.beginPath(); g.arc(34 + (i % 30) * 15.4, 118 + r * 104 + (i / 30 | 0) * 36, 5 + (i % 3) * 2, 0, 7); g.stroke(); } }
+    counter(16, 356, S - 32, 120, '#5a2a1c'); g.fillStyle = 'rgba(210,230,235,0.32)'; g.fillRect(20, 330, S - 40, 34); for (let i = 0; i < 40; i++) { g.fillStyle = '#d9b04a'; g.fillRect(30 + i * 11.4, 346, 6, 5); }
+  } else if (kind === 'cloth') {
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 24; i++) good(g, 14 + i * 20.3, 92 + r * 84 + rnd(0, 6), 18, 74, MIX[(i * 7 + r * 3) % 10]);
+    g.fillStyle = '#5a452f'; for (let r = 0; r < 3; r++) g.fillRect(8, 168 + r * 84, S - 16, 6);
+    counter(60, 384, S - 120, 100, '#6a5237'); for (let i = 0; i < 9; i++) good(g, 74 + i * 41, 362, 38, 18, MIX[(i * 3 + 1) % 10]);
   } else if (kind === 'barber') {
-    g.fillStyle = '#d9e2e6';
-    g.fillRect(x, y, w, h);
-    g.fillStyle = '#9ec3d4';
-    g.fillRect(x + 30, y + 50, w - 60, 130);
-    g.fillStyle = '#3a3f45';
-    for (const cx of [x + 100, x + 240]) { g.fillRect(cx - 34, y + 220, 68, 90); g.fillRect(cx - 6, y + 310, 12, 46); }
-    for (let i = 0; i < 9; i++) { g.fillStyle = ['#c1241d', '#f4efe2', '#2a5f9e'][i % 3]; g.fillRect(x + 6, y + 40 + i * 22, 14, 22); }
+    good(g, 30, 110, S - 60, 130, '#7f979c'); const gl = g.createLinearGradient(30, 110, 300, 240); gl.addColorStop(0, 'rgba(230,240,240,0.4)'); gl.addColorStop(1, 'rgba(20,30,34,0.5)'); g.fillStyle = gl; g.fillRect(30, 110, S - 60, 130);
+    good(g, 24, 250, S - 48, 14, '#cfc6b2'); for (let i = 0; i < 14; i++) good(g, 40 + i * 32, 222, 11, 28, MIX[i % 10]);
+    for (const x of [90, 230, 370]) { good(g, x - 6, 300, 84, 84, '#5a231e'); good(g, x + 2, 270, 66, 40, '#6d2a23'); g.fillStyle = '#9a9a94'; g.fillRect(x + 28, 384, 14, 60); }
+  } else if (kind === 'craft') {
+    const tan = ['#9a7246', '#7a4f2c', '#b99868', '#5a3823', '#a8864e'];
+    for (let i = 0; i < 9; i++) { const x = 40 + i * 54, y = 130 + (i % 2) * 26; g.fillStyle = shade(tan[i % 5], 0.8); g.beginPath(); g.ellipse(x, y, 20, 36, 0, 0, 7); g.fill(); g.strokeStyle = '#2a1a10'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, 13, 26, 0, 0, 7); g.stroke(); g.fillStyle = '#1c120b'; g.fillRect(x - 9, y - 8, 6, 5); g.fillRect(x + 3, y - 8, 6, 5); }
+    shelf(20, 210, S - 40, 3, 62, tan, 30); for (let i = 0; i < 8; i++) { g.fillStyle = shade(tan[(i + 2) % 5], 0.75); g.beginPath(); g.ellipse(50 + i * 58, 456, 24, 34, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(60 + i * 58, 456, 12, 30, 0, 0, 7); g.fill(); }
   } else if (kind === 'bakery') {
-    g.fillStyle = '#f4e6c8';
-    g.fillRect(x, y, w, h);
-    shelfRows(10, ['#d9a14a', '#b9763a', '#e8c27a', '#8a5a35', '#f2d9a0'], y + 40, y + 250, 68);
-    g.fillStyle = '#8a5a35';
-    g.fillRect(x + 8, y + 262, w - 16, 100);
+    shelf(20, 100, S - 40, 4, 60, ['#b98444', '#96602f', '#c9a368', '#7a4f2c'], 24); counter(24, 372, S - 48, 110, '#8a6a44'); g.fillStyle = 'rgba(210,225,225,0.3)'; g.fillRect(28, 340, S - 56, 34);
+  } else if (kind === 'hardware') {
+    shelf(16, 92, S - 32, 4, 56, ['#8c8474', '#a8332a', '#b98a2e', '#35608e', '#4a4e52'], 17);
+    for (let i = 0; i < 12; i++) good(g, 30 + i * 16, 330, 7, 150, '#8c8474'); for (let i = 0; i < 5; i++) good(g, 240 + i * 50, 400 - (i % 2) * 40, 46, 80 + (i % 2) * 40, MIX[(i * 3) % 10], true);
   } else {
-    shelfRows(14, ['#c1241d', '#e0a11b', '#2a5f9e', '#1f7a3a', '#f4efe2', '#d9792b', '#8a3b8a', '#17a2a2'], y + 34, y + 250, 54);
-    for (const [bx, c] of [[20, '#d9c9a0'], [110, '#c9b890'], [200, '#e0d2ac']]) { g.fillStyle = c; g.fillRect(x + bx, y + 280, 76, 80); }
+    shelf(12, 88, S - 24, 5, 54, MIX, 19); for (let i = 0; i < 9; i++) good(g, 18 + i * 53, 390 + (i % 3) * 14, 48, 92 - (i % 3) * 14, ['#8a6f4a', '#9c8258', '#75603f'][i % 3], true);
   }
-  // 門口兩側收起來的摺疊門
-  g.fillStyle = '#4a3523';
-  g.fillRect(x, y, 16, h);
-  g.fillRect(x + w - 16, y, 16, h);
+  // 日光燈和它照亮的範圍，四周暗下去
+  const li = g.createRadialGradient(S / 2, 70, 10, S / 2, 120, 330);
+  li.addColorStop(0, 'rgba(255,240,205,0.34)'); li.addColorStop(0.5, 'rgba(255,225,170,0.08)'); li.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = li; g.fillRect(0, 0, S, S);
+  g.fillStyle = '#fff6df'; g.fillRect(S / 2 - 92, 58, 184, 7);
+  const v = g.createLinearGradient(0, 0, S, 0); v.addColorStop(0, 'rgba(0,0,0,0.62)'); v.addColorStop(0.22, 'rgba(0,0,0,0.05)'); v.addColorStop(0.78, 'rgba(0,0,0,0.05)'); v.addColorStop(1, 'rgba(0,0,0,0.62)');
+  g.fillStyle = v; g.fillRect(0, 0, S, S);
+  const b = g.createLinearGradient(0, S * 0.6, 0, S); b.addColorStop(0, 'rgba(0,0,0,0)'); b.addColorStop(1, 'rgba(0,0,0,0.5)');
+  g.fillStyle = b; g.fillRect(0, 0, S, S);
 }
 
-function shopGround(g, v) {
-  const [name, sub, bg, fg, kind] = SHOPS[v];
+// 十六種店的室內，4×4 格
+export const shopUV = (i) => { const x = i % 4, y = i >> 2, p = 0.004; return [(x + p) / 4, 1 - (y + 1 - p) / 4, (x + 1 - p) / 4, 1 - (y + p) / 4]; };
+export function makeShopAtlas() {
+  const C = 384;
+  return canvasTexture(C * 4, C * 4, (g) => SHOPS.forEach((sh, i) => {
+    g.save(); g.translate((i % 4) * C, (i >> 2) * C); g.beginPath(); g.rect(0, 0, C, C); g.clip(); g.scale(C / S, C / S);
+    interior(g, sh[4] === 'grille' ? 'shelves' : sh[4]); g.restore();
+  }));
+}
+
+// 招牌圖集：上半是十六塊橫匾（3 欄 6 列），下半是十六塊直招牌
+const SW = 2048, SH = 1024, HW = 682, HH = 104, VW = 128, VH = 392;
+export const signUV = (i, vertical) => {
+  const x = vertical ? i * VW : (i % 3) * HW, y = vertical ? SH - VH : Math.floor(i / 3) * HH, w = vertical ? VW : HW, h = vertical ? VH : HH;
+  return [(x + 1.5) / SW, 1 - (y + h - 1.5) / SH, (x + w - 1.5) / SW, 1 - (y + 1.5) / SH];
+};
+export function makeSignAtlas() {
+  const serif = '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif CJK TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif';
+  const worn = (g, w, h) => {
+    for (let i = 0; i < 26; i++) { const x = rnd(0, w), l = rnd(0.2, 0.9) * h, gr = g.createLinearGradient(0, 0, 0, l); gr.addColorStop(0, 'rgba(40,30,20,0.26)'); gr.addColorStop(1, 'rgba(40,30,20,0)'); g.fillStyle = gr; g.fillRect(x, 0, rnd(2, 7), l); }
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '30,22,16' : '230,220,200'},${rnd(0.04, 0.16)})`; g.fillRect(rnd(0, w), rnd(0, h), rnd(1, 9), rnd(1, 4)); }
+  };
+  return canvasTexture(SW, SH, (g) => {
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    SHOPS.forEach(([name, sub, bg, fg], i) => {
+      for (const vert of [false, true]) {
+        const w = vert ? VW : HW, h = vert ? VH : HH;
+        g.save(); g.translate(vert ? i * VW : (i % 3) * HW, vert ? SH - VH : Math.floor(i / 3) * HH);
+        g.beginPath(); g.rect(0, 0, w, h); g.clip();
+        g.fillStyle = bg; g.fillRect(0, 0, w, h);
+        const sh = g.createLinearGradient(0, 0, 0, h); sh.addColorStop(0, 'rgba(255,255,255,0.14)'); sh.addColorStop(1, 'rgba(0,0,0,0.2)'); g.fillStyle = sh; g.fillRect(0, 0, w, h);
+        g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 6; g.strokeRect(0, 0, w, h);
+        g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(9, 9, w - 18, h - 18);
+        if (i % 2) { g.lineWidth = 1.5; g.strokeRect(14, 14, w - 28, h - 28); }
+        const ch = name.split('');
+        const put = (t, x, y) => { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillText(t, x + 2, y + 3); g.fillStyle = fg; g.fillText(t, x, y); };
+        if (vert) {
+          const st = (h - 48) / ch.length;
+          g.font = `900 ${Math.min(84, st * 0.9) | 0}px ${serif}`;
+          ch.forEach((c, k) => put(c, w / 2, 24 + st * (k + 0.5)));
+        } else {
+          const two = i % 3 === 1 && sub; // 有的招牌中文在左、馬來文在右；有的上下排
+          g.font = `900 ${sub && !two ? 56 : 68}px ${i % 4 === 2 ? CJK : serif}`;
+          const cx = two ? w * 0.32 : w / 2, cy = sub && !two ? 42 : h / 2 + 2, gap = two ? 74 : 92;
+          ch.forEach((c, k) => put(c, cx + (k - (ch.length - 1) / 2) * gap, cy));
+          if (sub) { g.font = `700 ${two ? 34 : 20}px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`; put(sub, two ? w * 0.77 : w / 2, two ? h / 2 + 2 : 84); }
+        }
+        worn(g, w, h);
+        g.restore();
+      }
+    });
+  });
+}
+
+// 店屋後面、側面的一樓：鐵門、小窗、電錶
+function shopBack(g) {
   plaster(g, 0, 0, S, S);
-  // 五腳基：兩根柱子中間是退進去的走廊
-  g.fillStyle = '#1d1a17';
-  g.fillRect(52, 112, S - 104, S - 112);
-  if (kind === 'shutter') {
-    g.fillStyle = '#868c91';
-    g.fillRect(IN.x, IN.y, IN.w, IN.h);
-    g.fillStyle = 'rgba(0,0,0,0.3)';
-    for (let y = IN.y + 6; y < S; y += 14) g.fillRect(IN.x, y, IN.w, 3);
-    g.fillStyle = 'rgba(60,40,20,0.25)';
-    g.fillRect(IN.x, S - 60, IN.w, 60);
-  } else if (kind === 'grille') {
-    g.fillStyle = '#17130f';
-    g.fillRect(IN.x, IN.y, IN.w, IN.h);
-    g.strokeStyle = '#7a7468';
-    g.lineWidth = 3;
-    for (let x = IN.x; x <= IN.x + IN.w; x += 22) { g.beginPath(); g.moveTo(x, IN.y); g.lineTo(x, S); g.stroke(); }
-    g.lineWidth = 2;
-    for (let x = IN.x; x < IN.x + IN.w; x += 22) for (let y = IN.y; y < S; y += 44) {
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 22, y + 22); g.lineTo(x, y + 44); g.stroke();
-    }
-  } else {
-    interior(g, kind);
-  }
-  // 走廊天花板的陰影
-  const sh = g.createLinearGradient(0, 112, 0, 190);
-  sh.addColorStop(0, 'rgba(0,0,0,0.7)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = sh;
-  g.fillRect(52, 112, S - 104, 78);
-  // 柱子
-  g.fillStyle = '#ffffff';
-  g.fillRect(0, 0, 52, S);
-  g.fillRect(S - 52, 0, 52, S);
-  g.fillStyle = 'rgba(0,0,0,0.14)';
-  g.fillRect(44, 112, 8, S - 112);
-  g.fillRect(S - 52, 112, 8, S - 112);
-  g.fillStyle = 'rgba(60,50,40,0.35)';
-  g.fillRect(0, S - 46, 52, 46);
-  g.fillRect(S - 52, S - 46, 52, 46);
-  // 招牌：中文大字，下面一行馬來文
-  g.fillStyle = bg;
-  g.fillRect(60, 20, S - 120, 86);
-  g.strokeStyle = fg;
-  g.lineWidth = 4;
-  g.strokeRect(66, 26, S - 132, 74);
-  g.fillStyle = fg;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  if (sub) {
-    g.font = `900 ${name.length > 2 ? 44 : 50}px ${CJK}`;
-    g.fillText(name.split('').join(' '), S / 2, 54, S - 150);
-    g.font = '700 20px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
-    g.fillText(sub, S / 2, 86, S - 150);
-  } else {
-    g.font = `900 56px ${CJK}`;
-    g.globalAlpha = 0.75;
-    g.fillText(name.split('').join(' '), S / 2, 64);
-    g.globalAlpha = 1;
-  }
-  g.fillStyle = 'rgba(0,0,0,0.3)';
-  g.fillRect(0, 106, S, 7);
+  g.fillStyle = '#c9c2b2'; g.fillRect(92, 170, 136, S - 170); g.fillStyle = '#5c625f'; g.fillRect(102, 180, 116, S - 180);
+  g.fillStyle = 'rgba(0,0,0,0.35)'; for (let y = 188; y < S; y += 12) g.fillRect(102, y, 116, 3); g.fillRect(102, 180, 116, 12);
+  g.fillStyle = '#c9c2b2'; g.fillRect(306, 150, 116, 112); g.fillStyle = '#20282b'; g.fillRect(314, 158, 100, 96); g.fillStyle = '#9a988f'; for (let x = 326; x < 414; x += 16) g.fillRect(x, 158, 4, 96);
+  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(300, 262, 128, 7);
+  g.fillStyle = 'rgba(70,60,48,0.25)'; g.fillRect(0, S - 70, S, 70);
 }
 
 function shopUpper(g, variant) {
@@ -274,10 +250,6 @@ function shopUpper(g, variant) {
     shutterWindow(g, 70, 110, 96, 290, false, true);
     shutterWindow(g, 208, 110, 96, 290, false, false);
     shutterWindow(g, 346, 110, 96, 290, false, true);
-    // 窗外晾的衣服
-    g.strokeStyle = '#6a6a6a'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(60, 418); g.lineTo(S - 60, 418); g.stroke();
-    for (let i = 0; i < 6; i++) { g.fillStyle = ['#c1241d', '#f4efe2', '#2a5f9e', '#e0a11b', '#1f7a3a', '#f2c6d0'][i]; g.fillRect(78 + i * 62, 420, 40, 44); }
   } else {
     // 改建過的鋁窗
     g.fillStyle = '#d5d9dc';
@@ -422,9 +394,7 @@ function kampung(g) {
 
 export function makeFacadeAtlas() {
   const draw = [];
-  for (let v = 0; v < 16; v++) draw.push((g) => shopGround(g, v));
-  draw.push((g) => shopUpper(g, 0), (g) => shopUpper(g, 1), (g) => shopUpper(g, 2), (g) => shopUpper(g, 3));
-  draw.push((g) => { plaster(g, 0, 0, S, S); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, S - 60, S, 16); });
+  draw.push((g) => shopUpper(g, 0), (g) => shopUpper(g, 1), (g) => shopUpper(g, 2), (g) => shopUpper(g, 3), shopBack);
   draw.push(modernGround, (g) => modernFloor(g, false), (g) => modernFloor(g, true));
   draw.push((g) => { plaster(g, 0, 0, S, S); g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(0, S - 40, S, 12); });
   draw.push((g) => heritage(g, true), (g) => heritage(g, false), parkingFloor, (g) => plaster(g, 0, 0, S, S), temple, kampung);
@@ -440,6 +410,42 @@ export function makeFacadeAtlas() {
       g.restore();
     });
   });
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+// 店屋樓上的牆面：窗洞的位置跟 shophouse.js 的立體窗戶對齊，所以窗台下的水痕、窗邊的髒都對得上。
+// win = [左, 右]（佔開間寬度的比例），y0~y1 是離樓板的公尺數（層高 3.4）
+export const STYLES = [
+  { win: [[0.1, 0.305], [0.3975, 0.6025], [0.695, 0.9]], y0: 0.8, y1: 2.72 },
+  { win: [[0.13, 0.43], [0.57, 0.87]], y0: 0.8, y1: 2.3, arch: 0.52 },
+  { win: [[0.09, 0.91]], y0: 1.02, y1: 2.6, leaves: 6 },
+  { win: [[0.13, 0.87]], y0: 1.0, y1: 2.42, alu: true },
+];
+export const FH = 3.4;
+export const upperUV = (style, alt) => { const x = style, y = alt, p = 0.003; return [(x + p) / 4, 1 - (y + 1 - p) / 2, (x + 1 - p) / 4, 1 - (y + p) / 2]; };
+export function makeUpperAtlas(plasterCanvas) {
+  const tex = canvasTexture(2048, 1024, (g) => {
+    for (let alt = 0; alt < 2; alt++) STYLES.forEach((st, s) => {
+      g.save(); g.translate(s * 512, alt * 512); g.beginPath(); g.rect(0, 0, 512, 512); g.clip();
+      g.drawImage(plasterCanvas, -rnd(0, 150), -rnd(0, 150), 700, 700);
+      const Y = (m) => 512 - (m / FH) * 512;
+      const drip = (x, y, w, l, a) => { const gr = g.createLinearGradient(0, y, 0, y + l); gr.addColorStop(0, `rgba(52,44,34,${a})`); gr.addColorStop(0.35, `rgba(62,54,42,${a * 0.55})`); gr.addColorStop(1, 'rgba(62,54,42,0)'); g.fillStyle = gr; g.fillRect(x, y, w, l); };
+      // 重新刷過的一塊、剝落露出的磚
+      for (let i = 0; i < 2; i++) { g.fillStyle = `rgba(255,252,244,${rnd(0.12, 0.3)})`; g.fillRect(rnd(0, 420), rnd(0, 430), rnd(50, 150), rnd(30, 90)); }
+      // 屋簷、腰線下的水痕
+      for (let i = 0; i < 26; i++) drip(rnd(0, 512), 0, rnd(2, 9), rnd(40, 200), rnd(0.05, 0.22));
+      const top = g.createLinearGradient(0, 0, 0, 60); top.addColorStop(0, 'rgba(40,34,28,0.5)'); top.addColorStop(1, 'rgba(40,34,28,0)'); g.fillStyle = top; g.fillRect(0, 0, 512, 60);
+      const bot = g.createLinearGradient(0, 512, 0, 440); bot.addColorStop(0, 'rgba(60,52,40,0.42)'); bot.addColorStop(1, 'rgba(60,52,40,0)'); g.fillStyle = bot; g.fillRect(0, 440, 512, 72);
+      for (const [a, b] of st.win) {
+        const x0 = a * 512, x1 = b * 512, yb = Y(st.y0), yt = Y(st.y1);
+        g.save(); g.shadowColor = 'rgba(40,34,28,0.75)'; g.shadowBlur = 22; g.fillStyle = 'rgba(70,62,52,0.6)'; g.fillRect(x0, yt, x1 - x0, yb - yt); g.restore();
+        for (let i = 0; i < (x1 - x0) / 9; i++) drip(rnd(x0 - 8, x1), yb + 6, rnd(2, 7), rnd(30, 120), rnd(0.12, 0.42));
+        drip(x0 - 12, yb, 9, 130, 0.5); drip(x1 + 3, yb, 9, 120, 0.45);
+      }
+      g.restore();
+    });
+  });
+  tex.anisotropy = 4;
   return tex;
 }

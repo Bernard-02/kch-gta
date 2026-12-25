@@ -1,6 +1,7 @@
 // 古晉狂飆：主程式（輸入 → 物理 → 動作 → 鏡頭 → 介面）
 import { clamp, damp, dampAngle } from './util.js';
 import { createWorld, GRAVITY } from './world.js';
+import { setupRenderer } from './env.js';
 import { createCharacter, loadHero } from './character.js';
 import { createScooter, createCar } from './vehicles.js';
 import { createInput } from './input.js';
@@ -30,8 +31,10 @@ async function start(saved) {
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.debug.checkShaderErrors = false; // 編譯著色器時不逐一等待，載入快很多
 
   const scene = new THREE.Scene();
+  setupRenderer(renderer, scene);
   const camera = new THREE.PerspectiveCamera(58, 1, 0.15, 6000);
   let world, heroData;
   try {
@@ -280,22 +283,21 @@ async function start(saved) {
     const cp = Math.cos(cam.pitch);
     // 鏡頭被高牆擋住時往前收，不要穿進建築裡
     const wx = cam.tx - Math.sin(cam.yaw) * cp * cam.dist, wz = cam.tz - Math.cos(cam.yaw) * cp * cam.dist;
-    const hit = world.cameraClip(cam.tx, cam.tz, wx, wz);
+    const hit = world.cameraClip(cam.tx, cam.tz, wx, wz, cam.ty + Math.sin(cam.pitch) * cam.dist);
     const clipTo = hit < 1 ? Math.max(Math.min(1, 1.5 / Math.max(cam.dist * cp, 0.01)), hit - 0.06) : 1;
     cam.clip = clipTo < cam.clip ? clipTo : damp(cam.clip, clipTo, 5, dt);
     const m = 1;
     const cx = clamp(cam.tx + (wx - cam.tx) * cam.clip, -BX + m, BX - m);
     const cz = clamp(cam.tz + (wz - cam.tz) * cam.clip, -BZ + m, BZ - m);
-    const cy = Math.max(cam.ty + Math.sin(cam.pitch) * cam.dist * cam.clip, world.groundAt(cx, cz, cam.ty) + 0.3);
+    let cy = Math.max(cam.ty + Math.sin(cam.pitch) * cam.dist * cam.clip, world.groundAt(cx, cz, cam.ty) + 0.3);
+    if (world.arcadeAt(cx, cz) || world.arcadeAt(cam.tx, cam.tz)) cy = Math.min(cy, 2.95); // 騎樓有天花板，鏡頭不要穿出去
     camera.position.set(cx, cy, cz);
     camera.lookAt(cam.tx, cam.ty + 0.2, cam.tz);
     const fov = (portrait ? 70 : 58) + Math.min(14, sp * 0.38);
     cam.fov = damp(cam.fov, fov, 4, dt);
     if (Math.abs(camera.fov - cam.fov) > 0.01) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
     world.sky.position.copy(camera.position);
-    const sx = Math.round(cam.tx / 2) * 2, sz = Math.round(cam.tz / 2) * 2;
-    world.sun.target.position.set(sx, 0, sz);
-    world.sun.position.set(sx, 0, sz).add(world.sunOffset);
+    world.aimSun(cam.tx + Math.sin(cam.yaw) * 26, cam.tz + Math.cos(cam.yaw) * 26); // 陰影範圍往前移一點，看得到的地方才有陰影
   }
 
   // ---------- 主迴圈 ----------
@@ -374,17 +376,17 @@ async function start(saved) {
     if (dbg.paused || dt <= 0) return;
     tick(dt);
     renderer.render(scene, camera);
-    // 跑得太慢的裝置自動降畫質：先關陰影，再降解析度
-    if (perf.level < 2 && (perf.n += 1) > 20) {
+    // 跑得太慢的裝置自動降畫質：先關陰影，再降解析度（最多降兩次）
+    if (perf.level < 3 && (perf.n += 1) > 20) {
       perf.t += dt;
       if (perf.n >= 110) {
         const fps = (perf.n - 20) / perf.t;
         if (fps < 27) {
           perf.level++;
           if (perf.level === 1) world.sun.castShadow = false;
-          else renderer.setPixelRatio(1);
+          else renderer.setPixelRatio(perf.level === 2 ? 1 : 0.75);
           perf.n = 0; perf.t = 0;
-        } else perf.level = 2;
+        } else perf.level = 3;
       }
     }
   }
@@ -395,7 +397,7 @@ async function start(saved) {
     window.claude.hot.snapshot(() => ({ x: player.x, z: player.z, h: player.h, yaw: cam.yaw }));
   }
   // 測試用
-  window.__kr = { dbg, player, cam, camera, scene, vehicles, world, char, tick, resetAll, render: () => renderer.render(scene, camera) };
+  window.__kr = { dbg, player, cam, camera, scene, renderer, vehicles, world, char, tick, resetAll, render: () => renderer.render(scene, camera) };
 }
 
 const hot = window.claude && window.claude.hot;

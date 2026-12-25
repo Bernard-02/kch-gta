@@ -1,0 +1,208 @@
+// 街道家具：護柱、花槽、路邊停放的摩托車、交通牌、配電箱、人孔蓋、水溝蓋、導盲磚、車底的陰影。
+// 位置都由固定種子決定，每次載入一樣。
+import { canvasTexture } from './util.js';
+import { Batch } from './world.js';
+import { Frame } from './shophouse.js';
+import { PARTS, partUV, decalUV, weather } from './materials.js';
+import { parkedScooterGeometry, SCOOTER_COLORS } from './scooter.js';
+const THREE = window.THREE;
+const C = (h) => new THREE.Color(h);
+const W1 = { r: 1, g: 1, b: 1 }, UP = [0, 1, 0];
+
+export function dressStreets(scene, world, D, o) {
+  const { shops, unflat, decalTex, shadeTex, mats, pave, layer, add, hash } = o;
+  const fine = shops.fine, core = shops.core, HX = D.hx, HZ = D.hy;
+  const apron = new Batch(), decal = new Batch(), shade = new Batch();
+  const free = (x, z, r) => !world.resolveCircle(x, z, r, null).hit;
+  const keep = (x, z, r) => Math.hypot(x - world.start.x, z - world.start.z) > r && !world.spawns.some((s) => Math.hypot(s.x - x, s.z - z) < r);
+  // 平鋪在地上的一塊：中心、沿著 (ux,uz) 的長、垂直方向的寬
+  const lay = (B, x, z, ux, uz, len, wid, uv, col = W1, y = 0.05) => {
+    const a = len / 2, b = wid / 2, vx = uz, vz = -ux, P = (s, t) => [x + ux * s + vx * t, y, z + uz * s + vz * t];
+    B.quad(P(-a, -b), P(a, -b), P(a, b), P(-a, b), uv, col, UP);
+  };
+  const SOFT = [0.004, 0.01, 0.496, 0.99], STAIN = [0.504, 0.01, 0.996, 0.99];
+
+  // ---------- 盆栽、花槽 ----------
+  const pr = (x, z) => fine.get(x, z, 'prop'), CONC = C('#b3aea2'), TERRA = C('#96543a');
+  function shrub(x, z, y, w, h, k, flower) {
+    const B = fine.get(x, z, 'leaf'), uv = partUV(flower ? PARTS.FLOWER : PARTS.SHRUB);
+    for (let i = 0; i < 3; i++) {
+      const a = k * 0.7 + (i / 3) * Math.PI, c = Math.cos(a) * w / 2, s = Math.sin(a) * w / 2, t = 0.12 * h;
+      B.quad([x - c, y - t, z - s], [x + c, y - t, z + s], [x + c, y + h, z + s], [x - c, y + h, z - s], uv, W1, [0.5, 0.5, 1, 1], [0, 0.94, 0.34]);
+    }
+  }
+  function planter(x, z, tx, tz, k) {
+    const F = new Frame(x, z, tx, tz, -tz, tx), L = 0.62, B = fine.get(x, z, 'plaster');
+    F.box(B, -L, L, 0, 0.44, -0.22, 0.22, CONC, 'fblr', 1.5); F.box(B, -L - 0.04, L + 0.04, 0.44, 0.5, -0.26, 0.26, C('#c4bfb2'), 'fblrt', 1.5);
+    F.box(pr(x, z), -L + 0.05, L - 0.05, 0.5, 0.505, -0.18, 0.18, C('#3b2c20'), 't', 0);
+    shrub(...F.p(-0.3, 0, 0).filter((_, i) => i !== 1), 0.5, 0.78, 0.68, k, k & 1); shrub(...F.p(0.3, 0, 0).filter((_, i) => i !== 1), 0.5, 0.82, 0.62, k + 2, k & 2);
+    world.addCircle(...F.p(-0.35, 0, 0).filter((_, i) => i !== 1), 0.3); world.addCircle(...F.p(0.35, 0, 0).filter((_, i) => i !== 1), 0.3);
+    lay(shade, x, z, tx, tz, 1.9, 1.1, SOFT);
+  }
+  function pot(x, z, y, k, big = 1) {
+    const F = new Frame(x, z, 1, 0, 0, 1), B = pr(x, z), n = 7, r0 = 0.13 * big, r1 = 0.2 * big, h = 0.32 * big, col = k % 3 ? TERRA : C('#5d6f73');
+    for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832, p = (t, r, yy) => F.p(-Math.cos(t) * r, yy, Math.sin(t) * r); B.quad(p(a, r0, y), p(b, r0, y), p(b, r1, y + h), p(a, r1, y + h), null, col, [0.6, 0.6, 1, 1]); }
+    shrub(x, z, y + h, 0.72 * big, 0.68 * big, k, k % 5 === 0);
+    world.addCircle(x, z, 0.2 * big);
+    if (y < 0.05) lay(shade, x, z, 1, 0, 0.9 * big, 0.9 * big, SOFT);
+  }
+  function bin(x, z, tx, tz) {
+    const F = new Frame(x, z, tx, tz, -tz, tx), B = pr(x, z), g = C('#2c5f3c');
+    F.box(B, -0.25, 0.25, 0.1, 0.9, -0.27, 0.27, g, 'fblr', 0); F.box(B, -0.29, 0.29, 0.9, 0.97, -0.31, 0.32, C('#234b30'), 'fblrt', 0); F.box(B, -0.2, 0.2, 0.55, 0.72, 0.27, 0.275, C('#cfcfc2'), 'f', 0);
+    F.box(B, -0.27, -0.2, 0, 0.18, -0.3, -0.12, C('#1c1c1c'), 'fblr', 0); F.box(B, 0.2, 0.27, 0, 0.18, -0.3, -0.12, C('#1c1c1c'), 'fblr', 0);
+    world.addCircle(x, z, 0.32); lay(shade, x, z, tx, tz, 1.1, 1.1, SOFT);
+  }
+  function cabinet(x, z, tx, tz) {
+    const F = new Frame(x, z, tx, tz, -tz, tx), B = pr(x, z), g = C('#76837c');
+    F.box(B, -0.5, 0.5, 0.12, 1.25, -0.2, 0.2, g, 'fblr', 0); F.box(B, -0.55, 0.55, 1.25, 1.31, -0.25, 0.25, C('#8a958e'), 'fblrt', 0); F.box(fine.get(x, z, 'plaster'), -0.56, 0.56, 0, 0.12, -0.26, 0.26, CONC, 'fblrt', 1.5);
+    F.box(B, -0.005, 0.005, 0.15, 1.22, 0.2, 0.203, C('#3a423e'), 'f', 0); F.box(B, 0.05, 0.1, 0.66, 0.8, 0.2, 0.22, C('#3a423e'), 'flr', 0); for (let k = 0; k < 4; k++) F.box(B, -0.4, -0.12, 0.3 + k * 0.06, 0.33 + k * 0.06, 0.2, 0.203, C('#4a534e'), 'f', 0);
+    F.box(B, 0.18, 0.4, 0.86, 1.06, 0.2, 0.203, C('#c9a23c'), 'f', 0);
+    world.addCircle(...[x - tx * 0.3, z - tz * 0.3], 0.27); world.addCircle(x + tx * 0.3, z + tz * 0.3, 0.27); lay(shade, x, z, tx, tz, 1.6, 0.9, SOFT);
+  }
+
+  // ---------- 店屋門口：沿著店面排的鋪面、水溝蓋、機車、花盆 ----------
+  const bikes = [], grid = new Map(), GK = (x, z) => Math.floor(x / 24) * 4096 + Math.floor(z / 24);
+  for (const { F, w, id, h } of shops.bays) {
+    const mid = F.p(w / 2, 0, 1); grid.set(GK(mid[0], mid[2]), 1);
+    let dep = 0.6;
+    for (; dep < 9; dep += 0.35) { const p = F.p(w / 2, 0, dep); if (world.roadDist(p[0], p[2]) < 0.35) break; }
+    const P = (x, z) => F.p(x, 0.03, z), off = (F.ax * F.tx + F.az * F.tz) / 4;
+    const road = world.roadDist(...[F.p(w / 2, 0, dep)[0], F.p(w / 2, 0, dep)[2]]) < 0.36;
+    apron.quad(P(0, 0.08), P(w, 0.08), P(w, dep), P(0, dep), [off, 0, off + w / 4, dep / 4], null, UP);
+    // 騎樓外的排水溝：水泥蓋板，隔幾塊一片鐵柵
+    const n = Math.max(2, Math.round(w / 0.85));
+    for (let i = 0; i < n; i++) decal.quad(P(w * i / n, 0.1), P(w * (i + 1) / n, 0.1), P(w * (i + 1) / n, 0.62), P(w * i / n, 0.62), decalUV(hash(id * 13 + i) % 4 === 0 ? 2 : 1), W1, UP);
+    // 牆腳暗一點
+    shade.quad(P(0, -0.1), P(w, -0.1), P(w, 0.75), P(0, 0.75), [0.2, 0.5, 0.3, 0.98], null, UP);
+    const k = hash(id * 3571 + 11), at = (x, z) => { const p = F.p(x, 0, z); return [p[0], p[2]]; };
+    if (k % 100 < 14 && dep > 1.6) { const [x, z] = at(w * 0.35, Math.min(dep - 0.7, 1.5)); lay(decal, x, z, F.tx, F.tz, 0.8, 0.8, decalUV(0)); }
+    if ((k >>> 7) % 100 < 30) { const [x, z] = at(w * 0.6, dep * 0.6); lay(shade, x, z, F.tx, F.tz, 1.4 + (k & 7) * 0.2, 1.2, STAIN); }
+    if (!road) continue;
+    if (dep > 1.9 && (k >>> 3) % 100 < 30) {
+      const c = 2 + (k >>> 11) % 3, z0 = Math.min(dep - 0.95, 1.7), lean = ((k >>> 13) & 1 ? 1 : -1) * 0.42;
+      for (let i = 0; i < c; i++) {
+        const [x, z] = at(w * 0.5 + (i - (c - 1) / 2) * 0.82, z0);
+        if (!free(x, z, 0.55) || !keep(x, z, 3)) continue;
+        bikes.push({ x, z, h: Math.atan2(-F.nx, -F.nz) + lean + ((k >>> (i + 14)) & 3) * 0.05, c: SCOOTER_COLORS[(k >>> (i * 3 + 16)) % SCOOTER_COLORS.length] });
+        world.addCircle(x, z, 0.42);
+      }
+    } else if ((k >>> 5) % 100 < 26) { const [x, z] = at(w * 0.5, 0.95); if (free(x, z, 0.7) && keep(x, z, 2.5)) planter(x, z, F.tx, F.tz, k % 7); }
+    else if ((k >>> 5) % 100 < 36) { const [x, z] = at(w * 0.14, 0.55); if (free(x, z, 0.4)) bin(x, z, F.tx, F.tz); }
+    else if ((k >>> 5) % 100 < 42) { const [x, z] = at(w * 0.5, 0.4); if (free(x, z, 0.6)) cabinet(x, z, F.tx, F.tz); }
+    if ((k >>> 19) % 100 < 46) for (let i = 0; i < 1 + (k >>> 23) % 3; i++) { const [x, z] = at(0.62 + i * 0.5, 0.42); if (free(x, z, 0.2)) pot(x, z, 0, k + i, 1 + ((k >>> i) & 1) * 0.25); }
+    if ((k >>> 21) % 100 < 40) { const [x, z] = at(0.6, -1.85); pot(x, z, 0.14, k, 1.1); }
+  }
+
+  // ---------- 路邊：護柱、花槽、交通牌 ----------
+  const near = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (grid.has(GK(x + a * 24, z + b * 24))) return true; return false; };
+  const bol = [], post = [];
+  D.roads.forEach((r, ri) => {
+    if (r.w < 5.4 || r.t === 'service' || r.t === 'track') return;
+    const line = unflat(r.p), main = r.n === 'Jalan Main Bazaar';
+    for (const side of [1, -1]) {
+      let carry = 2;
+      for (let i = 0; i < line.length - 1; i++) {
+        const a = line[i], b = line[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (L < 1e-6) continue;
+        const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, tx = ux, tz = -uy;
+        const at = (d, off) => [a[0] + ux * d - uy * off * side, -(a[1] + uy * d + ux * off * side)];
+        let d = carry;
+        for (; d < L; d += 2.6) {
+          const [x, z] = at(d, r.w / 2 + 0.78);
+          if (Math.abs(x) > HX - 5 || Math.abs(z) > HZ - 5 || !near(x, z) || world.roadDist(x, z, ri) < 1.6) continue;
+          const k = hash(ri * 7001 + Math.round(d * 10) + (side > 0 ? 0 : 333) + i * 77), slot = Math.floor(d / 2.6) % 7;
+          if (!keep(x, z, 2.2) || !free(x, z, 0.4)) continue;
+          if (slot === 3 && k % 100 < (main ? 75 : 30)) { if (free(x, z, 0.75)) planter(x, z, tx, tz, k % 7); }
+          else if (slot === 6 && k % 100 < 28) { post.push([x, z, Math.atan2(ux * side, -uy * side), k % 3]); world.addCircle(x, z, 0.1); }
+          else if (main ? k % 100 < 88 : (hash(ri * 31 + side) % 3 === 0 && k % 100 < 85)) { bol.push([x, z]); world.addCircle(x, z, 0.12); }
+          // 路上的人孔蓋、油漬
+          if (k % 100 < 12) { const [mx, mz] = at(d, 1.7); lay(decal, mx, mz, tx, tz, 0.86, 0.86, decalUV(0)); }
+          if ((k >>> 8) % 100 < 26) { const [mx, mz] = at(d, r.w / 2 - 1.1); lay(shade, mx, mz, tx, tz, 1.3 + (k & 3) * 0.4, 1.0, STAIN); }
+          if ((k >>> 12) % 100 < 16) { const [mx, mz] = at(d, r.w / 2 - 0.62); lay(decal, mx, mz, tx, tz, 0.7, 0.42, decalUV(2)); }
+        }
+        if (main) for (let q = 0.3; q < L; q += 0.6) { const [x, z] = at(q, r.w / 2 + 1.55); if (Math.abs(x) < HX && near(x, z) && world.roadDist(x, z, ri) > 0.8) lay(decal, x, z, tx, tz, 0.6, 0.3, [0.752, 0.01, 0.998, 0.5]); }
+        carry = d - L;
+      }
+    }
+  });
+
+  const dm = new THREE.Object3D(), put = (im, i, x, y, z, rot, s = 1) => { dm.position.set(x, y, z); dm.rotation.set(0, rot, 0); dm.scale.setScalar(s); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); };
+  if (bol.length) {
+    // 護柱：旋轉體輪廓 + 頂點色（黃色反光帶、白環）
+    const prof = [[0.17, 0], [0.17, 0.03], [0.1, 0.035], [0.1, 0.54], [0.102, 0.545], [0.102, 0.7], [0.1, 0.705], [0.094, 0.9], [0.06, 0.96], [0, 0.98]];
+    const g = new THREE.LatheGeometry(prof.map((p) => new THREE.Vector2(p[0], p[1])), 9), p = g.attributes.position, c = [], G1 = C('#8f908b'), Y1 = C('#c99a22');
+    for (let i = 0; i < p.count; i++) { const q = i % prof.length, m = q === 4 || q === 5 ? Y1 : G1, k = q < 3 ? 0.55 : 1; c.push(m.r * k, m.g * k, m.b * k); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    const im = new THREE.InstancedMesh(g, weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), 'prop', 0.9), bol.length);
+    world.nearInst(im, bol.map(([x, z], i) => { put(im, i, x, 0.02, z, 0); lay(shade, x, z, 1, 0, 0.6, 0.6, SOFT); return [x, z, dm.matrix.clone()]; }), 95);
+    im.frustumCulled = false; im.castShadow = im.receiveShadow = true; scene.add(im);
+  }
+  if (post.length) {
+    const tex = canvasTexture(384, 128, (g) => {
+      const T = (x, t, s, y = 70) => { g.fillStyle = '#fff'; g.font = `900 ${s}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y); };
+      g.fillStyle = '#1c56a0'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(7, 7, 114, 114); T(64, 'P', 88);
+      g.fillStyle = '#e9e7de'; g.fillRect(128, 0, 128, 128); g.fillStyle = '#b3261e'; g.beginPath(); g.arc(192, 64, 56, 0, 7); g.fill(); g.fillStyle = '#e9e7de'; g.fillRect(150, 52, 84, 24);
+      g.fillStyle = '#1c56a0'; g.fillRect(256, 0, 128, 128); g.strokeRect(263, 7, 114, 114); T(320, 'SEHALA', 26, 36); T(320, '➜', 66, 82);
+    });
+    const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, 2.7, 7).translate(0, 1.35, 0), new THREE.MeshStandardMaterial({ color: 0x8c918f, roughness: 0.5, metalness: 0.4 }), post.length);
+    const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }), back = new THREE.MeshStandardMaterial({ color: 0x7b7f7d, roughness: 0.6 });
+    post.forEach(([x, z, r], i) => put(pm, i, x, 0, z, 0));
+    for (let v = 0; v < 3; v++) {
+      const l = post.filter((p) => p[3] === v); if (!l.length) continue;
+      const g = new THREE.BoxGeometry(0.52, 0.52, 0.02).translate(0, 2.42, 0.045), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, (u.getX(i) + v) / 3);
+      const im = new THREE.InstancedMesh(g, [back, back, back, back, face, back], l.length); l.forEach(([x, z, r], i) => put(im, i, x, 0, z, r)); im.castShadow = true; scene.add(im);
+    }
+    pm.castShadow = true; scene.add(pm);
+  }
+
+  // ---------- 路邊的摩托車：近的用細緻版，遠的簡化 ----------
+  if (bikes.length) {
+    const paintM = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.2, side: THREE.DoubleSide }), rest = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, side: THREE.DoubleSide });
+    const sets = [1, 0].map((lod) => {
+      const g = parkedScooterGeometry(lod), n = lod ? 14 : bikes.length, out = [];
+      for (const [k, m] of [['paint', paintM], ['accent', paintM], ['rest', rest], ['basket', rest]]) {
+        if (!g[k] || (k === 'basket' && !lod)) continue;
+        const im = new THREE.InstancedMesh(g[k], m, n); im.frustumCulled = false; im.castShadow = lod === 1; im.receiveShadow = true; im.count = 0; im.key = k;
+        if (k === 'paint' || k === 'accent') im.setColorAt(0, W1.c || new THREE.Color(1, 1, 1));
+        scene.add(im); out.push(im);
+      }
+      return out;
+    });
+    for (const b of bikes) { dm.position.set(b.x, 0.03, b.z); dm.rotation.set(0, b.h, 0); dm.scale.setScalar(1); dm.updateMatrix(); b.m = dm.matrix.clone(); b.pc = C(b.c.paint); b.ac = C(b.c.accent || b.c.paint); lay(shade, b.x, b.z, Math.sin(b.h), Math.cos(b.h), 2.3, 1.0, SOFT); }
+    world.updateNear = (cx, cz) => {
+      const n = [0, 0], dist = (b) => Math.hypot(b.x - cx, b.z - cz), list = bikes.filter((b) => dist(b) < 130).sort((p, q) => dist(p) - dist(q));
+      for (const b of list) {
+        const s = dist(b) < 32 && n[0] < 14 ? 0 : 1;
+        for (const im of sets[s]) { im.setMatrixAt(n[s], b.m); if (im.instanceColor) im.setColorAt(n[s], im.key === 'paint' ? b.pc : b.ac); }
+        n[s]++;
+      }
+      sets.forEach((ims, s) => ims.forEach((im) => { im.count = n[s]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }));
+    };
+  }
+
+  // ---------- 車底的陰影（停著的車寫死在地上；能動的車每格跟著走） ----------
+  const shadeM = new THREE.MeshBasicMaterial({ map: shadeTex, blending: THREE.MultiplyBlending, toneMapped: false, fog: false, depthFunc: THREE.AlwaysDepth, depthWrite: false });
+  shadeM.userData.order = 3.6;
+  const blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadeM, 420);
+  { const u = blob.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.004 + u.getX(i) * 0.492, 0.01 + u.getY(i) * 0.98); }
+  blob.frustumCulled = false; blob.renderOrder = -9 + 3.6; scene.add(blob);
+  let pn = 0;
+  const setBlob = (i, x, y, z, h, w, l) => { dm.position.set(x, y, z); dm.rotation.set(0, h, 0); dm.scale.set(w, 1, l); dm.updateMatrix(); blob.setMatrixAt(i, dm.matrix); };
+  const prev = world.updateParked;
+  world.updateParked = (cx, cz) => {
+    prev(cx, cz);
+    pn = 0;
+    for (const p of world.parked) if (!p.taken && pn < 380 && Math.hypot(p.x - cx, p.z - cz) < 260) setBlob(pn++, p.x, 0.05, p.z, p.h, 2.5, p.type === 'pickup' ? 6.2 : 5.2);
+    world.updateShade();
+  };
+  world.updateShade = (movers) => {
+    let n = pn;
+    for (const v of world.vehicles) if (n < 418 && v.y < 0.4) setBlob(n++, v.x, 0.05, v.z, v.h, v.kind === 'car' ? 2.5 : 1.0, v.kind === 'car' ? 5.2 : 2.3);
+    if (movers && movers[0] && movers[0].r === 0.3) setBlob(n++, movers[0].x, 0.05, movers[0].z, 0, 0.85, 0.85);
+    blob.count = n; blob.instanceMatrix.needsUpdate = true;
+  };
+
+  add(apron, layer(pave.map, 1.5, 0xffffff, { normalMap: pave.normalMap, roughness: 0.82 }));
+  const dcM = layer(decalTex, 3.5); add(decal, dcM);
+  add(shade, shadeM);
+}

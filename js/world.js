@@ -2,7 +2,11 @@
 // 資料座標是 (東, 北)，遊戲世界是 x = 東、z = -北、y = 高度。
 import { clamp, seeded, mat, canvasTexture, mergeColored } from './util.js';
 import { parkedCarGeometry } from './vehicles.js';
-import { makeFacadeAtlas, CELL, cellUV, SHOPS, shopForBay } from './facade.js';
+import { makeFacadeAtlas, makeShopAtlas, makeSignAtlas, makeUpperAtlas, CELL, cellUV, FH } from './facade.js';
+import * as MT from './materials.js';
+import { LIGHT, skyMaterial } from './env.js';
+import { createShophouses, GH, Frame } from './shophouse.js';
+import { dressStreets } from './street.js';
 import { buildLandmarks } from './landmarks.js';
 const THREE = window.THREE;
 
@@ -109,7 +113,7 @@ function mergeGeos(list) {
 const COL = (h) => new THREE.Color(h);
 const PAL = {
   shop: ['#f2e6c8', '#f6d7a8', '#f4c9b0', '#d8e4c2', '#cfe0e6', '#f1efe6', '#ead6e0', '#f7e3a1', '#e4c7a0', '#bcd9cf', '#f0b9a0', '#dfe6ee', '#f3ecd9', '#c9d8ea'].map(COL),
-  modern: ['#d9dde0', '#cfd6dc', '#e6e1d6', '#c7d3da', '#e9e6df', '#b9c6cf', '#dccfc0'].map(COL),
+  modern: ['#bfc2c2', '#b4bbc0', '#d0c7b4', '#aeb9be', '#d3cdbf', '#9fabb3', '#c9b59e'].map(COL),
   shopRoof: ['#a8543a', '#9a4a35', '#b0603f', '#8d4a3a', '#a35c44'].map(COL),
   zinc: ['#8a3b2e', '#3f6a8a', '#5d7f58', '#9aa2a8', '#a56a3a', '#6e4b3a'].map(COL),
   kampungWall: ['#e8dcc0', '#cfe0d0', '#d9c7a8', '#c8d6e2', '#e6c9b0', '#b9c9a6'].map(COL),
@@ -124,34 +128,37 @@ export async function createWorld(scene) {
   const world = { data: D, bounds: { hx: HX, hz: HZ }, vehicles: [] };
 
   // ------------------------------------------------------------ 天空、光線
-  const HORIZON = 0xf3e2c4;
-  scene.fog = new THREE.Fog(HORIZON, 260, 1500);
-  const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(2400, 24, 12),
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color(0x2f86d6) }, mid: { value: new THREE.Color(0x8fc4ea) }, low: { value: new THREE.Color(HORIZON) } },
-      vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 low; varying float h;' +
-        'void main(){ float t = clamp(h,0.0,1.0); vec3 c = mix(low, mid, smoothstep(0.0,0.22,t)); c = mix(c, top, smoothstep(0.18,0.85,t));' +
-        ' gl_FragColor = vec4(c,1.0);\n#include <encodings_fragment>\n}',
-    })
-  );
+  scene.fog = new THREE.Fog(new THREE.Color(0xddd3bd).multiplyScalar(0.8), 240, 1700);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 20), skyMaterial());
   sky.renderOrder = -10;
   scene.add(sky);
   world.sky = sky;
 
-  scene.add(new THREE.HemisphereLight(0xe2eeff, 0x9a8c72, 0.66));
-  const sun = new THREE.DirectionalLight(0xfff1d6, 0.84);
+  // 陰影裡的光主要來自環境貼圖（見 env.js），半球光只補一點天空的冷色和地面的反光
+  scene.add(new THREE.HemisphereLight(0xa9c8f0, 0x8a7a62, 0.16));
+  const sun = new THREE.DirectionalLight(LIGHT.sun, LIGHT.sunPower);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  const phone = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const SHM = phone ? 2048 : 3072, SHR = 52;
+  sun.shadow.mapSize.set(SHM, SHM);
   const sc = sun.shadow.camera;
-  sc.left = -60; sc.right = 60; sc.top = 60; sc.bottom = -60; sc.near = 10; sc.far = 320;
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.05;
+  sc.left = -SHR; sc.right = SHR; sc.top = SHR; sc.bottom = -SHR; sc.near = 10; sc.far = 330;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.045;
   scene.add(sun, sun.target);
   world.sun = sun;
-  world.sunOffset = new THREE.Vector3(-92, 130, -38);
+  world.sunOffset = LIGHT.sunDir.clone().multiplyScalar(170);
+  {
+    // 陰影範圍跟著看的位置走，並對齊到陰影貼圖的像素，走動時陰影邊緣才不會閃
+    const z = LIGHT.sunDir, x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), px = (SHR * 2) / SHM, c = new THREE.Vector3(), t = new THREE.Vector3();
+    world.aimSun = (tx, tz) => {
+      c.set(tx, 0, tz);
+      const a = Math.round(c.dot(x) / px) * px, b = Math.round(c.dot(y) / px) * px, d = c.dot(z);
+      t.set(0, 0, 0).addScaledVector(x, a).addScaledVector(y, b).addScaledVector(z, d);
+      sun.target.position.copy(t);
+      sun.position.copy(t).add(world.sunOffset);
+    };
+  }
 
   // 雲：畫幾張柔邊的積雲貼圖（上緣一球一球、底部平而偏灰），用永遠面向鏡頭的看板擺在遠處
   const cloudTex = [0, 1, 2, 3].map((v) => canvasTexture(512, 256, (g, w, h) => {
@@ -181,7 +188,7 @@ export async function createWorld(scene) {
     g.globalCompositeOperation = 'source-over';
   }));
   for (let i = 0; i < 22; i++) {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex[i % 4], transparent: true, depthWrite: false, fog: false, opacity: 0.9 + rnd() * 0.1 }));
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex[i % 4], transparent: true, depthWrite: false, fog: false, opacity: 0.9 + rnd() * 0.1, color: new THREE.Color(1.5, 1.42, 1.3) }));
     const a = (i / 22) * Math.PI * 2 + rnd() * 0.25, d = 1100 + rnd() * 900, wdt = 380 + rnd() * 420;
     sp.position.set(Math.sin(a) * d, 230 + rnd() * 330 + (d - 1100) * 0.12, Math.cos(a) * d);
     sp.scale.set(wdt, wdt * 0.5, 1);
@@ -220,7 +227,7 @@ export async function createWorld(scene) {
   const key = (cx, cz) => cx * 4096 + cz;
   function addSeg(ax, az, bx, bz, tall, y0, y1) {
     const id = segs.length;
-    segs.push([ax, az, bx, bz, tall ? 1 : 0, y0, y1]);
+    segs.push([ax, az, bx, bz, +tall || 0, y0, y1]); // tall：0 矮的、1 高牆、2 騎樓柱線（只擋車；鏡頭比天花板高時也擋）
     const x0 = Math.floor(Math.min(ax, bx) / CS), x1 = Math.floor(Math.max(ax, bx) / CS);
     const z0 = Math.floor(Math.min(az, bz) / CS), z1 = Math.floor(Math.max(az, bz) / CS);
     for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
@@ -250,52 +257,14 @@ export async function createWorld(scene) {
   const XW = Math.max(SOUTH[0][0], NORTH[0][0]), XE = Math.min(SOUTH[SOUTH.length - 1][0], NORTH[NORTH.length - 1][0]);
   const FAR = 950;
 
-  const paveTex = canvasTexture(256, 256, (g, w, h) => {
-    g.fillStyle = '#c9c3b4'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) { const v = 150 + Math.random() * 80; g.fillStyle = `rgba(${v},${v - 4},${v - 14},0.22)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-    g.strokeStyle = 'rgba(90,84,72,0.28)'; g.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.stroke(); g.beginPath(); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); }
-  });
-  const grassTex = canvasTexture(256, 256, (g, w, h) => {
-    g.fillStyle = '#6f9d47'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 4200; i++) { g.fillStyle = `rgba(${40 + Math.random() * 70},${110 + Math.random() * 70},${30 + Math.random() * 40},0.3)`; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2 + Math.random() * 3); }
-  });
-  const asphaltTex = canvasTexture(512, 512, (g, w, h) => {
-    g.fillStyle = '#3d4044'; g.fillRect(0, 0, w, h);
-    // 骨材顆粒
-    for (let i = 0; i < 16000; i++) { const v = 45 + Math.floor(Math.random() * 70); g.fillStyle = `rgba(${v},${v},${v + 4},${0.25 + Math.random() * 0.45})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); }
-    // 補過的柏油塊、輪胎磨亮的痕跡
-    for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(22,24,27,${0.07 + Math.random() * 0.08})`; g.fillRect(Math.random() * w, Math.random() * h, 60 + Math.random() * 110, 40 + Math.random() * 70); }
-    for (let i = 0; i < 10; i++) { g.fillStyle = `rgba(110,112,116,${0.05 + Math.random() * 0.06})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 40 + Math.random() * 80, 10 + Math.random() * 24, Math.random() * 3, 0, 7); g.fill(); }
-    // 裂縫
-    g.strokeStyle = 'rgba(15,16,18,0.55)'; g.lineWidth = 1.5;
-    for (let i = 0; i < 9; i++) {
-      let x = Math.random() * w, y = Math.random() * h;
-      g.beginPath(); g.moveTo(x, y);
-      for (let k = 0; k < 7; k++) { x += (Math.random() - 0.5) * 60; y += (Math.random() - 0.5) * 60; g.lineTo(x, y); }
-      g.stroke();
-    }
-  });
-  const brickTex = canvasTexture(256, 256, (g, w, h) => {
-    g.fillStyle = '#8a6654'; g.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 32) {
-      const v = Math.random() * 34 - 17;
-      g.fillStyle = `rgb(${186 + v},${128 + v * 0.8},${102 + v * 0.7})`;
-      g.fillRect(x + ((y / 16) % 2) * 16 + 1, y + 1, 30, 14);
-    }
-    for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(60,40,30,${Math.random() * 0.18})`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
-  });
-  const kerbTex = canvasTexture(64, 16, (g, w, h) => {
-    g.fillStyle = '#ecebe6'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#1b1c1f'; g.fillRect(0, 0, w / 2, h);
-    g.fillStyle = 'rgba(120,110,100,0.25)'; g.fillRect(0, h - 4, w, 4);
-  });
-  kerbTex.wrapS = THREE.RepeatWrapping;
-  for (const t of [paveTex, grassTex, asphaltTex, brickTex]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+  const T = MT.timed, pave = T('paver', MT.paver), brick = T('brick', MT.brick), asphaltT = T('asphalt', MT.asphalt).map, grassTex = T('grass', MT.grass).map, kerbTex = T('kerb', MT.kerbstone).map;
+  const plasterT = T('plaster', MT.plaster), roofT = T('roof', MT.roofTile), shutT = T('shutter', MT.shutter), floorT = T('floor', MT.floorTile), partsT = T('parts', MT.parts);
+  const paveTex = pave.map, brickTex = brick.map, asphaltTex = asphaltT;
+  for (const t of [paveTex, brickTex, asphaltTex, pave.normalMap, brick.normalMap]) t.anisotropy = 8;
   // 貼在地面上的圖層（綠地、停車場、人行道、車道、標線）幾乎在同一個高度，交給深度緩衝去分誰在上面，
   // 在真的顯示卡上遠一點就會互相搶、車道被旁邊的人行道或鋪面「吃掉」。所以改成：
   // 底層地面先畫，其他圖層照固定順序一層一層蓋上去（不比深度，但會寫入深度，後面的建築和車才擋得住）。
-  const layer = (map, k, color = 0xffffff) => { const m = mat(color, { map, roughness: 0.95 }); m.userData.order = k; if (k > 0) m.depthFunc = THREE.AlwaysDepth; return m; };
+  const layer = (map, k, color = 0xffffff, o = {}, amt = 1) => { const m = MT.weather(mat(color, { map, roughness: 0.95, ...o }), 'ground', amt * 1.2); m.userData.order = k; if (k > 0) m.depthFunc = THREE.AlwaysDepth; return m; };
   const add = (batch, material, shadow = false) => {
     if (!batch.count) return null;
     const m = new THREE.Mesh(batch.build(), material);
@@ -314,16 +283,20 @@ export async function createWorld(scene) {
     if (area2(np) < 0) np.reverse();
     south.flat(sp, 0, 4);
     north.flat(np, 0, 9);
-    add(south, layer(paveTex, 0));
+    add(south, layer(paveTex, 0, 0xffffff, { normalMap: pave.normalMap, roughness: 0.82 }));
     add(north, layer(grassTex, 0));
     // 範圍外的遠地
     const BIG = 5000;
     for (const [x0, y0, x1, y1] of [[-BIG, -BIG, BIG, -FAR], [-BIG, FAR, BIG, BIG], [-BIG, -FAR, XW, FAR], [XE, -FAR, BIG, FAR]]) {
       far.flat([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], -0.06, 9);
     }
-    add(far, layer(grassTex, 0, 0xdfe3d2));
-    // 水面
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(XE - XW + 40, FAR * 2), new THREE.MeshStandardMaterial({ color: 0x5b8f86, roughness: 0.25, metalness: 0.35 }));
+    add(far, layer(grassTex, 0, 0xf2f0e2));
+    // 水面：帶泥色的河水 + 波紋法線，反射天空
+    const rip = T('ripple', MT.ripple);
+    rip.repeat.set((XE - XW + 40) / 13, (FAR * 2) / 13);
+    world.ripple = rip;
+    const waterMat = new THREE.MeshStandardMaterial({ color: 0x6f9196, roughness: 0.14, metalness: 0.7, normalMap: rip, normalScale: new THREE.Vector2(0.9, 0.9) });
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(XE - XW + 40, FAR * 2), waterMat);
     water.rotation.x = -Math.PI / 2;
     water.position.set((XE + XW) / 2, -1.25, 0);
     water.receiveShadow = true;
@@ -336,7 +309,7 @@ export async function createWorld(scene) {
     for (const p of D.parks) green.flat(unflat(p.p), 0.012, 9, COL(p.w ? '#c9dcbd' : '#e8f2dc'));
     for (const p of D.parking) lots.flat(unflat(p), 0.012, 6);
     add(green, layer(grassTex, 1));
-    add(lots, layer(asphaltTex, 1, 0xd8d8d8));
+    add(lots, layer(asphaltTex, 1, 0xf2f0ea));
   }
 
   // ------------------------------------------------------------ 道路
@@ -430,7 +403,7 @@ export async function createWorld(scene) {
         }
       }
     }
-    for (const r of D.peds) { const line = unflat(r.p); strip(ped, line, r.w, 0.024, 3); indexStreet(r, line); }
+    for (const r of D.peds) { const line = unflat(r.p); strip(ped, line, r.w, 0.024, 3.2); indexStreet(r, line); }
     for (const p of D.piers) strip(pier, unflat(p), 3, 0.06, 3);
 
     // 離最近車道邊緣的距離（負的代表在路面上）；skipRoad 可以排除自己那條路
@@ -471,7 +444,7 @@ export async function createWorld(scene) {
             const clearOf = world.roadDist(m[0], m[2], ri);
             // 人行道（被別條路蓋住的部分反正看不到）
             ped.quad(at(t0, r.w / 2 + KW, 0.028), at(t1, r.w / 2 + KW, 0.028), at(t1, r.w / 2 + KW + WALK, 0.028), at(t0, r.w / 2 + KW + WALK, 0.028),
-              [m[0] / 3, m[2] / 3, m[0] / 3 + (t1 - t0) / 3, m[2] / 3 + WALK / 3], null, [0, 1, 0]);
+              [d0 / 3.2, 0, d1 / 3.2, WALK / 3.2], null, [0, 1, 0]);
             if (clearOf < 0.45) continue; // 路口：不放路緣和黃線
             const u = [d0 / 2, 0, d1 / 2, 1];
             kerb.quad(at(t0, r.w / 2, 0.02), at(t1, r.w / 2, 0.02), at(t1, r.w / 2, KH), at(t0, r.w / 2, KH), u);
@@ -483,16 +456,16 @@ export async function createWorld(scene) {
         }
       }
     });
-    const km = add(kerb, new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.85, side: THREE.DoubleSide }));
+    const km = add(kerb, MT.weather(new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.9, side: THREE.DoubleSide }), 'ground', 0.7));
     if (km) km.receiveShadow = true;
-    add(ped, layer(brickTex, 2));
-    add(road, layer(asphaltTex, 3));
+    add(ped, layer(brickTex, 2, 0xffffff, { normalMap: brick.normalMap, roughness: 0.86 }));
+    add(road, layer(asphaltTex, 3, 0xffffff, {}, 0.9));
     add(pier, layer(brickTex, 0, 0xb09a80));
   }
 
   // ------------------------------------------------------------ 建築
-  const atlas = makeFacadeAtlas();
-  const wallB = new Batch(), roofB = new Batch();
+  const atlas = T('atlas', makeFacadeAtlas);
+  const wallB = new Batch(), WB = { quad: (a, b2, c, d, uv, col, k, n) => wallB.quad(a, b2, c, d, uv, col, n) }, roofB = new Batch(), tileB = new Batch(); // tileB：鋪瓦的屋頂
   const WHITE = COL('#ffffff');
 
   // 把多邊形的每一道牆切成一個個開間，每個開間每層樓貼一格圖集
@@ -530,14 +503,23 @@ export async function createWorld(scene) {
         if (ok) { inner = { p: cand, rise: o.rise * k }; break; }
       }
     }
-    if (!inner) { roofB.flat(poly, baseY, 1, col); return baseY; }
+    const RB = o.tile ? tileB : roofB;
+    if (!inner) { RB.flat(poly, baseY, 2.4, col); return baseY; }
     const outer = o.overhang ? offsetPoly(poly, -o.overhang) : poly;
     const top = baseY + inner.rise, n = poly.length;
     for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
-      roofB.quad([outer[i][0], baseY, -outer[i][1]], [outer[j][0], baseY, -outer[j][1]], [inner.p[j][0], top, -inner.p[j][1]], [inner.p[i][0], top, -inner.p[i][1]], null, col);
+      const j = (i + 1) % n, a = outer[i], b = outer[j], c = inner.p[j], d = inner.p[i];
+      const k = RB.count, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+      RB.quad([a[0], baseY, -a[1]], [b[0], baseY, -b[1]], [c[0], top, -c[1]], [d[0], top, -d[1]], null, col);
+      // 瓦片沿著屋簷排：u 沿簷口、v 沿斜坡往上（公尺 / 2.4）
+      [a, b, c, d].forEach((p, q) => {
+        const s0 = (p[0] - a[0]) * ux + (p[1] - a[1]) * uy, s1 = Math.abs(-(p[0] - a[0]) * uy + (p[1] - a[1]) * ux);
+        RB.u[(k + q) * 2] = s0 / 2.4; RB.u[(k + q) * 2 + 1] = q < 2 ? 0 : Math.hypot(s1, inner.rise) / 2.4;
+      });
+      // 簷口封板和下緣
+      if (o.fascia) for (const [y0, y1, sgn] of [[baseY - 0.16, baseY, 1]]) roofB.quad([a[0], y0, -a[1]], [b[0], y0, -b[1]], [b[0], y1, -b[1]], [a[0], y1, -a[1]], null, o.fascia);
     }
-    roofB.flat(inner.p, top, 1, o.topColor || col);
+    RB.flat(inner.p, top, 2.4, o.topColor || col);
     return top;
   }
   world.addWalls = addWalls;
@@ -548,18 +530,46 @@ export async function createWorld(scene) {
     for (let i = 1; i < n; i++) f.push({ h: fh, cell: fcell });
     return f;
   };
-  const domes = [], posts = [], bays = [];
+  // 隔壁是不是貼著另一棟樓（共用牆）
+  const boxes = D.buildings.map((b) => { const p = unflat(b.p), xs = p.map((q) => q[0]), ys = p.map((q) => q[1]); return { b, p, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
+  const isParty = (x, y, self) => boxes.some((q) => q.b !== self && q.b.k !== 'roof' && x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1 && inPoly(q.p, x, y));
+  const shops = createShophouses(world, { isParty, inPoly });
+  // 河邊的涼亭：瓦頂、木天花板、樑和方柱
+  function shelter(poly, H) {
+    const cen = centroid(poly), B = shops.core.get(cen[0], -cen[1], 'trim'), cream = COL('#d9d0bd'), wood = COL('#8a6246'), n = poly.length;
+    addRoof(poly, H + 0.1, { inset: 2.4, rise: 1.5, overhang: 0.7, tile: true, fascia: COL('#e6dfcf'), color: COL('#a8543a') });
+    const O = offsetPoly(poly, -0.66), q = (p, y) => [p[0], y, -p[1]];
+    if (n === 4) B.quad(q(O[0], H), q(O[3], H), q(O[2], H), q(O[1], H), [0, 0, 4, 4], wood, [0.5, 0.5, 0.5, 0.5]);
+    const bar = (a, b, y0, y1, hw, col) => {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+      new Frame(a[0], -a[1], ux, -uy, uy, ux).box(B, 0, L, y0, y1, -hw, hw, col, 'fbd');
+    };
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(L / 6.5));
+      bar(a, b, H - 0.36, H, 0.12, cream);
+      for (let k = 0; k < m; k++) posts.push([a[0] + (b[0] - a[0]) * k / m, -(a[1] + (b[1] - a[1]) * k / m)]);
+    }
+    if (n === 4) for (let k = 1; k < 14; k++) { const t = k / 14, l = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; bar(l(poly[0], poly[1]), l(poly[3], poly[2]), H - 0.16, H, 0.05, wood); }
+    for (const [x, z] of posts.slice(shelter.n || 0)) {
+      const F = new Frame(x, z, 1, 0, 0, 1);
+      F.box(B, -0.17, 0.17, 0.5, H - 0.3, -0.17, 0.17, cream, 'fblr'); F.box(B, -0.25, 0.25, 0, 0.5, -0.25, 0.25, COL('#a89a86'), 'fblrt'); F.box(B, -0.24, 0.24, H - 0.55, H - 0.36, -0.24, 0.24, cream, 'fblrd');
+      addCircle(x, z, 0.26);
+    }
+    shelter.n = posts.length;
+  }
+  const domes = [], posts = [];
   for (const b of D.buildings) {
     const poly = unflat(b.p), id = b.id, c = centroid(poly);
     const overWater = inWater(c[0], c[1]);
     const y0 = overWater ? -1.4 : 0;
     let H = 0;
     if (b.k === 'shophouse') {
-      const UP = [CELL.SU1, CELL.SU1, CELL.SU2, CELL.SU3, CELL.SU3, CELL.SU4, CELL.SU2];
-      const floors = floorsOf(b.lv, 3.9, 3.4, (i) => CELL.G0 + shopForBay(id, i - id), (i, f) => UP[hash(id * 13 + i * 7 + f) % UP.length]);
-      H = 3.9 + (b.lv - 1) * 3.4;
-      addWalls(poly, { seed: id, bayW: 5.2, floors, y0, tint: (i) => PAL.shop[hash(id * 31 + i) % PAL.shop.length], onBay: (mx, mz, nx, nz, w, bid) => bays.push([mx, mz, nx, nz, w, bid, shopForBay(id, bid - id)]) });
-      addRoof(poly, H, { inset: 4.2, rise: 2.5, overhang: 0.45, color: PAL.shopRoof[hash(id) % PAL.shopRoof.length], topColor: COL('#7d4433') });
+      H = GH + (b.lv - 1) * FH;
+      const parapet = hash(id) % 5 < 2;
+      const inner = shops.building(poly, b, { y0, parapet, cellUV, wallB: () => WB });
+      addRoof(poly, H, { inset: 4.2, rise: 2.5, overhang: parapet ? 0 : 0.8, tile: true, fascia: parapet ? null : COL('#cfc6b2'), color: PAL.shopRoof[hash(id) % PAL.shopRoof.length], topColor: COL('#a07a68') });
+      if (!overWater) wallPoly(inner);
+      continue;
     } else if (b.k === 'modern') {
       const hotel = hash(id) % 2 === 0, tint = PAL.modern[hash(id * 3) % PAL.modern.length];
       const floors = floorsOf(b.lv, 5, 3.6, () => CELL.MG, () => (hotel ? CELL.MF2 : CELL.MF1));
@@ -577,15 +587,15 @@ export async function createWorld(scene) {
       H = 4.6 + (b.lv - 1) * 4.2;
       const tint = COL(b.n === 'Chinese History Museum' ? '#f3d9d2' : '#f6f3ea');
       addWalls(poly, { seed: id, bayW: 4.6, floors, y0, tint: () => tint });
-      addRoof(poly, H, { inset: 3.4, rise: 2.4, overhang: 0.6, color: COL('#6f4636'), topColor: COL('#5f3c2f') });
+      addRoof(poly, H, { inset: 3.4, rise: 2.4, overhang: 0.6, tile: true, color: COL('#8a5a45'), topColor: COL('#7a5142') });
     } else if (b.k === 'temple') {
       H = 5.6;
       addWalls(poly, { seed: id, bayW: 5, floors: [{ h: H, cell: () => CELL.TW }], y0, tint: () => COL('#c8362b') });
-      const t1 = addRoof(poly, H, { inset: 3, rise: 2.2, overhang: 1.1, color: COL('#2f7d4f') });
+      const t1 = addRoof(poly, H, { inset: 3, rise: 2.2, overhang: 1.1, tile: true, color: COL('#3f9a63') });
       const up = offsetPoly(poly, 3.4);
       if (area2(up) > 20 && up.every((p) => inPoly(poly, p[0], p[1]))) {
         addWalls(up, { seed: id, bayW: 40, floors: [{ h: 1.6, cell: () => CELL.PLAIN }], y0: t1, tint: () => COL('#c8362b') });
-        addRoof(up, t1 + 1.6, { inset: 2.2, rise: 2, overhang: 0.9, color: COL('#2f7d4f'), topColor: COL('#e0a11b') });
+        addRoof(up, t1 + 1.6, { inset: 2.2, rise: 2, overhang: 0.9, tile: true, color: COL('#3f9a63'), topColor: COL('#e0a11b') });
       }
     } else if (b.k === 'mosque') {
       H = 8.4;
@@ -599,24 +609,14 @@ export async function createWorld(scene) {
     } else if (b.k === 'roof') {
       // 開放式的棚子：只有柱子和屋頂
       H = 4.4;
-      addRoof(poly, H, { inset: 2.4, rise: 1.2, overhang: 0.3, color: COL('#b9654a') });
-      for (const p of poly) posts.push([p[0], -p[1]]);
+      shelter(poly, H);
       continue;
     } else {
       H = 3.3;
       addWalls(poly, { seed: id, bayW: 6, floors: [{ h: H, cell: () => CELL.PLAIN }], y0, tint: () => COL('#e6dfd0') });
-      addRoof(poly, H, { inset: 1.2, rise: 0.8, overhang: 0.3, color: COL('#9a4a35') });
+      addRoof(poly, H, { inset: 1.2, rise: 0.8, overhang: 0.3, tile: true, color: COL('#a8543a') });
     }
     if (!overWater) wallPoly(poly);
-  }
-
-  if (posts.length) {
-    const pg = new THREE.CylinderGeometry(0.16, 0.16, 4.4, 6);
-    pg.translate(0, 2.2, 0);
-    const im = new THREE.InstancedMesh(pg, mat(0xe8e2d2), posts.length), d = new THREE.Object3D();
-    posts.forEach(([x, z], i) => { d.position.set(x, 0, z); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
-    im.castShadow = true;
-    scene.add(im);
   }
 
   // 甘榜屋（北岸）：高腳屋、鋅板屋頂
@@ -750,7 +750,7 @@ export async function createWorld(scene) {
 
   // ------------------------------------------------------------ 樹
   {
-    const trunkMat = mat(0x7a6248), leafMat = mat(0x3f8a3a, { side: THREE.DoubleSide }), leaf2 = mat(0x4e9442), leaf3 = mat(0x5c9f3c);
+    const trunkMat = mat(0x7a6248), leafMat = MT.weather(mat(0x4a7f3a, { side: THREE.DoubleSide }), 'ground', 0.5), leaf2 = MT.weather(mat(0x527c38, { side: THREE.DoubleSide }), 'leaf'), leaf3 = MT.weather(mat(0x557634, { side: THREE.DoubleSide }), 'leaf');
     const T = (g, x, y, z) => { g.translate(x, y, z); return g; };
     // 椰樹
     const fronds = [];
@@ -794,7 +794,7 @@ export async function createWorld(scene) {
   // ------------------------------------------------------------ 查詢
   // 腳下的地面高度。y 是目前的高度：只算「踩得到」的那一層橋面，頭頂上的橋不算
   world.groundAt = (x, z, y = 0) => {
-    let h = 0;
+    let h = y < 1.4 && world.arcadeAt(x, z) ? 0.14 : 0;
     for (const c of bridge.near(x, z, BW / 2 + 0.3)) {
       const bh = bridge.height(c[1]);
       if (bh <= y + 1.3 && bh > h) h = bh;
@@ -812,6 +812,7 @@ export async function createWorld(scene) {
         const k = key(cx, cz), sl = segGrid.get(k), cl = circGrid.get(k);
         if (sl) for (const id of sl) {
           const s = segs[id];
+          if (s[4] === 2 && r < 0.4) continue;
           if (s[5] !== undefined && y !== undefined && (y < s[5] || y > s[6])) continue;
           const dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz;
           const t = L2 ? clamp(((px - s[0]) * dx + (pz - s[1]) * dz) / L2, 0, 1) : 0;
@@ -853,7 +854,7 @@ export async function createWorld(scene) {
   world.isFree = (x, z, r, y = 0) => Math.abs(x) < HX - r && Math.abs(z) < HZ - r && !world.resolveCircle(x, z, r, null, y).hit;
 
   // 鏡頭從 (tx,tz) 往 (cx,cz) 拉，回傳被高牆擋住前能走的比例（0~1）
-  world.cameraClip = (tx, tz, cx, cz) => {
+  world.cameraClip = (tx, tz, cx, cz, cy = 0) => {
     let best = 1;
     const rx = cx - tx, rz = cz - tz;
     const x0 = Math.floor(Math.min(tx, cx) / CS), x1 = Math.floor(Math.max(tx, cx) / CS), z0 = Math.floor(Math.min(tz, cz) / CS), z1 = Math.floor(Math.max(tz, cz) / CS);
@@ -862,7 +863,7 @@ export async function createWorld(scene) {
       if (!sl) continue;
       for (const id of sl) {
         const s = segs[id];
-        if (!s[4]) continue;
+        if (!s[4] || (s[4] === 2 && cy < 3.1)) continue;
         const sx = s[2] - s[0], sz = s[3] - s[1], den = rx * sz - rz * sx;
         if (Math.abs(den) < 1e-9) continue;
         const t = ((s[0] - tx) * sz - (s[1] - tz) * sx) / den, u = ((s[0] - tx) * rz - (s[1] - tz) * rx) / den;
@@ -911,56 +912,32 @@ export async function createWorld(scene) {
     }
   }
 
-  // ------------------------------------------------------------ 店屋的立體細節（照街景看到的：直招牌、冷氣機、遮雨棚、垃圾桶、盆栽）
+  // ------------------------------------------------------------ 店屋的材質；燈籠
+  const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, ...o });
+  const upperTex = T('upper', () => makeUpperAtlas(plasterT.map.image)), shopTex = T('shops', makeShopAtlas), signTex = T('signs', makeSignAtlas), decalTex = T('decals', MT.decals), shadeTex = T('shade', MT.shade);
+  const shopMats = {
+    upper: MT.weather(std({ map: upperTex, roughness: 0.9 }), 'wall', 0.55),
+    plaster: MT.weather(std({ map: plasterT.map, normalMap: plasterT.normalMap, roughness: 0.9 }), 'wall', 1),
+    trim: MT.weather(std({ map: plasterT.map, roughness: 0.85 }), 'wall', 0.8),
+    floor: MT.weather(std({ map: floorT.map, roughness: 0.55 }), 'ground', 0.8),
+    kerb: MT.weather(std({ map: plasterT.map }), 'ground', 1),
+    shutter: MT.weather(std({ map: shutT.map, normalMap: shutT.normalMap, roughness: 0.62, metalness: 0.15 }), 'wall', 0.9),
+    shop: std({ map: shopTex, emissive: 0xffe2b0, emissiveMap: shopTex, emissiveIntensity: 0.3, roughness: 0.9 }),
+    sign: MT.weather(std({ map: signTex, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0.12, roughness: 0.5 }), 'prop', 0.4),
+    parts: MT.weather(std({ map: partsT, roughness: 0.55 }), 'prop', 0.75),
+    partsA: std({ map: partsT, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.2 }),
+    leaf: MT.weather(std({ map: partsT, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.45, color: 0xa8b098 }), 'card'),
+    prop: MT.weather(std({ roughness: 0.65 }), 'prop', 0.8),
+    awn: MT.weather(std({ roughness: 0.9, side: THREE.DoubleSide }), 'prop', 1),
+    light: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.4, 2.0) }),
+  };
   {
-    const SIGN_TEXT = SHOPS.map((sh) => [sh[0], sh[2], sh[3]]);
-    const AWN = ['#b3261e', '#1f5d3a', '#22304d', '#e0a11b', '#f4efe2', '#7a1f1f'].map(COL);
-    const signs = SIGN_TEXT.map(() => []), acs = [], bins = [], pots = [];
-    for (const [mx, mz, nx, nz, w, id, shop] of bays) {
-      if (w < 3.4 || world.roadDist(mx + nx * 4, mz + nz * 4) > 5) continue;
-      const h = hash(id * 17 + 3), tx = -nz, tz = nx, rot = Math.atan2(nx, nz);
-      if (h % 100 < 46 && shop < 14) signs[shop].push([mx + nx * 0.62, 5.25 + ((h >>> 7) % 5) * 0.12, mz + nz * 0.62, rot]);
-      if ((h >>> 8) % 100 < 32) { const sd = (h >>> 4) & 1 ? 1 : -1; acs.push([mx + nx * 0.2 + tx * sd * w * 0.3, 4.5, mz + nz * 0.2 + tz * sd * w * 0.3, rot]); }
-      if ((h >>> 12) % 100 < 30) {
-        const hw = w * 0.43, col = AWN[(h >>> 3) % AWN.length];
-        const a = [mx - tx * hw, 3.78, mz - tz * hw], b = [mx + tx * hw, 3.78, mz + tz * hw];
-        const c = [b[0] + nx * 1.35, 3.2, b[2] + nz * 1.35], d = [a[0] + nx * 1.35, 3.2, a[2] + nz * 1.35];
-        roofB.quad(a, b, c, d, null, col);
-      }
-      if ((h >>> 16) % 100 < 17) bins.push([mx + nx * 0.7 + tx * w * 0.37, 0, mz + nz * 0.7 + tz * w * 0.37, rot]);
-      if ((h >>> 20) % 100 < 24) pots.push([mx + nx * 0.62 - tx * w * 0.36, 0, mz + nz * 0.62 - tz * w * 0.36, rot]);
-    }
     const dummy = new THREE.Object3D();
     const place = (im, list) => {
       list.forEach(([x, y, z, rot], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, rot, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
       im.castShadow = true;
       scene.add(im);
     };
-    // 直招牌：垂直掛在牆外，沿街走的時候才看得到字
-    const signGeo = new THREE.BoxGeometry(0.1, 2.3, 0.78);
-    SIGN_TEXT.forEach(([text, bg, fg], i) => {
-      if (!signs[i].length) return;
-      const tex = canvasTexture(128, 384, (g, w, h) => {
-        g.fillStyle = bg; g.fillRect(0, 0, w, h);
-        g.strokeStyle = fg; g.lineWidth = 5; g.strokeRect(6, 6, w - 12, h - 12);
-        g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.font = '900 78px "Noto Serif TC", "Songti TC", "PMingLiU", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif';
-        const step = (h - 40) / text.length;
-        text.split('').forEach((ch, k) => g.fillText(ch, w / 2, 20 + step * (k + 0.5)));
-      });
-      const face = mat(0xffffff, { map: tex, roughness: 0.55 }), edge = mat(new THREE.Color(bg).getHex(), { roughness: 0.6 });
-      place(new THREE.InstancedMesh(signGeo, [face, face, edge, edge, edge, edge], signs[i].length), signs[i]);
-    });
-    if (acs.length) place(new THREE.InstancedMesh(mergeColored([[new THREE.BoxGeometry(0.86, 0.56, 0.34), 0xd9dbd8], [new THREE.CylinderGeometry(0.2, 0.2, 0.36, 10).rotateX(Math.PI / 2).translate(-0.14, 0, 0.01), 0x6a7074]]),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), acs.length), acs);
-    if (bins.length) {
-      place(new THREE.InstancedMesh(mergeColored([[new THREE.BoxGeometry(0.5, 0.86, 0.56).translate(0, 0.47, 0), 0x2f8a4a], [new THREE.BoxGeometry(0.56, 0.07, 0.62).translate(0, 0.93, 0), 0x236b39],
-        [new THREE.CylinderGeometry(0.09, 0.09, 0.5, 8).rotateZ(Math.PI / 2).translate(0, 0.09, -0.2), 0x1b1c1f]]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), bins.length), bins);
-      for (const b of bins) addCircle(b[0], b[2], 0.32);
-    }
-    if (pots.length) place(new THREE.InstancedMesh(mergeColored([[new THREE.CylinderGeometry(0.24, 0.17, 0.36, 9).translate(0, 0.18, 0), 0xa5553a], [new THREE.IcosahedronGeometry(0.4, 1).scale(1, 1.25, 1).translate(0, 0.78, 0), 0x3f8a3a]]),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), pots.length), pots);
-
     // 唐人街那幾條街橫掛的紅燈籠
     const LANTERN_STREETS = ['Jalan Carpenter', 'Jalan Ewe Hai', 'Jalan China', 'Upper China Street'];
     const lanterns = [], strings = [];
@@ -990,7 +967,7 @@ export async function createWorld(scene) {
     if (lanterns.length) {
       const lg = mergeColored([[new THREE.SphereGeometry(0.27, 12, 9).scale(1, 0.84, 1), 0xd2281e], [new THREE.CylinderGeometry(0.1, 0.1, 0.07, 8).translate(0, 0.24, 0), 0xe0a11b],
         [new THREE.CylinderGeometry(0.1, 0.1, 0.07, 8).translate(0, -0.24, 0), 0xe0a11b], [new THREE.CylinderGeometry(0.025, 0.04, 0.3, 5).translate(0, -0.42, 0), 0xc0281f]]);
-      const im = new THREE.InstancedMesh(lg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: 0x3a0806 }), lanterns.length);
+      const im = new THREE.InstancedMesh(lg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: 0x5a0c08 }), lanterns.length);
       place(im, lanterns);
       im.castShadow = false;
       const sg = new THREE.BufferGeometry();
@@ -1002,6 +979,10 @@ export async function createWorld(scene) {
   // ------------------------------------------------------------ 路邊停車（每一台都可以坐進去開走）
   const parked = [];
   world.parked = parked;
+  // 只畫附近的實例：list = [x, z, 矩陣]
+  const insts = [];
+  const nearInst = (im, list, r) => { im.count = 0; insts.push([im, list, r]); };
+  world.nearInst = nearInst;
   {
     const TYPES = ['hatch', 'hatch', 'sedan', 'sedan', 'hatch', 'mpv', 'pickup', 'sedan', 'suv', 'mini', 'hatch', 'suv', 'mini', 'pickup', 'sedan', 'hatch'];
     const COLORS = [0xf2f1ec, 0xf2f1ec, 0xc9ccd0, 0x9aa0a6, 0x2b2e33, 0x2b2e33, 0xb3261e, 0x2460c8, 0x1f5d3a, 0xe0a11b, 0x7a1f1f, 0xd9d6cf, 0x6b7f8f];
@@ -1047,8 +1028,8 @@ export async function createWorld(scene) {
     });
     // 每種車有兩組：近處用細緻的模型，遠處用簡化的；每隔一小段時間依鏡頭位置重新分配
     const dummy = new THREE.Object3D();
-    const paintMat = new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.3 });
-    const restMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    const paintMat = MT.weather(new THREE.MeshStandardMaterial({ roughness: 0.26, metalness: 0.2 }), 'car', 0);
+    const restMat = MT.weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'car', 1);
     const sets = [];
     for (const type of ['mini', 'hatch', 'sedan', 'mpv', 'suv', 'pickup']) {
       const list = parked.filter((p) => p.type === type);
@@ -1149,23 +1130,44 @@ export async function createWorld(scene) {
         carry = d - L;
       }
     }
-    const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.5 }), spots.length);
+    const im = new THREE.InstancedMesh(geo, MT.weather(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.55 }), 'prop', 0.7), spots.length);
     const dummy = new THREE.Object3D();
-    spots.forEach(([x, z, rot], i) => { dummy.position.set(x, 0, z); dummy.rotation.set(0, rot, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
     im.castShadow = true;
+    im.frustumCulled = false;
     scene.add(im);
+    nearInst(im, spots.map(([x, z, rot]) => { dummy.position.set(x, 0, z); dummy.rotation.set(0, rot, 0); dummy.updateMatrix(); return [x, z, dummy.matrix.clone()]; }), 300);
   }
 
   // ------------------------------------------------------------ 地標
   buildLandmarks(scene, world, D, { Batch, addWalls, addRoof, roofB, wallB, unflat, centroid, offsetPoly, COL, CELL, cellUV, domes, bridge, BRIDGE_H, streetNames });
 
-  const wm = add(wallB, new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.88 }), true);
-  const rm = add(roofB, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), true);
+  const wm = add(wallB, MT.weather(new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.88 }), 'wall', 0.8), true);
+  const rm = add(roofB, MT.weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 'wall', 0.7), true);
+  const tm = add(tileB, MT.weather(new THREE.MeshStandardMaterial({ map: roofT.map, normalMap: roofT.normalMap, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), 'ground', 0.9), true);
+  if (tm) tm.frustumCulled = false;
+  dressStreets(scene, world, D, { shops, unflat, marks, decalTex, shadeTex, mats: shopMats, pave, layer, add, hash });
+  shops.core.flush(scene, shopMats, { noShadow: ['shop', 'floor', 'kerb'] });
+  const near = shops.fine.flush(scene, shopMats, { noShadow: ['light'] });
+  {
+    // 細小的東西（窗台、冷氣、水管、電線、盆栽）只在附近畫
+    const upd = world.updateParked, FINE2 = 95;
+    world.updateParked = (cx, cz) => {
+      upd(cx, cz);
+      for (const m of near) { const s = m.geometry.boundingSphere; m.visible = Math.hypot(s.center.x - cx, s.center.z - cz) < FINE2 + s.radius * 0.5; }
+      for (const [im, list, r] of insts) {
+        let n = 0;
+        for (const [x, z, m] of list) if (Math.abs(x - cx) < r && Math.abs(z - cz) < r) im.setMatrixAt(n++, m);
+        im.count = n; im.instanceMatrix.needsUpdate = true;
+      }
+      if (world.updateNear) world.updateNear(cx, cz);
+    };
+  }
   if (wm) wm.frustumCulled = false;
   if (rm) rm.frustumCulled = false;
 
   {
     const markMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xf2f0e8, roughness: 0.9, side: THREE.DoubleSide, depthFunc: THREE.AlwaysDepth });
+    MT.weather(markMat, 'paint');
     markMat.userData.order = 4;
     const mm = add(marks, markMat);
     if (mm) mm.receiveShadow = true;
@@ -1202,7 +1204,12 @@ export async function createWorld(scene) {
     world.minimap = c;
   }
 
-  world.update = () => {};
+  world.texMs = Math.round(MT.timing.total);
+  world.texList = MT.timing.list;
+  world.update = (dt, movers) => {
+    if (world.ripple) world.ripple.offset.set((world.ripple.offset.x + dt * 0.012) % 1, (world.ripple.offset.y + dt * 0.02) % 1);
+    if (world.updateShade) world.updateShade(movers);
+  };
   world.resetCones = () => {};
   return world;
 }

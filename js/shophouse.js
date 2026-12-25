@@ -1,0 +1,490 @@
+// 店屋臨街的那一面：五腳基（騎樓）、退進去的店面、樓上凹進去的窗、腰線、女兒牆、招牌、冷氣、水管、電線…
+// 全部是便宜的方塊和平面，照位置分塊合併成幾個大網格：看不到的塊不畫，細小的東西遠了就收起來。
+import { CELL, SHOPS, shopForBay, shopUV, signUV, STYLES, FH, upperUV } from './facade.js';
+import { PARTS, partUV } from './materials.js';
+const THREE = window.THREE;
+
+export const GH = 3.9;            // 一樓高度
+const IN = 2.25, FL = 0.14;       // 騎樓深度、騎樓地面比路面高多少
+const CEIL = 3.56, BEAM = 3.12;   // 騎樓天花板、正面大樑的底
+const ventUV = (() => { const u = partUV(PARTS.VENT); return [u[0], u[1], u[2], u[1] + (u[3] - u[1]) * 0.25]; })();
+const COLW = 0.46;                // 柱子寬
+
+const C = (h) => new THREE.Color(h);
+const scale = (c, k) => ({ r: c.r * k, g: c.g * k, b: c.b * k });
+const WHITE = { r: 1, g: 1, b: 1 };
+// 老街常見：白、米白佔大多數，夾雜粉彩和少數濃一點的顏色
+const WALLS = ['#f1ece0', '#efe7d3', '#ece6d8', '#f3e3bd', '#e9d9b4', '#f0d2bd', '#d7e2cd', '#cfdfe3', '#efe9dd', '#e6c48e', '#a9cdc2', '#d9a088', '#e8cfcf', '#f2edd9', '#c3d3df'].map(C);
+const SHUT = ['#2f5a48', '#33646b', '#5b3c28', '#6f8265', '#31495f', '#7d2f27', '#b9b39f', '#446b50', '#2b4a44'].map(C);
+const TRIM = ['#f4f1e8', '#f4f1e8', '#efe6d0', '#c9d6cf', '#f6efe0'].map(C);
+const ROLL = ['#d2cdbf', '#c9c3b4', '#d2c09a', '#9fb0a2', '#c9b496', '#a9b2b4'].map(C);
+const AWN = ['#a62a20', '#24563a', '#28406b', '#c58a1c', '#7a2320', '#2d6f73'].map(C);
+const DADO = ['#7a4a3a', '#4f6a63', '#8a8172', '#5c6670', '#93794f'].map(C);
+
+// 合併用的容器。k 是四個角各自的明暗（烘進頂點色的遮蔽）
+export class Soup {
+  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
+  quad(a, b, c, d, uv, col, k, nrm) {
+    if (!nrm) {
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1;
+      nrm = [x / l, y / l, z / l];
+    }
+    const s = this.p.length / 3, q = uv || [0, 0, 1, 1];
+    this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
+    for (let j = 0; j < 4; j++) { const m = k ? k[j] : 1; this.n.push(nrm[0], nrm[1], nrm[2]); this.c.push(col.r * m, col.g * m, col.b * m); }
+    this.u.push(q[0], q[1], q[2], q[1], q[2], q[3], q[0], q[3]);
+    this.i.push(s, s + 1, s + 2, s, s + 2, s + 3);
+  }
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.setIndex(this.i);
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+// 依位置分塊。key 是材質名，core 永遠畫，fine 只在附近畫
+export class Chunks {
+  constructor(size) { this.size = size; this.map = new Map(); }
+  get(x, z, name) {
+    const k = Math.floor(x / this.size) + ',' + Math.floor(z / this.size) + ',' + name;
+    let s = this.map.get(k);
+    if (!s) { this.map.set(k, (s = new Soup())); s.name = name; }
+    return s;
+  }
+  flush(scene, mats, opt = {}) {
+    const out = [];
+    for (const s of this.map.values()) {
+      if (!s.i.length) continue;
+      const m = new THREE.Mesh(s.build(), mats[s.name]);
+      m.castShadow = !(opt.noShadow || []).includes(s.name);
+      m.receiveShadow = true;
+      m.matrixAutoUpdate = false;
+      scene.add(m); out.push(m);
+    }
+    return out;
+  }
+}
+// 局部座標：x 沿牆往右（從外面看）、y 向上、z 往外
+export class Frame {
+  constructor(ax, az, tx, tz, nx, nz) { Object.assign(this, { ax, az, tx, tz, nx, nz }); }
+  p(x, y, z) { return [this.ax + this.tx * x + this.nx * z, y, this.az + this.tz * x + this.nz * z]; }
+  // 面朝外的矩形
+  face(B, x0, x1, y0, y1, z, uv, col, k) { B.quad(this.p(x0, y0, z), this.p(x1, y0, z), this.p(x1, y1, z), this.p(x0, y1, z), uv, col, k); }
+  // 長方塊。f 是要畫的面：f 前 b 後 l 左 r 右 t 上 d 下；m 是貼圖一張幾公尺（0 = 整張貼上去）
+  box(B, x0, x1, y0, y1, z0, z1, col, f = 'flrtd', m = 3, kk = 1, uv = null) {
+    const P = (x, y, z) => this.p(x, y, z), U = (a, b, c, d) => uv || (m ? [a / m, b / m, c / m, d / m] : null), o = m ? (this.ax + this.az) % 3 : 0;
+    const K = (v) => [v * kk, v * kk, v * kk, v * kk];
+    if (f.includes('f')) B.quad(P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), U(x0 + o, y0, x1 + o, y1), col, K(1));
+    if (f.includes('b')) B.quad(P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), U(x0 + o, y0, x1 + o, y1), col, K(0.62));
+    if (f.includes('l')) B.quad(P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0), U(z0, y0, z1, y1), col, K(0.9));
+    if (f.includes('r')) B.quad(P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), U(z0, y0, z1, y1), col, K(0.9));
+    if (f.includes('t')) B.quad(P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0), U(x0 + o, z0, x1 + o, z1), col, K(1));
+    if (f.includes('d')) B.quad(P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1), U(x0 + o, z0, x1 + o, z1), col, K(0.55));
+  }
+}
+
+const mixh = (n) => { let h = (n | 0) + 0x9e3779b9; h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; };
+
+// 多邊形往內縮，但每一邊縮的距離不一樣（只有臨街的邊縮）。回傳每一邊新的起點、終點
+function insetEdges(poly, d) {
+  const n = poly.length, dir = [], nin = [], E = [];
+  for (let i = 0; i < n; i++) {
+    const a = poly[i], b = poly[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6;
+    dir.push([(b[0] - a[0]) / l, (b[1] - a[1]) / l]);
+    nin.push([-(b[1] - a[1]) / l, (b[0] - a[0]) / l]);
+    E.push({ s: a, e: b });
+  }
+  for (let i = 0; i < n; i++) { // 頂點 i 在邊 j=i-1 和邊 i 之間
+    const j = (i + n - 1) % n, p = poly[i], u = dir[j], v = dir[i];
+    if (!d[i] && !d[j]) continue;
+    const pj = [p[0] + nin[j][0] * d[j], p[1] + nin[j][1] * d[j]], pi = [p[0] + nin[i][0] * d[i], p[1] + nin[i][1] * d[i]];
+    const cr = u[0] * v[1] - u[1] * v[0];
+    if (Math.abs(cr) < 0.18) {
+      if (d[i] === d[j]) { const m = [(pi[0] + pj[0]) / 2, (pi[1] + pj[1]) / 2]; E[j].e = m; E[i].s = m; } else { E[j].e = pj; E[i].s = pi; }
+    } else {
+      const t = ((pi[0] - pj[0]) * v[1] - (pi[1] - pj[1]) * v[0]) / cr, q = [pj[0] + u[0] * t, pj[1] + u[1] * t];
+      E[j].e = q; E[i].s = q;
+    }
+  }
+  return { E, dir, nin };
+}
+
+export function createShophouses(world, api) {
+  const { isParty, inPoly } = api;
+  let inner = null; // 目前這棟樓縮進去之後的平面
+  const roomFits = (p, q) => inPoly(inner, p[0], -p[2]) && inPoly(inner, q[0], -q[2]);
+  const core = new Chunks(180), fine = new Chunks(70);
+  const arc = new Map(), AG = 8; // 騎樓地面的格子索引
+  const bays = [];               // 給街道家具用
+  const stats = { bays: 0, arcade: 0 };
+
+  world.arcadeAt = (x, z) => {
+    const l = arc.get(Math.floor(x / AG) * 4096 + Math.floor(z / AG));
+    if (l) for (const q of l) if (inPoly(q, x, z)) return true;
+    return false;
+  };
+  function addArcade(q) {
+    const xs = q.map((p) => p[0]), zs = q.map((p) => p[1]);
+    for (let cx = Math.floor(Math.min(...xs) / AG); cx <= Math.floor(Math.max(...xs) / AG); cx++) for (let cz = Math.floor(Math.min(...zs) / AG); cz <= Math.floor(Math.max(...zs) / AG); cz++) {
+      const k = cx * 4096 + cz;
+      if (!arc.has(k)) arc.set(k, []);
+      arc.get(k).push(q);
+    }
+  }
+
+  // ---------- 樓上一層一個開間 ----------
+  function upper(F, w, y, u, id, last, first) {
+    const cx = F.ax + F.tx * w / 2, cz = F.az + F.tz * w / 2, K = (n) => core.get(cx, cz, n), N = (n) => fine.get(cx, cz, n);
+    const st = STYLES[u.style], uv = upperUV(u.style, mixh(id * 5 + y * 10) & 1), W = K('upper');
+    const U = (x0, y0, x1, y1) => [uv[0] + (uv[2] - uv[0]) * x0 / w, uv[1] + (uv[3] - uv[1]) * y0 / FH, uv[0] + (uv[2] - uv[0]) * x1 / w, uv[1] + (uv[3] - uv[1]) * y1 / FH];
+    const wall = (x0, x1, y0, y1) => F.face(W, x0, x1, y + y0, y + y1, 0, U(x0, y0, x1, y1), u.wall);
+    const D = 0.17, sc = u.shut, L = K('parts'), T = N('trim'), Lf = N('parts');
+    wall(0, w, 0, st.y0);
+    let px = 0;
+    st.win.forEach(([a, b], k) => {
+      const x0 = a * w, x1 = b * w, yA = y + st.y0, yB = y + st.y1, h = mixh(id * 31 + k * 7 + Math.round(y * 10)), ws = scale(u.wall, 0.8);
+      wall(px, x0, st.y0, st.y1);
+      px = x1;
+      // 窗洞側面
+      const P = (x, yy, z) => F.p(x, yy, z), uu = U(0.02, 0.1, 0.2, 0.4);
+      W.quad(P(x0, yA, 0), P(x0, yA, -D), P(x0, yB, -D), P(x0, yB, 0), uu, ws);
+      W.quad(P(x1, yA, -D), P(x1, yA, 0), P(x1, yB, 0), P(x1, yB, -D), uu, ws);
+      W.quad(P(x0, yA, 0), P(x1, yA, 0), P(x1, yA, -D), P(x0, yA, -D), uu, u.wall);
+      let top = st.y1;
+      if (st.arch) {
+        // 圓拱窗楣：牆面沿著拱切開，拱裡面是扇形氣窗
+        const n = 6, ac = (x0 + x1) / 2, ar = (x1 - x0) / 2, at = (i) => { const t = Math.PI * (1 - i / n); return [ac + Math.cos(t) * ar, st.y1 + Math.sin(t) * st.arch]; };
+        for (let i = 0; i < n; i++) {
+          const [xa, ya] = at(i), [xb, yb] = at(i + 1), q0 = U(xa, ya, xb, FH);
+          const s0 = W.p.length / 3;
+          W.quad(P(xa, y + ya, 0), P(xb, y + yb, 0), P(xb, y + FH, 0), P(xa, y + FH, 0), q0, u.wall);
+          W.u[(s0 + 1) * 2 + 1] = U(0, yb, 0, 0)[1];
+          W.quad(P(xa, y + ya, 0), P(xa, y + ya, -D), P(xb, y + yb, -D), P(xb, y + yb, 0), uu, scale(u.wall, 0.5));
+          // 拱邊的線腳
+          const o = 1.13, xa2 = ac + (xa - ac) * o, xb2 = ac + (xb - ac) * o, ya2 = st.y1 + (ya - st.y1) * o * 1.06, yb2 = st.y1 + (yb - st.y1) * o * 1.06;
+          T.quad(P(xa, y + ya, 0.07), P(xb, y + yb, 0.07), P(xb2, y + yb2, 0.07), P(xa2, y + ya2, 0.07), [0, 0, 0.1, 0.1], u.trim);
+          T.quad(P(xa2, y + ya2, 0.07), P(xb2, y + yb2, 0.07), P(xb2, y + yb2, 0), P(xa2, y + ya2, 0), [0, 0, 0.1, 0.1], u.trim);
+        }
+        F.face(L, x0, x1, yB, yB + st.arch, -D, partUV(PARTS.GLASS), WHITE, [0.7, 0.7, 0.4, 0.4]);
+        top = st.y1 + st.arch;
+      } else {
+        W.quad(P(x0, yB, -D), P(x1, yB, -D), P(x1, yB, 0), P(x0, yB, 0), uu, scale(u.wall, 0.45));
+        wall(x0, x1, st.y1, FH);
+      }
+      // 窗扇
+      const nl = st.leaves || 2, lw = (x1 - x0) / nl, lu = partUV(PARTS.LOUVRE);
+      if (st.alu) {
+        F.face(L, x0, x1, yA, yB, -D + 0.02, partUV(PARTS.ALU), WHITE, [1, 1, 0.6, 0.6]);
+        if (h % 100 < 60) { // 鐵窗花往外凸一格
+          const z = 0.3, cg = N('partsA'), cu = partUV(PARTS.CAGE), cc = h & 8 ? WHITE : scale(C('#6d8f86'), 1);
+          for (let i = 0; i < 3; i++) F.face(cg, x0 + (x1 - x0) * i / 3, x0 + (x1 - x0) * (i + 1) / 3, yA - 0.05, yB, z, cu, cc);
+          cg.quad(P(x0, yA - 0.05, 0), P(x0, yA - 0.05, z), P(x0, yB, z), P(x0, yB, 0), [cu[0], cu[1], cu[0] + 0.1, cu[3]], cc);
+          cg.quad(P(x1, yA - 0.05, z), P(x1, yA - 0.05, 0), P(x1, yB, 0), P(x1, yB, z), [cu[0], cu[1], cu[0] + 0.1, cu[3]], cc);
+          F.box(T, x0, x1, yA - 0.1, yA - 0.05, 0, z, C('#8b8f8c'), 'ftd', 3);
+        }
+        // 遮雨的小鐵皮
+        T.quad(P(x0 - 0.12, yB + 0.1, 0.55), P(x1 + 0.12, yB + 0.1, 0.55), P(x1 + 0.12, yB + 0.32, 0), P(x0 - 0.12, yB + 0.32, 0), [0, 0, 1, 0.2], u.tin);
+        T.quad(P(x0 - 0.12, yB + 0.32, 0), P(x1 + 0.12, yB + 0.32, 0), P(x1 + 0.12, yB + 0.1, 0.55), P(x0 - 0.12, yB + 0.1, 0.55), [0, 0, 1, 0.2], scale(u.tin, 0.4));
+      } else {
+        for (let i = 0; i < nl; i++) {
+          const a0 = x0 + lw * i, a1 = a0 + lw, pair = i >> 1, open = ((h >>> (pair * 3)) & 7) < (st.leaves ? 3 : 2), kk = [1, 1, 0.62, 0.62];
+          if (!open) { F.face(L, a0, a1, yA, yB, -D + 0.05, lu, scale(sc, 0.92 + ((h >>> (i + 6)) & 3) * 0.05), kk); continue; }
+          F.face(L, a0, a1, yA, yB, -D, partUV(PARTS.GLASS), WHITE, [1, 1, 0.5, 0.5]);
+          // 打開的窗扇：以窗邊為軸往外轉
+          const left = i % 2 === 0, hx = left ? a0 : a1, ang = st.leaves ? 1.45 + ((h >>> 9) % 5) * 0.09 : 1.8 + ((h >>> (i * 2 + 9)) % 7) * 0.17;
+          const ex = hx + (left ? 1 : -1) * Math.cos(ang) * lw, ez = Math.sin(ang) * lw;
+          const A = P(hx, yA, 0.01), B = P(ex, yA, ez), t = yB - yA, up = (q) => [q[0], q[1] + t, q[2]];
+          Lf.quad(A, B, up(B), up(A), lu, scale(sc, 0.95)); Lf.quad(B, A, up(A), up(B), lu, scale(sc, 0.8));
+        }
+      }
+      F.box(T, x0 - 0.09, x1 + 0.09, yA - 0.11, yA, 0, 0.15, u.trim, 'flrtd');
+      if (!st.arch && !st.alu) { F.box(T, x0 - 0.09, x1 + 0.09, yB + 0.02, yB + 0.13, 0, 0.13, u.trim, 'flrtd'); F.box(T, x0 - 0.15, x1 + 0.15, yB + 0.13, yB + 0.19, 0, 0.2, u.trim, 'flrtd'); }
+      if (st.leaves) F.box(T, x0, x1, yA - 0.62, yA - 0.2, 0, 0.035, scale(u.trim, 0.96), 'flrtd');
+    });
+    wall(px, w, st.y0, st.y1);
+    // 窗與窗之間（上方）的牆
+    let qx = 0;
+    for (const [a, b] of st.win) { wall(qx, a * w, st.y1, FH); qx = b * w; }
+    wall(qx, w, st.y1, FH);
+    // 壁柱
+    const Tc = K('trim');
+    F.box(Tc, 0, 0.17, y, y + FH - 0.16, 0, 0.08, u.pil, 'fr'); F.box(Tc, w - 0.17, w, y, y + FH - 0.16, 0, 0.08, u.pil, 'fl');
+    // 腰線 / 簷口
+    if (last) { F.box(Tc, 0, w, y + FH - 0.34, y + FH - 0.2, 0, 0.13, u.trim, 'ftd'); F.box(Tc, 0, w, y + FH - 0.2, y + FH, 0, 0.24, u.trim, 'flrtd'); }
+    else F.box(Tc, 0, w, y + FH - 0.13, y + FH + 0.05, 0, 0.17, u.trim, 'flrtd');
+  }
+
+  // ---------- 女兒牆 ----------
+  function parapet(F, w, H, u, id) {
+    const cx = F.ax + F.tx * w / 2, cz = F.az + F.tz * w / 2, B = core.get(cx, cz, 'trim'), kind = u.par;
+    const h = 0.72;
+    F.box(B, 0, w, H, H + h, -0.22, 0.02, u.wall, 'fbt');
+    F.box(B, 0, w, H + h, H + h + 0.12, -0.28, 0.1, u.trim, 'fblrtd');
+    for (const x of [0, w - 0.34]) { F.box(B, x, x + 0.34, H, H + h + 0.34, -0.28, 0.08, u.trim, 'fblrt'); }
+    if (kind === 1) { // 中間一塊高起來的山牆
+      const a = w * 0.3, b = w * 0.7, t = H + h + 0.12;
+      F.box(B, a, b, t, t + 0.55, -0.2, 0.05, u.wall, 'fblr');
+      const P = (x, y, z) => F.p(x, y, z), m = w / 2;
+      B.quad(P(a - 0.1, t + 0.55, 0.12), P(m, t + 0.55, 0.12), P(m, t + 1.05, 0.12), P(a - 0.1, t + 0.6, 0.12), null, u.trim);
+      B.quad(P(m, t + 0.55, 0.12), P(b + 0.1, t + 0.55, 0.12), P(b + 0.1, t + 0.6, 0.12), P(m, t + 1.05, 0.12), null, u.trim);
+      B.quad(P(m, t + 0.55, -0.22), P(a - 0.1, t + 0.55, -0.22), P(a - 0.1, t + 0.6, -0.22), P(m, t + 1.05, -0.22), null, u.trim);
+      B.quad(P(b + 0.1, t + 0.55, -0.22), P(m, t + 0.55, -0.22), P(m, t + 1.05, -0.22), P(b + 0.1, t + 0.6, -0.22), null, u.trim);
+      B.quad(P(a - 0.1, t + 0.6, 0.12), P(m, t + 1.05, 0.12), P(m, t + 1.05, -0.22), P(a - 0.1, t + 0.6, -0.22), null, u.trim);
+      B.quad(P(m, t + 1.05, 0.12), P(b + 0.1, t + 0.6, 0.12), P(b + 0.1, t + 0.6, -0.22), P(m, t + 1.05, -0.22), null, u.trim);
+      F.box(B, w * 0.42, w * 0.58, t + 0.1, t + 0.44, 0.05, 0.09, u.shut, 'flrt');
+    } else if (kind === 2) { // 欄杆式：一排小柱
+      const T = fine.get(cx, cz, 'trim');
+      for (let i = 1; i < 9; i++) { const x = 0.34 + (w - 0.68) * i / 9; F.box(T, x - 0.07, x + 0.07, H + 0.12, H + h - 0.08, 0.02, 0.07, u.trim, 'flr'); }
+    }
+  }
+
+  // ---------- 一樓：騎樓 ----------
+  // F：柱線（外牆線）；G：退進去的店面線；q：地面四角（世界 x,z）
+  function ground(F, w, G, gw, u, shop, id, ends) {
+    const cx = F.ax + F.tx * w / 2, cz = F.az + F.tz * w / 2, K = (n) => core.get(cx, cz, n), N = (n) => fine.get(cx, cz, n);
+    const T = K('trim'), PL = K('plaster'), h = mixh(id * 977 + 5), P = (x, y, z) => F.p(x, y, z), Q = (x, y, z) => G.p(x, y, z);
+    // 正面大樑（外、底、內）
+    F.box(PL, 0, w, BEAM, GH - 0.13, -0.32, 0, u.wall, 'fbd');
+    F.box(T, 0, w, GH - 0.13, GH + 0.05, 0, 0.17, u.trim, 'flrtd');
+    // 天花板和地面（跟著內外兩條線走，轉角才會密合）
+    const a0 = P(0, CEIL, 0), a1 = P(w, CEIL, 0), b0 = Q(0, CEIL, 0), b1 = Q(gw, CEIL, 0);
+    PL.quad(b0, b1, a1, a0, [0, 0, w / 3, IN / 3], C('#d8d2c4'), [0.36, 0.36, 0.62, 0.62]);
+    const f0 = P(0, FL, 0.1), f1 = P(w, FL, 0.1), g0 = Q(0, FL, 0), g1 = Q(gw, FL, 0), m = 2.4;
+    const o = (F.ax * F.tx + F.az * F.tz) / m;
+    K('floor').quad(f0, f1, g1, g0, [o, 0, o + w / m, IN / m], u.floor, [1, 1, 0.56, 0.56]);
+    F.face(K('kerb'), 0, w, 0, FL, 0.1, [0, 0, w / 2, 0.5], C('#d8d3c6'), [0.6, 0.6, 1, 1]);
+    // 店面牆：左右牆墩、門楣
+    const px = 0.34, top = 2.86, dk = [0.62, 0.62, 0.5, 0.5], dd = [0.5, 0.5, 0.62, 0.62], back = u.back;
+    const pier = (x0, x1) => { G.face(PL, x0, x1, FL, 1.2, 0, [x0 / 3, 0, x1 / 3, 0.35], u.dado, dd); G.face(PL, x0, x1, 1.2, top, 0, [x0 / 3, 0.35, x1 / 3, 0.95], back, dk); };
+    pier(0, px); pier(gw - px, gw);
+    G.face(PL, 0, gw, top, CEIL, 0, [0, 0.95, gw / 3, 1.2], back, [0.5, 0.5, 0.3, 0.3]);
+    const closed = shop === 14 || h % 100 < 13, gate = !closed && (shop === 15 || (h >>> 7) % 100 < 10), x0 = px, x1 = gw - px, ow = x1 - x0;
+    if (closed) {
+      const s = (h >>> 5) & 1, sv = K('shutter');
+      G.face(sv, x0, x1, FL, top, -0.1, [s * 0.5 + 0.004, 0, s * 0.5 + 0.496, 1], u.roll, [0.92, 0.92, 0.6, 0.6]);
+      G.box(T, x0, x1, top - 0.3, top, -0.08, 0.1, scale(u.roll, 0.8), 'fd', 3, 0.7);
+    } else {
+      // 往裡面真的有一個空間：後牆是貨架，左右、天花板是暗的
+      const dp = roomFits(Q(0.3, 0, -2.2), Q(gw - 0.3, 0, -2.2)) ? 1.9 : 0.35, uvs = shopUV(shop), dark = C('#8a7c68'), R = K('shop');
+      const mid = [0, 0, dp / 3, 0.9], k1 = [0.9, 0.5, 0.35, 0.6];
+      G.face(R, x0, x1, FL, top, -dp, uvs, WHITE);
+      PL.quad(Q(x0, FL, 0), Q(x0, FL, -dp), Q(x0, top, -dp), Q(x0, top, 0), mid, dark, k1);
+      PL.quad(Q(x1, FL, -dp), Q(x1, FL, 0), Q(x1, top, 0), Q(x1, top, -dp), mid, dark, [0.5, 0.9, 0.6, 0.35]);
+      PL.quad(Q(x0, top, -dp), Q(x1, top, -dp), Q(x1, top, 0), Q(x0, top, 0), mid, dark, [0.5, 0.5, 0.2, 0.2]);
+      K('floor').quad(Q(x0, FL, 0), Q(x1, FL, 0), Q(x1, FL, -dp), Q(x0, FL, -dp), [0, 0, ow / m, dp / m], u.floor, [0.55, 0.55, 0.3, 0.3]);
+      if (gate) for (let i = 0; i < 3; i++) G.face(K('partsA'), x0 + ow * i / 3, x0 + ow * (i + 1) / 3, FL, top, -0.06, partUV(PARTS.GATE), C('#b9b2a4'), [0.8, 0.8, 0.55, 0.55]);
+      else {
+        // 兩側收起來的木摺門、門框、門檻上的氣窗
+        const L = K('parts'), lu = partUV(PARTS.LOUVRE), dc = u.shut;
+        for (const [hx, s] of [[x0, 1], [x1, -1]]) for (let k = 0; k < 2; k++) {
+          const xa = hx + s * 0.05 * k, xb = hx + s * (0.32 + 0.3 * k), za = -0.02 + k * 0.3, zb = 0.32 + k * 0.05, A = Q(xa, FL, za), B = Q(xb, FL, zb), up = (q) => [q[0], 2.5, q[2]];
+          if (k === 0 || (h >>> 9) & 1) { L.quad(A, B, up(B), up(A), lu, dc, dd); L.quad(B, A, up(A), up(B), lu, dc, [0.5, 0.5, 0.4, 0.4]); }
+        }
+        G.box(N('trim'), x0, x1, 2.5, 2.58, -0.06, 0.05, u.shut, 'fd', 3, 0.6);
+        for (let i = 0; i < 5; i++) G.face(N('parts'), x0 + ow * i / 5, x0 + ow * (i + 1) / 5, 2.58, top, -0.03, ventUV, back, [0.6, 0.6, 0.45, 0.45]);
+        // 櫃台、貨堆擺在門口，讓店裡有前後
+        const pr = N('parts'), cw = ow * (0.32 + ((h >>> 11) % 4) * 0.07), cs = (h >>> 13) & 1 ? x0 + 0.12 : x1 - 0.12 - cw;
+        if (dp > 1) G.box(pr, cs, cs + cw, FL, 1.02, -1.25, -0.75, C(['#ffffff', '#d9cdb8', '#b9c2b4', '#e0b89a'][(h >>> 15) & 3]), 'flrt', 0, 0.62, partUV(PARTS.PANEL));
+      }
+      G.box(T, x0 - 0.07, x0, FL, top + 0.07, 0, 0.05, u.trim, 'flr', 3, 0.55); G.box(T, x1, x1 + 0.07, FL, top + 0.07, 0, 0.05, u.trim, 'flr', 3, 0.55);
+      G.box(T, x0 - 0.07, x1 + 0.07, top, top + 0.09, 0, 0.06, u.trim, 'ftd', 3, 0.5);
+    }
+    // 店面上方的小橫匾（走在騎樓裡看得到）
+    if ((h >>> 17) % 100 < 45 && gw > 3.4) { const a = gw * 0.24, b = gw * 0.76; G.box(K('sign'), a, b, 2.96, 3.38, 0.02, 0.09, WHITE, 'f', 0, 0.62, signUV(shop, false)); }
+    // 騎樓裡掛的小直招（跟街道垂直）
+    if ((h >>> 21) % 100 < 34) {
+      const x = w * 0.5, S = K('sign'), su = signUV((shop + 14) % 14, false), y0 = 2.5, y1 = 2.88, z0 = -1.75, z1 = -0.55;
+      S.quad(P(x + 0.04, y0, z1), P(x + 0.04, y0, z0), P(x + 0.04, y1, z0), P(x + 0.04, y1, z1), su, WHITE, [0.75, 0.7, 0.55, 0.6]);
+      S.quad(P(x - 0.04, y0, z0), P(x - 0.04, y0, z1), P(x - 0.04, y1, z1), P(x - 0.04, y1, z0), su, WHITE, [0.7, 0.75, 0.6, 0.55]);
+      const pr = N('prop'); for (const z of [z0 + 0.1, z1 - 0.1]) F.box(pr, x - 0.012, x + 0.012, y1, CEIL, z - 0.012, z + 0.012, C('#55504a'), 'fblr', 0);
+    }
+    // 日光燈
+    if ((h >>> 3) % 100 < 60) { F.box(N('light'), w / 2 - 0.6, w / 2 + 0.6, CEIL - 0.09, CEIL - 0.045, -1.25, -1.19, WHITE, 'fblrd', 0); F.box(N('prop'), w / 2 - 0.66, w / 2 + 0.66, CEIL - 0.045, CEIL, -1.29, -1.15, C('#cfcdc4'), 'fblr', 0, 0.6); }
+    // 招牌：掛在大樑上的盒子
+    if (closed ? h % 3 : true) {
+      const tall = 0.62 + ((h >>> 19) % 3) * 0.05, wd = 0.86 - ((h >>> 23) % 4) * 0.05, a = w * (1 - wd) / 2, S = K('sign'), su = signUV(shop, false), y0 = BEAM + 0.05, z = 0.13;
+      F.box(S, a, w - a, y0, y0 + tall, 0.02, z, WHITE, 'f', 0, 1, su);
+      const ec = C(SHOPS[shop][2]);
+      F.box(T, a - 0.05, w - a + 0.05, y0 - 0.05, y0, 0, z + 0.035, scale(ec, 0.6), 'flrtd'); F.box(T, a - 0.05, w - a + 0.05, y0 + tall, y0 + tall + 0.05, 0, z + 0.035, scale(ec, 0.6), 'flrtd');
+      F.box(T, a - 0.05, a, y0, y0 + tall, 0, z + 0.035, scale(ec, 0.6), 'flr'); F.box(T, w - a, w - a + 0.05, y0, y0 + tall, 0, z + 0.035, scale(ec, 0.6), 'flr');
+    }
+    // 直招牌：鐵架伸出去
+    if ((h >>> 2) % 100 < 44 && shop < 14) {
+      const x = w * (0.02 + ((h >>> 6) & 1) * 0.96), S = K('sign'), su = signUV(shop, true), y0 = 4.35 + ((h >>> 9) % 4) * 0.14, hh = 1.9, z0 = 0.3, z1 = 0.94, ec = scale(C(SHOPS[shop][2]), 0.6);
+      S.quad(P(x + 0.07, y0, z1), P(x + 0.07, y0, z0), P(x + 0.07, y0 + hh, z0), P(x + 0.07, y0 + hh, z1), su, WHITE);
+      S.quad(P(x - 0.07, y0, z0), P(x - 0.07, y0, z1), P(x - 0.07, y0 + hh, z1), P(x - 0.07, y0 + hh, z0), su, WHITE);
+      F.box(T, x - 0.07, x + 0.07, y0, y0 + hh, z0, z1, ec, 'fbtd'); F.box(T, x - 0.085, x + 0.085, y0 - 0.04, y0, z0 - 0.02, z1 + 0.02, ec, 'fblrd'); F.box(T, x - 0.085, x + 0.085, y0 + hh, y0 + hh + 0.04, z0 - 0.02, z1 + 0.02, ec, 'fblrt');
+      const pr = N('prop'), ir = C('#4a4641'); for (const y of [y0 + 0.2, y0 + hh - 0.25]) F.box(pr, x - 0.02, x + 0.02, y, y + 0.04, 0, z0 + 0.02, ir, 'lrtd', 0);
+    }
+    // 遮雨棚：條紋帆布 + 垂邊
+    if ((h >>> 12) % 100 < 26) {
+      const A = K('awn'), c1 = u.awn, c2 = C('#ece5d4'), n = 12, a = 0.12, b = w - 0.12, y1 = BEAM + 0.02, y0 = 2.62, z = 1.3;
+      for (let i = 0; i < n; i++) {
+        const xa = a + (b - a) * i / n, xb = a + (b - a) * (i + 1) / n, c = i & 1 ? c2 : c1;
+        A.quad(P(xa, y0, z), P(xb, y0, z), P(xb, y1, 0.14), P(xa, y1, 0.14), null, c, [1, 1, 0.8, 0.8]);
+        A.quad(P(xa, y0 - 0.2, z), P(xb, y0 - 0.2, z), P(xb, y0, z), P(xa, y0, z), null, c, [0.8, 0.8, 0.95, 0.95]);
+      }
+      const pr = N('prop'); for (const x of [a, b]) { pr.quad(P(x - 0.02, y0 - 0.02, z), P(x + 0.02, y0 - 0.02, z), P(x + 0.02, 2.5, 0.02), P(x - 0.02, 2.5, 0.02), null, C('#6b6660')); pr.quad(P(x + 0.02, y0 - 0.05, z), P(x - 0.02, y0 - 0.05, z), P(x - 0.02, 2.46, 0.02), P(x + 0.02, 2.46, 0.02), null, C('#4a4641')); }
+    }
+    props(F, w, G, gw, u, shop, id, h, N, closed);
+    bays.push({ F, w, id, shop, h });
+  }
+
+  // 柱子：柱礎、柱身、柱頭
+  function column(F, x, u) {
+    const p = F.p(x, 0, 0), B = core.get(p[0], p[2], 'plaster'), T = core.get(p[0], p[2], 'trim'), c = COLW / 2;
+    F.box(B, x - c, x + c, 0.42, BEAM + 0.02, -COLW + 0.03, 0.03, u.wall, 'fblr', 3);
+    F.box(T, x - c - 0.05, x + c + 0.05, 0, 0.42, -COLW - 0.02, 0.08, scale(u.dado, 0.95), 'fblrt', 3);
+    F.box(T, x - c - 0.05, x + c + 0.05, BEAM - 0.2, BEAM - 0.06, -COLW - 0.02, 0.08, u.trim, 'fblrtd', 3);
+    // 柱子之間往店裡走的樑
+    F.box(B, x - 0.13, x + 0.13, BEAM + 0.12, CEIL, -IN, -COLW, scale(u.wall, 0.75), 'lrd', 3, 0.7);
+    const q = F.p(x, 0, -COLW / 2 + 0.03);
+    world.addCircle(q[0], q[2], 0.27);
+  }
+
+  // 冷氣、水管、電線、騎樓裡的雜物
+  const GREY = C('#d3d3cc'), DARK = C('#3d3f3e'), RUSTY = C('#6e4a34'), PVC = C('#c9c6bb');
+  function ac(B, F, x, y, z0, flip) {
+    F.box(B, x - 0.42, x + 0.42, y, y + 0.56, z0 + 0.12, z0 + 0.44, GREY, 'fblrtd', 0);
+    // 風扇：深色八角盤 + 格柵
+    const n = 8, r = 0.21, fx = x - 0.12, fy = y + 0.28, z = z0 + 0.446;
+    for (let i = 0; i < n; i += 2) { const p = (k) => { const a = (k + 0.5) / n * 6.2832; return F.p(fx + Math.cos(a) * r, fy + Math.sin(a) * r, z); }; B.quad(F.p(fx, fy, z), p(i), p(i + 1), p(i + 2), null, i % 4 ? DARK : scale(DARK, 1.5)); }
+    for (let k = 0; k < 4; k++) F.box(B, x + 0.18, x + 0.36, y + 0.1 + k * 0.1, y + 0.13 + k * 0.1, z0 + 0.44, z0 + 0.447, DARK, 'f', 0);
+    F.box(B, x - 0.4, x - 0.36, y - 0.05, y, z0, z0 + 0.46, RUSTY, 'flrd', 0); F.box(B, x + 0.36, x + 0.4, y - 0.05, y, z0, z0 + 0.46, RUSTY, 'flrd', 0);
+    const px = x + (flip ? -0.5 : 0.5);
+    F.box(B, px - 0.02, px + 0.02, Math.max(GH + 0.2, y - 1.3), y + 0.2, z0, z0 + 0.05, PVC, 'flr', 0); F.box(B, Math.min(px, x), Math.max(px, x), y + 0.16, y + 0.2, z0, z0 + 0.12, PVC, 'ftd', 0);
+  }
+  function pipe(B, F, x, y0, y1, z, r, col) { // 六角水管（只畫朝外的四面）+ 管箍
+    const pts = [[-1, 0], [-0.6, 0.8], [0.6, 0.8], [1, 0]];
+    for (let i = 0; i < 3; i++) { const [a, b] = pts[i], [c, d] = pts[i + 1]; B.quad(F.p(x + a * r, y0, z + b * r), F.p(x + c * r, y0, z + d * r), F.p(x + c * r, y1, z + d * r), F.p(x + a * r, y1, z + b * r), null, col); }
+    for (let y = y0 + 0.5; y < y1; y += 1.55) F.box(B, x - r - 0.03, x + r + 0.03, y, y + 0.05, z - 0.02, z + r + 0.02, scale(col, 0.72), 'flrtd', 0);
+  }
+  function wire(B, F, x0, x1, y0, y1, z, sag, col, t = 0.018) {
+    const n = 6;
+    for (let i = 0; i < n; i++) {
+      const u = i / n, v = (i + 1) / n, Y = (k) => y0 + (y1 - y0) * k - sag * 4 * k * (1 - k), xa = x0 + (x1 - x0) * u, xb = x0 + (x1 - x0) * v;
+      B.quad(F.p(xa, Y(u) - t, z), F.p(xb, Y(v) - t, z), F.p(xb, Y(v) + t, z), F.p(xa, Y(u) + t, z), null, col);
+      B.quad(F.p(xa, Y(u) + t, z), F.p(xb, Y(v) + t, z), F.p(xb, Y(v) + t, z - t * 2), F.p(xa, Y(u) + t, z - t * 2), null, col);
+    }
+  }
+  const CRATE = ['#7d5f3c', '#8a6f4a', '#a7382c', '#2f5f8f', '#3a7448', '#a98a5a', '#5f6a6a'].map(C);
+  function props(F, w, G, gw, u, shop, id, h, N, closed) {
+    const B = N('prop'), k = mixh(id * 7717 + 3);
+    // 騎樓裡：貨箱、盆栽、椅子，靠著店面牆墩或柱子
+    const col = (x, z, r) => { const p = F.p(x, 0, z); world.addCircle(p[0], p[2], r); };
+    if (k % 100 < 58) {
+      const s = (k >>> 7) & 1, x = s ? w - 0.72 : 0.72, n = 2 + ((k >>> 9) % 3);
+      const Bp = N('parts');
+      let y = FL;
+      for (let i = 0; i < n; i++) { const hh = 0.24 + ((k >>> (i * 3)) & 7) * 0.025, ww = 0.26 + ((k >>> (i * 2 + 5)) & 3) * 0.03; const q = (k >>> (i * 4 + 2)) % 5, t = q < 2 ? PARTS.CARTON : q < 4 ? PARTS.CRATE : PARTS.BASKET, jx = ((k >>> (i * 3 + 1)) & 3) * 0.02; F.box(Bp, x - ww + jx, x + ww + jx, y, y + hh, -IN + 0.12, -IN + 0.62, t === PARTS.BASKET ? CRATE[2 + (k >>> 5) % 3] : WHITE, 'flrt', 0, 0.68, partUV(t)); y += hh; }
+      col(x, -IN + 0.35, 0.3);
+    }
+    if (!closed && SHOPS[shop][4] === 'kopitiam') {
+      const x = w * 0.5, z = -0.95, cy = FL + 0.72, n = 8;
+      for (let i = 0; i < n; i += 2) { const p = (q, yy, r) => { const a = q / n * 6.2832; return F.p(x + Math.cos(a) * r, yy, z + Math.sin(a) * r); }; B.quad(F.p(x, cy, z), p(i + 2, cy, 0.42), p(i + 1, cy, 0.42), p(i, cy, 0.42), null, C('#cfc9ba'), [0.8, 0.8, 0.8, 0.8]); }
+      F.box(B, x - 0.42 * 0.7, x + 0.42 * 0.7, cy - 0.05, cy - 0.005, z - 0.3, z + 0.3, C('#8d8678'), 'fblr', 0); F.box(B, x - 0.04, x + 0.04, FL, cy - 0.05, z - 0.04, z + 0.04, DARK, 'fblr', 0); F.box(B, x - 0.2, x + 0.2, FL, FL + 0.04, z - 0.2, z + 0.2, DARK, 'fblrt', 0);
+      for (const [dx, dz, c] of [[-0.72, 0, '#a7382c'], [0.72, 0.05, '#2f5f8f'], [0.1, 0.68, '#a7382c']]) { const X = x + dx, Z = z + dz; F.box(B, X - 0.15, X + 0.15, FL + 0.4, FL + 0.45, Z - 0.15, Z + 0.15, C(c), 'fblrt', 0); for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) F.box(B, X + lx * 0.13 - 0.018, X + lx * 0.13 + 0.018, FL, FL + 0.4, Z + lz * 0.13 - 0.018, Z + lz * 0.13 + 0.018, scale(C(c), 0.7), 'fblr', 0); }
+      col(x, z, 0.4);
+    }
+    // 外牆：冷氣、水管、電線
+    const floors = u.lv;
+    for (let f = 1; f < floors; f++) {
+      const q = mixh(id * 53 + f * 11), y = GH + (f - 1) * FH;
+      if (q % 100 < 34) { const st = STYLES[u.style], sd = (q >>> 8) & 1, x = st.win.length === 3 ? w * (sd ? 0.65 : 0.35) : st.win.length === 2 ? w * 0.5 : w * (sd ? 0.75 : 0.25); ac(B, F, x, y + 0.12, 0, sd); }
+    }
+    const top = GH + (floors - 1) * FH;
+    if ((k >>> 15) % 100 < 52) pipe(B, F, 0.32, 0.12, top - 0.1, 0.09, 0.055, (k >>> 4) & 1 ? PVC : C('#7f7a6e'));
+    if ((k >>> 18) % 100 < 26) pipe(B, F, w - 0.3, GH, top - 0.3, 0.09, 0.03, C('#6e5a48'));
+    const bl = C('#1d1c1b');
+    wire(B, F, 0, w, GH + 0.16, GH + 0.16, 0.2, 0.05 + (k & 7) * 0.012, bl, 0.02);
+    if (k & 16) wire(B, F, 0, w, GH + 0.13, GH + 0.13, 0.22, 0.14 + (k >>> 5 & 7) * 0.015, bl, 0.011);
+    if (floors > 2 && k & 32) wire(B, F, 0, w, GH + FH + 0.1, GH + FH + 0.1, 0.19, 0.08, bl, 0.013);
+    if ((k >>> 21) % 100 < 22) { const x = w - 0.34; F.box(B, x - 0.13, x + 0.13, GH + 0.2, GH + 0.56, 0, 0.16, C('#9b9a92'), 'flrtd', 0); for (let i = 0; i < 3; i++) pipe(B, F, x - 0.07 + i * 0.07, GH + 0.56, GH + 1.9 + i * 0.25, 0.02, 0.013, bl); }
+    // 門牌（藍底）、電錶箱掛在柱子上
+    if ((k >>> 11) % 100 < 50) { F.box(B, 0.02, 0.2, 2.1, 2.24, 0.03, 0.045, C('#1c4f8f'), 'flrtd', 0); F.box(B, 0.05, 0.17, 2.15, 2.19, 0.045, 0.048, C('#e8e6da'), 'f', 0); }
+    if ((k >>> 25) % 100 < 60) { G.box(B, 0.06, 0.28, 1.5, 1.85, 0, 0.1, C('#8f938c'), 'flrtd', 0, 0.7); }
+  }
+
+  // ---------- 一整棟 ----------
+  function building(poly, b, o) {
+    const n = poly.length, id = b.id, lv = b.lv, d = new Array(n).fill(0), street = [], party = [];
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]), nx = (c[1] - a[1]) / (L || 1), ny = -(c[0] - a[0]) / (L || 1);
+      let st = 0, pt = 0; const m = Math.max(2, Math.round(L / 4));
+      for (let k = 0; k < m; k++) { const t = (k + 0.5) / m, x = a[0] + (c[0] - a[0]) * t, y = a[1] + (c[1] - a[1]) * t; if (isParty(x + nx * 0.5, y + ny * 0.5, b)) pt++; else if (world.roadDist(x + nx * 4, -(y + ny * 4)) < 5) st++; }
+      party.push(pt > m * 0.5); street.push(L > 3.3 && st > m * 0.5 && !party[i]);
+      if (street[i]) d[i] = IN;
+    }
+    // 角落算出來不合理的邊（太短、反過來）就不做騎樓
+    let R;
+    for (let it = 0; it < 6; it++) {
+      R = insetEdges(poly, d);
+      let bad = false;
+      for (let i = 0; i < n; i++) {
+        const e = R.E[i], u = R.dir[i], l = (e.e[0] - e.s[0]) * u[0] + (e.e[1] - e.s[1]) * u[1], full = Math.hypot(poly[(i + 1) % n][0] - poly[i][0], poly[(i + 1) % n][1] - poly[i][1]);
+        if (l < Math.min(1.2, full * 0.3) || l > full + 5) { bad = true; if (d[i]) d[i] = 0; else { d[(i + 1) % n] = 0; d[(i + n - 1) % n] = 0; } }
+      }
+      if (!bad) break;
+      if (it === 5) { d.fill(0); R = insetEdges(poly, d); }
+    }
+    const par = o.parapet, W = (p) => [p[0], -p[1]];
+    inner = [];
+    for (let i = 0; i < n; i++) {
+      const p = R.E[(i + n - 1) % n].e, q = R.E[i].s;
+      if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.02) inner.push(p); // 相鄰兩邊縮的距離不同、又幾乎平行
+      inner.push(q);
+    }
+    let bay = id | 0;
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      const e = R.E[i], u = R.dir[i];
+      if (L < 0.05) continue;
+      const nx = u[1], nz = u[0]; // 世界座標的外法線 (nx, nz) = (dy, dx)
+      const F0 = (p) => new Frame(p[0], -p[1], u[0], -u[1], nx, nz);
+      const nb = L < 2.6 ? 1 : Math.max(1, Math.round(L / 5.2)), w = L / nb, gl = (e.e[0] - e.s[0]) * u[0] + (e.e[1] - e.s[1]) * u[1], gw = gl / nb;
+      if (!street[i]) {
+        // 後面、側面、跟隔壁共用的牆：貼圖集就好
+        for (let j = 0; j < nb; j++) {
+          const bid = bay++, col = scale(WALLS[mixh(id * 31 + (bid >> 1)) % WALLS.length], 0.74), short = L < 2.6;
+          if (party[i] && lv < 3) { /* 被隔壁擋住的一樓不用畫 */ }
+          const fp = [a[0] + u[0] * w * j, a[1] + u[1] * w * j], F = F0(fp), gp = [e.s[0] + u[0] * gw * j, e.s[1] + u[1] * gw * j], G = F0(gp);
+          if (!party[i]) G.face(o.wallB(), 0, gw, o.y0, BEAM, 0, o.cellUV(short ? CELL.PLAIN : CELL.SBK), col);
+          if (!party[i]) F.face(o.wallB(), 0, w, BEAM, GH, 0, o.cellUV(CELL.PLAIN), col);
+          for (let f = 1; f < lv; f++) F.face(o.wallB(), 0, w, GH + (f - 1) * FH, GH + f * FH, 0, o.cellUV(short || party[i] ? CELL.PLAIN : [CELL.SU1, CELL.SU3, CELL.SU4][mixh(bid * 7 + f) % 3]), col);
+        }
+        continue;
+      }
+      stats.arcade++;
+      // 臨街：一到四間算同一批蓋的，樣式一樣，顏色各自刷
+      let run = 0, look = null, F = null;
+      for (let j = 0; j < nb; j++) {
+        const bid = bay++, h = mixh(id * 101 + bid);
+        if (!run) { run = 2 + (h >>> 5) % 3; look = { style: [0, 1, 2, 2, 0, 1, 2][(h >>> 9) % 7], trim: TRIM[(h >>> 13) % TRIM.length], par: (h >>> 17) % 3, dado: DADO[(h >>> 21) % DADO.length] }; }
+        run--;
+        const cw = mixh(id * 7 + (h % 3 ? bid : bid + 1)), wall = WALLS[cw % WALLS.length];
+        const s2 = (h >>> 3) % 7 === 0 ? 3 : look.style; // 偶爾一間改建成鋁窗
+        const U = { ...look, style: s2, lv, wall, pil: (cw >>> 5) & 1 ? look.trim : scale(wall, 0.97), shut: SHUT[(cw >>> 8) % SHUT.length], back: WALLS[(cw >>> 12) % 7], roll: ROLL[(cw >>> 16) % ROLL.length], awn: AWN[(cw >>> 20) % AWN.length], tin: C(['#8d6a55', '#6f8a86', '#a8a79e'][(cw >>> 4) % 3]), floor: [WHITE, C('#e8dcc8'), C('#cfd6cf'), C('#d9c0a8')][(id + (bid >> 1)) & 3] };
+        const fp = [a[0] + u[0] * w * j, a[1] + u[1] * w * j], gp = [e.s[0] + u[0] * gw * j, e.s[1] + u[1] * gw * j];
+        F = F0(fp); const G = F0(gp);
+        stats.bays++;
+        ground(F, w, G, gw, U, shopForBay(id, bid - id), bid);
+        column(F, j ? 0 : COLW / 2 + 0.02, U);
+        if (j === nb - 1) column(F, w - COLW / 2 - 0.02, U);
+        for (let f = 1; f < lv; f++) upper(F, w, GH + (f - 1) * FH, U, bid, f === lv - 1);
+        if (par) parapet(F, w, GH + (lv - 1) * FH, U, bid);
+      }
+      const q = [W(a), W(c), W(e.e), W(e.s)];
+      addArcade(q);
+      // 碰撞：柱線只擋車（人可以走進騎樓），鏡頭高的時候也擋
+      world.addSeg(a[0], -a[1], c[0], -c[1], 2);
+    }
+    return inner;
+  }
+
+  return { building, core, fine, bays, stats };
+}

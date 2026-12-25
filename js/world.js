@@ -1206,7 +1206,12 @@ export async function createWorld(scene) {
 
   world.texMs = Math.round(MT.timing.total);
   world.texList = MT.timing.list;
+  // 每一格都會呼叫的動畫清單：要隨時間動的東西（旗子、樹葉…）把自己的函數 push 進 world.anim，參數是（累計秒數, dt）
+  world.anim = world.anim || [];
+  world.time = 0;
   world.update = (dt, movers) => {
+    world.time += dt;
+    for (const f of world.anim) f(world.time, dt);
     if (world.ripple) world.ripple.offset.set((world.ripple.offset.x + dt * 0.012) % 1, (world.ripple.offset.y + dt * 0.02) % 1);
     if (world.updateShade) world.updateShade(movers);
   };

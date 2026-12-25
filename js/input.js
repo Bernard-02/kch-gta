@@ -4,7 +4,7 @@ import { clamp } from './util.js';
 export function createInput(ui) {
   const keys = new Set();
   const held = { b: false, c: false };
-  const edge = { action: false, jump: false, reset: false };
+  const edge = { action: false, jump: false, reset: false, look: false };
   const look = { dx: 0, dy: 0, zoom: 0, last: -10 };
   const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
   let lookId = null, lx = 0, ly = 0;
@@ -22,7 +22,7 @@ export function createInput(ui) {
   }
 
   // ---- 鍵盤 ----
-  const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyF', 'KeyE', 'KeyH', 'KeyR'];
+  const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyF', 'KeyE', 'KeyH', 'KeyR', 'KeyC'];
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (!GAME_KEYS.includes(e.code)) return;
@@ -32,6 +32,7 @@ export function createInput(ui) {
       if (e.code === 'KeyF' || e.code === 'KeyE') edge.action = true;
       if (e.code === 'Space') edge.jump = true;
       if (e.code === 'KeyR') edge.reset = true;
+      if (e.code === 'KeyC') edge.look = true;
     }
     keys.add(e.code);
   });
@@ -111,12 +112,12 @@ export function createInput(ui) {
       sprint: k('ShiftLeft') || k('ShiftRight') || held.b,
       handbrake: k('Space') || held.b,
       horn: k('KeyH') || held.c,
-      action: edge.action, jump: edge.jump, reset: edge.reset,
+      action: edge.action, jump: edge.jump, reset: edge.reset, look: edge.look,
       lookDX: look.dx, lookDY: look.dy, zoom: look.zoom,
       sinceLook: lookId !== null ? 0 : now() - look.last,
       touch: touchMode,
     };
-    edge.action = edge.jump = edge.reset = false;
+    edge.action = edge.jump = edge.reset = edge.look = false;
     look.dx = look.dy = look.zoom = 0;
     return out;
   };

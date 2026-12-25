@@ -17,6 +17,11 @@
 - `THREE.ColorManagement.legacyMode = false`、`outputEncoding = sRGBEncoding`、不用 tone mapping。
 - 座標：資料是（東, 北）公尺；世界 x = 東、z = −北、y 向上。朝向 h：前方 = (sin h, cos h)。模型朝 +Z，模型的左邊是 +X。右駕、靠左行駛。
 
+## Blender（工作區裡有，無介面）
+- 已裝 `bpy` 5.3（`python3 -I your_script.py`，腳本裡 `import bpy`）。測過可用：匯入 FBX / GLB、減面（保留蒙皮權重，7,440 → 2,975 面）、Cycles(CPU) 烘焙環境光遮蔽、輸出 GLB、算小張預覽圖。範例見 `tools/blender_smoke.py`。
+- 用途：把使用者提供的模型（任何格式）減面成 low poly、幫路人做輕量版、替地標烘焙陰影、需要時輸出 `.blend` 給使用者在他自己的 Blender 裡修改。
+- 工作區連不上模型／材質網站（Sketchfab、Poly Haven、ambientCG…），外部素材要請使用者下載後傳進對話。
+
 ## 檔案
 - `index.html`：HUD 和載入畫面。整個 repo 根目錄可以直接當靜態網站部署（Vercel 不需要建置步驟）。
 - `js/data/`：地圖、人物模型、貼圖。程式用 `new URL('data/…', import.meta.url)` 讀取。

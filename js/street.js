@@ -206,7 +206,10 @@ export function dressStreets(scene, world, D, o) {
     }
     world.updateShade();
   };
-  world.updateShade = (movers) => {
+  let who = null; // 上一次傳進來的 movers（main.js 每格重複用同一個陣列）。路邊停車那份清單每 12 格重排一次時也會呼叫這裡、但不帶 movers；
+  // 以前那一格就少畫主角腳下這一塊，等於每秒閃五次（使用者回報「角色下面的 shadow 一直爆閃」）
+  world.updateShade = (movers = who) => {
+    who = movers;
     let n = pn;
     for (const v of world.vehicles) if (n < 598 && v.y < 0.4) setBlob(n++, v.x, 0.05, v.z, v.h, v.kind === 'car' ? 2.5 : 1.0, v.kind === 'car' ? 5.2 : 2.3);
     if (movers && movers[0] && movers[0].r === 0.3) setBlob(n++, movers[0].x, 0.05, movers[0].z, 0, 0.85, 0.85);

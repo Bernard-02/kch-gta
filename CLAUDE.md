@@ -29,6 +29,7 @@
 - `js/world.js`：從 `js/data/kuching.json` 生成城市（路、路緣、人行道、建築、招牌、路燈、路邊停車、碰撞、小地圖）。檔案很大，同時只能有一個人改。
   - 路面不是一條一條畫的：`tools/build_roads.py` 先把所有的路合成一整片（`D.surf`，三角形）並算出連續的路緣石線（`D.kerbs`，路面在左手邊），遊戲直接照畫。**改了路的資料（或重跑 `build_map.py`）之後一定要重跑 `python3 -I tools/build_roads.py js/data/kuching.json`**。
   - `world.roadDist(x, z)`：離車道邊緣多遠（負的在路上，路口補的柏油也算）。`world.onRoad(x, z)`：在不在柏油上。`world.kerbCross(x0, z0, x1, z1)`：這一步有沒有壓過路緣石（車子用它來顛一下、掉速，見 `vehicles.js`）。
+  - 走路的人碰到路緣石（使用者叫它「路墩」）：它是 15 公分高的矮牆，**走不過去、要跳**（使用者 2026-12-26 要求：「應該也會有阻力，需要跳才能夠站上去」）。`world.kerbBlock(x0, z0, x1, z1)` 不讓人比原本更靠近路緣石中線（最近 38 公分）；`world.kerbTop(x, z, 半寬)` 回傳那一點是不是在路緣石上面（是就 0.15）。只有 `main.js` 的 `stepFoot` 會問（腳高過 12 公分就不擋，所以跳起來過得去、落在上面就站在上面、從騎樓 14 公分高的地板走出來也不擋）；車子不看這個。這兩個不在 `world.groundAt` 裡，因為車子和鏡頭也用 `groundAt`。
   - `world.anim`：每格呼叫的動畫清單 `(time, dt) => {}`。`world.parked`：路邊停著、可以開走的車和摩托車（摩托車的 `kind` 是 `'scooter'`）。
 - `js/facade.js`：建築外牆貼圖圖集（十六種店面）。`js/landmarks.js`：地標。
 - `js/temple.js`：大伯公廟。模型是使用者給的（原檔 `assets/temple/Kuching_Temple_v2.glb`，ChatGPT 生成：13 個部件、6.2 萬面、頂點色 + 5 張貼圖），用 `tools/bake_static.py` 轉成 `js/data/temple*`（位置和 UV 壓成 16 位元、沒有法線所以用 flatShading）。開場後在背景載入（`world.templeReady`），不擋開場。
@@ -48,12 +49,12 @@
   - 換模型後用 `tools/pose_check.js`（`MEAS()`）量站姿、坐摩托車、坐汽車時的鞋底高度、手腕離錨點多遠、手肘膝蓋角度，再看截圖。
 - `js/footik.js`：腳掌配合地面高度（樓梯、台階）。兩種造型各在自己的腿上做；樓梯要給一階一階的高度：`world.groundAt(x, z, y, true)`（第四個參數），平常樓梯是斜坡。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 14 版。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 15 版。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
 ## 怎麼測
 ```
-python3 -I tools/build.py 14         # 測試時不要改版號
+python3 -I tools/build.py 15         # 測試時不要改版號
 python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS], ...]，檔名空字串就不截圖
 ```
 頁面裡可用：`sim(假輸入, 秒)`、`look(相機位置xyz, 看向xyz)`、`tp(x, z, yaw)`、`__kr.world / player / vehicles / char`。
@@ -113,11 +114,17 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 用 `flicker_check.js` 掃過：起點站著／走／衝刺、騎摩托車、汽車停著、廟的樓梯和平台六個視角，都沒有閃的區塊。
 - 已知還沒處理：主角站在廟的平台或樓梯上時，腳下那塊柔和的陰影畫不出來（它畫在街道的高度、被平台蓋住），只剩太陽的影子。
 
+## 第 15 版做了什麼（2026-12-26）
+- 走路碰到路緣石會被擋住，要跳（空白鍵／手機的「跳」）才過得去；跳得剛好會站在上面，可以沿著走，走下來不用跳。被擋住時畫面下方會提示「空白鍵 跳上路墩」。
+- 正面頂著牆、護柱、路緣石時人會停下來站著，不再原地踏步；斜著走照舊沿著滑。
+- 走下 15 公分左右的落差（路緣石、騎樓地板）改成很快地降下去，不是瞬間掉一截。
+- 車子、摩托車不受影響（照舊壓過去顛一下）。
+
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 1. 地標：達魯哈納橋（黃金橋）、喜來登。使用者可以再請 ChatGPT 生成模型，收到後照大伯公廟的流程（先看內容確認是對的檔案 → Blender 算預覽圖 → `bake_static.py` → 手寫碰撞）。另外兩間廟（鳳山寺、上帝廟）還是紅方塊加綠屋頂。
 2. 車子拉到新街道的水準；使用者想要 Myvi、Axia、Hilux 這類常見車（不放廠牌標誌）。
 3. 現代大樓、古蹟建築的立面深度和材質。
-4. 路人：先把一個做好再鋪開（使用者要求）。現在有現成的路：請使用者照新主角（第二版）的格式再生成幾個角色（華人、馬來人、印度人、原住民），用 `bake_player.py` 轉檔、照造型 B 的做法帶動；遠處要減面版。第二版的格式已經驗證過可以直接用（骨架名稱、比例、貼圖都對），給 ChatGPT 的提示詞照它寫，只換長相和衣服。
+4. 路人：先把一個做好再鋪開（使用者要求）。現在有現成的路：請使用者照新主角（第二版）的格式再生成幾個角色（華人、馬來人、印度人、原住民），用 `bake_player.py` 轉檔、照造型 B 的做法帶動；遠處要減面版。路人要會處理路緣石（主角是要跳才過得去；路人至少要走缺口、或自動抬腳跨過去，不能穿過去）。第二版的格式已經驗證過可以直接用（骨架名稱、比例、貼圖都對），給 ChatGPT 的提示詞照它寫，只換長相和衣服。
 5. 人物動作：上下車（開門、坐進去）、出拳（B 自帶的動作還沒接）、受傷倒地。
 6. 車流、斑馬線、紅綠燈。
 7. 燈籠、遮雨棚跟著風擺動（接 `cloth.js` 的 `WIND`）；人行道做成真的高起來（現在只有路緣石高起來）。

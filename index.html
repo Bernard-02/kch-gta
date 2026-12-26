@@ -80,7 +80,7 @@ body.touch #help .for-keys{display:none}
 <section id="help" class="closed" aria-label="操作說明">
   <div class="for-keys">
     <h2>走路</h2>
-    <dl><dt>W A S D</dt><dd>移動</dd><dt>SHIFT</dt><dd>跑</dd><dt>空白鍵</dt><dd>跳</dd><dt>F</dt><dd>上車、下車</dd></dl>
+    <dl><dt>W A S D</dt><dd>移動</dd><dt>SHIFT</dt><dd>跑</dd><dt>空白鍵</dt><dd>跳（路邊的路墩要跳才上得去）</dd><dt>F</dt><dd>上車、下車</dd></dl>
     <h2>騎車、開車</h2>
     <dl><dt>W / S</dt><dd>油門／煞車、倒車</dd><dt>A / D</dt><dd>轉向</dd><dt>空白鍵</dt><dd>手煞車（甩尾）</dd><dt>H</dt><dd>喇叭</dd></dl>
     <h2>其他</h2>
@@ -105,12 +105,13 @@ body.touch #speed b{font-size:40px}
 #prompt{position:fixed;z-index:5;left:50%;bottom:max(22px,calc(env(safe-area-inset-bottom,0px) + 22px));transform:translateX(-50%);
   display:flex;align-items:center;gap:9px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:6px 16px 6px 7px;font-size:15px;font-weight:700;white-space:nowrap}
 #prompt kbd{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--plate);font:700 18px/1 var(--f-num)}
+#prompt kbd.wide{width:auto;border-radius:14px;padding:0 10px;font:700 13px/1 var(--f-ui);letter-spacing:.04em}
 body.touch #prompt{display:none}
 #toast{position:fixed;z-index:6;left:50%;top:max(74px,calc(env(safe-area-inset-top,0px) + 74px));transform:translateX(-50%);max-width:calc(100vw - 32px);
   background:var(--alert);color:#fff;border-radius:7px;padding:7px 14px;font-weight:700;text-align:center}
 </style>
 <div id="speed" aria-label="時速"><b id="kmh">0</b><span>KM/H</span></div>
-<div id="prompt" hidden><kbd>F</kbd><span id="promptText"></span></div>
+<div id="prompt" hidden><kbd id="promptKey">F</kbd><span id="promptText"></span></div>
 <div id="toast" role="status" hidden></div>
 <div id="hint">W A S D 移動　·　滑鼠拖曳轉視角　·　F 上車　·　右上角「說明」看全部按鍵</div>
 
@@ -146,6 +147,7 @@ body.touch #pad{display:block}
 #btnAct:disabled{opacity:.32}
 #btnB{right:96px;bottom:4px;width:66px;height:66px}
 #btnC{right:20px;bottom:96px;width:66px;height:66px}
+#pad #btnC.nudge{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent)}
 </style>
 <div id="stick" hidden><div id="knob"></div></div>
 <div id="pad">

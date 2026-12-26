@@ -571,6 +571,46 @@ export async function createWorld(scene) {
       }
       return false;
     };
+    // 走路的人碰到路緣石：它是一道 15 公分高的矮牆，走不過去，要跳才上得去（使用者要求：「需要跳才能夠站上去」）。
+    // 只管走路的人，由 main.js 的 stepFoot 來問；車子是壓過去顛一下（上面的 kerbCross），不看這個。
+    const KREACH = 0.38, KSTAND = 0.3; // 人的中心離路緣石中線至少 38 公分（= 離石頭邊 23 公分，鞋尖剛好不插進去）；站在上面時中心離中線 30 公分內都算還踩著
+    const KN = { d: 0, nx: 0, nz: 0 };
+    const kerbNear = (x, z, reach) => { // 離最近的路緣石中線多遠（超過 reach 就回傳 reach），和從中線指向這一點的方向
+      let best = reach;
+      KN.nx = 0; KN.nz = 0;
+      const cx0 = Math.floor((x - reach) / SG), cx1 = Math.floor((x + reach) / SG), cz0 = Math.floor((z - reach) / SG), cz1 = Math.floor((z + reach) / SG);
+      for (let cx = cx0; cx <= cx1; cx++) for (let cz = cz0; cz <= cz1; cz++) {
+        const sl = kerbGrid.get(key(cx, cz));
+        if (!sl) continue;
+        for (const id of sl) {
+          const q = kerbSegs[id], ex = q[2] - q[0], ez = q[3] - q[1], L2 = ex * ex + ez * ez;
+          const t = L2 ? clamp(((x - q[0]) * ex + (z - q[1]) * ez) / L2, 0, 1) : 0;
+          const px = x - q[0] - ex * t, pz = z - q[1] - ez * t, d = Math.hypot(px, pz);
+          if (d < best) { best = d; if (d > 1e-6) { KN.nx = px / d; KN.nz = pz / d; } }
+        }
+      }
+      KN.d = best;
+      return KN;
+    };
+    world.kerb = { h: KH, stand: KSTAND, reach: KREACH };
+    world.kerbDist = (x, z) => kerbNear(x, z, 6).d; // 測試用：離最近的路緣石中線多遠（最多回傳 6）
+    // 這一點是不是在路緣石上面：是的話回傳它的高度。half 預設是石頭本身的半寬（給腳掌用）；人站不站得住用 world.kerb.stand
+    world.kerbTop = (x, z, half = KW / 2 + 0.01) => (kerbNear(x, z, half).d < half ? KH : 0);
+    // 人從 (x0,z0) 走到 (x1,z1)：不准比原本更靠近路緣石（原本離得夠遠的，最近只能到 KREACH）。
+    // 已經在範圍裡的人（剛從上面走下來、跳過來落在旁邊）可以往外走、沿著走，就是不能再往裡擠。
+    const KB = { x: 0, z: 0, hit: false };
+    world.kerbBlock = (x0, z0, x1, z1) => {
+      const lim = kerbNear(x0, z0, KREACH).d;
+      KB.hit = false;
+      for (let pass = 0; pass < 2; pass++) {
+        const k = kerbNear(x1, z1, KREACH);
+        if (k.d >= lim - 1e-5 || (k.nx === 0 && k.nz === 0)) break;
+        x1 += k.nx * (lim - k.d); z1 += k.nz * (lim - k.d);
+        KB.hit = true;
+      }
+      KB.x = x1; KB.z = z1;
+      return KB;
+    };
     const km = add(kerb, MT.weather(new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.9, side: THREE.DoubleSide }), 'ground', 0.7));
     if (km) km.receiveShadow = true;
     add(ped, layer(brickTex, 2, 0xffffff, { normalMap: brick.normalMap, roughness: 0.86 }));

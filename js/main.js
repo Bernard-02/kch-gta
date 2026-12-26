@@ -68,7 +68,7 @@ async function start(saved) {
     try { localStorage.setItem(LOOK_KEY, char.look); } catch (e) { /* 不能存也沒關係 */ }
   }
 
-  const player = { x: 0, y: 0, z: 0, h: 0, vy: 0, speed: 0, mx: 0, mz: 0, grounded: true, vehicle: null };
+  const player = { x: 0, y: 0, z: 0, h: 0, vy: 0, speed: 0, mx: 0, mz: 0, grounded: true, vehicle: null, kerbT: 0 };
   const cam = { yaw: 0, pitch: 0.2, dist: 4.8, zoom: 1, tx: 0, ty: 1.35, tz: 0, fov: 58, clip: 1 };
 
   function resetAll() {
@@ -167,8 +167,17 @@ async function start(saved) {
       hud.act = act;
       ui.btnAct.textContent = act || '上車';
       ui.btnAct.disabled = !act;
-      $('promptText').textContent = v ? '下車' : near ? (near.kind === 'scooter' ? '騎上摩托車' : '坐進汽車') : '';
-      $('prompt').hidden = !act;
+    }
+    // 畫面下方的提示：車子旁邊是 F；走路被路緣石擋住的時候提示要跳
+    const tip = v ? '下車' : near ? (near.kind === 'scooter' ? '騎上摩托車' : '坐進汽車') : player.kerbT > 0 ? '跳上路墩' : '';
+    if (tip !== hud.prompt) {
+      hud.prompt = tip;
+      ui.btnC.classList.toggle('nudge', tip === '跳上路墩'); // 手機沒有這條提示，改成把「跳」那顆按鈕框起來
+      const k = v || near ? 'F' : '空白鍵';
+      $('promptText').textContent = tip;
+      $('promptKey').textContent = k;
+      $('promptKey').classList.toggle('wide', k.length > 1);
+      $('prompt').hidden = !tip;
     }
   }
 
@@ -233,12 +242,20 @@ async function start(saved) {
 
     let nx = player.x + player.mx * player.speed * dt, nz = player.z + player.mz * player.speed * dt;
     const r = world.resolveCircle(nx, nz, 0.3, null, player.y);
+    let blocked = r.hit;
     nx = r.x; nz = r.z;
-    let g = world.groundAt(nx, nz, player.y);
-    if (g - player.y > 0.45) { nx = player.x; nz = player.z; g = world.groundAt(nx, nz, player.y); }
+    if (player.y < world.kerb.h - 0.03) { // 路緣石（路墩）：腳還沒高過它就被擋住，要跳才上得去
+      const k = world.kerbBlock(player.x, player.z, nx, nz);
+      nx = k.x; nz = k.z;
+      if (k.hit) { blocked = true; if (player.grounded && target > 0) player.kerbT = 0.3; } // kerbT：給畫面上的提示用
+    }
+    let g = levelAt(nx, nz);
+    if (g - player.y > 0.45) { nx = player.x; nz = player.z; g = levelAt(nx, nz); blocked = true; }
+    // 正面頂著牆或路緣石（實際走不到想走的三成五）就停下來站著，不要原地踏步；斜著走照舊沿著滑
+    if (blocked) { const got = Math.hypot(nx - player.x, nz - player.z); if (got < player.speed * dt * 0.35) player.speed = got / dt; }
     player.x = nx; player.z = nz;
     if (player.grounded && g >= player.y - 0.3) {
-      player.y = g;
+      player.y = g < player.y ? Math.max(g, player.y - 4 * dt) : g; // 往下最多每秒 4 公尺：走下路緣石不會瞬間掉一截（樓梯一格掉不到這麼多，不受影響）
     } else {
       player.grounded = false;
       player.vy -= GRAVITY * dt;
@@ -247,7 +264,9 @@ async function start(saved) {
     }
   }
 
-  const footGround = (x, z) => world.groundAt(x, z, player.y, true); // 給人物的腳用：腳底下踩得到的高度（樓梯是一階一階的）
+  // 走路的人腳下的高度：一般地面，加上路緣石（人的中心在它上面 30 公分內算還踩著）
+  const levelAt = (x, z) => Math.max(world.groundAt(x, z, player.y), world.kerbTop(x, z, world.kerb.stand));
+  const footGround = (x, z) => Math.max(world.groundAt(x, z, player.y, true), world.kerbTop(x, z)); // 給人物的腳用：這隻腳底下踩得到的高度（樓梯是一階一階的、路緣石上面高 15 公分）
   // ---------- 一格物理 ----------
   const movers = [];
   function physics(dt, inp) {
@@ -319,6 +338,7 @@ async function start(saved) {
     if (dbg.fake) { dbg.fake.action = false; dbg.fake.jump = false; dbg.fake.look = false; }
     if (inp.reset) resetAll();
     if (inp.look) swapLook();
+    if (player.kerbT > 0) player.kerbT -= dt;
     if (inp.action) {
       if (player.vehicle) leave(false);
       else {

@@ -59,7 +59,7 @@ async function start(saved) {
   const char = createCharacter(heroData);
   scene.add(char.root);
   // 主角的兩種造型（A = 原本的人物，B = 使用者的模型），記住上次選的；瀏覽器不給存就每次從 B 開始
-  const LOOK_KEY = 'kr-look';
+  const LOOK_KEY = 'kr-look-2'; // 換成第二版模型時改過名字：之前留在 A 的選擇不算，第一次打開一律先看到新角色
   let savedLook = null;
   try { savedLook = localStorage.getItem(LOOK_KEY); } catch (e) { /* 不能存也沒關係 */ }
   char.setLook(savedLook === 'A' ? 'A' : 'B');

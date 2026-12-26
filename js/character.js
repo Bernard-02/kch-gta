@@ -97,7 +97,8 @@ const HOLD = {
   car: { L: [0.004, 0.001, 0.02], R: [-0.004, 0.001, 0.02], bar: [-0.35, 0.94, 0], along: [0, 0, 1] },
 };
 const SLIDE = 0.8; // 方向盤上手最多跟著轉多少（弧度）
-const FEET = { scooter: { pitch: 0, out: 0.12, up: 0.056 }, car: { pitch: -0.5, out: 0.1, up: 0.044 } }; // 腳尖上下、外八、腳踝比錨點高多少（這雙鞋的腳踝比較高）
+const FEET = { scooter: { pitch: 0, out: 0.12, sole: -0.084 }, car: { pitch: -0.5, out: 0.1, sole: -0.096 } }; // 腳尖上下、外八、鞋底在錨點下面多少（腳踝再照每個模型自己的腳踝高度往上放，換模型不用重調）
+const ARM_REF = 0.55, LEAN_PER_M = 1.3, LEAN_MAX = 0.12; // 手臂（肩到手腕）比 55 公分短的人，坐車時上身多往前傾一點才握得到把手：每短 1 公分多傾 0.013 弧度
 
 const m0 = new THREE.Matrix4();
 // 以 along 為手指方向、thumb 為拇指側，組出一隻手的角度
@@ -184,6 +185,7 @@ function createLookB(root, h, buf, url, bones, B) {
   const len = (a, b) => at.get(B[a]).p.distanceTo(at.get(B[b]).p);
   const legRatio = (N.Shin_L.position.length() + N.Foot_L.position.length()) / (len('Bip01_L_Thigh', 'Bip01_L_Calf') + len('Bip01_L_Calf', 'Bip01_L_Foot'));
   const ankleA = at.get(B.Bip01_L_Foot).p.y, ankleB = restY('Foot_L'), drop = -N.Thigh_L.position.y;
+  const reachLean = clamp((ARM_REF - N.Forearm_L.position.length() - N.Hand_L.position.length()) * LEAN_PER_M, -0.04, LEAN_MAX);
   const tw = Q();
   function retarget() {
     read();
@@ -273,13 +275,13 @@ function createLookB(root, h, buf, url, bones, B) {
     const m = root.matrixWorld.elements;
     right.set(m[0], m[1], m[2]).normalize(); up.set(m[4], m[5], m[6]).normalize(); fwd.set(m[8], m[9], m[10]).normalize();
     root.getWorldQuaternion(rq);
-    turn(N.Spine, right, st.lean + 0.1); turn(N.Head, right, -st.lean - 0.05); // 手臂比較短，多往前傾一點；頭還是看前面
+    turn(N.Spine, right, st.lean + reachLean); turn(N.Head, right, -st.lean - reachLean * 0.5); // 手臂短的人多往前傾一點；頭還是看前面
     const an = st.anchors, F = FEET[st.mode];
     // 腳：膝蓋朝前上方彎，鞋底放在踏板上
     for (const [s, m] of [['L', 1], ['R', -1]]) {
       pole.copy(up).addScaledVector(fwd, 0.6).addScaledVector(right, 0.25 * m);
       hq.setFromEuler(eul.set(F.pitch, F.out * m, 0)).premultiply(rq);
-      an['foot' + s].getWorldPosition(tgt).add(tv.set(0, F.up, 0).applyQuaternion(hq));
+      an['foot' + s].getWorldPosition(tgt).add(tv.set(0, F.sole + ankleB, 0).applyQuaternion(hq));
       limbIK(legs[s][0], legs[s][1], legs[s][2], tgt, pole);
       setWorldQuat(legs[s][2], hq);
     }
@@ -511,7 +513,7 @@ export function createCharacter(data) {
       const a = A[k];
       if (a.w < 1e-3) continue;
       const lim = k === 'walk' ? [0.55, 2.2] : k === 'run' ? [0.6, 1.45] : [0.7, 1.25];
-      rate += (a.w * clamp(v / (look === 'B' ? a.speed * lookB.stride : a.speed), lim[0], lim[1])) / a.dur; // B 的腿比較短，步子要快一點腳才不會滑
+      rate += (a.w * clamp(v / (look === 'B' ? a.speed * lookB.stride : a.speed), lim[0], lim[1])) / a.dur; // B 的腿長跟動作骨架不一樣，步頻照腿長比例調，腳才不會滑
       ws += a.w;
     }
     if (ws > 0) phase = (phase + (rate / ws) * dt * (st.grounded ? 1 : 0.25)) % 1;

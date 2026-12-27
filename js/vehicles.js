@@ -36,8 +36,8 @@ export class Vehicle {
     this.steerPivots = [];
   }
 
-  place(x, z, h) {
-    this.x = x; this.z = z; this.h = h; this.y = 0;
+  place(x, z, h, y = 0) {
+    this.x = x; this.z = z; this.h = h; this.y = y;
     this.vx = this.vy = this.vz = 0;
     this.steer = 0; this.yawRate = 0; this.pitch = 0; this.roll = 0;
     this.liftF = this.liftVF = this.liftR = this.liftVR = 0;
@@ -110,12 +110,13 @@ export class Vehicle {
       this.vx *= 0.992; this.vz *= 0.992;
     }
 
-    // 高低差：斜坡側面太高就當成牆
-    let g = world.groundAt(nx, nz, this.y);
+    // 高低差：斜坡側面太高就當成牆。rideAt：馬路邊那一階（15 公分）當成一小段斜坡，車身是慢慢被頂上去的
+    const gAt = world.rideAt || world.groundAt;
+    let g = gAt(nx, nz, this.y);
     if (g - this.y > 0.5) {
       nx = this.x; nz = this.z;
       this.vx *= -0.3; this.vz *= -0.3;
-      g = world.groundAt(nx, nz, this.y);
+      g = gAt(nx, nz, this.y);
     }
     // 路緣石：前軸或後軸壓過去時車身被頂一下、掉一點速度（慢慢蹭過去會被擋得更明顯）
     if (world.kerbCross && this.grounded && this.y < 0.5) {
@@ -150,8 +151,8 @@ export class Vehicle {
     const half = P.wheelbase / 2;
     let targetPitch;
     if (this.grounded) {
-      const hf = world.groundAt(this.x + s2 * half, this.z + c2 * half, this.y);
-      const hr = world.groundAt(this.x - s2 * half, this.z - c2 * half, this.y);
+      const hf = gAt(this.x + s2 * half, this.z + c2 * half, this.y);
+      const hr = gAt(this.x - s2 * half, this.z - c2 * half, this.y);
       targetPitch = -Math.atan2(hf - hr, P.wheelbase);
     } else {
       targetPitch = clamp(this.pitch + 0.5 * dt, -0.5, 0.22);

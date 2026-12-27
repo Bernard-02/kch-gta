@@ -74,11 +74,11 @@ async function start(saved) {
   function resetAll() {
     if (player.vehicle) leave(true);
     for (const v of vehicles) {
-      v.place(v.home.x, v.home.z, v.home.h);
+      v.place(v.home.x, v.home.z, v.home.h, world.groundAt(v.home.x, v.home.z, 0));
       if (v.kind === 'scooter') v.roll = -0.19;
     }
     const st = world.start;
-    Object.assign(player, { x: st.x, y: 0, z: st.z, h: st.yaw, vy: 0, speed: 0, grounded: true });
+    Object.assign(player, { x: st.x, y: world.groundAt(st.x, st.z, 0), z: st.z, h: st.yaw, vy: 0, speed: 0, grounded: true });
     Object.assign(cam, { yaw: st.yaw, pitch: 0.2, tx: player.x, ty: 1.35, tz: player.z, clip: 1 });
   }
 
@@ -244,7 +244,7 @@ async function start(saved) {
     const r = world.resolveCircle(nx, nz, 0.3, null, player.y);
     let blocked = r.hit;
     nx = r.x; nz = r.z;
-    if (player.y < world.kerb.h - 0.03) { // 路緣石（路墩）：腳還沒高過它就被擋住，要跳才上得去
+    if (player.y < world.kerb.y + world.kerb.h - 0.03) { // 路緣石（路墩）：人在馬路上（比人行道低一階），腳還沒高過它就被擋住，要跳才上得去；從人行道走下馬路不擋
       const k = world.kerbBlock(player.x, player.z, nx, nz);
       nx = k.x; nz = k.z;
       if (k.hit) { blocked = true; if (player.grounded && target > 0) player.kerbT = 0.3; } // kerbT：給畫面上的提示用
@@ -264,9 +264,9 @@ async function start(saved) {
     }
   }
 
-  // 走路的人腳下的高度：一般地面，加上路緣石（人的中心在它上面 30 公分內算還踩著）
-  const levelAt = (x, z) => Math.max(world.groundAt(x, z, player.y), world.kerbTop(x, z, world.kerb.stand));
-  const footGround = (x, z) => Math.max(world.groundAt(x, z, player.y, true), world.kerbTop(x, z)); // 給人物的腳用：這隻腳底下踩得到的高度（樓梯是一階一階的、路緣石上面高 15 公分）
+  // 走路的人腳下的高度（馬路比人行道低一階，路緣石的頂跟人行道齊平，所以不用另外算路緣石）
+  const levelAt = (x, z) => world.groundAt(x, z, player.y);
+  const footGround = (x, z) => world.groundAt(x, z, player.y, true); // 給人物的腳用：這隻腳底下踩得到的高度（樓梯是一階一階的）
   // ---------- 一格物理 ----------
   const movers = [];
   function physics(dt, inp) {
@@ -347,7 +347,7 @@ async function start(saved) {
           const p = n.parked;
           n = p.kind === 'scooter' ? createScooter(p.color) : createCar(p.color, p.type);
           n.home = { x: p.x, z: p.z, h: p.h };
-          n.place(p.x, p.z, p.h);
+          n.place(p.x, p.z, p.h, world.groundAt(p.x, p.z, 0));
           if (p.kind === 'scooter') n.roll = -0.19; // 從側柱上扶正
           scene.add(n.group);
           vehicles.push(n);

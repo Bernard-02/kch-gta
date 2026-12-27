@@ -205,8 +205,8 @@ export async function buildTrees(scene, world, trees, { hash, addCircle, paved }
   const data = await loadTrees(), t0 = performance.now(), { head } = data;
   const M = treeMaterials(data), BASE = [0.3, 0.45, 0.25]; // 碰撞半徑（× 縮放）
   const kinds = [0, 1, 2].map((k) => head.trees.map((t, i) => (t.kind === k ? i : -1)).filter((i) => i >= 0));
-  const items = trees.map(([x, y, kind, s], i) => {
-    const h = hash(i * 7 + kind), v = kinds[kind][hash(i * 31 + 5) % kinds[kind].length], t = head.trees[v], z = -y, rot = (h % 628) / 100;
+  const items = trees.map(([x, y, kind, s, vi], i) => { // vi：指定同一種樹裡的第幾個造型（不給就照編號亂數挑）
+    const h = hash(i * 7 + kind), v = kinds[kind][(vi === undefined ? hash(i * 31 + 5) : vi) % kinds[kind].length], t = head.trees[v], z = -y, rot = (h % 628) / 100;
     addCircle(x, z, BASE[kind] * s);
     const sy = s * (0.94 + ((h >>> 9) % 100) / 100 * 0.12), c = Math.cos(rot) * s, n = Math.sin(rot) * s;
     return { x, z, v, rot, m: [c, 0, -n, 0, 0, sy, 0, 0, n, 0, c, 0, x, 0, z, 1], R: t.r * s, H: t.h * sy, rad: Math.hypot(t.r * s, t.h * sy / 2), pit: paved(x, z), s };

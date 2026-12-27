@@ -23,8 +23,8 @@ if '--docs' in sys.argv[2:]:
         if not os.listdir(d):
             os.rmdir(d)
 html = open(os.path.join(root, 'index.html'), encoding='utf-8').read()
-assert 'src="js/main.js"' in html and '>開發版<' in html
-html = html.replace('src="js/main.js"', f'src="v{n}/main.js"').replace('>開發版<', f'>第 {n} 版<')
+assert 'src="js/main.js"' in html and 'src="js/data/loading.jpg"' in html and '>開發版<' in html
+html = html.replace('src="js/main.js"', f'src="v{n}/main.js"').replace('src="js/data/loading.jpg"', f'src="v{n}/data/loading.jpg"').replace('>開發版<', f'>第 {n} 版<')
 open(os.path.join(dist, 'index.html'), 'w', encoding='utf-8').write(html)
 print('built', dist, sorted(os.listdir(dist)))
 if '--docs' in sys.argv[2:]:

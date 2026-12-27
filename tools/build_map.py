@@ -593,11 +593,39 @@ for q in pois:
     if q['k'] == 'cat' and math.dist((q['x'], q['y']), (550.0, -365.3)) < 6:
         q['n'], q['z'], q['col'] = 'Cat Column', '貓柱', 1
 # 喜來登（使用者同一天要求加進去，js/lm/sheraton.js）：走近時畫面上也報它的名字
-HOTEL_ZH = {'Sheraton Kuching Hotel': ('喜來登酒店', 75), 'Hilton Kuching': ('希爾頓酒店', 85)}
+# 地圖檔裡沒有的建築：對著衛星圖把外框描出來補上（東, 北；逆時針）
+# Riverside Majestic 的 Astana Wing（Jalan Tunku Abdul Rahman 和 Jalan Borneo 的轉角，Hilton 對面）：比較新的樓，OSM 檔裡那一塊是空的。
+# 使用者 2026-12-27 附街景要求加（js/lm/riverside_majestic.js）。
+EXTRA_BUILDINGS = [
+    {'id': 3010, 'k': 'modern', 'lv': 18, 'n': 'Riverside Majestic Hotel Astana Wing',
+     'p': [(155.5, -205.5), (184, -207), (189.5, -189), (194.5, -170), (188, -168), (177, -167.5), (167.5, -169), (161, -172.5), (157, -178), (155.5, -186)]},
+]
+for eb in EXTRA_BUILDINGS:
+    q = eb['p']
+    if sum(q[i][0] * q[(i + 1) % len(q)][1] - q[(i + 1) % len(q)][0] * q[i][1] for i in range(len(q))) < 0:
+        q = q[::-1]
+    buildings.append({'k': eb['k'], 'lv': eb['lv'], 'p': flat(q), 'id': eb['id'], 'n': eb['n']})
+    trees[:] = [t for t in trees if not SPoly(q).buffer(2).contains(SPoint(t[0], t[1]))]
+# 其實連在一起的建築群：外框合成一塊，交給同一個地標去蓋（另一棟從資料裡拿掉）
+# Riverbank Suites + Imperial Riverbank Hotel Kuching：同一棟粉橘色的大樓，入口雨遮就在兩塊外框的交界上（js/lm/riverbank.js）
+MERGE = {4728: [62235]}
+for keep, others in MERGE.items():
+    kb = next(b for b in buildings if b.get('id') == keep)
+    u = SPoly(unflat(kb['p'])).buffer(0.15)
+    for oid in others:
+        ob = next(b for b in buildings if b.get('id') == oid)
+        u = u.union(SPoly(unflat(ob['p'])).buffer(0.15))
+        buildings.remove(ob)
+    u = orient(u.buffer(-0.15).simplify(0.25), 1.0)
+    kb['p'] = flat([(round(x, 1), round(y, 1)) for x, y in list(u.exterior.coords)[:-1]])
+HOTEL_ZH = {'Sheraton Kuching Hotel': ('喜來登酒店', 75), 'Hilton Kuching': ('希爾頓酒店', 85), 'Riverside Majestic Hotel Astana Wing': ('', 60), 'Riverbank Suites': ('', 55)}
 for b in buildings:
     if b.get('n') in HOTEL_ZH:
         c = centroid(unflat(b['p']))
-        pois.append({'k': 'place', 'x': round(c[0], 1), 'y': round(c[1], 1), 'n': b['n'], 'z': HOTEL_ZH[b['n']][0], 'r': HOTEL_ZH[b['n']][1]})
+        rec = {'k': 'place', 'x': round(c[0], 1), 'y': round(c[1], 1), 'n': b['n'], 'r': HOTEL_ZH[b['n']][1]}
+        if HOTEL_ZH[b['n']][0]:
+            rec['z'] = HOTEL_ZH[b['n']][0]
+        pois.append(rec)
 
 # ------------------------------------------------------------ 後處理：店屋前面的停車場
 # 使用者 2026-12-27（附街景）：浮羅岸路口那一棟（張和興／McDonald's／Solarvest，建築 39823）「前面明明有一排停車場」，OSM 沒畫。
@@ -722,6 +750,29 @@ if HILTON_O:
         if not any(SLine(unflat(r['p'])).distance(SPoint(q)) < r['w'] / 2 + 0.8 for r in roads):
             trees.append(green_tree(q[0], q[1], 4, palm=True))
             added += 1
+# Hilton 東北角草地上的那一叢椰子樹（Jalan Tunku Abdul Rahman／Jalan Borneo 路口）：使用者 2026-12-27 的 Riverside Majestic 街景截圖右邊
+# 那幾棵又高又斜的（「我看到也有一些是椰子樹，你也可以幫我補上去」）。位置是對著衛星圖點的——那一叢的樹冠是放射狀的、認得出是椰子樹；
+# 其他地方的椰子樹從俯視圖分不出來，要等使用者的街景。原本落在這裡的雨樹、小樹就地換成椰子樹（不刪，後面的樹編號才不會跟著變）。
+# 第五個數 = 指定造型（0 = 高的、樹幹斜的、有椰子；1 = 矮的），不給就照編號亂數挑（js/trees.js）。
+PALM_GROVE = [(119.5, -189), (123.5, -186.3), (127.5, -185), (131.5, -186.5), (135.5, -188), (139, -190.5), (125, -191.5), (129.5, -190.5),
+              (133.5, -193), (137.5, -195), (122, -195.5), (127.5, -196.5), (111.5, -197), (116, -197.8), (107.3, -203)]
+grove_left = list(PALM_GROVE)
+
+
+def grove_palm(q):
+    k = (int(round(q[0] * 10)) * 7 + int(round(-q[1] * 10)) * 13) % 36
+    return [round(q[0], 1), round(q[1], 1), 0, round(1.25 + k / 100, 2), 1 if k % 5 == 0 else 0]   # 街景裡大約 12～15 公尺高
+
+
+for i, t in enumerate(trees):
+    near = [q for q in grove_left if math.dist((t[0], t[1]), q) < 3.2]
+    if near and not is_north((t[0], t[1])):
+        q = min(near, key=lambda q: math.dist((t[0], t[1]), q))
+        grove_left.remove(q)
+        trees[i] = grove_palm(q)
+for q in grove_left:
+    trees.append(grove_palm(q))
+    added += 1
 lawn_n = 0
 for l in GREENS['lawns']:
     parks.append({'p': l['p'], 'n': '', 'w': 0, 'h': l.get('h') or [], 'g': 1})

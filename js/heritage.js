@@ -20,9 +20,12 @@ import catColumn from './lm/cat_column.js';
 import catFamily from './lm/cat_family.js';
 import hilton from './lm/hilton.js';
 import roundHouse from './lm/round_house.js';
+import riversideMajestic from './lm/riverside_majestic.js';
+import riverbank from './lm/riverbank.js';
 import indiaStreet from './lm/india_street.js';
 
 // 名稱要跟 kuching.json 裡 buildings[].n 一樣；地圖上沒有名字的建築用「#編號」（buildings[].id）。face：正面朝哪——{ to: [東, 北] } 朝著那個點（資料座標）
+// keep：[x0, x1, z0, z1]（地標的局部座標）外框以外另外要空出來的一塊（雨遮底下、前院）：路燈、護柱、花槽不要長在這裡
 export const LANDMARKS = {
   'Kuching Square Tower': { build: squareTower, face: { to: [-470, 20] } },            // 方塔：門朝南（朝舊法院、海唇街口），背後是河
   'Old Court House': { build: oldCourthouse, face: { to: [-479, 41] } },               // 舊法院：鐘樓和前院朝東北（朝布洛克紀念碑、河邊）
@@ -39,6 +42,8 @@ export const LANDMARKS = {
   '#39823': { build: mcdBlock, face: { to: [350, -235] } },                            // 浮羅岸路口的張和興／McDonald's／Solarvest 那一棟：正面朝西邊的停車場（使用者 2026-12-27 附街景要求）
   'Hilton Kuching': { build: hilton, face: { to: [32, -185.4], exact: true } },        // Hilton：白色長條大樓，正面朝西北的 Jalan Tunku Abdul Rahman（使用者 2026-12-27 附街景要求）
   '#4740': { build: roundHouse, face: { to: [223.8, -170], exact: true } },            // Riverbank Suites 旁邊轉角那棟圓形、圓錐木瓦屋頂的（使用者 2026-12-27 附街景：「是這個才對」）
+  'Riverbank Suites': { build: riverbank, face: { to: [243.7, -176.9], exact: true }, keep: [-16, 18, 17, 27] },   // Riverbank Suites + Imperial Riverbank Hotel：粉橘色那一整棟，弧形雨遮朝西南的 Jalan Tunku Abdul Rahman（兩塊外框在 build_map.py 的 MERGE 合成一塊；使用者 2026-12-27 附街景要求）
+  'Riverside Majestic Hotel Astana Wing': { build: riversideMajestic, face: { to: [172.9, -111.2], exact: true } }, // Riverside Majestic 的 Astana Wing：弧形藍玻璃裙樓在西北角（Jalan Tunku Abdul Rahman／Jalan Borneo 路口），白色高樓。外框是對著衛星圖描的（build_map.py 的 EXTRA_BUILDINGS）
 };
 
 // 不是建築的地標（雕像、柱子）：擺在地圖上的一個點，場地是那個點周圍 size 公尺見方的一塊
@@ -58,7 +63,12 @@ export function createLandmarks(world, env) {
     build(b, poly) {
       const L = (b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id];
       if (!L) return false;
-      L.build(kit.site(b, poly, L.face), kit);
+      const site = kit.site(b, poly, L.face);
+      L.build(site, kit);
+      if (L.keep && world.addKeepOut) {
+        const [kx0, kx1, kz0, kz1] = L.keep, q = [[kx0, kz0], [kx1, kz0], [kx1, kz1], [kx0, kz1]].map(([x, z]) => { const p = site.F.p(x, 0, z); return [p[0], p[2]]; });
+        world.addKeepOut((x, z, r = 0) => inPoly(q, x, z) || (r > 0 && q.some((c, i) => { const d = q[(i + 1) % 4], ex = d[0] - c[0], ez = d[1] - c[1], t = Math.max(0, Math.min(1, ((x - c[0]) * ex + (z - c[1]) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - c[0] - ex * t, z - c[1] - ez * t) < r; })));
+      }
       // 地標的外框裡常有開放的前院、迴廊（不像一般建築整塊是牆）：路燈、護柱、花槽、路邊停的車不要長進來
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       for (const p of poly) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }

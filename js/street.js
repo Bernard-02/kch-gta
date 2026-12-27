@@ -12,12 +12,14 @@ const W1 = { r: 1, g: 1, b: 1 }, UP = [0, 1, 0];
 export function dressStreets(scene, world, D, o) {
   const { shops, unflat, decalTex, shadeTex, mats, pave, layer, add, hash } = o;
   const fine = shops.fine, core = shops.core, HX = D.hx, HZ = D.hy;
-  const apron = new Batch(), decal = new Batch(), shade = new Batch();
+  // 貼在地上的東西分兩包：人行道上的（walk）和馬路、停車場上的（road，比人行道低一階，world.lvl 問得到）。兩包用不同的模板測試畫（見 world.js 的 layer）
+  const apron = new Batch(), decal = { walk: new Batch(), road: new Batch() }, shade = { walk: new Batch(), road: new Batch() };
   const free = (x, z, r) => !world.keepOut(x, z, r) && !world.resolveCircle(x, z, r, null).hit;
   const keep = (x, z, r) => Math.hypot(x - world.start.x, z - world.start.z) > r && !world.spawns.some((s) => Math.hypot(s.x - x, s.z - z) < r);
   // 平鋪在地上的一塊：中心、沿著 (ux,uz) 的長、垂直方向的寬
-  const lay = (B, x, z, ux, uz, len, wid, uv, col = W1, y = 0.05) => {
-    const a = len / 2, b = wid / 2, vx = uz, vz = -ux, P = (s, t) => [x + ux * s + vx * t, y, z + uz * s + vz * t];
+  const lay = (pair, x, z, ux, uz, len, wid, uv, col = W1, y = 0.05) => {
+    const lv = world.lvl(x, z), B = lv < 0 ? pair.road : pair.walk;
+    const a = len / 2, b = wid / 2, vx = uz, vz = -ux, P = (s, t) => [x + ux * s + vx * t, y + lv, z + uz * s + vz * t];
     B.quad(P(-a, -b), P(a, -b), P(a, b), P(-a, b), uv, col, UP);
   };
   const SOFT = [0.004, 0.01, 0.496, 0.99], STAIN = [0.504, 0.01, 0.996, 0.99];
@@ -72,9 +74,9 @@ export function dressStreets(scene, world, D, o) {
     apron.quad(P(0, 0.08), P(w, 0.08), P(w, dep), P(0, dep), [off, 0, off + w / 4, dep / 4], null, UP);
     // 騎樓外的排水溝：水泥蓋板，隔幾塊一片鐵柵
     const n = Math.max(2, Math.round(w / 0.85));
-    for (let i = 0; i < n; i++) decal.quad(P(w * i / n, 0.1), P(w * (i + 1) / n, 0.1), P(w * (i + 1) / n, 0.62), P(w * i / n, 0.62), decalUV(hash(id * 13 + i) % 4 === 0 ? 2 : 1), W1, UP);
+    for (let i = 0; i < n; i++) decal.walk.quad(P(w * i / n, 0.1), P(w * (i + 1) / n, 0.1), P(w * (i + 1) / n, 0.62), P(w * i / n, 0.62), decalUV(hash(id * 13 + i) % 4 === 0 ? 2 : 1), W1, UP);
     // 牆腳暗一點
-    shade.quad(P(0, -0.1), P(w, -0.1), P(w, 0.75), P(0, 0.75), [0.2, 0.5, 0.3, 0.98], null, UP);
+    shade.walk.quad(P(0, -0.1), P(w, -0.1), P(w, 0.75), P(0, 0.75), [0.2, 0.5, 0.3, 0.98], null, UP);
     const k = hash(id * 3571 + 11), at = (x, z) => { const p = F.p(x, 0, z); return [p[0], p[2]]; };
     if (k % 100 < 14 && dep > 1.6) { const [x, z] = at(w * 0.35, Math.min(dep - 0.7, 1.5)); lay(decal, x, z, F.tx, F.tz, 0.8, 0.8, decalUV(0)); }
     if ((k >>> 7) % 100 < 30) { const [x, z] = at(w * 0.6, dep * 0.6); lay(shade, x, z, F.tx, F.tz, 1.4 + (k & 7) * 0.2, 1.2, STAIN); }
@@ -191,32 +193,40 @@ export function dressStreets(scene, world, D, o) {
   // ---------- 車底的陰影（停著的車寫死在地上；能動的車每格跟著走） ----------
   const shadeM = new THREE.MeshBasicMaterial({ map: shadeTex, blending: THREE.MultiplyBlending, toneMapped: false, fog: false, depthFunc: THREE.AlwaysDepth, depthWrite: false });
   shadeM.userData.order = 3.6;
-  const blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadeM, 600);
-  { const u = blob.geometry.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.004 + u.getX(i) * 0.492, 0.01 + u.getY(i) * 0.98); }
-  blob.frustumCulled = false; blob.renderOrder = -9 + 3.6; scene.add(blob);
-  let pn = 0;
-  const setBlob = (i, x, y, z, h, w, l) => { dm.position.set(x, y, z); dm.rotation.set(0, h, 0); dm.scale.set(w, 1, l); dm.updateMatrix(); blob.setMatrixAt(i, dm.matrix); };
+  Object.assign(shadeM, world.stencil.walk);
+  const shadeR = shadeM.clone(); Object.assign(shadeR, world.stencil.road); // 馬路上的那一份
+  const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  { const u = blobGeo.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.004 + u.getX(i) * 0.492, 0.01 + u.getY(i) * 0.98); }
+  const mkBlob = (m) => { const b = new THREE.InstancedMesh(blobGeo, m, 600); b.frustumCulled = false; b.renderOrder = -9 + 3.6; scene.add(b); return b; };
+  const blobs = { walk: mkBlob(shadeM), road: mkBlob(shadeR) }, cnt = { walk: 0, road: 0 }, parkedN = { walk: 0, road: 0 };
+  // 一塊陰影：在馬路上就放進馬路那一份（低一階）
+  const setBlob = (x, z, h, w, l) => {
+    const lv = world.lvl(x, z), k = lv < 0 ? 'road' : 'walk';
+    if (cnt[k] >= 598) return;
+    dm.position.set(x, lv + 0.05, z); dm.rotation.set(0, h, 0); dm.scale.set(w, 1, l); dm.updateMatrix(); blobs[k].setMatrixAt(cnt[k]++, dm.matrix);
+  };
   const prev = world.updateParked;
   world.updateParked = (cx, cz) => {
     prev(cx, cz);
-    pn = 0;
+    cnt.walk = cnt.road = 0;
     for (const p of world.parked) {
       const bike = p.kind === 'scooter';
-      if (!p.taken && pn < 520 && Math.hypot(p.x - cx, p.z - cz) < (bike ? 130 : 260)) setBlob(pn++, p.x, 0.05, p.z, p.h, bike ? 1.0 : 2.5, bike ? 2.3 : p.type === 'pickup' ? 6.2 : 5.2);
+      if (!p.taken && cnt.walk + cnt.road < 520 && Math.hypot(p.x - cx, p.z - cz) < (bike ? 130 : 260)) setBlob(p.x, p.z, p.h, bike ? 1.0 : 2.5, bike ? 2.3 : p.type === 'pickup' ? 6.2 : 5.2);
     }
+    parkedN.walk = cnt.walk; parkedN.road = cnt.road;
     world.updateShade();
   };
   let who = null; // 上一次傳進來的 movers（main.js 每格重複用同一個陣列）。路邊停車那份清單每 12 格重排一次時也會呼叫這裡、但不帶 movers；
   // 以前那一格就少畫主角腳下這一塊，等於每秒閃五次（使用者回報「角色下面的 shadow 一直爆閃」）
   world.updateShade = (movers = who) => {
     who = movers;
-    let n = pn;
-    for (const v of world.vehicles) if (n < 598 && v.y < 0.4) setBlob(n++, v.x, 0.05, v.z, v.h, v.kind === 'car' ? 2.5 : 1.0, v.kind === 'car' ? 5.2 : 2.3);
-    if (movers && movers[0] && movers[0].r === 0.3) setBlob(n++, movers[0].x, 0.05, movers[0].z, 0, 0.85, 0.85);
-    blob.count = n; blob.instanceMatrix.needsUpdate = true;
+    cnt.walk = parkedN.walk; cnt.road = parkedN.road;
+    for (const v of world.vehicles) if (v.y < 0.4) setBlob(v.x, v.z, v.h, v.kind === 'car' ? 2.5 : 1.0, v.kind === 'car' ? 5.2 : 2.3);
+    if (movers && movers[0] && movers[0].r === 0.3) setBlob(movers[0].x, movers[0].z, 0, 0.85, 0.85);
+    for (const k of ['walk', 'road']) { blobs[k].count = cnt[k]; blobs[k].instanceMatrix.needsUpdate = true; }
   };
 
   add(apron, layer(pave.map, 1.5, 0xffffff, { normalMap: pave.normalMap, roughness: 0.82 }));
-  const dcM = layer(decalTex, 3.5); add(decal, dcM);
-  add(shade, shadeM);
+  add(decal.walk, layer(decalTex, 3.5)); add(decal.road, layer(decalTex, 3.5, 0xffffff, { sunk: true }));
+  add(shade.walk, shadeM); add(shade.road, shadeR);
 }

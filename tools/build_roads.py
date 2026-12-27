@@ -12,9 +12,15 @@
   4. 有路緣石的路（寬 5.4 公尺以上、不是 service/track）加上補的部分，外框就是路緣石線；
      小巷和便道的出入口不放路緣石。
 
+  5. 車走的地面（馬路 + 露天停車場）比人行道低一階（遊戲裡低 15 公分，路緣石頂跟人行道齊平——使用者 2026-12-27：
+     「這個路墩其實是平的，它之間的磚塊不是凹進去的」）。所以路面不能伸到建築底下（扣掉建築），而且它的整圈外框都要有一道
+     立面擋著：有路緣石的地方是黑白相間的路緣石，其餘（小巷、便道、停車場邊）是素面的水泥邊。
+
 輸出欄位：
-  surf：整片路面，{v: [x,y, x,y, ...]（東, 北）, i: [三角形的點編號, ...]}
-  kerbs：路緣石折線清單，每條 [x,y, x,y, ...]，走的方向是「路面在左手邊」
+  surf：整片路面，{v: [x,y, x,y, ...]（東, 北）, i: [三角形的點編號, ...]}——就是真正的邊界，沒有往外多畫
+  lotSurf：露天停車場（扣掉馬路蓋到的部分），格式同 surf
+  kerbs：路緣石折線清單，每條 [x,y, x,y, ...]，走的方向是「車走的地面在左手邊」
+  lips：沒有路緣石的邊（素面水泥邊），格式同 kerbs。kerbs + lips = 車走的地面的整圈外框，點的位置跟 surf／lotSurf 的邊界點完全一樣
 
 用法：python3 -I tools/build_roads.py js/data/kuching.json [除錯圖輸出資料夾]
 """
@@ -75,20 +81,45 @@ def main(path, debug=None):
             if (hp.area < ISLAND_MIN_AREA and length < MEDIAN_MIN_LEN) or width < 1.0:
                 fills.append(hp.buffer(0.05))
     surface = unary_union([surface] + fills).buffer(0.02).buffer(-0.02)
-    # 整片路面切成三角形交給遊戲直接畫（不再一條一條路各畫各的，路口才不會有任何沒蓋到的縫）。
-    # 往外多畫 8 公分，邊緣藏在路緣石底下。
-    verts, index = {}, []
-    for poly in polys(surface.buffer(0.08, join_style='mitre').simplify(0.05)):
-        for t in polys(constrained_delaunay_triangles(poly)):
-            ids = []
-            for x, y in list(t.exterior.coords)[:3]:
-                k = (round(x, 2), round(y, 2))
-                if k not in verts:
-                    verts[k] = len(verts)
-                ids.append(verts[k])
-            if len(set(ids)) == 3:
-                index.extend(ids)
-    extra = surface.difference(R)
+    full = surface
+    # 5. 車走的地面比人行道低一階，不能伸到建築底下（不然牆腳會懸空 15 公分）：扣掉建築（外推 25 公分）和北岸的甘榜屋。
+    def unflat(f):
+        return [(f[i], f[i + 1]) for i in range(0, len(f), 2)]
+
+    def house(h):
+        x, y, rot, w, d = h[:5]
+        c, sn = math.cos(rot), math.sin(rot)
+        return Polygon([(x + c * lx - sn * ly, y + sn * lx + c * ly) for lx, ly in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))])
+
+    def clean(g):
+        g = g.buffer(0.02).buffer(-0.02)
+        return unary_union([q for q in polys(g) if q.area > 2.0])
+
+    solid = unary_union([Polygon(unflat(b['p'])).buffer(0).buffer(0.25, join_style='mitre') for b in D['buildings']]
+                        + [house(h).buffer(0.25, join_style='mitre') for h in D.get('houses', [])])
+    surface = clean(surface.difference(solid))
+    lots = clean(unary_union([Polygon(unflat(q)).buffer(0) for q in D.get('parking', [])]).difference(solid)) if D.get('parking') else Polygon()
+    V = clean(unary_union([surface, lots])).simplify(0.05)          # 車走的地面（這個外框就是立面站的位置）
+    surface = V.intersection(surface.buffer(0.03))                    # 路面和停車場都用 V 的邊界點，立面、路面、遮罩才會對得剛剛好
+    lot_only = V.difference(surface.buffer(0.03))
+
+    # 切成三角形交給遊戲直接畫（不再一條一條路各畫各的，路口才不會有任何沒蓋到的縫）
+    def mesh(g):
+        verts, index = {}, []
+        for poly in polys(g):
+            for t in polys(constrained_delaunay_triangles(poly)):
+                ids = []
+                for x, y in list(t.exterior.coords)[:3]:
+                    k = (round(x, 2), round(y, 2))
+                    if k not in verts:
+                        verts[k] = len(verts)
+                    ids.append(verts[k])
+                if len(set(ids)) == 3:
+                    index.extend(ids)
+        return verts, index
+    verts, index = mesh(surface)
+    lverts, lindex = mesh(lot_only)
+    extra = full.difference(R)
     npieces, farea = len([g for g in polys(extra) if g.area > 0.35]), extra.area
     # 4. 路緣石
     K = unary_union(kerbed)
@@ -96,7 +127,7 @@ def main(path, debug=None):
     Kf = Kf.intersection(surface.buffer(0.01)).union(K)
     Kf = Kf.buffer(0.02).buffer(-0.02)
     lanes = unary_union(plain).buffer(0.35) if plain else None
-    deep = surface.buffer(-0.25)   # 路緣石只能在路面的邊上；跑進柏油裡面的部分（巷口、便道口被補寬的地方）切掉
+    deep = V.buffer(-0.25)   # 路緣石只能在車走的地面的邊上；跑進柏油裡面的部分（巷口、便道口被補寬的地方、貼著停車場的那一段）切掉
     half = D['hx'] + 25, D['hy'] + 25
     kerbs = []
     for poly in polys(Kf):
@@ -120,12 +151,61 @@ def main(path, debug=None):
                 if all(abs(x) > half[0] or abs(y) > half[1] for x, y in c):
                     continue
                 kerbs.append([round(v, 2) for pt in c for v in pt])
+    # 上面算的是「哪些地方該有路緣石」。真正的線改用 V 的外框（跟路面、遮罩同一批點）：外框上每一小段，落在上面那些線旁邊的是路緣石，
+    # 其餘是素面的水泥邊。太短的路緣石（不到 2.5 公尺）併進水泥邊，夾在兩段路緣石中間的一小段水泥邊（不到 0.8 公尺）併進路緣石。
+    from shapely.geometry.polygon import orient
+    zone = unary_union([LineString([(k[i], k[i + 1]) for i in range(0, len(k), 2)]) for k in kerbs]).buffer(0.22) if kerbs else None
+    from shapely.prepared import prep
+    pz = prep(zone) if zone is not None else None
+    stone, lips = [], []
+    for poly in polys(V):
+        poly = orient(poly, 1.0)   # 外圈逆時針、洞順時針：V 都在左手邊
+        for ring in [poly.exterior] + list(poly.interiors):
+            c = [(round(x, 2), round(y, 2)) for x, y in ring.coords]
+            c = [q for i, q in enumerate(c) if i == 0 or q != c[i - 1]]
+            if len(c) < 4:
+                continue
+            n = len(c) - 1   # 段數（頭尾同一點）
+            L = [math.hypot(c[i + 1][0] - c[i][0], c[i + 1][1] - c[i][1]) for i in range(n)]
+            kind = [bool(pz and pz.contains(Point((c[i][0] + c[i + 1][0]) / 2, (c[i][1] + c[i + 1][1]) / 2))) for i in range(n)]
+            for want, lim in ((False, 0.8), (True, 2.5)):   # 先把短的水泥邊併進路緣石，再把短的路緣石併進水泥邊
+                if all(k == want for k in kind) or all(k != want for k in kind):
+                    continue
+                i0 = next(i for i in range(n) if kind[i] != kind[i - 1])
+                i = 0
+                while i < n:
+                    a = (i0 + i) % n
+                    j = i
+                    while j < n and kind[(i0 + j) % n] == kind[a]:
+                        j += 1
+                    if kind[a] == want and sum(L[(i0 + k) % n] for k in range(i, j)) < lim:
+                        for k in range(i, j):
+                            kind[(i0 + k) % n] = not want
+                    i = j
+            if all(kind) or not any(kind):
+                (stone if kind[0] else lips).append([v for q in c for v in q])
+                continue
+            i0 = next(i for i in range(n) if kind[i] != kind[i - 1])
+            i = 0
+            while i < n:
+                a = (i0 + i) % n
+                j = i
+                while j < n and kind[(i0 + j) % n] == kind[a]:
+                    j += 1
+                run = [c[(i0 + k) % n] for k in range(i, j)] + [c[(i0 + j) % n]]
+                (stone if kind[a] else lips).append([v for q in run for v in q])
+                i = j
+    kerbs = stone
     D.pop('fills', None)
     D['surf'] = {'v': [c for k in verts for c in k], 'i': index}
+    D['lotSurf'] = {'v': [c for k in lverts for c in k], 'i': lindex}
     D['kerbs'] = kerbs
+    D['lips'] = lips
     json.dump(D, open(path, 'w'), separators=(',', ':'))
     print(f'路面 {len(verts)} 個點、{len(index) // 3} 個三角形（其中路口補的柏油 {npieces} 塊、{farea:.0f} m²）；分隔島/大島保留 {len(medians)} 塊；'
-          f'路緣石 {len(kerbs)} 條、共 {sum(LineString([(k[i], k[i+1]) for i in range(0, len(k), 2)]).length for k in kerbs):.0f} m、{sum(len(k) // 2 for k in kerbs)} 個點')
+          f'路緣石 {len(kerbs)} 條、共 {sum(LineString([(k[i], k[i+1]) for i in range(0, len(k), 2)]).length for k in kerbs):.0f} m、{sum(len(k) // 2 for k in kerbs)} 個點；'
+          f'素面邊 {len(lips)} 條、共 {sum(LineString([(k[i], k[i+1]) for i in range(0, len(k), 2)]).length for k in lips):.0f} m、{sum(len(k) // 2 for k in lips)} 個點；'
+          f'停車場 {len(lverts)} 個點、{len(lindex) // 3} 個三角形；扣掉建築後路面少了 {full.area - full.difference(solid).area:.0f} m²')
     if debug:
         import matplotlib
         matplotlib.use('Agg')

@@ -220,35 +220,7 @@ export function buildLandmarks(scene, world, D, api) {
   for (const p of D.pois) {
     const x = p.x, z = -p.y;
     if (p.k === 'cat') {
-      if (p.col) { catN++; continue; } // 貓柱：world.js 已經照真實外觀蓋了（js/lm/cat_column.js）
-      const g = new THREE.Group();
-      g.position.set(x, 0, z);
-      if (catN++ === 0) {
-        // 大白貓
-        g.add(M(new THREE.CylinderGeometry(1.7, 1.9, 1.3, 20), mat(0xe9e4d6), 0, 0.65, 0));
-        g.add(M(new THREE.CylinderGeometry(1.75, 1.75, 0.16, 20), mat(0xc9211e), 0, 1.0, 0));
-        const cat = makeCat(0xf6f4ee);
-        cat.scale.setScalar(2.3);
-        cat.position.y = 1.3;
-        g.add(cat);
-        world.addCircle(x, z, 1.9);
-      } else {
-        // 貓家族
-        g.add(M(new THREE.CylinderGeometry(3.3, 3.5, 0.6, 24), mat(0xd9d4c6), 0, 0.3, 0));
-        const big = makeCat(0xf6f4ee);
-        big.scale.setScalar(1.7);
-        big.position.y = 0.6;
-        g.add(big);
-        [[0xe8a34a, 1.9, 0.6], [0x2a2a2e, -1.9, 0.5], [0xb9bcc0, 0.6, 2.1], [0xf0d9b0, -0.7, 2.0]].forEach(([col, cx, cz], i) => {
-          const k = makeCat(col, 0x2460c8);
-          k.scale.setScalar(0.85 + (i % 2) * 0.15);
-          k.position.set(cx, 0.6, cz);
-          k.rotation.y = (i - 1.5) * 0.4;
-          g.add(k);
-        });
-        world.addCircle(x, z, 3.5);
-      }
-      scene.add(g);
+      catN++; // 貓柱、貓家族雕像：world.js 已經照真實外觀蓋了（js/lm/cat_column.js、js/lm/cat_family.js）
     } else if (p.k === 'flag') {
       const Hp = 82;
       scene.add(taperRod([x, 0, z], [x, Hp, z], 0.7, 0.28, mat(0xe6e6e2, { metalness: 0.5, roughness: 0.4 }), 10));

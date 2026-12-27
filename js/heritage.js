@@ -17,6 +17,9 @@ import masjidIndia from './lm/masjid_india.js';
 import mcdBlock from './lm/mcd_block.js';
 import sheraton from './lm/sheraton.js';
 import catColumn from './lm/cat_column.js';
+import catFamily from './lm/cat_family.js';
+import hilton from './lm/hilton.js';
+import roundHouse from './lm/round_house.js';
 import indiaStreet from './lm/india_street.js';
 
 // 名稱要跟 kuching.json 裡 buildings[].n 一樣；地圖上沒有名字的建築用「#編號」（buildings[].id）。face：正面朝哪——{ to: [東, 北] } 朝著那個點（資料座標）
@@ -29,16 +32,19 @@ export const LANDMARKS = {
   'The Pavilion': { build: pavilion, face: { to: [-490, -108] } },                     // The Pavilion（紡織博物館）：朝東邊的大路
   'Hong San Si Temple': { build: hongSanSi, face: { to: [-160, -233] } },              // 鳳山寺：朝花香街
   'Hiang Thian Siang Ti Temple': { build: siangTi, face: { to: [-425, -120] } },       // 上帝廟：朝亞答街
-  'Chinese History Museum': { build: chineseMuseum, face: { to: [-60, -190] } },       // 華族歷史文物館：朝河邊
+  'Chinese History Museum': { build: chineseMuseum, face: { to: [-106, -229] } },     // 華族歷史文物館：正面（兩個弧形雨披的門）朝西南的馬路；背面朝河邊的草地
   "St. Thomas' Cathedral": { build: stThomas, face: { to: [-545, -262] } },            // 聖多馬座堂：門廊朝西北
   'Masjid India Bandar Kuching': { build: masjidIndia, face: { to: [-667, 100] } },    // 印度清真寺（水上清真寺）：大門朝岸邊
   'Sheraton Kuching Hotel': { build: sheraton, face: { to: [380, -300] } },            // 喜來登：內凹的玻璃正面朝西北（使用者 2026-12-27 附街景要求）
   '#39823': { build: mcdBlock, face: { to: [350, -235] } },                            // 浮羅岸路口的張和興／McDonald's／Solarvest 那一棟：正面朝西邊的停車場（使用者 2026-12-27 附街景要求）
+  'Hilton Kuching': { build: hilton, face: { to: [32, -185.4], exact: true } },        // Hilton：白色長條大樓，正面朝西北的 Jalan Tunku Abdul Rahman（使用者 2026-12-27 附街景要求）
+  '#4740': { build: roundHouse, face: { to: [223.8, -170], exact: true } },            // Riverbank Suites 旁邊轉角那棟圓形、圓錐木瓦屋頂的（使用者 2026-12-27 附街景：「是這個才對」）
 };
 
 // 不是建築的地標（雕像、柱子）：擺在地圖上的一個點，場地是那個點周圍 size 公尺見方的一塊
 export const PROPS = {
   'cat-column': { build: catColumn, size: 8, face: { to: [500, -351], exact: true } },   // 貓柱（浮羅岸路口）：正面朝西邊的浮羅岸路
+  'cat-family': { build: catFamily, size: 9, face: { to: [380, -205], exact: true } },   // 貓家族雕像（McDonald's 前面的安全島）：大白貓朝西
 };
 
 const inPoly = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };

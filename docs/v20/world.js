@@ -44,10 +44,13 @@ export class Batch {
     this.i.push(k, k + 1, k + 2);
   }
   // 朝上的平面多邊形。poly 是資料座標 [[東, 北], ...]
-  flat(poly, y, uvScale, col) {
+  flat(poly, y, uvScale, col, holes) {
+    const open = (q) => (q.length > 1 && q[0][0] === q[q.length - 1][0] && q[0][1] === q[q.length - 1][1] ? q.slice(0, -1) : q); // 收尾的重複點拿掉，下面的編號才對得上
+    poly = open(poly); holes = holes && holes.map(open).filter((h) => h.length > 2);
     if (poly.length < 3) return;
-    const contour = poly.map((p) => new THREE.Vector2(p[0], p[1]));
-    const faces = THREE.ShapeUtils.triangulateShape(contour, []);
+    const V2 = (p) => new THREE.Vector2(p[0], p[1]);
+    const faces = THREE.ShapeUtils.triangulateShape(poly.map(V2), (holes || []).map((h) => h.map(V2)));
+    if (holes && holes.length) poly = poly.concat(...holes); // 三角形的編號是「外框接著每個洞」排下去的
     const k = this.count, r = col ? col.r : 1, g = col ? col.g : 1, bl = col ? col.b : 1, s = uvScale || 1;
     for (const p of poly) {
       this.p.push(p[0], y, -p[1]);
@@ -336,7 +339,7 @@ export async function createWorld(scene) {
   // 綠地、停車場
   {
     const green = new Batch(), lots = new Batch();
-    for (const p of D.parks) green.flat(unflat(p.p), 0.012, 9, COL(p.w ? '#c9dcbd' : '#e8f2dc'));
+    for (const p of D.parks) green.flat(unflat(p.p), 0.012, 9, COL(p.w ? '#c9dcbd' : '#e8f2dc'), (p.h || []).map(unflat)); // p.h：草地中間挖掉的洞（照衛星圖整理的草地才有）
     for (const p of D.parking) lots.flat(unflat(p), 0.012, 6);
     add(green, layer(grassTex, 1));
     add(lots, layer(asphaltTex, 1, 0xf2f0ea));
@@ -735,7 +738,7 @@ export async function createWorld(scene) {
   const shops = createShophouses(world, { isParty, inPoly, realBy });
   const lmk = createLandmarks(world, { core: shops.core, fine: shops.fine }); // 照真實外觀蓋的地標（js/heritage.js）
   for (const pz of D.plazas || []) lmk.cover(pz);
-  for (const p of D.pois) if (p.k === 'cat' && p.col) lmk.prop('cat-column', p.x, p.y); // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡
+  for (const p of D.pois) if (p.k === 'cat') lmk.prop(p.col ? 'cat-column' : 'cat-family', p.x, p.y); // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡
   // 河邊的涼亭：瓦頂、木天花板、樑和方柱
   function shelter(poly, H) {
     const cen = centroid(poly), B = shops.core.get(cen[0], -cen[1], 'trim'), cream = COL('#d9d0bd'), wood = COL('#8a6246'), n = poly.length;

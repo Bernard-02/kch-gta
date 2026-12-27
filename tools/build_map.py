@@ -593,10 +593,11 @@ for q in pois:
     if q['k'] == 'cat' and math.dist((q['x'], q['y']), (550.0, -365.3)) < 6:
         q['n'], q['z'], q['col'] = 'Cat Column', '貓柱', 1
 # 喜來登（使用者同一天要求加進去，js/lm/sheraton.js）：走近時畫面上也報它的名字
+HOTEL_ZH = {'Sheraton Kuching Hotel': ('喜來登酒店', 75), 'Hilton Kuching': ('希爾頓酒店', 85)}
 for b in buildings:
-    if b.get('n') == 'Sheraton Kuching Hotel':
+    if b.get('n') in HOTEL_ZH:
         c = centroid(unflat(b['p']))
-        pois.append({'k': 'place', 'x': round(c[0], 1), 'y': round(c[1], 1), 'n': b['n'], 'z': '喜來登酒店', 'r': 75})
+        pois.append({'k': 'place', 'x': round(c[0], 1), 'y': round(c[1], 1), 'n': b['n'], 'z': HOTEL_ZH[b['n']][0], 'r': HOTEL_ZH[b['n']][1]})
 
 # ------------------------------------------------------------ 後處理：店屋前面的停車場
 # 使用者 2026-12-27（附街景）：浮羅岸路口那一棟（張和興／McDonald's／Solarvest，建築 39823）「前面明明有一排停車場」，OSM 沒畫。
@@ -624,6 +625,108 @@ for lot in LOTS:
     keep = poly.buffer(1.5)
     trees[:] = [t for t in trees if not keep.contains(SPoint(t[0], t[1]))]
     print(f"lot at building {lot['b']}: {round(poly.area)} m2, {len(lot['rows'])} rows of {int(L // 2.6)} bays, removed {before - len(trees)} trees")
+
+# ------------------------------------------------------------ 後處理：南岸的樹和草地（照實際的樹蔭分布）
+# 使用者 2026-12-27：「樹你沒有種好，現在很多地方都禿禿的」。OSM 檔裡整個老城區只有 19 棵樹、幾塊綠地的資料，以前南岸的樹是沿河岸和
+# 隨便撒的，博物館、河濱、聖多馬座堂後面的山坡、大伯公廟後面那幾片樹林都是空的地磚。
+# tools/data/greens.json 是對著衛星圖整理出來的參考資料：樹冠的位置和大小（東, 北, 半徑）、草地的外框（可以有洞）。衛星圖只當參考、不在 repo 裡；
+# 之後要增減，直接改那個檔案（或在下面的 EXTRA_TREES 補）。這裡把南岸原本的樹全部換成它。
+import os   # noqa: E402
+from shapely.ops import unary_union   # noqa: E402
+from shapely.prepared import prep   # noqa: E402
+
+GREENS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'greens.json'), encoding='utf-8'))
+# 外框凹進去的地標：凹進去的地方是前院、車道，不種樹
+HULL_KEEP = ('Sheraton Kuching Hotel', 'Old Court House', 'Hilton Kuching', 'Pejabat Pos Besar Kuching')
+# 地標外框以外另外要空出來的範圍（資料座標的多邊形）
+HILTON_N, HILTON_T, HILTON_O = (-0.547, 0.837), (-0.837, -0.547), None   # Hilton 的局部座標：正面法線、往右（跟 heritage.js 的 face.to + exact 一致）
+no_tree = []
+for b in buildings:
+    q = SPoly(unflat(b['p']))
+    if not q.is_valid:
+        q = q.buffer(0)
+    no_tree.append(q.buffer(2.2))
+    if b.get('n') in HULL_KEEP:
+        no_tree.append(q.convex_hull.buffer(1.5))
+    if b.get('n') == 'Hilton Kuching':
+        P_ = unflat(b['p'])
+        X_ = [p[0] * HILTON_T[0] + p[1] * HILTON_T[1] for p in P_]
+        Z_ = [p[0] * HILTON_N[0] + p[1] * HILTON_N[1] for p in P_]
+        ox_, oz_ = (min(X_) + max(X_)) / 2, (min(Z_) + max(Z_)) / 2
+        HILTON_O = (ox_ * HILTON_T[0] + oz_ * HILTON_N[0], ox_ * HILTON_T[1] + oz_ * HILTON_N[1])
+        hl = lambda x, z: (HILTON_O[0] + x * HILTON_T[0] + z * HILTON_N[0], HILTON_O[1] + x * HILTON_T[1] + z * HILTON_N[1])  # noqa: E731
+        no_tree.append(SPoly([hl(-54, 44), hl(42, 44), hl(42, 66), hl(-54, 66)]))            # 正面的花園（模型自己有花台和草地）
+for r in roads:
+    no_tree.append(SLine(unflat(r['p'])).buffer(r['w'] / 2 + 2.0))                           # 車道 + 路邊放路燈護柱的那一條
+for r in peds:
+    line = unflat(r['p'])
+    if len(line) > 1:
+        no_tree.append(SLine(line).buffer(r.get('w', 2.5) / 2 + 0.7))
+for q in parking:
+    no_tree.append(SPoly(unflat(q)).buffer(0.6))
+for pz in plazas:
+    no_tree.append(SPoly(unflat(pz['p'])).buffer(2.5))
+no_tree.append(SPoint(-50.5, -267.8).buffer(27))                                             # 大伯公廟（模型比地圖上的外框大：平台、樓梯、擋土牆）
+for q in pois:
+    if q['k'] in ('cat', 'memorial', 'sign', 'flag'):
+        no_tree.append(SPoint(q['x'], q['y']).buffer(6.5))
+no_tree.append(SPoint(start['x'], start['y']).buffer(6))
+NO_TREE = prep(unary_union([g if g.is_valid else g.buffer(0) for g in no_tree]))
+south_land = SPoly(SOUTH + [(SOUTH[-1][0], -HY - 60), (SOUTH[0][0], -HY - 60)]).buffer(0)
+SOUTH_LAND = prep(south_land.buffer(-1.5))
+bank = SLine(SOUTH)
+
+
+def green_tree(x, y, r, palm=False):
+    """照樹冠半徑挑樹種和大小。回傳 [東, 北, 樹種, 縮放]。"""
+    h = (int(round(x * 10)) * 73856093 ^ int(round(y * 10)) * 19349663) & 0xffff
+    if palm:
+        return [round(x, 1), round(y, 1), 0, round(0.92 + (h % 30) / 100, 2)]
+    if r >= 4.6:
+        return [round(x, 1), round(y, 1), 1, round(min(1.7, max(0.72, r / 7.0)), 2)]
+    if h % 2 == 0 and bank.distance(SPoint(x, y)) < 16:
+        return [round(x, 1), round(y, 1), 0, round(min(1.2, max(0.8, r / 4.2)), 2)]      # 河邊的小樹一半是椰子樹
+    return [round(x, 1), round(y, 1), 2, round(min(1.5, max(0.8, r / 3.0)), 2)]
+
+
+before = len(trees)
+trees[:] = [t for t in trees if is_north((t[0], t[1]))]
+dropped = before - len(trees)
+added = skipped = 0
+planted = []
+for x, y, r in GREENS['trees']:
+    ok = lambda q: inside(q, -3) and SOUTH_LAND.contains(SPoint(q)) and not NO_TREE.contains(SPoint(q)) and all(math.dist(q, o) > 2.6 for o in planted)  # noqa: E731
+    spot = (x, y) if ok((x, y)) else None
+    if spot is None:
+        # 樹幹剛好落在不能種的地方（太貼路邊、牆邊）：往旁邊挪一點，最多挪半個樹冠
+        for d in (1.5, 3.0, 4.5, 6.0):
+            if d > max(3.0, r * 0.6):
+                break
+            for k in range(12):
+                q = (x + d * math.cos(k * math.pi / 6), y + d * math.sin(k * math.pi / 6))
+                if ok(q):
+                    spot = q
+                    break
+            if spot:
+                break
+    if spot is None:
+        skipped += 1
+        continue
+    planted.append(spot)
+    trees.append(green_tree(spot[0], spot[1], r))
+    added += 1
+# Hilton 正面草地上的一排椰子樹（使用者的街景截圖）：局部座標 x 沿著正面、z 往馬路；門口和側邊小路留空
+if HILTON_O:
+    for x_, z_ in ((-46, 61.6), (-36, 62.0), (-26, 61.4), (-19.5, 57.4), (-2, 61.8), (7, 57.2), (16, 61.9), (33, 61.5)):
+        q = hl(x_, z_)
+        if not any(SLine(unflat(r['p'])).distance(SPoint(q)) < r['w'] / 2 + 0.8 for r in roads):
+            trees.append(green_tree(q[0], q[1], 4, palm=True))
+            added += 1
+lawn_n = 0
+for l in GREENS['lawns']:
+    parks.append({'p': l['p'], 'n': '', 'w': 0, 'h': l.get('h') or [], 'g': 1})
+    lawn_n += 1
+print(f"greens: south bank trees {dropped} -> {added} (skipped {skipped} of {len(GREENS['trees'])}); kinds {[sum(1 for t in trees if not is_north((t[0], t[1])) and t[2] == k) for k in (0, 1, 2)]}; lawns +{lawn_n}; trees total {len(trees)}")
 
 data = {
     'hx': round(HX, 1), 'hy': round(HY, 1),

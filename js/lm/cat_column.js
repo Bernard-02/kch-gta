@@ -6,9 +6,9 @@ const THREE = window.THREE, TAU = Math.PI * 2;
 
 // ---------------------------------------------------------------- 小工具
 // 從 F 的 (x, z) 開一個轉了 a 弧度的子座標（0 = 同方向，π/2 = 正面朝 +x）
-const turn = (F, x, z, a) => { const p = F.p(x, 0, z), c = Math.cos(a), s = Math.sin(a); return new Frame(p[0], p[2], F.tx * c - F.nx * s, F.tz * c - F.nz * s, F.nx * c + F.tx * s, F.nz * c + F.tz * s); };
+export const turn = (F, x, z, a) => { const p = F.p(x, 0, z), c = Math.cos(a), s = Math.sin(a); return new Frame(p[0], p[2], F.tx * c - F.nx * s, F.tz * c - F.nz * s, F.nx * c + F.tx * s, F.nz * c + F.tz * s); };
 // 平滑的蒙皮：一串橢圓斷面 { c 中心, a, b 兩個半徑向量 }（a × b 要朝著下一個斷面），法線用相鄰的面平均。半徑 0 就收成尖的
-function skin(B, F, rings, seg, col, k = 1) {
+export function skin(B, F, rings, seg, col, k = 1) {
   const n = rings.length, V = [], N = [], id = (i, j) => i * seg + (j % seg);
   for (const r of rings) for (let j = 0; j < seg; j++) { const t = TAU * j / seg, c = Math.cos(t), s = Math.sin(t); V.push(F.p(r.c[0] + r.a[0] * c + r.b[0] * s, r.c[1] + r.a[1] * c + r.b[1] * s, r.c[2] + r.a[2] * c + r.b[2] * s)); N.push([0, 0, 0]); }
   const tip = rings.map((r) => Math.hypot(...r.a) < 1e-5), tris = [];
@@ -24,9 +24,9 @@ function skin(B, F, rings, seg, col, k = 1) {
   for (const t of tris) B.i.push(s0 + t);
 }
 // 橢圓球（nz 圈、沿 z 切片）
-const ball = (B, F, x, y, z, rx, ry, rz, col, seg = 8, nr = 4, k = 1) => { const R = []; for (let i = 0; i <= nr; i++) { const t = Math.PI * i / nr, s = i === 0 || i === nr ? 0 : Math.sin(t); R.push({ c: [x, y, z - Math.cos(t) * rz], a: [rx * s, 0, 0], b: [0, ry * s, 0] }); } skin(B, F, R, seg, col, k); };
+export const ball = (B, F, x, y, z, rx, ry, rz, col, seg = 8, nr = 4, k = 1) => { const R = []; for (let i = 0; i <= nr; i++) { const t = Math.PI * i / nr, s = i === 0 || i === nr ? 0 : Math.sin(t); R.push({ c: [x, y, z - Math.cos(t) * rz], a: [rx * s, 0, 0], b: [0, ry * s, 0] }); } skin(B, F, R, seg, col, k); };
 // 沿著折線的平滑圓管：pts [x, y, z, 半徑]
-function pipe(B, F, pts, seg, col, k = 1) {
+export function pipe(B, F, pts, seg, col, k = 1) {
   const n = pts.length; let U = null;
   skin(B, F, pts.map((p, i) => {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1, T = [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l];
@@ -37,14 +37,14 @@ function pipe(B, F, pts, seg, col, k = 1) {
   }), seg, col, k);
 }
 // 牆面上的一片剪影浮雕：pts 逆時針 [x, y]（可以是凹的），從 z 凸到 z + d
-function plate(B, G, pts, z, d, col, side = true) {
+export function plate(B, G, pts, z, d, col, side = true) {
   const v = pts.map((p) => new THREE.Vector2(p[0], p[1]));
   for (const t of THREE.ShapeUtils.triangulateShape(v, [])) fan(B, t.map((i) => G.p(pts[i][0], pts[i][1], z + d)), col, 1);
   if (side) pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; fan(B, [G.p(a[0], a[1], z), G.p(b[0], b[1], z), G.p(b[0], b[1], z + d), G.p(a[0], a[1], z + d)], col, 0.65); });
 }
 
 // ---------------------------------------------------------------- 白貓（約 1.15 公尺高，臉朝 +z；side = 1 舉右邊（+x）的前掌、-1 舉左邊）
-function cat(K, N, F, Y, side, w, pal) {
+export function cat(K, N, F, Y, side, w, pal) {
   const S = (y, z, rx, rz) => ({ c: [0, Y + y, z], a: [0, 0, rz], b: [rx, 0, 0] });
   // 身體：屁股大、往上收到脖子，背是一道往前彎的弧線
   skin(K, F, [S(0, -0.16, 0.195, 0.23), S(0.16, -0.16, 0.218, 0.25), S(0.4, -0.075, 0.185, 0.205), S(0.54, -0.005, 0.16, 0.175), S(0.66, 0.045, 0.125, 0.14), S(0.76, 0.075, 0.095, 0.105), S(0.88, 0.09, 0.085, 0.09)], 8, w, (i) => 0.86 + 0.023 * i);

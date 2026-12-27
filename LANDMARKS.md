@@ -38,7 +38,8 @@ export default function build(site, kit) {
 - 已知的限制：`fan()` 畫在 `tile` 上要自己給貼圖座標（不給會幾乎全黑）；`kit.label()` 只能橫寫、兩行字同一個顏色（要直寫或雙色就用 `kit.art(w, h, draw)` 自己畫）；
   地標共用一張 2048×1536 的字圖集，大塊的圖（浮雕、紋理）省著用。
 - 別人寫好、可以直接 import 的小函數（用之前先讀一下）：`hong_san_si.js`（`templeRoof` 燕尾脊屋頂、`ribbon`、`tube`、`blob`、`lion`、`burner`、`lantern`、`railing`…）、
-  `post_office.js` / `sheraton.js` 的 `edge`（任意兩點之間的牆面座標）、`cat_column.js`（`skin` 平滑的放樣面、`ball`、`pipe`）。
+  `post_office.js` / `sheraton.js` 的 `edge`（任意兩點之間的牆面座標）、`cat_column.js`（已經 export：`turn` 轉一個角度的子座標、`skin` 平滑的放樣面、`ball`、`pipe`、`plate`、`cat` 一隻坐著的貓）。
+  還沒 export、要用就先去加 `export` 的：`cat_family.js`（`xf` 傾斜旋轉縮放一個零件、`coat` 毛色、`loft`、`stripe` 斑紋、`rock` 石頭）、`round_house.js`（`ring` 多邊形圈、`facet`/`radial` 圓形牆面的座標、`scrolls` 鐵花）、`hilton.js`（`flat` 任意多邊形的水平面、`inset` 內縮、`parapet` 女兒牆）、`chinese_museum.js`（一筆一筆畫在牆上的字、弧形山花、有葉子紋理的樹籬）。
 
 ## 沒有名字的建築、不是建築的地標
 - 地圖資料裡沒有名字的建築用「#編號」：預覽 `python3 -I tools/lm_shot.py "#39823" --mod js/lm/xxx.js --to "東,北" --tag 代號`，登記時 `LANDMARKS['#39823']`。
@@ -49,6 +50,9 @@ export default function build(site, kit) {
 ```
 python3 -I tools/lm_shot.py "<kuching.json 裡的建築名稱>" --mod js/lm/<名稱>.js --to "<東>,<北>" [視角,視角…] [--col] [--look "x,y,z,lx,ly,lz"] [--tag 代號]
 ```
+- **視角之間用逗號、不要用空白**（`fl,fr,top`）；用空白只會出第一張。
+- 圓的、外框歪歪扭扭的建築：加 `--exact`，正面就「剛好」朝著 `--to` 那個點（不照外框的邊對齊）；登記時寫 `face: { to: [...], exact: true }`。
+- 交辦時把「使用者截圖的那個角度」換算成 `--look` 的相機位置寫給 agent，請它把那一張做到像截圖；這一張就是驗收的那一張。
 - 視角：`front fl fr back close air top`（不寫就全部）。圖存在 `shots/lm_<代號>_<視角>.jpg`，**用 Read 打開看**。每跑一次大約 20～60 秒。
 - `--col` 配 `top`：紅線是擋人的牆和柱子、綠線是走得上去的地板，對照一下有沒有漏、有沒有擋在不該擋的地方。
 - `--look`：自訂視角（局部座標，前三個數是相機位置、後三個是看向哪裡），例如站在門口往上看簷下 `--look "0,1.7,20,0,5,10"`。

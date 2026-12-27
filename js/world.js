@@ -7,6 +7,7 @@ import { makeFacadeAtlas, makeShopAtlas, makeSignAtlas, makeRealSignAtlas, addRe
 import * as MT from './materials.js';
 import { LIGHT, skyMaterial } from './env.js';
 import { createLandmarks } from './heritage.js';
+import { curtainTexture } from './lmkit.js';
 import { createShophouses, GH, Frame } from './shophouse.js';
 import { dressStreets } from './street.js';
 import { buildLandmarks } from './landmarks.js';
@@ -458,7 +459,7 @@ export async function createWorld(scene) {
       const line = unflat(r.p);
       if (r.t === 'pedestrian') malls.push({ line, w: r.w });
       if (r.a) { indexStreet(r, line); continue; } // 徒步區的中線：鋪面上面已經照外框畫了
-      if (line.some((q) => world.keepOut(q[0], -q[1]))) continue; // 穿過地標範圍的小步道不畫（例如繞著大伯公廟的那一段，位置跟模型對不上）
+      if (line.some((q) => world.keepOut(q[0], -q[1]))) { r.hidden = true; continue; } // 穿過地標範圍的小步道不畫（例如繞著大伯公廟的那一段，位置跟模型對不上）
       if (r.s) tris(ped, r.s.v, r.s.i, 0.024, (x, y) => [x / 3.2, -y / 3.2]); // 靠河的步道：鋪在河面上的部分 build_decks.py 已經切掉了
       else strip(ped, line, r.w, 0.024, 3.2);
       indexStreet(r, line);
@@ -733,6 +734,8 @@ export async function createWorld(scene) {
   const isParty = (x, y, self) => boxes.some((q) => q.b !== self && q.b.k !== 'roof' && x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1 && inPoly(q.p, x, y));
   const shops = createShophouses(world, { isParty, inPoly, realBy });
   const lmk = createLandmarks(world, { core: shops.core, fine: shops.fine }); // 照真實外觀蓋的地標（js/heritage.js）
+  for (const pz of D.plazas || []) lmk.cover(pz);
+  for (const p of D.pois) if (p.k === 'cat' && p.col) lmk.prop('cat-column', p.x, p.y); // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡
   // 河邊的涼亭：瓦頂、木天花板、樑和方柱
   function shelter(poly, H) {
     const cen = centroid(poly), B = shops.core.get(cen[0], -cen[1], 'trim'), cream = COL('#d9d0bd'), wood = COL('#8a6246'), n = poly.length;
@@ -1132,14 +1135,17 @@ export async function createWorld(scene) {
 
   // ------------------------------------------------------------ 店屋的材質；燈籠
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, ...o });
-  const upperTex = T('upper', () => makeUpperAtlas(plasterT.map.image)), shopTex = T('shops', makeShopAtlas), signTex = T('signs', makeSignAtlas), realSignTex = T('realSigns', makeRealSignAtlas), lmSignTex = T('lmSigns', lmk.makeAtlas), decalTex = T('decals', MT.decals), shadeTex = T('shade', MT.shade);
+  const upperTex = T('upper', () => makeUpperAtlas(plasterT.map.image)), shopTex = T('shops', makeShopAtlas), signTex = T('signs', makeSignAtlas), realSignTex = T('realSigns', makeRealSignAtlas), lmSignTex = T('lmSigns', lmk.makeAtlas), curtainTex = T('curtain', curtainTexture), decalTex = T('decals', MT.decals), shadeTex = T('shade', MT.shade);
   const shopMats = {
     upper: MT.weather(std({ map: upperTex, roughness: 0.9 }), 'wall', 0.55),
     plaster: MT.weather(std({ map: plasterT.map, normalMap: plasterT.normalMap, roughness: 0.9 }), 'wall', 1),
     // 地標用的三種（tools/lm_preview.html 裡有同一套，改了要一起改）：乾淨的灰泥牆、屋瓦、地標自己的字和圖
-    lwall: MT.weather(std({ map: plasterT.map, normalMap: plasterT.normalMap, roughness: 0.9 }), 'wall', 0.3),
+    lwall: MT.weather(std({ map: plasterT.map, normalMap: plasterT.normalMap, roughness: 0.9, envMapIntensity: 1.7 }), 'wall', 0.16),
     tile: MT.weather(std({ map: roofT.map, normalMap: roofT.normalMap, side: THREE.DoubleSide }), 'ground', 0.9),
     lsign: MT.weather(std({ map: lmSignTex, roughness: 0.6 }), 'prop', 0.5),
+    canopy: std({ transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false, roughness: 0.35 }),
+    curtain: std({ map: curtainTex, roughness: 0.16, metalness: 0.55, envMapIntensity: 1.5 }),
+    glass: std({ roughness: 0.14, metalness: 0.5, envMapIntensity: 1.5 }),
     trim: MT.weather(std({ map: plasterT.map, roughness: 0.85 }), 'wall', 0.8),
     floor: MT.weather(std({ map: floorT.map, roughness: 0.55 }), 'ground', 0.8),
     kerb: MT.weather(std({ map: plasterT.map }), 'ground', 1),
@@ -1252,6 +1258,31 @@ export async function createWorld(scene) {
           carry = d - L;
         }
       }
+    });
+    // 店屋前面的停車場（D.lotRows，build_map.py 最後面補的）：一排一排的停車格，車頭朝 d；壓到路的那幾格不要，格線照畫、七成有車
+    (D.lotRows || []).forEach((row, ri) => {
+      const ax = row.a[0], az = -row.a[1], bx = row.b[0], bz = -row.b[1], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, dx = row.d[0], dz = -row.d[1];
+      const n = Math.floor(L / row.pitch), h = Math.atan2(dx, dz), m0 = (L - n * row.pitch) / 2, hl = row.len / 2;
+      const line = (lx, lz) => marks.quad([lx - ux * 0.05 - dx * hl, 0.05, lz - uz * 0.05 - dz * hl], [lx + ux * 0.05 - dx * hl, 0.05, lz + uz * 0.05 - dz * hl],
+        [lx + ux * 0.05 + dx * hl, 0.05, lz + uz * 0.05 + dz * hl], [lx - ux * 0.05 + dx * hl, 0.05, lz - uz * 0.05 + dz * hl], null, null, [0, 1, 0]);
+      let prev = false;
+      for (let k = 0; k < n; k++) {
+        const x = ax + ux * (m0 + (k + 0.5) * row.pitch), z = az + uz * (m0 + (k + 0.5) * row.pitch);
+        let clear = true;
+        for (const t of [-2.4, -1.2, 0, 1.2, 2.4]) if (world.roadDist(x + dx * t, z + dz * t) < 0.5) clear = false;
+        if (!clear) { prev = false; continue; }
+        if (!prev) line(x - ux * row.pitch / 2, z - uz * row.pitch / 2);
+        line(x + ux * row.pitch / 2, z + uz * row.pitch / 2);
+        prev = true;
+        const hk = hash(ri * 9973 + k * 131 + 77);
+        if (hk % 100 >= 72 || world.resolveCircle(x, z, 1.05, null).hit) continue;
+        const type = TYPES[(hk >>> 8) % TYPES.length], reach = type === 'pickup' ? 1.5 : 1.15;
+        const ids = [addCircle(x + dx * reach, z + dz * reach, 0.95), addCircle(x - dx * reach, z - dz * reach, 0.95)];
+        parked.push({ type, x, z, h, color: COLORS[(hk >>> 16) % COLORS.length], ids, taken: false });
+      }
+      // 停車場裡不要長路燈、護柱、花槽
+      const x0 = Math.min(ax, bx) - 4, x1 = Math.max(ax, bx) + 4, z0 = Math.min(az, bz) - 4, z1 = Math.max(az, bz) + 4;
+      world.addKeepOut((x, z, r = 0) => x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r && Math.abs((x - ax) * uz - (z - az) * ux) < row.len / 2 + 1.2 + r);
     });
     // 每種車有兩組：近處用細緻的模型，遠處用簡化的；每隔一小段時間依鏡頭位置重新分配
     const dummy = new THREE.Object3D();
@@ -1371,8 +1402,8 @@ export async function createWorld(scene) {
   const tm = add(tileB, MT.weather(new THREE.MeshStandardMaterial({ map: roofT.map, normalMap: roofT.normalMap, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), 'ground', 0.9), true);
   if (tm) tm.frustumCulled = false;
   dressStreets(scene, world, D, { shops, unflat, marks, decalTex, shadeTex, mats: shopMats, pave, layer, add, hash });
-  shops.core.flush(scene, shopMats, { noShadow: ['shop', 'floor', 'kerb'] });
-  world.shopStats = shops.stats; world.shopBays = shops.bays;
+  shops.core.flush(scene, shopMats, { noShadow: ['shop', 'floor', 'kerb', 'canopy'] });
+  world.shopStats = shops.stats; world.shopBays = shops.bays; world.lmAtlas = lmk.kit.atlasUse();
   const near = shops.fine.flush(scene, shopMats, { noShadow: ['light'] });
   {
     // 細小的東西（窗台、冷氣、水管、電線、盆栽）只在附近畫
@@ -1414,7 +1445,7 @@ export async function createWorld(scene) {
     for (const p of D.parks) { path(unflat(p.p), true); g.fill(); }
     g.lineCap = g.lineJoin = 'round';
     g.strokeStyle = '#d9b89f';
-    for (const r of D.peds) { const line = unflat(r.p); if (line.some((q) => world.keepOut(q[0], -q[1]))) continue; path(line); g.lineWidth = Math.max(1.5, r.w); g.stroke(); }
+    for (const r of D.peds) { const line = unflat(r.p); if (r.hidden) continue; path(line); g.lineWidth = Math.max(1.5, r.w); g.stroke(); }
     g.strokeStyle = '#8f949a';
     for (const r of D.roads) { path(unflat(r.p)); g.lineWidth = r.w + 2; g.stroke(); }
     g.strokeStyle = '#ffffff';

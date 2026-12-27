@@ -220,6 +220,7 @@ export function buildLandmarks(scene, world, D, api) {
   for (const p of D.pois) {
     const x = p.x, z = -p.y;
     if (p.k === 'cat') {
+      if (p.col) { catN++; continue; } // 貓柱：world.js 已經照真實外觀蓋了（js/lm/cat_column.js）
       const g = new THREE.Group();
       g.position.set(x, 0, z);
       if (catN++ === 0) {

@@ -11,6 +11,10 @@
 //   plaster 舊灰泥牆（跟老店屋一樣斑駁，故意要舊的地方才用）   trim 舊的平滑灰泥   prop 純色（木頭、鐵件、深色的洞口）
 //   parts   零件圖集（百葉、玻璃窗…見 materials.js 的 PARTS）   tile 屋瓦（u 沿屋簷、v 沿斜坡，單位 2.4 公尺）
 //   awn     雙面、純色（棚子、薄板）   lsign 地標自己的字和圖（label()、art()）   floor 地磚
+//   canopy  半透明的薄板（印度街的採光罩）：不投影子、雙面
+//   curtain 玻璃帷幕牆（現代大樓）：會反射天空的玻璃，貼圖是一格一格的窗框——貼圖座標 u 每 1 = 一片玻璃的寬、v 每 1 = 一層樓；
+//           顏色用頂點色（深綠玻璃 C('#2f5d5a')、藍玻璃 C('#3a6f9a')、黑玻璃 C('#30363a')…）。curtainUV(x0, x1, y0, y1, 片寬, 層高) 幫你算
+//   glass   沒有窗框的整片玻璃／亮面的板子（會反射）
 import { Frame } from './shophouse.js';
 import { PARTS, partUV } from './materials.js';
 import { canvasTexture } from './util.js';
@@ -28,9 +32,10 @@ const TAU = Math.PI * 2;
 // ---------------------------------------------------------------- 基本面
 // 平面多邊形（凸的，扇形切三角）。pts：世界座標 [x, y, z]，從外面看逆時針。k：明暗（一個數，或每個頂點一個）。uv：每個頂點 [u, v]
 export function fan(B, pts, col, k = 1, uv = null) {
-  const a = pts[0], b = pts[1], d = pts[pts.length - 1];
-  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
-  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+  // 法線用整圈頂點算（Newell）：有兩個頂點疊在一起（拱頂旁邊那一片）也算得出來，不會變成零、整片發黑
+  let nx = 0, ny = 0, nz = 0;
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; nx += (p[1] - q[1]) * (p[2] + q[2]); ny += (p[2] - q[2]) * (p[0] + q[0]); nz += (p[0] - q[0]) * (p[1] + q[1]); }
+  const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
   const s = B.p.length / 3;
   pts.forEach((p, i) => {
     const m = Array.isArray(k) ? k[i] : k, t = uv ? uv[i] : [0, 0];
@@ -116,6 +121,31 @@ export function cyl(B, F, x, z, r0, r1, y0, y1, col, o = {}) {
   if (o.top && r1 > 0) cap(y1, r1, true, k1);
   if (o.bottom && r0 > 0) cap(y0, r0, false, k0 * 0.6);
 }
+// 旋轉體（圓頂、甕、尖頂上的珠子）：profile 是由下到上的一串 [半徑, 高度]，繞著 (x, z) 轉一圈。法線是平滑的
+// o：{ seg = 16, k 明暗（一個數，或 (i 第幾圈) => 數）, m 貼圖一張幾公尺（0 = 不鋪） }
+export function lathe(B, F, x, z, profile, col, o = {}) {
+  const seg = o.seg || 16, n = profile.length, s = B.p.length / 3, m = o.m ?? 0;
+  for (let j = 0; j < n; j++) {
+    const [r, y] = profile[j], a = profile[Math.max(0, j - 1)], b = profile[Math.min(n - 1, j + 1)];
+    let nr = b[1] - a[1], ny = a[0] - b[0]; const nl = Math.hypot(nr, ny) || 1; nr /= nl; ny /= nl; // 輪廓的法線（往外、往上）
+    const k = typeof o.k === 'function' ? o.k(j) : o.k ?? 1;
+    for (let i = 0; i <= seg; i++) {
+      const t = TAU * i / seg, c = Math.cos(t), sn = Math.sin(t), p = F.p(x + c * r, y, z + sn * r);
+      B.p.push(p[0], p[1], p[2]); B.n.push((F.tx * c + F.nx * sn) * nr, ny, (F.tz * c + F.nz * sn) * nr);
+      B.c.push(col.r * k, col.g * k, col.b * k); B.u.push(m ? -t * r / m : 0, m ? y / m : 0);
+    }
+  }
+  const w = seg + 1;
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < seg; i++) { const q = s + j * w + i; B.i.push(q + 1, q, q + w, q + 1, q + w, q + w + 1); }
+}
+// 圓頂：半球略帶洋蔥形（bulge 越大肚子越鼓），頂上收尖。r 半徑、y 底的高度。回傳頂點高度
+export function dome(B, F, x, z, r, y, col, o = {}) {
+  const n = o.rings || 9, bulge = o.bulge ?? 0.06, tall = o.tall ?? 1.0, prof = [];
+  for (let j = 0; j <= n; j++) { const t = j / n * Math.PI / 2; prof.push([r * Math.cos(t) * (1 + bulge * Math.sin(2 * t) * 2), y + r * tall * Math.sin(t)]); }
+  prof[n][0] = 0.001;
+  lathe(B, F, x, z, prof, col, { seg: o.seg || 18, k: (j) => 0.86 + 0.14 * j / n });
+  return y + r * tall;
+}
 // 一根柱子：圓柱身 + 方的柱礎和柱頭。o：{ r = 0.28, base = 0.25 柱礎高, cap = 0.2 柱頭高, seg = 10, square 方柱, k }
 // 回傳柱子在世界座標的位置 [x, z]（要擋人的話丟給 site.post()）
 export function column(B, F, x, z, y0, y1, col, o = {}) {
@@ -142,6 +172,22 @@ export function hood(B, G, cx, y, r, t, proj, col, o = {}) {
     fan(B, [P(b0, r + t, proj), P(b1, r + t, proj), P(b1, r + t, 0), P(b0, r + t, 0)], col, 0.95);    // 上緣
     fan(B, [P(b0, r, 0), P(b1, r, 0), P(b1, r, proj), P(b0, r, proj)], col, 0.6);                     // 下緣
   }
+}
+
+// 兩點之間的一根桿子（世界座標 a → b，可以是斜的；r0、r1 兩端的半徑）。鋼管、樹枝狀的支撐、斜撐用
+export function rod(B, a, b, r0, r1, col, o = {}) {
+  const seg = o.seg || 5, k = o.k ?? 1, dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 1, ax = [dx / L, dy / L, dz / L];
+  // 跟桿子垂直的兩個方向
+  let u = Math.abs(ax[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let v = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]]; const vl = Math.hypot(...v); v = v.map((c) => c / vl);
+  u = [v[1] * ax[2] - v[2] * ax[1], v[2] * ax[0] - v[0] * ax[2], v[0] * ax[1] - v[1] * ax[0]];
+  const s = B.p.length / 3;
+  for (let i = 0; i <= seg; i++) {
+    const t = TAU * i / seg, c = Math.cos(t), sn = Math.sin(t), nx = u[0] * c + v[0] * sn, ny = u[1] * c + v[1] * sn, nz = u[2] * c + v[2] * sn;
+    B.p.push(a[0] + nx * r0, a[1] + ny * r0, a[2] + nz * r0, b[0] + nx * r1, b[1] + ny * r1, b[2] + nz * r1);
+    B.n.push(nx, ny, nz, nx, ny, nz); B.c.push(col.r * k, col.g * k, col.b * k, col.r * k, col.g * k, col.b * k); B.u.push(0, 0, 0, 0);
+  }
+  for (let i = 0; i < seg; i++) { const q = s + i * 2; B.i.push(q, q + 2, q + 3, q, q + 3, q + 1); }
 }
 
 // ---------------------------------------------------------------- 屋頂
@@ -207,10 +253,12 @@ export function coneRoof(B, F, x, z, r, y, rise, col, o = {}) {
 }
 
 // ---------------------------------------------------------------- 小零件
-// 城垛：沿著牆頂一塊一塊的垛口。G 牆面座標，x0..x1，y 牆頂。o：{ w = 0.55 垛寬, gap = 0.5 缺口寬, h = 0.55, t = 0.32 厚度, col, z = 0 }
+// 城垛：沿著牆頂一塊一塊的垛口。G 牆面座標，x0..x1，y 牆頂。o：{ w = 0.55 垛寬, gap = 0.5 缺口寬, h = 0.55, t = 0.32 厚度, col, z = 0, corner }
+// corner = true：這道牆是一圈牆的其中一道（兩端跟鄰牆的城垛在轉角疊在一起）——兩端那兩塊就不畫最外側的面，
+// 不然它會跟鄰牆城垛的正面在同一個平面上、明暗又差一點，鏡頭一動就閃。只有一道牆、兩端是露出來的就不要給。
 export function crenels(B, G, x0, x1, y, col, o = {}) {
   const w = o.w ?? 0.55, gap = o.gap ?? 0.5, h = o.h ?? 0.55, t = o.t ?? 0.32, z = o.z ?? 0, L = x1 - x0, n = Math.max(2, Math.round((L + gap) / (w + gap))), g = (L - n * w) / (n - 1);
-  for (let i = 0; i < n; i++) { const a = x0 + i * (w + g); G.box(B, a, a + w, y, y + h, z - t, z, col, 'fblrt'); }
+  for (let i = 0; i < n; i++) { const a = x0 + i * (w + g); G.box(B, a, a + w, y, y + h, z - t, z, col, o.corner ? (i === 0 ? 'fbrt' : i === n - 1 ? 'fblt' : 'fblrt') : 'fblrt'); }
 }
 // 一道橫的線腳（腰線、簷口線）：凸出牆面 proj、高 h。兩端要不要封口用 faces 控制
 export function band(B, G, x0, x1, y, h, proj, col, faces = 'ftd', k = 1) { G.box(B, x0, x1, y, y + h, 0, proj, col, faces, 3, k); }
@@ -225,6 +273,21 @@ export function rectWalls(F, x0, x1, z0, z1) {
     { side: 'front', w: W, G: mk(x0, z1, 1, 0, 0, 1) }, { side: 'right', w: D, G: mk(x1, z1, 0, -1, 1, 0) },
     { side: 'back', w: W, G: mk(x1, z0, -1, 0, 0, -1) }, { side: 'left', w: D, G: mk(x0, z0, 0, 1, -1, 0) },
   ];
+}
+
+// 帷幕牆的貼圖座標：牆面上 x0..x1、y0..y1 這一塊，每片玻璃 pane 公尺寬、每層樓 floor 公尺高
+export const curtainUV = (x0, x1, y0, y1, pane = 1.5, floor = 3.6) => [x0 / pane, y0 / floor, x1 / pane, y1 / floor];
+// 帷幕牆的貼圖：一片玻璃（上面四分之三是透光的玻璃、底下一條是樓板位置的不透光玻璃），右邊和上面各一條窗框
+export function curtainTexture() {
+  const t = canvasTexture(128, 256, (g, w, h) => {
+    const gl = g.createLinearGradient(0, 0, 0, h); gl.addColorStop(0, '#8e989c'); gl.addColorStop(0.72, '#b4bcbf'); gl.addColorStop(0.73, '#d3d7d6'); gl.addColorStop(1, '#c6cbcb');
+    g.fillStyle = gl; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,0.10)'; g.beginPath(); g.moveTo(0, h * 0.7); g.lineTo(w * 0.55, 0); g.lineTo(w * 0.8, 0); g.lineTo(0, h * 0.95); g.fill(); // 一道斜斜的反光
+    g.fillStyle = '#eef0ef'; g.fillRect(w - 5, 0, 5, h); g.fillRect(0, 0, w, 5);
+    g.fillStyle = 'rgba(20,28,30,0.35)'; g.fillRect(w - 7, 0, 2, h); g.fillRect(0, 5, w, 2);
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
 }
 
 // ---------------------------------------------------------------- 場地
@@ -290,12 +353,12 @@ export class Site {
 // ---------------------------------------------------------------- 工具箱本體
 export function createKit(world, env) {
   const cells = []; // 地標自己的字和圖：先排位置，最後一次畫成一張圖集
-  const AW = 1024, AH = 1024; let sx = 0, sy = 0, sh = 0;
+  const AW = 2048, AH = 1536; let sx = 0, sy = 0, sh = 0, full = false;
   // 要一塊 w × h 像素的格子，draw(g, w, h) 到時候會被呼叫來畫。回傳貼圖座標 [u0, v0, u1, v1]
   function art(w, h, draw) {
     w = Math.ceil(w); h = Math.ceil(h);
     if (sx + w + 2 > AW) { sx = 0; sy += sh + 2; sh = 0; }
-    if (sy + h + 2 > AH) { console.warn('地標圖集放不下了'); return [0, 0, 0.01, 0.01]; }
+    if (sy + h + 2 > AH) { if (!full) console.warn('地標圖集放不下了（js/lmkit.js 的 AW × AH 要加大）'); full = true; return [0, 0, 0.01, 0.01]; }
     const x = sx + 1, y = sy + 1; sx += w + 2; sh = Math.max(sh, h);
     cells.push({ x, y, w, h, draw });
     return [(x + 0.5) / AW, 1 - (y + h - 0.5) / AH, (x + w - 0.5) / AW, 1 - (y + 0.5) / AH];
@@ -318,6 +381,6 @@ export function createKit(world, env) {
       for (const c of cells) { g.save(); g.translate(c.x, c.y); g.beginPath(); g.rect(0, 0, c.w, c.h); g.clip(); c.draw(g, c.w, c.h); g.restore(); }
     });
   }
-  const kit = { world, core: env.core, fine: env.fine, art, label, makeAtlas, site: (b, poly, face) => new Site(kit, b, poly, face) };
+  const kit = { world, core: env.core, fine: env.fine, art, label, makeAtlas, site: (b, poly, face) => new Site(kit, b, poly, face), atlasUse: () => ({ cells: cells.length, rows: sy + sh, of: AH, full }) };
   return kit;
 }

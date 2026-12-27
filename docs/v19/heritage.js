@@ -1,0 +1,74 @@
+// 地標建築：照真實外觀用程式蓋的（使用者 2026-12-27：「有名的建築的外觀你自己去找、自己做，不需要 ChatGPT 給模型」；六成像就好）。
+// 參考照片在 /home/claude/refs/landmarks/（維基共享資源的截圖，只當參考、不當貼圖）。
+// 每個地標一個檔案放在 js/lm/，輸出 default function build(site, kit)。零件和座標的規矩見 js/lmkit.js 開頭，做法見 LANDMARKS.md。
+// 先在獨立的預覽頁看過（tools/lm_shot.py "<建築名稱>"）再放進城市。
+import { createKit } from './lmkit.js';
+import squareTower from './lm/square_tower.js';
+import oldCourthouse from './lm/old_courthouse.js';
+import fortMargherita from './lm/fort_margherita.js';
+import roundTower from './lm/round_tower.js';
+import postOffice from './lm/post_office.js';
+import pavilion from './lm/pavilion.js';
+import hongSanSi from './lm/hong_san_si.js';
+import siangTi from './lm/siang_ti.js';
+import chineseMuseum from './lm/chinese_museum.js';
+import stThomas from './lm/st_thomas.js';
+import masjidIndia from './lm/masjid_india.js';
+import mcdBlock from './lm/mcd_block.js';
+import sheraton from './lm/sheraton.js';
+import catColumn from './lm/cat_column.js';
+import indiaStreet from './lm/india_street.js';
+
+// 名稱要跟 kuching.json 裡 buildings[].n 一樣；地圖上沒有名字的建築用「#編號」（buildings[].id）。face：正面朝哪——{ to: [東, 北] } 朝著那個點（資料座標）
+export const LANDMARKS = {
+  'Kuching Square Tower': { build: squareTower, face: { to: [-470, 20] } },            // 方塔：門朝南（朝舊法院、海唇街口），背後是河
+  'Old Court House': { build: oldCourthouse, face: { to: [-479, 41] } },               // 舊法院：鐘樓和前院朝東北（朝布洛克紀念碑、河邊）
+  'Fort Margherita': { build: fortMargherita, face: { to: [-10, 40] } },               // 瑪格麗塔堡（北岸）：朝河
+  'Round Tower': { build: roundTower, face: { to: [-480, -90] } },                     // 圓塔：兩座圓塔朝東邊的大路
+  'Pejabat Pos Besar Kuching': { build: postOffice, face: { to: [-545, -135] } },      // 郵政總局：柱廊朝西邊的大路
+  'The Pavilion': { build: pavilion, face: { to: [-490, -108] } },                     // The Pavilion（紡織博物館）：朝東邊的大路
+  'Hong San Si Temple': { build: hongSanSi, face: { to: [-160, -233] } },              // 鳳山寺：朝花香街
+  'Hiang Thian Siang Ti Temple': { build: siangTi, face: { to: [-425, -120] } },       // 上帝廟：朝亞答街
+  'Chinese History Museum': { build: chineseMuseum, face: { to: [-60, -190] } },       // 華族歷史文物館：朝河邊
+  "St. Thomas' Cathedral": { build: stThomas, face: { to: [-545, -262] } },            // 聖多馬座堂：門廊朝西北
+  'Masjid India Bandar Kuching': { build: masjidIndia, face: { to: [-667, 100] } },    // 印度清真寺（水上清真寺）：大門朝岸邊
+  'Sheraton Kuching Hotel': { build: sheraton, face: { to: [380, -300] } },            // 喜來登：內凹的玻璃正面朝西北（使用者 2026-12-27 附街景要求）
+  '#39823': { build: mcdBlock, face: { to: [350, -235] } },                            // 浮羅岸路口的張和興／McDonald's／Solarvest 那一棟：正面朝西邊的停車場（使用者 2026-12-27 附街景要求）
+};
+
+// 不是建築的地標（雕像、柱子）：擺在地圖上的一個點，場地是那個點周圍 size 公尺見方的一塊
+export const PROPS = {
+  'cat-column': { build: catColumn, size: 8, face: { to: [500, -351], exact: true } },   // 貓柱（浮羅岸路口）：正面朝西邊的浮羅岸路
+};
+
+const inPoly = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+
+export function createLandmarks(world, env) {
+  const kit = createKit(world, env);
+  return {
+    kit,
+    has: (b) => !!((b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id]),
+    // 蓋這一棟。回傳 true = 這棟由地標程式負責（碰撞也是），world.js 不用再照一般建築畫
+    build(b, poly) {
+      const L = (b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id];
+      if (!L) return false;
+      L.build(kit.site(b, poly, L.face), kit);
+      // 地標的外框裡常有開放的前院、迴廊（不像一般建築整塊是牆）：路燈、護柱、花槽、路邊停的車不要長進來
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const p of poly) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+      if (world.addKeepOut) world.addKeepOut((x, z, r = 0) => x > x0 - r && x < x1 + r && -z > y0 - r && -z < y1 + r && inPoly(poly, x, -z));
+      return true;
+    },
+    // 在 (x, y)（資料座標）蓋一個不是建築的地標。回傳 true = 蓋了
+    prop(kind, x, y) {
+      const P = PROPS[kind];
+      if (!P) return false;
+      const h = P.size / 2;
+      P.build(kit.site({ n: kind, id: 0, k: 'prop', lv: 1 }, [[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h]], P.face), kit);
+      return true;
+    },
+    // 有頂蓋的徒步街（印度街）：蓋它的採光罩
+    cover(pz) { if (pz.cov) indiaStreet(pz, kit); },
+    makeAtlas: kit.makeAtlas,
+  };
+}

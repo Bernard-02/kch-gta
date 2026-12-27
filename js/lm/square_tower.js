@@ -19,7 +19,7 @@ export default function build(site, kit) {
   const top = (G, w, y, k = 1) => {
     band(T, G, -0.06, w + 0.06, y - 0.16, 0.16, 0.1, white, 'ftd', k);
     for (let x = 0.3; x < w - 0.3; x += 0.62) G.box(nt, x, x + 0.3, y + 0.06, y + 0.34, 0, 0.05, white, 'flrtd', 0, k * 0.97);
-    crenels(P, G, 0, w, y + 0.75, white, { w: 0.62, gap: 0.5, h: 0.6, t: 0.34 });
+    crenels(P, G, 0, w, y + 0.75, white, { w: 0.62, gap: 0.5, h: 0.6, t: 0.34, corner: true });
   };
 
   // ---- 主體四面牆

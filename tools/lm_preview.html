@@ -16,9 +16,12 @@ const { LIGHT, skyMaterial, setupRenderer } = await import('../js/env.js');
 const MT = await import('../js/materials.js');
 const { Chunks } = await import('../js/shophouse.js');
 const { createLandmarks, LANDMARKS } = await import('../js/heritage.js');
+const { curtainTexture } = await import('../js/lmkit.js');
 const q = new URLSearchParams(location.search), name = q.get('name') || Object.keys(LANDMARKS)[0];
 const D = await (await fetch('../js/data/kuching.json')).json();
-const b = D.buildings.find((x) => x.n === name);
+// name 可以是建築名稱、「#編號」（沒有名字的建築，例如 #39823），或配合 poi=東,北&size=公尺 在那個點上擺一塊方形場地（雕像、柱子這種不是建築的地標）
+let b = name[0] === '#' ? D.buildings.find((x) => x.id === +name.slice(1)) : D.buildings.find((x) => x.n === name);
+if (q.get('poi')) { const [px, py] = q.get('poi').split(',').map(Number), h = (+q.get('size') || 8) / 2; b = { n: name, id: 0, k: 'prop', lv: 1, p: [px - h, py - h, px + h, py - h, px + h, py + h, px - h, py + h] }; }
 if (!b) throw new Error('kuching.json 裡沒有這個名稱的建築：' + name);
 const poly = []; for (let i = 0; i < b.p.length; i += 2) poly.push([b.p[i], b.p[i + 1]]);
 if (document.fonts?.load) await Promise.race([Promise.all([document.fonts.load('700 28px "Barlow Condensed"'), document.fonts.load('500 12px "Barlow Condensed"')]).catch(() => 0), new Promise((r) => setTimeout(r, 2500))]);
@@ -37,16 +40,16 @@ const world = { addSeg: (...a) => segs.push(a), addCircle: (...a) => circles.pus
 const core = new Chunks(180), fine = new Chunks(70);
 const lm = createLandmarks(world, { core, fine });
 // mod=js/lm/xxx.js&to=東,北：還沒登記到 heritage.js 的地標也可以直接預覽（to 是正面朝著的那個點，資料座標）
-const face = q.get('to') ? { to: q.get('to').split(',').map(Number) } : LANDMARKS[name] && LANDMARKS[name].face;
+const face = q.get('to') ? { to: q.get('to').split(',').map(Number), exact: !!q.get('poi') } : LANDMARKS[name] && LANDMARKS[name].face;
 if (q.get('mod')) (await import('../' + q.get('mod') + '?t=' + Date.now())).default(lm.kit.site(b, poly, face), lm.kit);
 else if (!lm.build(b, poly)) throw new Error('heritage.js 的 LANDMARKS 裡沒有登記：' + name + '（還沒登記的話用 mod= 和 to= 參數）');
 const site = lm.kit.site(b, poly, face);
 
 // 材質：跟 world.js 的 shopMats 同一套（那邊改了這裡要跟著改）
-const plasterT = MT.plaster(), partsT = MT.parts(), roofT = MT.roofTile(), floorT = MT.floorTile(), pave = MT.paver(), signTex = lm.makeAtlas();
+const plasterT = MT.plaster(), partsT = MT.parts(), roofT = MT.roofTile(), floorT = MT.floorTile(), pave = MT.paver(), signTex = lm.makeAtlas(), curtainTex = curtainTexture();
 const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, ...o });
 const mats = {
-  lwall: MT.weather(std({ map: plasterT.map, normalMap: plasterT.normalMap, roughness: 0.9 }), 'wall', 0.3),
+  lwall: MT.weather(std({ map: plasterT.map, normalMap: plasterT.normalMap, roughness: 0.9, envMapIntensity: 1.7 }), 'wall', 0.16),
   plaster: MT.weather(std({ map: plasterT.map, normalMap: plasterT.normalMap, roughness: 0.9 }), 'wall', 1),
   trim: MT.weather(std({ map: plasterT.map, roughness: 0.85 }), 'wall', 0.8),
   floor: MT.weather(std({ map: floorT.map, roughness: 0.55 }), 'ground', 0.8),
@@ -56,6 +59,9 @@ const mats = {
   awn: MT.weather(std({ roughness: 0.9, side: THREE.DoubleSide }), 'prop', 1),
   tile: MT.weather(std({ map: roofT.map, normalMap: roofT.normalMap, side: THREE.DoubleSide }), 'ground', 0.9),
   lsign: MT.weather(std({ map: signTex, roughness: 0.6 }), 'prop', 0.5),
+  canopy: std({ transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false, roughness: 0.35 }),
+  curtain: std({ map: curtainTex, roughness: 0.16, metalness: 0.55, envMapIntensity: 1.5 }),
+  glass: std({ roughness: 0.14, metalness: 0.5, envMapIntensity: 1.5 }),
 };
 const meshes = [...core.flush(scene, mats, {}), ...fine.flush(scene, mats, {})];
 let tris = 0; const box = new THREE.Box3();

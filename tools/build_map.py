@@ -586,12 +586,51 @@ for wid, (tg, nds) in WAYS.items():
     trees[:] = [t for t in trees if not keep.contains(SPoint(t[0], t[1]))]
     print(f"plaza {name!r}: {round(poly.area)} m2, centre line {len(line)} pts / {round(SLine(line).length)} m, width {w} m, removed {before - len(trees)} trees")
 
+# ------------------------------------------------------------ 後處理：貓柱
+# 浮羅岸路口那一個「貓雕像」其實是貓柱（Tugu Kucing：四隻白貓圍著一根柱子；使用者 2026-12-27 附街景要求照樣子做）。
+# OSM 兩個都只標成貓雕像；這裡把它的名字改掉，遊戲照名字換成貓柱的模型（js/lm/cat_column.js）。另一個是貓家族雕像，照舊。
+for q in pois:
+    if q['k'] == 'cat' and math.dist((q['x'], q['y']), (550.0, -365.3)) < 6:
+        q['n'], q['z'], q['col'] = 'Cat Column', '貓柱', 1
+# 喜來登（使用者同一天要求加進去，js/lm/sheraton.js）：走近時畫面上也報它的名字
+for b in buildings:
+    if b.get('n') == 'Sheraton Kuching Hotel':
+        c = centroid(unflat(b['p']))
+        pois.append({'k': 'place', 'x': round(c[0], 1), 'y': round(c[1], 1), 'n': b['n'], 'z': '喜來登酒店', 'r': 75})
+
+# ------------------------------------------------------------ 後處理：店屋前面的停車場
+# 使用者 2026-12-27（附街景）：浮羅岸路口那一棟（張和興／McDonald's／Solarvest，建築 39823）「前面明明有一排停車場」，OSM 沒畫。
+# 照街景補上：柏油鋪面（放進 parking，跟別的停車場一樣畫）＋一排一排的停車格（lotRows：遊戲照著畫格線、擺可以開走的車）。
+# edge：建築臨停車場的那一道牆（兩個端點，資料座標）；depth：停車場從牆往外多深；rows：（離牆多遠, 車頭朝裡 in / 朝外 out）
+LOTS = [{'b': 39823, 'edge': ((386.6, -251.1), (395.3, -223.6)), 'depth': 21.0, 'rows': [(3.7, 'in'), (18.0, 'out')]}]
+lot_rows = []
+for lot in LOTS:
+    bld = [b for b in buildings if b['id'] == lot['b']]
+    assert len(bld) == 1, lot['b']
+    e0, e1 = lot['edge']
+    L = math.dist(e0, e1)
+    u = ((e1[0] - e0[0]) / L, (e1[1] - e0[1]) / L)
+    c = SPoly(unflat(bld[0]['p'])).centroid.coords[0]
+    n = (-u[1], u[0])
+    if (c[0] - e0[0]) * n[0] + (c[1] - e0[1]) * n[1] > 0:      # 法線要朝建築外面
+        n = (-n[0], -n[1])
+    at = lambda p, d: (p[0] + n[0] * d, p[1] + n[1] * d)   # noqa: E731
+    poly = SPoly([at(e0, 0.3), at(e1, 0.3), at(e1, lot['depth']), at(e0, lot['depth'])])
+    parking.append(flat(list(orient(poly, 1.0).exterior.coords)[:-1]))
+    for off, mode in lot['rows']:
+        d = (-n[0], -n[1]) if mode == 'in' else n
+        lot_rows.append({'a': rnd(at(e0, off)), 'b': rnd(at(e1, off)), 'd': [round(d[0], 4), round(d[1], 4)], 'pitch': 2.6, 'len': 5.0})
+    before = len(trees)
+    keep = poly.buffer(1.5)
+    trees[:] = [t for t in trees if not keep.contains(SPoint(t[0], t[1]))]
+    print(f"lot at building {lot['b']}: {round(poly.area)} m2, {len(lot['rows'])} rows of {int(L // 2.6)} bays, removed {before - len(trees)} trees")
+
 data = {
     'hx': round(HX, 1), 'hy': round(HY, 1),
     'south': flat(SOUTH), 'north': flat(NORTH),
     'bridge': {'p': flat(bridge), 'w': BRIDGE_W},
     'roads': roads, 'peds': peds, 'buildings': buildings, 'special': special,
-    'parks': parks, 'parking': parking, 'piers': piers, 'plazas': plazas,
+    'parks': parks, 'parking': parking, 'piers': piers, 'plazas': plazas, 'lotRows': lot_rows,
     'houses': houses, 'trees': trees, 'pois': pois, 'spawns': spawns, 'start': start,
 }
 with open(OUT, 'w', encoding='utf-8') as f:

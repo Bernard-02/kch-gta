@@ -33,6 +33,17 @@ export default function build(site, kit) {
 - 材質容器名稱：`lwall` 乾淨的灰泥牆（牆、線腳、柱子）、`tile` 屋瓦（`hipRoof` 等會自己算貼圖座標）、`prop` 純色（木頭、鐵件、深色洞口）、
   `parts` 零件圖集（`shutters` 百葉、`glazing` 格子玻璃）、`awn` 雙面純色薄板、`floor` 地磚、`lsign` 文字牌（`kit.label('字', { w, h, bg, fg })` 回傳貼圖座標，再用 `panel(site.K('lsign'), G, …, uv)` 貼上去）。
 - 常用的瓦色：陶瓦紅 `C('#b5553c')`、舊木瓦／深灰褐 `C('#5d5048')`、琉璃綠 `C('#2f8f5b')`、鋅板灰 `C('#8f9596')`。屋頂顏色可以乘 1.1～1.3 提亮。
+- 現代大樓：`curtain`（玻璃帷幕牆，貼圖是窗框格子：u 每 1 一片玻璃、v 每 1 一層樓，用 `curtainUV()` 算；顏色用頂點色）、`glass`（整片亮面，深色鋁板也用它——`prop` 的髒污會讓大片深色看起來像斑駁的石頭）。
+- 其他零件：`rod(B, a, b, r0, r1, col)` 兩點之間的桿子（可以斜）、`lathe()` 旋轉體、`dome()` 圓頂、`crenels(..., { corner: true })` 一圈牆的城垛（轉角不會疊面）。
+- 已知的限制：`fan()` 畫在 `tile` 上要自己給貼圖座標（不給會幾乎全黑）；`kit.label()` 只能橫寫、兩行字同一個顏色（要直寫或雙色就用 `kit.art(w, h, draw)` 自己畫）；
+  地標共用一張 2048×1536 的字圖集，大塊的圖（浮雕、紋理）省著用。
+- 別人寫好、可以直接 import 的小函數（用之前先讀一下）：`hong_san_si.js`（`templeRoof` 燕尾脊屋頂、`ribbon`、`tube`、`blob`、`lion`、`burner`、`lantern`、`railing`…）、
+  `post_office.js` / `sheraton.js` 的 `edge`（任意兩點之間的牆面座標）、`cat_column.js`（`skin` 平滑的放樣面、`ball`、`pipe`）。
+
+## 沒有名字的建築、不是建築的地標
+- 地圖資料裡沒有名字的建築用「#編號」：預覽 `python3 -I tools/lm_shot.py "#39823" --mod js/lm/xxx.js --to "東,北" --tag 代號`，登記時 `LANDMARKS['#39823']`。
+- 雕像、柱子這種不是建築的：預覽加 `--poi "東,北" --size 8`（在那個點擺一塊方形場地），登記在 `heritage.js` 的 `PROPS`，由 `world.js` 在蓋完建築之後呼叫 `lmk.prop()`。
+- **所有地標都要在 `world.js` 做材質之前蓋完**（字圖集是那時候一次畫好的，之後才登記的字和圖不會出現）。
 
 ## 怎麼看成果（一定要自己看圖）
 ```
@@ -61,6 +72,13 @@ python3 -I tools/lm_shot.py "<kuching.json 裡的建築名稱>" --mod js/lm/<名
 - close 看過：近看的細節站得住（跟方塔範例同等級）。
 - top + `--col` 看過碰撞。
 - 跟參考照片並排想一次：一個古晉人看到會不會說「喔這是那一棟」。不會的話找出最大的差異再改。
+
+## 主 agent 收到之後要做的事
+1. 自己看過預覽圖（至少 fl / front / close），跟參考照片對一次。
+2. 登記到 `js/heritage.js`（import + `LANDMARKS` 或 `PROPS`，正面朝向用 agent 預覽時的 `--to`）。
+3. 進城市看：`tools/shot.py` 從街上拍、確認位置和朝向對、沒有壓到路；`world.lmAtlas` 沒有滿（`full: false`）；走進去撞牆、走上迴廊各試一次。
+4. `tools/flicker_check.js`：走幾步 → 停 0.8 秒 → `FLICK.still(26)`。紅點只落在主角自己的影子邊緣是正常的。
+5. `git add js/lm/<檔案>`（沒 add 的檔案正式發版時不會被打包）。
 
 ## 回報格式
 1. 做了什麼（大形、主要零件、用了哪些顏色）；面數；跟真實建築比還差在哪裡。

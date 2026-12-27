@@ -2,7 +2,7 @@
 import asyncio, json, sys, subprocess, time, os
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.path.join(HERE, 'dist')
+ROOT = os.environ.get('KR_ROOT', os.path.join(HERE, 'dist'))   # KR_ROOT、KR_PATH：改成測別的資料夾、別的網址路徑（例如模擬 GitHub Pages 的 /kch-gta/）
 OUT = os.path.join(HERE, 'shots')
 os.makedirs(OUT, exist_ok=True)
 THREE_LOCAL = '/home/claude/kr-test/package/build/three.min.js'
@@ -25,7 +25,7 @@ async def main(steps, vw=1280, vh=720):
                 elif 'fonts.g' in u: await r.abort()
                 else: await r.continue_()
             await page.route('**/*', route)
-            await page.goto(f'http://127.0.0.1:{PORT}/index.html')
+            await page.goto(f'http://127.0.0.1:{PORT}/' + os.environ.get('KR_PATH', 'index.html'))
             await page.wait_for_function('window.__kr || !document.getElementById("fatal").hidden', timeout=60000)
             if not await page.evaluate('!!window.__kr'):
                 print('FATAL: ' + await page.inner_text('#fatal'))

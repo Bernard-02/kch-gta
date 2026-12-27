@@ -1,0 +1,35 @@
+Tree data (tree_leaves.jpg, tree_leaves_a.png, tree_far.jpg, tree_far_a.png, trees.json, trees_mesh.json)
+=========================================================================================================
+
+Branch skeletons and leaf anchor points of the rain trees and small trees were generated offline with ez-tree 1.1.0
+(https://github.com/dgreenheck/ez-tree), MIT License, notice below. The branch surfaces, leaf cards, normals and
+occlusion were rebuilt by tools/bake_trees.mjs. Palms, all leaf / frond textures, the coconut and the soil texture
+were made for this project (tools/bake_trees.mjs, tools/bake_trees.py). No leaf texture from ez-tree is used.
+
+Bark textures are cropped, tinted and rescaled from two textures bundled with ez-tree, whose
+src/lib/assets/bark/README.md names Poly Haven as the original source (Poly Haven publishes its assets under CC0 1.0):
+  - bark_willow_02  https://polyhaven.com/a/bark_willow_02  (rain tree and palm trunks)
+  - bark_brown_02   https://polyhaven.com/a/bark_brown_02   (small tree trunks)
+
+---------------------------------------------------------------------------------------------------------
+MIT License
+
+Copyright (c) 2024 Daniel Greenheck
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

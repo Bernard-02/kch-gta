@@ -49,17 +49,25 @@
   - 換模型後用 `tools/pose_check.js`（`MEAS()`）量站姿、坐摩托車、坐汽車時的鞋底高度、手腕離錨點多遠、手肘膝蓋角度，再看截圖。
 - `js/footik.js`：腳掌配合地面高度（樓梯、台階）。兩種造型各在自己的腿上做；樓梯要給一階一階的高度：`world.groundAt(x, z, y, true)`（第四個參數），平常樓梯是斜坡。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 15 版。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 16 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾。測試時不要加。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
 ## 怎麼測
 ```
-python3 -I tools/build.py 15         # 測試時不要改版號
+python3 -I tools/build.py 16         # 測試時不要改版號、不要加 --docs
 python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS], ...]，檔名空字串就不截圖
 ```
 頁面裡可用：`sim(假輸入, 秒)`、`look(相機位置xyz, 看向xyz)`、`tp(x, z, yaw)`、`__kr.world / player / vehicles / char`。
 截圖存在 `shots/`。每次改完都要：`node --check js/*.js`、跑一次確認主控台沒有錯誤、**用 Read 看截圖**、會動的東西再用 `tools/flicker_check.js` 掃一次（見「踩過的坑」）。
 工作區沒有 GPU，Chrome 用 swiftshader，跑得慢是正常的。
+
+## 發版（只有主 agent 做）
+1. `python3 -I tools/build.py N --docs` → 跑最後一輪檢查 → `git commit`。
+2. 更新 artifact（`dist/` 裡的 `index.html` + `vN/*`，取代舊檔）。
+3. `git push origin lead:main`。GitHub Pages 會自己重新部署 `docs/`，大約一分鐘。
+- 使用者看成果的兩個地方：Claude 裡的 artifact，和 <https://bernard-02.github.io/kch-gta/>（2026-12-27 起；Pages 要使用者自己在 repo 的 Settings → Pages 選 `main` / `/docs` 才會開，我這邊的 GitHub 權限碰不到 Pages 設定）。兩邊左上角的「第 N 版」要一樣。
+- 使用者的流程：在網址上玩 → 回到對話裡說要改什麼（最好附截圖）→ 我改完發版 → 他重新整理網頁、看版號有沒有變。
+- 模擬 GitHub Pages 的子路徑測試：`cp -r docs /tmp/pages/kch-gta` 後 `KR_ROOT=/tmp/pages KR_PATH=kch-gta/ python3 -I tools/shot.py steps.json`。
 
 ## 規矩
 - 只有主 agent 發佈到 artifact 和改版號。子 agent 只改程式、跑測試、回報。
@@ -119,6 +127,10 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 正面頂著牆、護柱、路緣石時人會停下來站著，不再原地踏步；斜著走照舊沿著滑。
 - 走下 15 公分左右的落差（路緣石、騎樓地板）改成很快地降下去，不是瞬間掉一截。
 - 車子、摩托車不受影響（照舊壓過去顛一下）。
+
+## 第 16 版做了什麼（2026-12-27）
+- 遊戲內容沒變。加了 `docs/`（給 GitHub Pages）、說明面板補上 OpenStreetMap 的資料來源標示（公開上線需要）。
+- 使用者 2026-12-26 的決定：先把地圖做完善，人物和任務晚點；不換 Unreal，維持現在的做法（線上、low poly）。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 1. 地標：達魯哈納橋（黃金橋）、喜來登。使用者可以再請 ChatGPT 生成模型，收到後照大伯公廟的流程（先看內容確認是對的檔案 → Blender 算預覽圖 → `bake_static.py` → 手寫碰撞）。另外兩間廟（鳳山寺、上帝廟）還是紅方塊加綠屋頂。

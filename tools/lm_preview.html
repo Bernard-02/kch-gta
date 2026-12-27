@@ -1,0 +1,111 @@
+<!doctype html>
+<!-- 地標預覽頁（不是遊戲的一部分）：單獨把一個地標蓋在平地上，光線、材質跟遊戲一樣，用來在放進城市之前先看過。
+     用法：python3 -I tools/lm_shot.py "Kuching Square Tower"   （會開這一頁、各個角度各截一張到 shots/lm_*.jpg）
+     網址參數：name=建築名稱（kuching.json 裡的 n）  col=1 畫出碰撞線（紅色：牆和柱子；綠色：走得上去的迴廊地板）
+     mod=js/lm/xxx.js 和 to=東,北：預覽還沒登記到 heritage.js 的地標  -->
+<meta charset="utf-8">
+<title>地標預覽</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&display=swap">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#8fc4ea}canvas{display:block;width:100vw;height:100vh}#tag{position:fixed;left:10px;top:8px;font:700 15px/1.3 system-ui;color:#fff;text-shadow:0 1px 3px #000}</style>
+<canvas id="view"></canvas><div id="tag"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script type="module">
+const THREE = window.THREE;
+THREE.ColorManagement.legacyMode = false;
+const { LIGHT, skyMaterial, setupRenderer } = await import('../js/env.js');
+const MT = await import('../js/materials.js');
+const { Chunks } = await import('../js/shophouse.js');
+const { createLandmarks, LANDMARKS } = await import('../js/heritage.js');
+const q = new URLSearchParams(location.search), name = q.get('name') || Object.keys(LANDMARKS)[0];
+const D = await (await fetch('../js/data/kuching.json')).json();
+const b = D.buildings.find((x) => x.n === name);
+if (!b) throw new Error('kuching.json 裡沒有這個名稱的建築：' + name);
+const poly = []; for (let i = 0; i < b.p.length; i += 2) poly.push([b.p[i], b.p[i + 1]]);
+if (document.fonts?.load) await Promise.race([Promise.all([document.fonts.load('700 28px "Barlow Condensed"'), document.fonts.load('500 12px "Barlow Condensed"')]).catch(() => 0), new Promise((r) => setTimeout(r, 2500))]);
+
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.outputEncoding = THREE.sRGBEncoding; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+setupRenderer(renderer, scene);
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 20), skyMaterial()));
+scene.add(new THREE.HemisphereLight(0xa9c8f0, 0x8a7a62, 0.16));
+
+// 假的 world：只記下碰撞，給 col=1 畫出來
+const segs = [], circles = [], floors = [];
+const world = { addSeg: (...a) => segs.push(a), addCircle: (...a) => circles.push(a), addArcade: (qd) => floors.push(qd), addGround() {}, addKeepOut() {}, anim: [], data: D };
+const core = new Chunks(180), fine = new Chunks(70);
+const lm = createLandmarks(world, { core, fine });
+// mod=js/lm/xxx.js&to=東,北：還沒登記到 heritage.js 的地標也可以直接預覽（to 是正面朝著的那個點，資料座標）
+const face = q.get('to') ? { to: q.get('to').split(',').map(Number) } : LANDMARKS[name] && LANDMARKS[name].face;
+if (q.get('mod')) (await import('../' + q.get('mod') + '?t=' + Date.now())).default(lm.kit.site(b, poly, face), lm.kit);
+else if (!lm.build(b, poly)) throw new Error('heritage.js 的 LANDMARKS 裡沒有登記：' + name + '（還沒登記的話用 mod= 和 to= 參數）');
+const site = lm.kit.site(b, poly, face);
+
+// 材質：跟 world.js 的 shopMats 同一套（那邊改了這裡要跟著改）
+const plasterT = MT.plaster(), partsT = MT.parts(), roofT = MT.roofTile(), floorT = MT.floorTile(), pave = MT.paver(), signTex = lm.makeAtlas();
+const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, ...o });
+const mats = {
+  lwall: MT.weather(std({ map: plasterT.map, normalMap: plasterT.normalMap, roughness: 0.9 }), 'wall', 0.3),
+  plaster: MT.weather(std({ map: plasterT.map, normalMap: plasterT.normalMap, roughness: 0.9 }), 'wall', 1),
+  trim: MT.weather(std({ map: plasterT.map, roughness: 0.85 }), 'wall', 0.8),
+  floor: MT.weather(std({ map: floorT.map, roughness: 0.55 }), 'ground', 0.8),
+  parts: MT.weather(std({ map: partsT, roughness: 0.55 }), 'prop', 0.75),
+  partsA: std({ map: partsT, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.2 }),
+  prop: MT.weather(std({ roughness: 0.65 }), 'prop', 0.8),
+  awn: MT.weather(std({ roughness: 0.9, side: THREE.DoubleSide }), 'prop', 1),
+  tile: MT.weather(std({ map: roofT.map, normalMap: roofT.normalMap, side: THREE.DoubleSide }), 'ground', 0.9),
+  lsign: MT.weather(std({ map: signTex, roughness: 0.6 }), 'prop', 0.5),
+};
+const meshes = [...core.flush(scene, mats, {}), ...fine.flush(scene, mats, {})];
+let tris = 0; const box = new THREE.Box3();
+for (const m of meshes) { tris += m.geometry.index.count / 3; m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox); }
+
+// 地面、人（1.75 公尺高，拿來比大小）
+const R = Math.max(site.W, site.D, 10), top = box.max.y;
+const gm = MT.weather(new THREE.MeshStandardMaterial({ map: pave.map, normalMap: pave.normalMap, roughness: 0.82 }), 'ground', 1);
+const gg = new THREE.PlaneGeometry(R * 8, R * 8); gg.rotateX(-Math.PI / 2);
+const uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * R * 8 / 3.2, uv.getY(i) * R * 8 / 3.2);
+const ground = new THREE.Mesh(gg, gm); ground.position.set(site.cx, 0, site.cz); ground.receiveShadow = true; scene.add(ground);
+const man = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.75, 0.26), new THREE.MeshStandardMaterial({ color: 0xc8553d, roughness: 0.8 }));
+{ const p = site.F.p(Math.min(site.W / 2 - 1, 2.2), 0.875, site.D / 2 + 2.2); man.position.set(p[0], p[1], p[2]); man.castShadow = true; scene.add(man); }
+// 太陽
+const sun = new THREE.DirectionalLight(LIGHT.sun, LIGHT.sunPower); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
+const sc = sun.shadow.camera, ext = R * 1.1 + top; sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 1; sc.far = 900;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.045;
+sun.target.position.set(site.cx, 0, site.cz); sun.position.copy(sun.target.position).addScaledVector(LIGHT.sunDir, 400); scene.add(sun, sun.target);
+// 碰撞線
+if (q.get('col')) {
+  const pts = []; for (const s of segs) pts.push(s[0], 0.08, s[1], s[2], 0.08, s[3]);
+  for (const c of circles) for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, a2 = (i + 1) / 16 * 6.283; pts.push(c[0] + Math.cos(a) * c[2], 0.08, c[1] + Math.sin(a) * c[2], c[0] + Math.cos(a2) * c[2], 0.08, c[1] + Math.sin(a2) * c[2]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xff2020, depthTest: false })));
+  const fp = []; for (const f of floors) for (let i = 0; i < 4; i++) { const a = f[i], c = f[(i + 1) % 4]; fp.push(a[0], 0.2, a[1], c[0], 0.2, c[1]); }
+  const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3));
+  scene.add(new THREE.LineSegments(g2, new THREE.LineBasicMaterial({ color: 0x20c040, depthTest: false })));
+}
+
+const camera = new THREE.PerspectiveCamera(58, 1, 0.15, 6000);
+const F = site.F, W = site.W, Dp = site.D, far = Math.max(W, Dp) * 0.5 + Math.min(top, 14) * 0.6 + 3;
+const eye = (x, y, z, lx, ly, lz) => ({ p: F.p(x, y, z), l: F.p(lx, ly, lz) });
+const VIEWS = {
+  front: eye(0, 1.7, Dp / 2 + far, 0, top * 0.45, 0),                              // 站在正面街上
+  fl: eye(-W / 2 - far * 0.75, 1.7, Dp / 2 + far * 0.75, 0, top * 0.45, 0),        // 左前
+  fr: eye(W / 2 + far * 0.75, 1.7, Dp / 2 + far * 0.75, 0, top * 0.45, 0),         // 右前
+  back: eye(W / 2 + far * 0.6, 1.7, -Dp / 2 - far * 0.8, 0, top * 0.45, 0),        // 右後
+  close: eye(Math.min(W * 0.18, 4), 1.7, Dp / 2 + 7, -Math.min(W * 0.1, 2), 2.6, Dp / 2),   // 貼近正面（看細節）
+  air: eye(-W / 2 - far * 0.7, top + far * 0.55, Dp / 2 + far * 0.9, 0, top * 0.3, 0),      // 斜上方
+  top: { ...eye(0, Math.min(top, 14) + Math.max(W, Dp * 16 / 9) * 0.68 + 4, 0, 0, 0, 0), up: [-F.nx, 0, -F.nz] },   // 正上方（看平面、碰撞線；畫面下方是正面）
+};
+function view(nm, o) {
+  const v = o || VIEWS[nm], w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  camera.up.set(...(v.up || [0, 1, 0])); camera.position.set(...v.p); camera.lookAt(...v.l);
+  renderer.render(scene, camera);
+  document.getElementById('tag').textContent = `${name} · ${nm || ''} · ${Math.round(tris)} 面 · 外框 ${W.toFixed(1)} × ${Dp.toFixed(1)} m · 最高 ${top.toFixed(1)} m`;
+  return 1;
+}
+// 自訂視角（局部座標）：LM.look(x, y, z, lx, ly, lz)
+window.LM = { ready: true, views: Object.keys(VIEWS), view, look: (x, y, z, lx, ly, lz) => view('', eye(x, y, z, lx, ly, lz)), info: { name, tris: Math.round(tris), W, D: Dp, top, segs: segs.length, circles: circles.length, floors: floors.length, meshes: meshes.length } };
+view(q.get('view') || 'fl');
+</script>

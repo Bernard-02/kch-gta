@@ -489,12 +489,109 @@ for name, frac, kind, color in [('Jalan Padungan', 0.3, 'car', 0xd9d6cf), ('Jala
         spawns.append(g[0])
 print('spawns', len(spawns), 'start', start)
 
+# ------------------------------------------------------------ 後處理：印度街（Jalan India）
+# 這一段放在最後、不用亂數，前面照亂數擺的樹、甘榜屋、出生點才不會跟著變。
+# OSM 把印度街畫成一整片「行人徒步區」（highway=pedestrian + area=yes，有頂蓋），兩側的店屋各畫成一大塊：
+# 以前徒步區整個被跳過、兩大塊因為面積太大被當成五層樓的現代大樓，印度街等於不存在。
+from shapely.geometry import Polygon as SPoly, LineString as SLine, Point as SPoint   # noqa: E402
+from shapely.geometry.polygon import orient   # noqa: E402
+
+BLOCK_LEVELS = {89135: 2, 89138: 2}     # 印度街北側、甘蜜街南側：兩排背靠背的兩層店屋
+CUT_LANES = {'196047762': 3.4}          # 印度清真寺巷（Indian Mosque Lane）：從印度街穿過店屋通到甘蜜街的窄巷，把它經過的房子切開
+for bid, lv in BLOCK_LEVELS.items():
+    hit = [b for b in buildings if b['id'] == bid]
+    assert len(hit) == 1, bid
+    hit[0]['k'], hit[0]['lv'] = 'shophouse', lv
+used = {b['id'] for b in buildings}
+
+
+def cut_out(shape, label, skip=None):
+    """把 shape 這塊範圍從它壓到的店屋（或現代大樓、小屋）挖掉；一棟被切成幾塊就變成幾棟。"""
+    out = []
+    for b in buildings:
+        poly = SPoly(unflat(b['p'])).buffer(0)
+        if b is skip or b['k'] not in ('shophouse', 'modern', 'small') or not poly.intersects(shape) or poly.intersection(shape).area < 1:
+            out.append(b)
+            continue
+        rest = poly.difference(shape)
+        parts = sorted([g for g in getattr(rest, 'geoms', [rest]) if g.geom_type == 'Polygon' and g.area > 30], key=lambda g: -g.area)
+        for k, g in enumerate(parts):
+            rec = dict(b)
+            rec['p'] = flat(list(orient(g.simplify(0.05), 1.0).exterior.coords)[:-1])
+            if k:
+                nid = b['id']
+                while nid in used:
+                    nid = (nid + 7919) % 100000
+                used.add(nid)
+                rec['id'] = nid
+            out.append(rec)
+        print(f"{label} cut building {b['id']} ({b['k']}) into {len(parts)} parts: {[round(g.area) for g in parts]} m2")
+    buildings[:] = out
+
+
+for wid, width in CUT_LANES.items():
+    pts = pts_of(wid)
+    ext = lambda a, b, d: (a[0] + (a[0] - b[0]) / math.dist(a, b) * d, a[1] + (a[1] - b[1]) / math.dist(a, b) * d)  # noqa: E731
+    cut_out(SLine([ext(pts[0], pts[1], 4)] + pts + [ext(pts[-1], pts[-2], 4)]).buffer(width / 2, cap_style=2, join_style=2), f'lane {wid}')
+
+# 上帝廟（亞答街）：OSM 只畫了「場地」，前面的規則把場地縮成 0.72 倍當成建築，結果整間縮進店屋街區裡、臨街那面被店屋擋住。
+# 它的場地本來就從亞答街邊一路往後，所以改回整塊場地，並把它從所在的店屋街區挖掉（廟兩側變成跟店屋共用的牆）。
+TEMPLE_SITES = {'1388134054'}
+for wid in TEMPLE_SITES:
+    tg = WAYS[wid][0]
+    hit = [b for b in buildings if b.get('n') == tg['name']]
+    assert len(hit) == 1, tg['name']
+    site = SPoly(ring(pts_of(wid))).buffer(0)
+    hit[0]['p'] = flat(list(orient(site, 1.0).exterior.coords)[:-1])
+    cut_out(site.buffer(0.12, join_style=2), f"temple {tg['name']}", skip=hit[0])
+
+plazas = []
+for wid, (tg, nds) in WAYS.items():
+    if tg.get('highway') != 'pedestrian' or tg.get('area') != 'yes':
+        continue
+    poly = SPoly(ring([NODE[n] for n in nds])).buffer(0)
+    if not inside(poly.centroid.coords[0], 40) or poly.area < 80:
+        continue
+    # 中線：沿著長邊每隔幾公尺切一刀，取每一刀的中點
+    rect = list(poly.minimum_rotated_rectangle.exterior.coords)
+    e1, e2 = (rect[1][0] - rect[0][0], rect[1][1] - rect[0][1]), (rect[2][0] - rect[1][0], rect[2][1] - rect[1][1])
+    u = e1 if math.hypot(*e1) >= math.hypot(*e2) else e2
+    L = math.hypot(*u)
+    u = (u[0] / L, u[1] / L)
+    c0 = poly.minimum_rotated_rectangle.centroid.coords[0]
+    mid, widths = [], []
+    n = max(2, int(L // 6))
+    for i in range(n + 1):
+        t = -L / 2 + 1.5 + (L - 3) * i / n
+        q = (c0[0] + u[0] * t, c0[1] + u[1] * t)
+        cut = SLine([(q[0] - u[1] * 300, q[1] + u[0] * 300), (q[0] + u[1] * 300, q[1] - u[0] * 300)]).intersection(poly)
+        segs = [g for g in getattr(cut, 'geoms', [cut]) if g.geom_type == 'LineString' and g.length > 0.5]
+        if not segs:
+            continue
+        g = max(segs, key=lambda s: s.length)
+        mid.append(g.interpolate(0.5, normalized=True).coords[0])
+        widths.append(g.length)
+    line = list(SLine(mid).simplify(0.4).coords)
+    w = round(sorted(widths)[len(widths) // 2], 1)
+    name = tg.get('name', '')
+    rec = {'t': 'pedestrian', 'w': w, 'p': flat(line), 'a': 1}      # a：這條「路」其實是一片徒步區，鋪面照 plazas 裡的外框畫，中線只拿來查街名、畫小地圖
+    if name:
+        rec['n'] = name
+        if STREET_ZH.get(name) or zh(tg):
+            rec['z'] = STREET_ZH.get(name) or zh(tg)
+    peds.append(rec)
+    plazas.append({'p': flat(list(orient(poly, 1.0).exterior.coords)[:-1]), 'n': name, 'cov': 1 if tg.get('covered') == 'yes' else 0, 'w': w, 'c': flat(line)})
+    before = len(trees)
+    keep = poly.buffer(2.5)
+    trees[:] = [t for t in trees if not keep.contains(SPoint(t[0], t[1]))]
+    print(f"plaza {name!r}: {round(poly.area)} m2, centre line {len(line)} pts / {round(SLine(line).length)} m, width {w} m, removed {before - len(trees)} trees")
+
 data = {
     'hx': round(HX, 1), 'hy': round(HY, 1),
     'south': flat(SOUTH), 'north': flat(NORTH),
     'bridge': {'p': flat(bridge), 'w': BRIDGE_W},
     'roads': roads, 'peds': peds, 'buildings': buildings, 'special': special,
-    'parks': parks, 'parking': parking, 'piers': piers,
+    'parks': parks, 'parking': parking, 'piers': piers, 'plazas': plazas,
     'houses': houses, 'trees': trees, 'pois': pois, 'spawns': spawns, 'start': start,
 }
 with open(OUT, 'w', encoding='utf-8') as f:

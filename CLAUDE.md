@@ -31,8 +31,15 @@
   - `world.roadDist(x, z)`：離車道邊緣多遠（負的在路上，路口補的柏油也算）。`world.onRoad(x, z)`：在不在柏油上。`world.kerbCross(x0, z0, x1, z1)`：這一步有沒有壓過路緣石（車子用它來顛一下、掉速，見 `vehicles.js`）。
   - 走路的人碰到路緣石（使用者叫它「路墩」）：它是 15 公分高的矮牆，**走不過去、要跳**（使用者 2026-12-26 要求：「應該也會有阻力，需要跳才能夠站上去」）。`world.kerbBlock(x0, z0, x1, z1)` 不讓人比原本更靠近路緣石中線（最近 38 公分）；`world.kerbTop(x, z, 半寬)` 回傳那一點是不是在路緣石上面（是就 0.15）。只有 `main.js` 的 `stepFoot` 會問（腳高過 12 公分就不擋，所以跳起來過得去、落在上面就站在上面、從騎樓 14 公分高的地板走出來也不擋）；車子不看這個。這兩個不在 `world.groundAt` 裡，因為車子和鏡頭也用 `groundAt`。
   - 河面上的平台（碼頭、棧道、水上清真寺的底座）：`tools/build_decks.py` 從 OSM 的碼頭外框算出平台範圍（`D.decks`）、表面（`D.deckSurf`，木板方向已經照各平台的長邊轉好）、臨水的邊（`D.deckEdges`）。遊戲照畫：木板面、邊上一圈橫樑、樁、欄杆（擋人也擋車）；河岸的矮牆在平台接上岸的地方自動開口；`world.onDeck(x, z)` 問這一點在不在平台上。靠河的步道帶著切好的鋪面（`peds[k].s`），紅磚只鋪到岸邊。**重跑 `build_map.py` 之後，`build_roads.py` 和 `build_decks.py` 都要重跑。**
+  - 徒步街：`D.plazas` 是整片的行人徒步區（目前只有印度街 Jalan India），照外框鋪面；它的中線另外放在 `D.peds` 裡（帶 `a: 1`，只拿來查街名、畫小地圖）。`world.mallDist(x, z)` 回傳離徒步街（`t === 'pedestrian'` 的步道：印度街、Lorong Kai Joo）多遠；店屋面對徒步街的那一面也會開店面（`shophouse.js` 判斷臨街時除了 `roadDist` 也問它）。
   - `world.anim`：每格呼叫的動畫清單 `(time, dt) => {}`。`world.parked`：路邊停著、可以開走的車和摩托車（摩托車的 `kind` 是 `'scooter'`）。
-- `js/facade.js`：建築外牆貼圖圖集（十六種店面）。`js/landmarks.js`：地標。
+- `js/facade.js`：建築外牆貼圖圖集（十六種店面）、招牌圖集。真實的店接在十六種後面（`SHOPS[REAL0 + k]`，`addRealShops`），招牌另外一張圖集（`makeRealSignAtlas`，每家一格 341×52，最多 234 家）。
+  - `js/data/shops.json`：`tools/build_shops.py` 從使用者的 OSM 檔整理出來的真實店家（名字、類型、位置、落在哪一棟店屋）。遊戲載入時把每一家配到那棟店屋最近的臨街開間（`shophouse.js` 的 `building()`）：一樓的大招牌、騎樓裡的小匾、直招牌都換成它的名字，店內照類型借用十六種裡的一種；同一間配不下的（多半是樓上的旅館、公司）掛在直招牌上。`world.shopStats` 有配到幾家。
+  - 改了地圖資料（`kuching.json`）之後要重跑 `python3 -I tools/build_shops.py <osm> js/data/kuching.json js/data/shops.json`。
+- `js/landmarks.js`：舊的地標（州議會、黃金橋、牌坊、貓雕像、旗桿、路牌）。
+- `js/heritage.js` + `js/lm/*.js` + `js/lmkit.js`：**照真實外觀用程式蓋的地標建築**（方塔…）。做法、規矩、預覽工具都寫在 `LANDMARKS.md`。`heritage.js` 的 `LANDMARKS` 登記「建築名稱 → 哪個檔案、正面朝哪」；`world.js` 蓋房子的迴圈遇到登記過的名稱就交給它（外觀和碰撞都由地標自己負責）。蓋出來的面丟進店屋那幾個合併網格，所以不多繪製次數；多了三種材質（`lwall` 乾淨的白牆、`tile` 屋瓦、`lsign` 地標的字），`tools/lm_preview.html` 裡有同一套、改了要一起改。
+  - 參考照片在 `/home/claude/refs/landmarks/`（維基共享資源的截圖，只當參考、不能當貼圖）。使用者的 Claude 桌面版開著時可以用內建瀏覽器再去看（commons.wikimedia.org 他已經允許）。
+  - 單獨預覽：`python3 -I tools/lm_shot.py "<建築名稱>" [視角…] [--col]`，圖在 `shots/lm_*.jpg`。
 - `js/temple.js`：大伯公廟。模型是使用者給的（原檔 `assets/temple/Kuching_Temple_v2.glb`，ChatGPT 生成：13 個部件、6.2 萬面、頂點色 + 5 張貼圖），用 `tools/bake_static.py` 轉成 `js/data/temple*`（位置和 UV 壓成 16 位元、沒有法線所以用 flatShading）。開場後在背景載入（`world.templeReady`），不擋開場。
   - 重新轉檔：`python3 -I tools/bake_static.py assets/temple/Kuching_Temple_v2.glb js/data temple --drop "Street apron" --detail "Festival,Lanterns and trim,Carved stonework,Incense burner,Street lamps" --far assets/temple/Kuching_Temple_v2_far.glb`
   - 擺放位置和朝向在檔案最上面的 `TEMPLE`。碰撞和地面高度是照模型手寫的（`setupTemple`）：2.8 公尺高的平台、兩側樓梯走得上去、大殿前的圓形台階、欄杆、柱子、香爐。模型自帶的馬路（Street apron）沒有用。
@@ -49,13 +56,14 @@
   - `bake_player.py` 轉檔時會順手修三個小地方並印出來：肩膀上袖子頂端的小開口（凸出肩線）、脖子比下巴底下亮（加一段下巴陰影）、貼圖沒用到的黑色區域（填上旁邊的顏色）。第一版模型要加 `--fix-sides`（它的貼圖只畫了正背面）。
   - 換模型後用 `tools/pose_check.js`（`MEAS()`）量站姿、坐摩托車、坐汽車時的鞋底高度、手腕離錨點多遠、手肘膝蓋角度，再看截圖。
 - `js/footik.js`：腳掌配合地面高度（樓梯、台階）。兩種造型各在自己的腿上做；樓梯要給一階一階的高度：`world.groundAt(x, z, y, true)`（第四個參數），平常樓梯是斜坡。
+- 地圖資料的順序：`build_map.py`（OSM → `kuching.json`）→ `build_roads.py` → `build_decks.py` → `build_shops.py`。整套重跑的結果跟現有的檔案完全一樣（2026-12-27 驗證過），所以可以放心改 `build_map.py` 再重跑；**要改建築分類、切建築的話寫在 `build_map.py` 最後面「後處理」那一段、不要用亂數**（前面照亂數擺的樹、樓層數才不會全部跟著變）。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 17 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾。測試時不要加。
-- `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 18 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
+- `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
 ## 怎麼測
 ```
-python3 -I tools/build.py 17         # 測試時不要改版號、不要加 --docs
+python3 -I tools/build.py 18         # 測試時不要改版號、不要加 --docs
 python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS], ...]，檔名空字串就不截圖
 ```
 頁面裡可用：`sim(假輸入, 秒)`、`look(相機位置xyz, 看向xyz)`、`tp(x, z, yaw)`、`__kr.world / player / vehicles / char`。
@@ -76,7 +84,7 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 新的外觀元件先在獨立場景裡擺出來截圖檢查（參考 `cars.js` 的做法），再放進城市。
 - 面數有預算：整個場景目前約 92 萬三角形、750 次繪製（第 10 版起點視角），著色器約 58 種，已經偏重，還沒在真的手機或顯示卡上量過；加東西前先想能不能省。大量重複的東西用 InstancedMesh，遠處用簡化版。
 - 素材只用授權清楚的：Microsoft Rocketbox（MIT，人物與動作，`/home/claude/rocketbox` 有 clone）、Kenney / Quaternius / KayKit（CC0）。街景照片只能當參考，不能當貼圖。不做有廠牌標誌的車。
-- 店名、招牌都用虛構的。
+- 店名：**用真的**（使用者 2026-12-27 決定：「我想要用真名，但可能外觀有 60% 像就好，不需要完全一模一樣」）。地圖檔裡有名字的店掛真店名（`tools/build_shops.py`），沒有資料的店面才用內建的十六種虛構店名。招牌只有字：底色、字體是照店的類型配的，不照實際招牌；**連鎖品牌也只寫名字、不放標誌**。之後的任務不要把真實的店寫成負面角色（黑店、犯罪場所）。這是我給使用者的風險說明，不是法律意見；要公開營利前他說會再確認。
 
 ## 踩過的坑
 - AnimationMixer 在動作靜止時不會每格重寫骨頭，所以對骨頭做的累加調整要自己先還原（見 `character.js` 的 `sitPose`）。
@@ -89,6 +97,8 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 會動的畫面要用 `tools/flicker_check.js` 一格一格比（`FLICK.still`、`FLICK.move`）：站著、走、跑、騎車、開車都掃過才算檢查完。鏡頭完全靜止時搶深度的面不會閃，要在「剛停下來、鏡頭還在微微收尾」的那一秒掃（走幾步 → 停 0.8 秒 → `FLICK.still(26)`）。
 - 用程式拼方塊生成的模型（ChatGPT 給的大伯公廟）到處有「同一個平面上疊兩片不同顏色的面」：牆上的飾帶、地磚邊的壓頂石、屋脊。深度一樣，誰蓋誰每格不一定，鏡頭一動就閃（樓梯旁的紅牆上緣整條在閃）。`bake_static.py` 的 `lift_coplanar` 會把小的那一塊往外推 6 公釐；之後的地標模型轉檔時看它印出來推了幾塊。
 - OSM 裡「封閉的線」不一定是一條路：碼頭（`man_made=pier`）常常是整片平台的外框。以前把它當成 3 公尺寬的步道沿著外框畫，加上步道不管在不在河上都鋪紅磚，河面上就漂著一圈一圈的磚（使用者 2026-12-27：「為什麼河裏看得到磚塊的地板，超不合理的」）。地面的圖層（步道、車道）是「不比深度、照順序蓋上去」的，所以畫在河面範圍裡的東西一定會蓋在水上面：**任何鋪在地上的東西都要先扣掉河面**。
+- OSM 的三個坑（2026-12-27 一次修掉，都寫在 `build_map.py` 的「後處理」）：(1) 行人徒步區可以畫成「面」（`highway=pedestrian` + `area=yes`），以前看到 `area=yes` 就跳過，印度街整條不見；(2) 兩排背靠背的店屋有時整個街區只畫成一個大外框，面積超過 5,200 m² 就被當成現代大樓（印度街兩側）；(3) 只標成「場地」的廟以前一律縮成 0.72 倍當建築，貼著街的廟（上帝廟）就縮進街區裡面了。**地圖上有名的地方不見了、長得不對，先回去看 OSM 原始標籤。**
+- `image_search` 工具找到的圖我看不到（只顯示給使用者）；要看建築長什麼樣子得用使用者電腦上的內建瀏覽器截圖（他的 Claude 桌面版要開著，新網站要等他按允許——2026-12-27 那次等了二十分鐘）。
 - 使用者傳檔案時可能選錯：2026-12-25 說是「大伯公廟」的 `Kuching_01.glb` 其實是之前那個人物模型（MD5 相同）。收到模型先看內容（節點名稱、面數、有沒有貼圖）再動手。
 
 ## 使用者定下的畫面標準（2026-12-25）
@@ -139,6 +149,12 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 貼著河岸的步道只鋪到岸邊；橋上觀景台的兩小段步道（原本變成河中央的兩塊磚）拿掉。
 - 起點視角 93.7 萬面（多 9 千）、755 次繪製。用 `flicker_check.js` 掃過平台上和平台接岸的地方，沒有閃。
 - 店屋真實度（使用者同一天問的，還沒做，等他決定）：現在只有建築的位置和外框是真的（OSM），一棟切幾間、每間開什麼店、招牌和顏色都是規則配的，店名是 16 個虛構的輪流用。使用者的 OSM 檔裡老城區有 362 個有名字的地點（餐廳 69、咖啡店 43、旅館 24…），一般商店很少，而且完全沒有外牆顏色、樓層的資料（181 棟只有 10 棟有樓層）。要做到符合真實，需要街景當參考一間一間照著做，或使用者／當地朋友實拍。真店名要不要用由使用者決定。
+
+## 第 18 版做了什麼（2026-12-27）
+- **真店名**：使用者的 OSM 檔裡落在店屋上的 210 家店（餐廳 60、咖啡店 41、旅館 28、服務業 20…）掛上真名，其中約 200 家配到一樓店面。亞答街、友海街、浮羅岸、Green Hill 一帶最密；海唇街只有十來家（地圖檔裡本來就少）。全城 1,620 個店面裡其餘的還是內建的十六種虛構店名——地圖檔沒有它們的名字，要補只能靠使用者或街景一間一間對。
+- **印度街（Jalan India）出現了**：以前整條不見、兩側是兩棟五層樓的現代大樓（原因見「踩過的坑」）。現在是一條 12 公尺寬、兩百公尺長的徒步街，兩側是兩層樓的店屋、店面朝著街開；印度清真寺巷（從印度街穿過店屋通到甘蜜街的窄巷）走得過去。頂蓋（白色樹狀柱 + 半透明屋頂）還沒做。
+- 上帝廟（亞答街）的位置修正：以前縮在店屋街區裡面被擋住，現在正面在亞答街邊上（外觀還是紅方塊，地標那一批會換掉）。
+- 地標：開始照真實外觀自己蓋（`LANDMARKS.md`）。這版先放進方塔（Square Tower）。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 1. 地標：達魯哈納橋（黃金橋）、喜來登。使用者可以再請 ChatGPT 生成模型，收到後照大伯公廟的流程（先看內容確認是對的檔案 → Blender 算預覽圖 → `bake_static.py` → 手寫碰撞）。另外兩間廟（鳳山寺、上帝廟）還是紅方塊加綠屋頂。

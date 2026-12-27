@@ -29,6 +29,31 @@ export const SHOPS = [
   ['發記', '', '#5a4a3a', '#e8dcc0', 'grille'],
 ];
 
+// ---------- 真實的店（tools/build_shops.py → data/shops.json）----------
+// 使用者 2026-12-27 決定招牌用真店名、外觀六成像就好：名字是真的，底色和字是照店的類型配的，不是照實際的招牌；
+// 連鎖店也只有字、沒有標誌。真實的店接在上面十六種後面（SHOPS[REAL0 + k]），多兩欄：[5] 店內借用哪一種、[6] 中文名。
+export const REAL0 = 16;
+const REAL_STYLE = { food: 'kopitiam', cafe: 'kopitiam', bar: 'kopitiam', lodging: 'drawers', mart: 'shelves', gold: 'gold', bakery: 'bakery', hair: 'barber', pharma: 'drawers', hardware: 'hardware', cloth: 'cloth', gift: 'craft', books: 'shelves' };
+const REAL_PAL = { // [底色, 字色]，同一類輪著用
+  food: [['#b3261e', '#f7d774'], ['#f4efe2', '#b3261e'], ['#1f5d3a', '#f4efe2'], ['#e0a11b', '#17110e'], ['#7a1f1f', '#f4e6c8'], ['#c9682b', '#fff4dc']],
+  cafe: [['#3b2a20', '#f1d9b0'], ['#1f5d3a', '#f7d774'], ['#f4efe2', '#3b2a20'], ['#22304d', '#f4efe2'], ['#c9682b', '#fff4dc'], ['#6b4a2b', '#f4e6c8']],
+  bar: [['#17110e', '#e0a11b'], ['#22304d', '#f7d774'], ['#5a1820', '#f4e6c8']],
+  lodging: [['#22304d', '#f7d774'], ['#f4efe2', '#22304d'], ['#1f5d3a', '#f4efe2'], ['#5a1820', '#f7d774'], ['#3a3f45', '#f4efe2']],
+  mart: [['#f4efe2', '#1f7a3a'], ['#1f5d3a', '#f4efe2'], ['#d9792b', '#fff4dc']],
+  gold: [['#c1241d', '#f7d774'], ['#17110e', '#e0a11b']],
+  bank: [['#f4efe2', '#2a5f9e'], ['#22304d', '#f4efe2'], ['#8a1c1c', '#f4efe2']],
+  other: [['#2a5f9e', '#f4efe2'], ['#f4efe2', '#2a5f9e'], ['#3a3f45', '#f4efe2'], ['#6b4a2b', '#f4e6c8'], ['#f4efe2', '#b3261e'], ['#1f7a6a', '#f4efe2']],
+};
+// 把整理好的清單接到 SHOPS 後面；回傳每一筆在 SHOPS 裡的位置。最多放得下 RCAP 家
+export function addRealShops(list) {
+  const base = (style) => Math.max(0, SHOPS.findIndex((sh, i) => i < REAL0 && sh[4] === style));
+  return list.slice(0, RCAP).map((p, k) => {
+    const pal = REAL_PAL[p.t] || REAL_PAL.other, [bg, fg] = pal[mix(k * 7919 + p.n.length * 131) % pal.length], style = REAL_STYLE[p.t] || 'shelves';
+    SHOPS.push([p.n, p.sub || '', bg, fg, style, base(style), p.z || '']);
+    return SHOPS.length - 1;
+  });
+}
+
 // 這個開間開什麼店：同一棟樓的店面照一個打亂的順序輪下去，所以隔壁一定不一樣；約一成多關著門
 const mix = (n) => { let h = (n | 0) + 0x9e3779b9; h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; };
 const STRIDES = [3, 5, 9, 11, 13];
@@ -171,7 +196,7 @@ function interior(g, kind) {
 export const shopUV = (i) => { const x = i % 4, y = i >> 2, p = 0.004; return [(x + p) / 4, 1 - (y + 1 - p) / 4, (x + 1 - p) / 4, 1 - (y + p) / 4]; };
 export function makeShopAtlas() {
   const C = 384;
-  return canvasTexture(C * 4, C * 4, (g) => SHOPS.forEach((sh, i) => {
+  return canvasTexture(C * 4, C * 4, (g) => SHOPS.slice(0, REAL0).forEach((sh, i) => {
     g.save(); g.translate((i % 4) * C, (i >> 2) * C); g.beginPath(); g.rect(0, 0, C, C); g.clip(); g.scale(C / S, C / S);
     interior(g, sh[4] === 'grille' ? 'shelves' : sh[4]); g.restore();
   }));
@@ -183,6 +208,47 @@ export const signUV = (i, vertical) => {
   const x = vertical ? i * VW : (i % 3) * HW, y = vertical ? SH - VH : Math.floor(i / 3) * HH, w = vertical ? VW : HW, h = vertical ? VH : HH;
   return [(x + 1.5) / SW, 1 - (y + h - 1.5) / SH, (x + w - 1.5) / SW, 1 - (y + 1.5) / SH];
 };
+// 真實店名的招牌圖集：2048 見方，每塊 341×52（跟上面的橫匾同樣的長寬比），6 欄 39 列
+const RS = 2048, RW = 341, RH = 52, RCOLS = 6, RCAP = RCOLS * Math.floor(RS / RH);
+export const realSignUV = (k) => { const x = (k % RCOLS) * RW, y = Math.floor(k / RCOLS) * RH; return [(x + 1.5) / RS, 1 - (y + RH - 1.5) / RS, (x + RW - 1.5) / RS, 1 - (y + 1.5) / RS]; };
+export function makeRealSignAtlas() {
+  const latin = '"Barlow Condensed", "Arial Narrow", "Roboto Condensed", "Noto Sans TC", "PingFang TC", sans-serif';
+  const serif = '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif CJK TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif';
+  const cjk = /[\u3400-\u9fff]/;
+  return canvasTexture(RS, RS, (g) => {
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    // 一行字：從 px 開始縮到塞得進 maxW 為止
+    const line = (text, y, px, min, maxW, font, weight = 700) => {
+      let size = px;
+      for (; size > min; size -= 1) { g.font = `${weight} ${size}px ${font}`; if (g.measureText(text).width <= maxW) break; }
+      g.font = `${weight} ${size}px ${font}`;
+      g.fillText(text, RW / 2, y, maxW);
+      return g.measureText(text).width <= maxW + 0.5;
+    };
+    SHOPS.slice(REAL0).forEach(([name, sub, bg, fg, , , zh], k) => {
+      g.save(); g.translate((k % RCOLS) * RW, Math.floor(k / RCOLS) * RH);
+      g.beginPath(); g.rect(0, 0, RW, RH); g.clip();
+      g.fillStyle = bg; g.fillRect(0, 0, RW, RH);
+      const sh = g.createLinearGradient(0, 0, 0, RH); sh.addColorStop(0, 'rgba(255,255,255,0.14)'); sh.addColorStop(1, 'rgba(0,0,0,0.2)'); g.fillStyle = sh; g.fillRect(0, 0, RW, RH);
+      g.strokeStyle = fg; g.globalAlpha = 0.5; g.lineWidth = 1.5; g.strokeRect(3.5, 3.5, RW - 7, RH - 7); g.globalAlpha = 1;
+      g.fillStyle = fg;
+      const big = zh || (cjk.test(name) ? name : name.toUpperCase()), small = zh ? name.toUpperCase() : sub, font = cjk.test(big) ? serif : latin, W = RW - 26;
+      const words = big.split(' ');
+      if (!cjk.test(big) && big.length > 24 && words.length > 1) {
+        // 太長的名字拆成兩行，就不放小字了
+        let cut = 1, best = 1e9;
+        for (let i = 1; i < words.length; i++) { const d = Math.abs(words.slice(0, i).join(' ').length - big.length / 2); if (d < best) { best = d; cut = i; } }
+        line(words.slice(0, cut).join(' '), 16, 20, 11, W, font); line(words.slice(cut).join(' '), 37, 20, 11, W, font);
+      } else if (small) {
+        line(big, 20, cjk.test(big) ? 25 : 27, 13, W, font);
+        g.globalAlpha = 0.9; line(small, 41, 11.5, 8, W, latin, 500); g.globalAlpha = 1;
+      } else line(big, RH / 2 + 1, cjk.test(big) ? 28 : 30, 13, W, font);
+      // 舊招牌的髒污
+      for (let i = 0; i < 5; i++) { const x = rnd(0, RW), l = rnd(0.3, 0.9) * RH, gr = g.createLinearGradient(0, 0, 0, l); gr.addColorStop(0, 'rgba(40,30,20,0.2)'); gr.addColorStop(1, 'rgba(40,30,20,0)'); g.fillStyle = gr; g.fillRect(x, 0, rnd(2, 9), l); }
+      g.restore();
+    });
+  });
+}
 export function makeSignAtlas() {
   const serif = '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif CJK TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif';
   const worn = (g, w, h) => {
@@ -191,7 +257,7 @@ export function makeSignAtlas() {
   };
   return canvasTexture(SW, SH, (g) => {
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    SHOPS.forEach(([name, sub, bg, fg], i) => {
+    SHOPS.slice(0, REAL0).forEach(([name, sub, bg, fg], i) => {
       for (const vert of [false, true]) {
         const w = vert ? VW : HW, h = vert ? VH : HH;
         g.save(); g.translate(vert ? i * VW : (i % 3) * HW, vert ? SH - VH : Math.floor(i / 3) * HH);

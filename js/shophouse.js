@@ -1,6 +1,6 @@
 // 店屋臨街的那一面：五腳基（騎樓）、退進去的店面、樓上凹進去的窗、腰線、女兒牆、招牌、冷氣、水管、電線…
 // 全部是便宜的方塊和平面，照位置分塊合併成幾個大網格：看不到的塊不畫，細小的東西遠了就收起來。
-import { CELL, SHOPS, shopForBay, shopUV, signUV, STYLES, FH, upperUV } from './facade.js';
+import { CELL, SHOPS, REAL0, shopForBay, shopUV, signUV, realSignUV, STYLES, FH, upperUV } from './facade.js';
 import { PARTS, partUV } from './materials.js';
 const THREE = window.THREE;
 
@@ -115,19 +115,20 @@ function insetEdges(poly, d) {
 }
 
 export function createShophouses(world, api) {
-  const { isParty, inPoly } = api;
+  const { isParty, inPoly, realBy = new Map() } = api;
   let inner = null; // 目前這棟樓縮進去之後的平面
   const roomFits = (p, q) => inPoly(inner, p[0], -p[2]) && inPoly(inner, q[0], -q[2]);
   const core = new Chunks(180), fine = new Chunks(70);
   const arc = new Map(), AG = 8; // 騎樓地面的格子索引
   const bays = [];               // 給街道家具用
-  const stats = { bays: 0, arcade: 0 };
+  const stats = { bays: 0, arcade: 0, real: 0, realUp: 0, realLost: 0 };
 
   world.arcadeAt = (x, z) => {
     const l = arc.get(Math.floor(x / AG) * 4096 + Math.floor(z / AG));
     if (l) for (const q of l) if (inPoly(q, x, z)) return true;
     return false;
   };
+  world.addArcade = (q) => addArcade(q); // 地標的迴廊、門廊也用這個（地板比路面高 14 公分、人走得上去）
   function addArcade(q) {
     const xs = q.map((p) => p[0]), zs = q.map((p) => p[1]);
     for (let cx = Math.floor(Math.min(...xs) / AG); cx <= Math.floor(Math.max(...xs) / AG); cx++) for (let cz = Math.floor(Math.min(...zs) / AG); cz <= Math.floor(Math.max(...zs) / AG); cz++) {
@@ -245,7 +246,10 @@ export function createShophouses(world, api) {
 
   // ---------- 一樓：騎樓 ----------
   // F：柱線（外牆線）；G：退進去的店面線；q：地面四角（世界 x,z）
-  function ground(F, w, G, gw, u, shop, id, ends) {
+  // shop：這一間開什麼店（SHOPS 的編號；≥ REAL0 是地圖上真的有名字的店）。up：樓上另一家（旅館、公司…）的編號，沒有就是 -1
+  function ground(F, w, G, gw, u, shop, id, up = -1) {
+    const real = shop >= REAL0, look = real ? SHOPS[shop][5] : shop;   // 店裡的樣子、鐵門…照十六種裡的哪一種
+    const SG = (i) => (i >= REAL0 ? K('rsign') : K('sign')), SU = (i, vert) => (i >= REAL0 ? realSignUV(i - REAL0) : signUV(i, vert));
     const cx = F.ax + F.tx * w / 2, cz = F.az + F.tz * w / 2, K = (n) => core.get(cx, cz, n), N = (n) => fine.get(cx, cz, n);
     const T = K('trim'), PL = K('plaster'), h = mixh(id * 977 + 5), P = (x, y, z) => F.p(x, y, z), Q = (x, y, z) => G.p(x, y, z);
     // 正面大樑（外、底、內）
@@ -263,14 +267,14 @@ export function createShophouses(world, api) {
     const pier = (x0, x1) => { G.face(PL, x0, x1, FL, 1.2, 0, [x0 / 3, 0, x1 / 3, 0.35], u.dado, dd); G.face(PL, x0, x1, 1.2, top, 0, [x0 / 3, 0.35, x1 / 3, 0.95], back, dk); };
     pier(0, px); pier(gw - px, gw);
     G.face(PL, 0, gw, top, CEIL, 0, [0, 0.95, gw / 3, 1.2], back, [0.5, 0.5, 0.3, 0.3]);
-    const closed = shop === 14 || h % 100 < 13, gate = !closed && (shop === 15 || (h >>> 7) % 100 < 10), x0 = px, x1 = gw - px, ow = x1 - x0;
+    const closed = !real && (shop === 14 || h % 100 < 13), gate = !closed && (look === 15 || (h >>> 7) % 100 < (real ? 5 : 10)), x0 = px, x1 = gw - px, ow = x1 - x0;
     if (closed) {
       const s = (h >>> 5) & 1, sv = K('shutter');
       G.face(sv, x0, x1, FL, top, -0.1, [s * 0.5 + 0.004, 0, s * 0.5 + 0.496, 1], u.roll, [0.92, 0.92, 0.6, 0.6]);
       G.box(T, x0, x1, top - 0.3, top, -0.08, 0.1, scale(u.roll, 0.8), 'fd', 3, 0.7);
     } else {
       // 往裡面真的有一個空間：後牆是貨架，左右、天花板是暗的
-      const dp = roomFits(Q(0.3, 0, -2.2), Q(gw - 0.3, 0, -2.2)) ? 1.9 : 0.35, uvs = shopUV(shop), dark = C('#8a7c68'), R = K('shop');
+      const dp = roomFits(Q(0.3, 0, -2.2), Q(gw - 0.3, 0, -2.2)) ? 1.9 : 0.35, uvs = shopUV(look), dark = C('#8a7c68'), R = K('shop');
       const mid = [0, 0, dp / 3, 0.9], k1 = [0.9, 0.5, 0.35, 0.6];
       G.face(R, x0, x1, FL, top, -dp, uvs, WHITE);
       PL.quad(Q(x0, FL, 0), Q(x0, FL, -dp), Q(x0, top, -dp), Q(x0, top, 0), mid, dark, k1);
@@ -295,10 +299,10 @@ export function createShophouses(world, api) {
       G.box(T, x0 - 0.07, x1 + 0.07, top, top + 0.09, 0, 0.06, u.trim, 'ftd', 3, 0.5);
     }
     // 店面上方的小橫匾（走在騎樓裡看得到）
-    if ((h >>> 17) % 100 < 45 && gw > 3.4) { const a = gw * 0.24, b = gw * 0.76; G.box(K('sign'), a, b, 2.96, 3.38, 0.02, 0.09, WHITE, 'f', 0, 0.62, signUV(shop, false)); }
+    if ((h >>> 17) % 100 < (real ? 60 : 45) && gw > 3.4) { const a = gw * 0.24, b = gw * 0.76; G.box(SG(shop), a, b, 2.96, 3.38, 0.02, 0.09, WHITE, 'f', 0, 0.62, SU(shop, false)); }
     // 騎樓裡掛的小直招（跟街道垂直）
     if ((h >>> 21) % 100 < 34) {
-      const x = w * 0.5, S = K('sign'), su = signUV((shop + 14) % 14, false), y0 = 2.5, y1 = 2.88, z0 = -1.75, z1 = -0.55;
+      const hang = real ? shop : (shop + 14) % 14, x = w * 0.5, S = SG(hang), su = SU(hang, false), y0 = 2.5, y1 = 2.88, z0 = -1.75, z1 = -0.55;
       S.quad(P(x + 0.04, y0, z1), P(x + 0.04, y0, z0), P(x + 0.04, y1, z0), P(x + 0.04, y1, z1), su, WHITE, [0.75, 0.7, 0.55, 0.6]);
       S.quad(P(x - 0.04, y0, z0), P(x - 0.04, y0, z1), P(x - 0.04, y1, z1), P(x - 0.04, y1, z0), su, WHITE, [0.7, 0.75, 0.6, 0.55]);
       const pr = N('prop'); for (const z of [z0 + 0.1, z1 - 0.1]) F.box(pr, x - 0.012, x + 0.012, y1, CEIL, z - 0.012, z + 0.012, C('#55504a'), 'fblr', 0);
@@ -307,19 +311,30 @@ export function createShophouses(world, api) {
     if ((h >>> 3) % 100 < 60) { F.box(N('light'), w / 2 - 0.6, w / 2 + 0.6, CEIL - 0.09, CEIL - 0.045, -1.25, -1.19, WHITE, 'fblrd', 0); F.box(N('prop'), w / 2 - 0.66, w / 2 + 0.66, CEIL - 0.045, CEIL, -1.29, -1.15, C('#cfcdc4'), 'fblr', 0, 0.6); }
     // 招牌：掛在大樑上的盒子
     if (closed ? h % 3 : true) {
-      const tall = 0.62 + ((h >>> 19) % 3) * 0.05, wd = 0.86 - ((h >>> 23) % 4) * 0.05, a = w * (1 - wd) / 2, S = K('sign'), su = signUV(shop, false), y0 = BEAM + 0.05, z = 0.13;
+      const tall = 0.62 + ((h >>> 19) % 3) * 0.05, wd = 0.86 - ((h >>> 23) % 4) * 0.05, a = w * (1 - wd) / 2, S = SG(shop), su = SU(shop, false), y0 = BEAM + 0.05, z = 0.13;
       F.box(S, a, w - a, y0, y0 + tall, 0.02, z, WHITE, 'f', 0, 1, su);
       const ec = C(SHOPS[shop][2]);
       F.box(T, a - 0.05, w - a + 0.05, y0 - 0.05, y0, 0, z + 0.035, scale(ec, 0.6), 'flrtd'); F.box(T, a - 0.05, w - a + 0.05, y0 + tall, y0 + tall + 0.05, 0, z + 0.035, scale(ec, 0.6), 'flrtd');
       F.box(T, a - 0.05, a, y0, y0 + tall, 0, z + 0.035, scale(ec, 0.6), 'flr'); F.box(T, w - a, w - a + 0.05, y0, y0 + tall, 0, z + 0.035, scale(ec, 0.6), 'flr');
     }
-    // 直招牌：鐵架伸出去
-    if ((h >>> 2) % 100 < 44 && shop < 14) {
-      const x = w * (0.02 + ((h >>> 6) & 1) * 0.96), S = K('sign'), su = signUV(shop, true), y0 = 4.35 + ((h >>> 9) % 4) * 0.14, hh = 1.9, z0 = 0.3, z1 = 0.94, ec = scale(C(SHOPS[shop][2]), 0.6);
-      S.quad(P(x + 0.07, y0, z1), P(x + 0.07, y0, z0), P(x + 0.07, y0 + hh, z0), P(x + 0.07, y0 + hh, z1), su, WHITE);
-      S.quad(P(x - 0.07, y0, z0), P(x - 0.07, y0, z1), P(x - 0.07, y0 + hh, z1), P(x - 0.07, y0 + hh, z0), su, WHITE);
-      F.box(T, x - 0.07, x + 0.07, y0, y0 + hh, z0, z1, ec, 'fbtd'); F.box(T, x - 0.085, x + 0.085, y0 - 0.04, y0, z0 - 0.02, z1 + 0.02, ec, 'fblrd'); F.box(T, x - 0.085, x + 0.085, y0 + hh, y0 + hh + 0.04, z0 - 0.02, z1 + 0.02, ec, 'fblrt');
-      const pr = N('prop'), ir = C('#4a4641'); for (const y of [y0 + 0.2, y0 + hh - 0.25]) F.box(pr, x - 0.02, x + 0.02, y, y + 0.04, 0, z0 + 0.02, ir, 'lrtd', 0);
+    // 直招牌：鐵架伸出去。樓上另有一家（旅館、公司…）的話掛的是它的名字
+    const vs = up >= 0 ? up : shop;
+    if (up >= 0 || ((h >>> 2) % 100 < 44 && (real || shop < 14))) {
+      const x = w * (0.02 + ((h >>> 6) & 1) * 0.96), y0 = 4.35 + ((h >>> 9) % 4) * 0.14, z0 = 0.3, ec = scale(C(SHOPS[vs][2]), 0.6), pr = N('prop'), ir = C('#4a4641');
+      if (vs >= REAL0) {
+        // 真店名是橫寫的：整塊轉九十度（從上往下讀），做成窄窄一條的直招牌
+        const S = K('rsign'), su = realSignUV(vs - REAL0), hh = 2.2, z1 = z0 + hh / 6.56, t = 0.07, y1 = y0 + hh;
+        S.quad(P(x + t, y1, z1), P(x + t, y0, z1), P(x + t, y0, z0), P(x + t, y1, z0), su, WHITE);
+        S.quad(P(x - t, y1, z0), P(x - t, y0, z0), P(x - t, y0, z1), P(x - t, y1, z1), su, WHITE);
+        F.box(T, x - t, x + t, y0, y1, z0, z1, ec, 'fbtd'); F.box(T, x - t - 0.015, x + t + 0.015, y0 - 0.04, y0, z0 - 0.02, z1 + 0.02, ec, 'fblrd'); F.box(T, x - t - 0.015, x + t + 0.015, y1, y1 + 0.04, z0 - 0.02, z1 + 0.02, ec, 'fblrt');
+        for (const y of [y0 + 0.2, y1 - 0.25]) F.box(pr, x - 0.02, x + 0.02, y, y + 0.04, 0, z0 + 0.02, ir, 'lrtd', 0);
+      } else {
+        const S = K('sign'), su = signUV(vs, true), hh = 1.9, z1 = 0.94;
+        S.quad(P(x + 0.07, y0, z1), P(x + 0.07, y0, z0), P(x + 0.07, y0 + hh, z0), P(x + 0.07, y0 + hh, z1), su, WHITE);
+        S.quad(P(x - 0.07, y0, z0), P(x - 0.07, y0, z1), P(x - 0.07, y0 + hh, z1), P(x - 0.07, y0 + hh, z0), su, WHITE);
+        F.box(T, x - 0.07, x + 0.07, y0, y0 + hh, z0, z1, ec, 'fbtd'); F.box(T, x - 0.085, x + 0.085, y0 - 0.04, y0, z0 - 0.02, z1 + 0.02, ec, 'fblrd'); F.box(T, x - 0.085, x + 0.085, y0 + hh, y0 + hh + 0.04, z0 - 0.02, z1 + 0.02, ec, 'fblrt');
+        for (const y of [y0 + 0.2, y0 + hh - 0.25]) F.box(pr, x - 0.02, x + 0.02, y, y + 0.04, 0, z0 + 0.02, ir, 'lrtd', 0);
+      }
     }
     // 遮雨棚：條紋帆布 + 垂邊
     if ((h >>> 12) % 100 < 26) {
@@ -332,7 +347,7 @@ export function createShophouses(world, api) {
       const pr = N('prop'); for (const x of [a, b]) { pr.quad(P(x - 0.02, y0 - 0.02, z), P(x + 0.02, y0 - 0.02, z), P(x + 0.02, 2.5, 0.02), P(x - 0.02, 2.5, 0.02), null, C('#6b6660')); pr.quad(P(x + 0.02, y0 - 0.05, z), P(x - 0.02, y0 - 0.05, z), P(x - 0.02, 2.46, 0.02), P(x + 0.02, 2.46, 0.02), null, C('#4a4641')); }
     }
     props(F, w, G, gw, u, shop, id, h, N, closed);
-    bays.push({ F, w, id, shop, h });
+    bays.push({ F, w, id, shop: look, h, real, name: real ? SHOPS[shop][0] : '', up: up >= 0 ? SHOPS[up][0] : '' });
   }
 
   // 柱子：柱礎、柱身、柱頭
@@ -384,7 +399,7 @@ export function createShophouses(world, api) {
       for (let i = 0; i < n; i++) { const hh = 0.24 + ((k >>> (i * 3)) & 7) * 0.025, ww = 0.26 + ((k >>> (i * 2 + 5)) & 3) * 0.03; const q = (k >>> (i * 4 + 2)) % 5, t = q < 2 ? PARTS.CARTON : q < 4 ? PARTS.CRATE : PARTS.BASKET, jx = ((k >>> (i * 3 + 1)) & 3) * 0.02; F.box(Bp, x - ww + jx, x + ww + jx, y, y + hh, -IN + 0.12, -IN + 0.62, t === PARTS.BASKET ? CRATE[2 + (k >>> 5) % 3] : WHITE, 'flrt', 0, 0.68, partUV(t)); y += hh; }
       col(x, -IN + 0.35, 0.3);
     }
-    if (!closed && SHOPS[shop][4] === 'kopitiam') {
+    if (!closed && SHOPS[shop][4] === 'kopitiam') { // 真實的餐廳、咖啡店也算
       const x = w * 0.5, z = -0.95, cy = FL + 0.72, n = 8;
       for (let i = 0; i < n; i += 2) { const p = (q, yy, r) => { const a = q / n * 6.2832; return F.p(x + Math.cos(a) * r, yy, z + Math.sin(a) * r); }; B.quad(F.p(x, cy, z), p(i + 2, cy, 0.42), p(i + 1, cy, 0.42), p(i, cy, 0.42), null, C('#cfc9ba'), [0.8, 0.8, 0.8, 0.8]); }
       F.box(B, x - 0.42 * 0.7, x + 0.42 * 0.7, cy - 0.05, cy - 0.005, z - 0.3, z + 0.3, C('#8d8678'), 'fblr', 0); F.box(B, x - 0.04, x + 0.04, FL, cy - 0.05, z - 0.04, z + 0.04, DARK, 'fblr', 0); F.box(B, x - 0.2, x + 0.2, FL, FL + 0.04, z - 0.2, z + 0.2, DARK, 'fblrt', 0);
@@ -416,7 +431,7 @@ export function createShophouses(world, api) {
     for (let i = 0; i < n; i++) {
       const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]), nx = (c[1] - a[1]) / (L || 1), ny = -(c[0] - a[0]) / (L || 1);
       let st = 0, pt = 0; const m = Math.max(2, Math.round(L / 4));
-      for (let k = 0; k < m; k++) { const t = (k + 0.5) / m, x = a[0] + (c[0] - a[0]) * t, y = a[1] + (c[1] - a[1]) * t; if (isParty(x + nx * 0.5, y + ny * 0.5, b)) pt++; else if (world.roadDist(x + nx * 4, -(y + ny * 4)) < 5) st++; }
+      for (let k = 0; k < m; k++) { const t = (k + 0.5) / m, x = a[0] + (c[0] - a[0]) * t, y = a[1] + (c[1] - a[1]) * t; if (isParty(x + nx * 0.5, y + ny * 0.5, b)) pt++; else if (world.roadDist(x + nx * 4, -(y + ny * 4)) < 5 || world.mallDist(x + nx * 4, -(y + ny * 4)) < 1.5) st++; }
       party.push(pt > m * 0.5); street.push(L > 3.3 && st > m * 0.5 && !party[i]);
       if (street[i]) d[i] = IN;
     }
@@ -438,6 +453,33 @@ export function createShophouses(world, api) {
       const p = R.E[(i + n - 1) % n].e, q = R.E[i].s;
       if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.02) inner.push(p); // 相鄰兩邊縮的距離不同、又幾乎平行
       inner.push(q);
+    }
+    // 這棟樓裡地圖上有名字的店：配到最近的臨街開間。一間一家；配不到一樓的（多半是樓上的旅館、公司）掛在樓上的招牌
+    const realAt = new Map(), places = realBy.get(id);
+    if (places) {
+      const slots = [];
+      for (let i = 0; i < n; i++) {
+        if (!street[i] || !d[i]) continue;
+        const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]), u = R.dir[i], nb = L < 2.6 ? 1 : Math.max(1, Math.round(L / 5.2)), w = L / nb;
+        for (let j = 0; j < nb; j++) slots.push({ k: i * 256 + j, x: a[0] + u[0] * w * (j + 0.5), y: a[1] + u[1] * w * (j + 0.5), u });
+      }
+      const cost = (p, q) => { const dx = p.x - q.x, dy = p.y - q.y, along = Math.abs(dx * q.u[0] + dy * q.u[1]), across = Math.abs(dx * q.u[1] - dy * q.u[0]); return along + across * 0.3; };
+      for (const pass of ['main', 'up']) {
+        const pairs = [];
+        for (const p of places) if (!p.done) for (const q of slots) {
+          if (realAt.get(q.k)?.[pass] !== undefined) continue;
+          const c = cost(p, q) + (pass === 'main' && p.upper ? 9 : 0); // 旅館、公司搶一樓搶不過店
+          if (c < 26) pairs.push([c, p, q]);
+        }
+        pairs.sort((A, B) => A[0] - B[0]);
+        for (const [, p, q] of pairs) {
+          const cur = realAt.get(q.k) || {};
+          if (p.done || cur[pass] !== undefined) continue;
+          cur[pass] = p.i; realAt.set(q.k, cur); p.done = true;
+          if (pass === 'main') stats.real++; else stats.realUp++;
+        }
+      }
+      for (const p of places) if (!p.done) stats.realLost++;
     }
     let bay = id | 0;
     for (let i = 0; i < n; i++) {
@@ -472,7 +514,8 @@ export function createShophouses(world, api) {
         const fp = [a[0] + u[0] * w * j, a[1] + u[1] * w * j], gp = [e.s[0] + u[0] * gw * j, e.s[1] + u[1] * gw * j];
         F = F0(fp); const G = F0(gp);
         stats.bays++;
-        ground(F, w, G, gw, U, shopForBay(id, bid - id), bid);
+        const rs = realAt.get(i * 256 + j);
+        ground(F, w, G, gw, U, rs?.main ?? shopForBay(id, bid - id), bid, rs?.up ?? -1);
         column(F, j ? 0 : COLW / 2 + 0.02, U);
         if (j === nb - 1) column(F, w - COLW / 2 - 0.02, U);
         for (let f = 1; f < lv; f++) upper(F, w, GH + (f - 1) * FH, U, bid, f === lv - 1);

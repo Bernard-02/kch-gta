@@ -6,6 +6,16 @@ ROOT = os.environ.get('KR_ROOT', os.path.join(HERE, 'dist'))   # KR_ROOT、KR_PA
 OUT = os.path.join(HERE, 'shots')
 os.makedirs(OUT, exist_ok=True)
 THREE_LOCAL = '/home/claude/kr-test/package/build/three.min.js'
+FONT_DIR = '/home/claude/kr-test/node_modules/@fontsource/barlow-condensed/files'
+def _font_css():
+    import base64
+    out = ''
+    for wt in (500, 700):
+        f = f'{FONT_DIR}/barlow-condensed-latin-{wt}-normal.woff2'
+        if not os.path.exists(f): return ''
+        out += "@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:%d;font-display:swap;src:url(data:font/woff2;base64,%s) format('woff2')}\n" % (wt, base64.b64encode(open(f, 'rb').read()).decode())
+    return out
+FONT_CSS = _font_css()
 async def main(steps, vw=1280, vh=720):
     import socket
     sk = socket.socket(); sk.bind(('127.0.0.1', 0)); PORT = sk.getsockname()[1]; sk.close()  # 每次用一個空的埠，兩個人同時測才不會撞
@@ -22,6 +32,7 @@ async def main(steps, vw=1280, vh=720):
             async def route(r):
                 u = r.request.url
                 if 'three.min.js' in u: await r.fulfill(path=THREE_LOCAL, content_type='application/javascript')
+                elif 'fonts.googleapis' in u and FONT_CSS: await r.fulfill(body=FONT_CSS, content_type='text/css')   # 介面和招牌用的窄體字：測試機連不到 Google Fonts，改用本機的同一套字
                 elif 'fonts.g' in u: await r.abort()
                 else: await r.continue_()
             await page.route('**/*', route)
@@ -38,7 +49,7 @@ async def main(steps, vw=1280, vh=720):
                 for name, js in steps:
                     try:
                         r = await page.evaluate(js)
-                        if r is not None: print(name or '-', json.dumps(r, ensure_ascii=False)[:600])
+                        if r is not None: print(name or '-', json.dumps(r, ensure_ascii=False)[:int(os.environ.get('KR_MAXOUT', 600))])   # KR_MAXOUT：回傳值最多印幾個字
                     except Exception as e:
                         print(name, 'ERR', str(e)[:400])
                     if name: await page.screenshot(path=f'{OUT}/{name}.jpg', type='jpeg', quality=82)
@@ -46,5 +57,5 @@ async def main(steps, vw=1280, vh=720):
     finally:
         srv.terminate()
     print('\n'.join(logs[:30]) if logs else 'no console output')
-if __name__ == '__main__':
+if __name__ == "__main__":
     asyncio.run(main(json.load(open(sys.argv[1]))))

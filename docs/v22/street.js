@@ -2,7 +2,7 @@
 // 位置都由固定種子決定，每次載入一樣。
 import { canvasTexture } from './util.js';
 import { Batch } from './world.js';
-import { Frame } from './shophouse.js';
+import { Frame, lift } from './shophouse.js';
 import { PARTS, partUV, decalUV, weather } from './materials.js';
 import { parkedScooterGeometry, SCOOTER_COLORS } from './scooter.js';
 const THREE = window.THREE;
@@ -12,13 +12,15 @@ const W1 = { r: 1, g: 1, b: 1 }, UP = [0, 1, 0];
 export function dressStreets(scene, world, D, o) {
   const { shops, unflat, decalTex, shadeTex, mats, pave, layer, add, hash } = o;
   const fine = shops.fine, core = shops.core, HX = D.hx, HZ = D.hy;
-  // 貼在地上的東西分兩包：人行道上的（walk）和馬路、停車場上的（road，比人行道低一階，world.lvl 問得到）。兩包用不同的模板測試畫（見 world.js 的 layer）
+  // 貼在地上的東西分兩包：人行道上的（walk）和馬路、停車場上的（road，比人行道低一階，world.flatLvl 問得到）。兩包用不同的模板測試畫（見 world.js 的 layer）。
+  // 這些都是照平地畫的（y 只有 0.03、0.05 這種「離地多高」），放進場景時 world.js 的 add() 會把它們蓋到地勢上。
+  // 立體的小東西（花槽、垃圾桶、配電箱、盆栽）也是照平地蓋，蓋完用 lift 抬到腳下的地面（world.lvl）；貼地的底往下多伸 15 公分，斜坡上低的那一側才不會懸空。
   const apron = new Batch(), decal = { walk: new Batch(), road: new Batch() }, shade = { walk: new Batch(), road: new Batch() };
   const free = (x, z, r) => !world.keepOut(x, z, r) && !world.resolveCircle(x, z, r, null).hit;
   const keep = (x, z, r) => Math.hypot(x - world.start.x, z - world.start.z) > r && !world.spawns.some((s) => Math.hypot(s.x - x, s.z - z) < r);
   // 平鋪在地上的一塊：中心、沿著 (ux,uz) 的長、垂直方向的寬
   const lay = (pair, x, z, ux, uz, len, wid, uv, col = W1, y = 0.05) => {
-    const lv = world.lvl(x, z), B = lv < 0 ? pair.road : pair.walk;
+    const lv = world.flatLvl(x, z), B = lv < 0 ? pair.road : pair.walk;
     const a = len / 2, b = wid / 2, vx = uz, vz = -ux, P = (s, t) => [x + ux * s + vx * t, y + lv, z + uz * s + vz * t];
     B.quad(P(-a, -b), P(a, -b), P(a, b), P(-a, b), uv, col, UP);
   };
@@ -33,39 +35,42 @@ export function dressStreets(scene, world, D, o) {
       B.quad([x - c, y - t, z - s], [x + c, y - t, z + s], [x + c, y + h, z + s], [x - c, y + h, z - s], uv, W1, [0.5, 0.5, 1, 1], [0, 0.94, 0.34]);
     }
   }
-  function planter(x, z, tx, tz, k) {
+  const FEET = 0.15, onGround = (x, z, f, gy = world.lvl(x, z)) => { lift.begin(); f(); lift.end(gy, FEET); };
+  function planter(x, z, tx, tz, k) { onGround(x, z, () => planter0(x, z, tx, tz, k)); lay(shade, x, z, tx, tz, 1.9, 1.1, SOFT); }
+  function planter0(x, z, tx, tz, k) {
     const F = new Frame(x, z, tx, tz, -tz, tx), L = 0.62, B = fine.get(x, z, 'plaster');
     F.box(B, -L, L, 0, 0.44, -0.22, 0.22, CONC, 'fblr', 1.5); F.box(B, -L - 0.04, L + 0.04, 0.44, 0.5, -0.26, 0.26, C('#c4bfb2'), 'fblrt', 1.5);
     F.box(pr(x, z), -L + 0.05, L - 0.05, 0.5, 0.505, -0.18, 0.18, C('#3b2c20'), 't', 0);
     shrub(...F.p(-0.3, 0, 0).filter((_, i) => i !== 1), 0.5, 0.78, 0.68, k, k & 1); shrub(...F.p(0.3, 0, 0).filter((_, i) => i !== 1), 0.5, 0.82, 0.62, k + 2, k & 2);
     for (const o of [-0.35, 0, 0.35]) world.addCircle(x + tx * o, z + tz * o, 0.3);
-    lay(shade, x, z, tx, tz, 1.9, 1.1, SOFT);
   }
-  function pot(x, z, y, k, big = 1) {
+  // gy：擺在哪個高度上（不給 = 腳下的地面；騎樓裡的盆栽給那一間的地板底）
+  function pot(x, z, y, k, big = 1, gy) { onGround(x, z, () => pot0(x, z, y, k, big), gy); if (y < 0.05) lay(shade, x, z, 1, 0, 0.9 * big, 0.9 * big, SOFT); }
+  function pot0(x, z, y, k, big = 1) {
     const F = new Frame(x, z, 1, 0, 0, 1), B = pr(x, z), n = 7, r0 = 0.13 * big, r1 = 0.2 * big, h = 0.32 * big, col = k % 3 ? TERRA : C('#5d6f73');
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832, p = (t, r, yy) => F.p(-Math.cos(t) * r, yy, Math.sin(t) * r); B.quad(p(a, r0, y), p(b, r0, y), p(b, r1, y + h), p(a, r1, y + h), null, col, [0.6, 0.6, 1, 1]); }
     shrub(x, z, y + h, 0.72 * big, 0.68 * big, k, k % 5 === 0);
     world.addCircle(x, z, 0.2 * big);
-    if (y < 0.05) lay(shade, x, z, 1, 0, 0.9 * big, 0.9 * big, SOFT);
   }
-  function bin(x, z, tx, tz) {
+  function bin(x, z, tx, tz) { onGround(x, z, () => bin0(x, z, tx, tz)); lay(shade, x, z, tx, tz, 1.1, 1.1, SOFT); }
+  function bin0(x, z, tx, tz) {
     const F = new Frame(x, z, tx, tz, -tz, tx), B = pr(x, z), g = C('#2c5f3c');
     F.box(B, -0.25, 0.25, 0.1, 0.9, -0.27, 0.27, g, 'fblr', 0); F.box(B, -0.29, 0.29, 0.9, 0.97, -0.31, 0.32, C('#234b30'), 'fblrt', 0); F.box(B, -0.2, 0.2, 0.55, 0.72, 0.27, 0.275, C('#cfcfc2'), 'f', 0);
     F.box(B, -0.27, -0.2, 0, 0.18, -0.3, -0.12, C('#1c1c1c'), 'fblr', 0); F.box(B, 0.2, 0.27, 0, 0.18, -0.3, -0.12, C('#1c1c1c'), 'fblr', 0);
-    world.addCircle(x, z, 0.32); lay(shade, x, z, tx, tz, 1.1, 1.1, SOFT);
+    world.addCircle(x, z, 0.32);
   }
-  function cabinet(x, z, tx, tz) {
+  function cabinet(x, z, tx, tz) { onGround(x, z, () => cabinet0(x, z, tx, tz)); lay(shade, x, z, tx, tz, 1.6, 0.9, SOFT); }
+  function cabinet0(x, z, tx, tz) {
     const F = new Frame(x, z, tx, tz, -tz, tx), B = pr(x, z), g = C('#76837c');
     F.box(B, -0.5, 0.5, 0.12, 1.25, -0.2, 0.2, g, 'fblr', 0); F.box(B, -0.55, 0.55, 1.25, 1.31, -0.25, 0.25, C('#8a958e'), 'fblrt', 0); F.box(fine.get(x, z, 'plaster'), -0.56, 0.56, 0, 0.12, -0.26, 0.26, CONC, 'fblrt', 1.5);
     F.box(B, -0.005, 0.005, 0.15, 1.22, 0.2, 0.203, C('#3a423e'), 'f', 0); F.box(B, 0.05, 0.1, 0.66, 0.8, 0.2, 0.22, C('#3a423e'), 'flr', 0); for (let k = 0; k < 4; k++) F.box(B, -0.4, -0.12, 0.3 + k * 0.06, 0.33 + k * 0.06, 0.2, 0.203, C('#4a534e'), 'f', 0);
     F.box(B, 0.18, 0.4, 0.86, 1.06, 0.2, 0.203, C('#c9a23c'), 'f', 0);
     for (const o of [-0.3, 0, 0.3]) world.addCircle(x + tx * o, z + tz * o, 0.27);
-    lay(shade, x, z, tx, tz, 1.6, 0.9, SOFT);
   }
 
   // ---------- 店屋門口：沿著店面排的鋪面、水溝蓋、機車、花盆 ----------
   const bikes = [], grid = new Map(), GK = (x, z) => Math.floor(x / 24) * 4096 + Math.floor(z / 24);
-  for (const { F, w, id, h } of shops.bays) {
+  for (const { F, w, id, h, y: bayY = 0 } of shops.bays) {
     const mid = F.p(w / 2, 0, 1); grid.set(GK(mid[0], mid[2]), 1);
     let dep = 0.6;
     for (; dep < 9; dep += 0.35) { const p = F.p(w / 2, 0, dep); if (world.roadDist(p[0], p[2]) < 0.35) break; }
@@ -96,7 +101,7 @@ export function dressStreets(scene, world, D, o) {
     else if ((k >>> 5) % 100 < 36) { const [x, z] = at(w * 0.14, 0.55); if (free(x, z, 0.4)) bin(x, z, F.tx, F.tz); }
     else if ((k >>> 5) % 100 < 42) { const [x, z] = at(w * 0.5, 0.4); if (free(x, z, 0.6)) cabinet(x, z, F.tx, F.tz); }
     if ((k >>> 19) % 100 < 46) for (let i = 0; i < 1 + (k >>> 23) % 3; i++) { const [x, z] = at(0.62 + i * 0.5, 0.42); if (free(x, z, 0.2)) pot(x, z, 0, k + i, 1 + ((k >>> i) & 1) * 0.25); }
-    if ((k >>> 21) % 100 < 40) { const [x, z] = at(0.6, -1.85); pot(x, z, 0.14, k, 1.1); }
+    if ((k >>> 21) % 100 < 40) { const [x, z] = at(0.6, -1.85); pot(x, z, 0.14, k, 1.1, bayY); } // 騎樓裡：擺在這一間的地板上
   }
 
   // ---------- 路邊：護柱、花槽、交通牌 ----------
@@ -140,7 +145,7 @@ export function dressStreets(scene, world, D, o) {
     for (let i = 0; i < p.count; i++) { const q = i % prof.length, m = q === 4 || q === 5 ? Y1 : G1, k = q < 3 ? 0.55 : 1; c.push(m.r * k, m.g * k, m.b * k); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
     const im = new THREE.InstancedMesh(g, weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), 'prop', 0.9), bol.length);
-    world.nearInst(im, bol.map(([x, z], i) => { put(im, i, x, 0.02, z, 0); lay(shade, x, z, 1, 0, 0.6, 0.6, SOFT); return [x, z, dm.matrix.clone()]; }), 95);
+    world.nearInst(im, bol.map(([x, z], i) => { put(im, i, x, world.lvl(x, z) + 0.02, z, 0); lay(shade, x, z, 1, 0, 0.6, 0.6, SOFT); return [x, z, dm.matrix.clone()]; }), 95);
     im.frustumCulled = false; im.castShadow = im.receiveShadow = true; scene.add(im);
   }
   if (post.length) {
@@ -152,11 +157,11 @@ export function dressStreets(scene, world, D, o) {
     });
     const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, 2.7, 7).translate(0, 1.35, 0), new THREE.MeshStandardMaterial({ color: 0x8c918f, roughness: 0.5, metalness: 0.4 }), post.length);
     const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }), back = new THREE.MeshStandardMaterial({ color: 0x7b7f7d, roughness: 0.6 });
-    post.forEach(([x, z, r], i) => put(pm, i, x, 0, z, 0));
+    post.forEach(([x, z, r], i) => put(pm, i, x, world.lvl(x, z), z, 0));
     for (let v = 0; v < 3; v++) {
       const l = post.filter((p) => p[3] === v); if (!l.length) continue;
       const g = new THREE.BoxGeometry(0.52, 0.52, 0.02).translate(0, 2.42, 0.045), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, (u.getX(i) + v) / 3);
-      const im = new THREE.InstancedMesh(g, [back, back, back, back, face, back], l.length); l.forEach(([x, z, r], i) => put(im, i, x, 0, z, r)); im.castShadow = true; scene.add(im);
+      const im = new THREE.InstancedMesh(g, [back, back, back, back, face, back], l.length); l.forEach(([x, z, r], i) => put(im, i, x, world.lvl(x, z), z, r)); im.castShadow = true; scene.add(im);
     }
     pm.castShadow = true; scene.add(pm);
   }
@@ -177,7 +182,7 @@ export function dressStreets(scene, world, D, o) {
       }
       return out;
     });
-    for (const b of bikes) { dm.position.set(b.x, 0.03, b.z); dm.rotation.set(0, b.h, 0); dm.scale.setScalar(1); dm.updateMatrix(); b.m = dm.matrix.clone(); b.pc = C(b.c.paint); b.ac = C(b.c.accent || b.c.paint); }
+    for (const b of bikes) { b.y = world.lvl(b.x, b.z); b.m = world.groundMatrix(new THREE.Matrix4(), b.x, b.y + 0.03, b.z, b.h); b.pc = C(b.c.paint); b.ac = C(b.c.accent || b.c.paint); } // 斜坡上車身跟著地面斜
     world.parked.push(...bikes); // 跟路邊的汽車放在同一份清單，主程式就能一起找、一起開走（world.takeParked）
     world.updateNear = (cx, cz) => {
       const n = [0, 0], dist = (b) => Math.hypot(b.x - cx, b.z - cz), list = bikes.filter((b) => !b.taken && dist(b) < 130).sort((p, q) => dist(p) - dist(q));
@@ -191,19 +196,18 @@ export function dressStreets(scene, world, D, o) {
   }
 
   // ---------- 車底的陰影（停著的車寫死在地上；能動的車每格跟著走） ----------
-  const shadeM = new THREE.MeshBasicMaterial({ map: shadeTex, blending: THREE.MultiplyBlending, toneMapped: false, fog: false, depthFunc: THREE.AlwaysDepth, depthWrite: false });
-  shadeM.userData.order = 3.6;
-  Object.assign(shadeM, world.stencil.walk);
-  const shadeR = shadeM.clone(); Object.assign(shadeR, world.stencil.road); // 馬路上的那一份
+  const shadeM = world.groundState(new THREE.MeshBasicMaterial({ map: shadeTex, blending: THREE.MultiplyBlending, toneMapped: false, fog: false }), 3.6, false);
+  const shadeR = world.groundState(new THREE.MeshBasicMaterial({ map: shadeTex, blending: THREE.MultiplyBlending, toneMapped: false, fog: false }), 3.6, true); // 馬路上的那一份
   const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   { const u = blobGeo.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.004 + u.getX(i) * 0.492, 0.01 + u.getY(i) * 0.98); }
   const mkBlob = (m) => { const b = new THREE.InstancedMesh(blobGeo, m, 600); b.frustumCulled = false; b.renderOrder = -9 + 3.6; scene.add(b); return b; };
   const blobs = { walk: mkBlob(shadeM), road: mkBlob(shadeR) }, cnt = { walk: 0, road: 0 }, parkedN = { walk: 0, road: 0 };
   // 一塊陰影：在馬路上就放進馬路那一份（低一階）
+  const bm = new THREE.Matrix4();
   const setBlob = (x, z, h, w, l) => {
-    const lv = world.lvl(x, z), k = lv < 0 ? 'road' : 'walk';
+    const k = world.sunk(x, z) ? 'road' : 'walk';
     if (cnt[k] >= 598) return;
-    dm.position.set(x, lv + 0.05, z); dm.rotation.set(0, h, 0); dm.scale.set(w, 1, l); dm.updateMatrix(); blobs[k].setMatrixAt(cnt[k]++, dm.matrix);
+    blobs[k].setMatrixAt(cnt[k]++, world.groundMatrix(bm, x, world.lvl(x, z) + 0.05, z, h, w, 1, l)); // 貼著腳下的坡面
   };
   const prev = world.updateParked;
   world.updateParked = (cx, cz) => {
@@ -221,7 +225,7 @@ export function dressStreets(scene, world, D, o) {
   world.updateShade = (movers = who) => {
     who = movers;
     cnt.walk = parkedN.walk; cnt.road = parkedN.road;
-    for (const v of world.vehicles) if (v.y < 0.4) setBlob(v.x, v.z, v.h, v.kind === 'car' ? 2.5 : 1.0, v.kind === 'car' ? 5.2 : 2.3);
+    for (const v of world.vehicles) if (v.y - world.hAt(v.x, v.z) < 0.4) setBlob(v.x, v.z, v.h, v.kind === 'car' ? 2.5 : 1.0, v.kind === 'car' ? 5.2 : 2.3);
     if (movers && movers[0] && movers[0].r === 0.3) setBlob(movers[0].x, movers[0].z, 0, 0.85, 0.85);
     for (const k of ['walk', 'road']) { blobs[k].count = cnt[k]; blobs[k].instanceMatrix.needsUpdate = true; }
   };

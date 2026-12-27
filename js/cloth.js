@@ -93,7 +93,7 @@ export function hangLampBanners(scene, world) {
   const near = hang(sheet(w, h, 8, 12), C, lamps.length), far = hang(sheet(w, h, 3, 5), C, lamps.length);
   near.count = far.count = 0; far.castShadow = false;
   const o = new THREE.Object3D();
-  const ms = lamps.map(([x, z, r]) => { o.position.set(x - Math.cos(r) * 0.075, 4.95, z + Math.sin(r) * 0.075); o.rotation.set(0, r + Math.PI, 0); o.updateMatrix(); return o.matrix.clone(); });
+  const ms = lamps.map(([x, z, r, y = 0]) => { o.position.set(x - Math.cos(r) * 0.075, 4.95 + y, z + Math.sin(r) * 0.075); o.rotation.set(0, r + Math.PI, 0); o.updateMatrix(); return o.matrix.clone(); });
   scene.add(near, far);
   const prev = world.updateParked;
   world.updateParked = (cx, cz) => {

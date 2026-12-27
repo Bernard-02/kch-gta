@@ -119,7 +119,7 @@ export class Vehicle {
       g = gAt(nx, nz, this.y);
     }
     // 路緣石：前軸或後軸壓過去時車身被頂一下、掉一點速度（慢慢蹭過去會被擋得更明顯）
-    if (world.kerbCross && this.grounded && this.y < 0.5) {
+    if (world.kerbCross && this.grounded && this.y - (world.hAt ? world.hAt(this.x, this.z) : 0) < 0.5) {
       const hw = P.wheelbase / 2, sp = Math.hypot(this.vx, this.vz);
       if (sp > 0.05) for (const o of [hw, -hw]) {
         if (!world.kerbCross(this.x + s2 * o, this.z + c2 * o, nx + s2 * o, nz + c2 * o)) continue;

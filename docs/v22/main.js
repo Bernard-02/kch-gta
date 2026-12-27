@@ -74,11 +74,11 @@ async function start(saved) {
   function resetAll() {
     if (player.vehicle) leave(true);
     for (const v of vehicles) {
-      v.place(v.home.x, v.home.z, v.home.h, world.groundAt(v.home.x, v.home.z, 0));
+      v.place(v.home.x, v.home.z, v.home.h, world.groundAt(v.home.x, v.home.z, world.hAt(v.home.x, v.home.z)));
       if (v.kind === 'scooter') v.roll = -0.19;
     }
     const st = world.start;
-    Object.assign(player, { x: st.x, y: world.groundAt(st.x, st.z, 0), z: st.z, h: st.yaw, vy: 0, speed: 0, grounded: true });
+    Object.assign(player, { x: st.x, y: world.groundAt(st.x, st.z, world.hAt(st.x, st.z)), z: st.z, h: st.yaw, vy: 0, speed: 0, grounded: true });
     Object.assign(cam, { yaw: st.yaw, pitch: 0.2, tx: player.x, ty: 1.35, tz: player.z, clip: 1 });
   }
 
@@ -189,7 +189,7 @@ async function start(saved) {
       if (d < v.P.reach && d < bd && Math.abs(v.y - player.y) < 1.2) { best = v; bd = d; }
     }
     // 路邊停著的車和摩托車也可以開走
-    if (player.y < 1) {
+    if (player.y - world.hAt(player.x, player.z) < 1) {
       for (const p of world.parked) {
         if (p.taken) continue;
         const d = Math.hypot(p.x - player.x, p.z - player.z);
@@ -244,18 +244,19 @@ async function start(saved) {
     const r = world.resolveCircle(nx, nz, 0.3, null, player.y);
     let blocked = r.hit;
     nx = r.x; nz = r.z;
-    if (player.y < world.kerb.y + world.kerb.h - 0.03) { // 路緣石（路墩）：人在馬路上（比人行道低一階），腳還沒高過它就被擋住，要跳才上得去；從人行道走下馬路不擋
+    if (player.y < world.hAt(player.x, player.z) + world.kerb.y + world.kerb.h - 0.03) { // 路緣石（路墩）：人在馬路上（比人行道低一階），腳還沒高過它就被擋住，要跳才上得去；從人行道走下馬路不擋
       const k = world.kerbBlock(player.x, player.z, nx, nz);
       nx = k.x; nz = k.z;
       if (k.hit) { blocked = true; if (player.grounded && target > 0) player.kerbT = 0.3; } // kerbT：給畫面上的提示用
     }
     let g = levelAt(nx, nz);
-    if (g - player.y > 0.45) { nx = player.x; nz = player.z; g = levelAt(nx, nz); blocked = true; }
+    // 一步跨得上去的高度：平常 45 公分；騎樓、門廊的地板到 80 公分（斜坡上的店屋，騎樓比門口的路面高一截，當成有幾階樓梯）
+    if (g - player.y > (world.arcadeY(nx, nz) !== undefined ? 0.8 : 0.45)) { nx = player.x; nz = player.z; g = levelAt(nx, nz); blocked = true; }
     // 正面頂著牆或路緣石（實際走不到想走的三成五）就停下來站著，不要原地踏步；斜著走照舊沿著滑
     if (blocked) { const got = Math.hypot(nx - player.x, nz - player.z); if (got < player.speed * dt * 0.35) player.speed = got / dt; }
     player.x = nx; player.z = nz;
     if (player.grounded && g >= player.y - 0.3) {
-      player.y = g < player.y ? Math.max(g, player.y - 4 * dt) : g; // 往下最多每秒 4 公尺：走下路緣石不會瞬間掉一截（樓梯一格掉不到這麼多，不受影響）
+      player.y = g < player.y ? Math.max(g, player.y - 4 * dt) : Math.min(g, player.y + 6 * dt); // 往下最多每秒 4 公尺、往上最多每秒 6 公尺：上下台階不會瞬間跳一截（樓梯、斜坡一格動不到這麼多，不受影響）
     } else {
       player.grounded = false;
       player.vy -= GRAVITY * dt;
@@ -320,7 +321,7 @@ async function start(saved) {
     const cx = clamp(cam.tx + (wx - cam.tx) * cam.clip, -BX + m, BX - m);
     const cz = clamp(cam.tz + (wz - cam.tz) * cam.clip, -BZ + m, BZ - m);
     let cy = Math.max(cam.ty + Math.sin(cam.pitch) * cam.dist * cam.clip, world.groundAt(cx, cz, cam.ty) + 0.3);
-    if (world.arcadeAt(cx, cz) || world.arcadeAt(cam.tx, cam.tz)) cy = Math.min(cy, 2.95); // 騎樓有天花板，鏡頭不要穿出去
+    { const af = world.arcadeY(cx, cz) ?? world.arcadeY(cam.tx, cam.tz); if (af !== undefined) cy = Math.min(cy, af + 2.81); } // 騎樓有天花板，鏡頭不要穿出去
     camera.position.set(cx, cy, cz);
     camera.lookAt(cam.tx, cam.ty + 0.2, cam.tz);
     const fov = (portrait ? 70 : 58) + Math.min(14, sp * 0.38);
@@ -347,7 +348,7 @@ async function start(saved) {
           const p = n.parked;
           n = p.kind === 'scooter' ? createScooter(p.color) : createCar(p.color, p.type);
           n.home = { x: p.x, z: p.z, h: p.h };
-          n.place(p.x, p.z, p.h, world.groundAt(p.x, p.z, 0));
+          n.place(p.x, p.z, p.h, world.groundAt(p.x, p.z, world.hAt(p.x, p.z)));
           if (p.kind === 'scooter') n.roll = -0.19; // 從側柱上扶正
           scene.add(n.group);
           vehicles.push(n);

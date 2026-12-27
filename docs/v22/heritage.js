@@ -3,6 +3,7 @@
 // 每個地標一個檔案放在 js/lm/，輸出 default function build(site, kit)。零件和座標的規矩見 js/lmkit.js 開頭，做法見 LANDMARKS.md。
 // 先在獨立的預覽頁看過（tools/lm_shot.py "<建築名稱>"）再放進城市。
 import { createKit } from './lmkit.js';
+import { lift } from './shophouse.js';
 import squareTower from './lm/square_tower.js';
 import oldCourthouse from './lm/old_courthouse.js';
 import fortMargherita from './lm/fort_margherita.js';
@@ -22,6 +23,7 @@ import hilton from './lm/hilton.js';
 import roundHouse from './lm/round_house.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
+import dun from './lm/dun.js';
 import indiaStreet from './lm/india_street.js';
 
 // 名稱要跟 kuching.json 裡 buildings[].n 一樣；地圖上沒有名字的建築用「#編號」（buildings[].id）。face：正面朝哪——{ to: [東, 北] } 朝著那個點（資料座標）
@@ -50,12 +52,18 @@ export const LANDMARKS = {
 export const PROPS = {
   'cat-column': { build: catColumn, size: 8, face: { to: [500, -351], exact: true } },   // 貓柱（浮羅岸路口）：正面朝西邊的浮羅岸路
   'cat-family': { build: catFamily, size: 9, face: { to: [380, -205], exact: true } },   // 貓家族雕像（McDonald's 前面的安全島）：大白貓朝西
+  dun: { build: dun, size: 160, face: { to: [-251.7, 177.4], exact: true }, keep: 84 },  // 砂拉越州議會大廈（北岸）：金色傘形屋頂、九角星平面，蓋在河邊的草丘上，正面朝西南對著河（world.js 會照地圖資料的 special.dun.f 給正確的方向）。keep：這個半徑裡不放路燈護柱
 };
 
 const inPoly = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 
 export function createLandmarks(world, env) {
   const kit = createKit(world, env);
+  // 地勢：地標都是照「地面在 y = 0」蓋的，蓋完整棟抬到場地的高度（kit.baseY；碰撞的高度範圍、走得上去的地板也照它）。
+  // 建築：坐在外框上最低的那一點（高的那一側埋進坡裡；坡腳的幾個地標在 tools/build_terrain.py 的 PADS 整平過，所以大多是 0）。
+  // 不是建築的（雕像、州議會）：中心點的高度。
+  const TR = world.terrain;
+  const raised = (base, f) => { kit.baseY = base; lift.begin(); try { return f(); } finally { lift.end(base); kit.baseY = 0; } };
   return {
     kit,
     has: (b) => !!((b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id]),
@@ -64,7 +72,7 @@ export function createLandmarks(world, env) {
       const L = (b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id];
       if (!L) return false;
       const site = kit.site(b, poly, L.face);
-      L.build(site, kit);
+      raised(TR && TR.top > 0 ? TR.minMax(poly, 2)[0] : 0, () => L.build(site, kit));
       if (L.keep && world.addKeepOut) {
         const [kx0, kx1, kz0, kz1] = L.keep, q = [[kx0, kz0], [kx1, kz0], [kx1, kz1], [kx0, kz1]].map(([x, z]) => { const p = site.F.p(x, 0, z); return [p[0], p[2]]; });
         world.addKeepOut((x, z, r = 0) => inPoly(q, x, z) || (r > 0 && q.some((c, i) => { const d = q[(i + 1) % 4], ex = d[0] - c[0], ez = d[1] - c[1], t = Math.max(0, Math.min(1, ((x - c[0]) * ex + (z - c[1]) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - c[0] - ex * t, z - c[1] - ez * t) < r; })));
@@ -75,16 +83,18 @@ export function createLandmarks(world, env) {
       if (world.addKeepOut) world.addKeepOut((x, z, r = 0) => x > x0 - r && x < x1 + r && -z > y0 - r && -z < y1 + r && inPoly(poly, x, -z));
       return true;
     },
-    // 在 (x, y)（資料座標）蓋一個不是建築的地標。回傳 true = 蓋了
-    prop(kind, x, y) {
+    // 在 (x, y)（資料座標）蓋一個不是建築的地標。face：正面朝哪（不給就用 PROPS 裡登記的）。回傳 true = 蓋了
+    prop(kind, x, y, face) {
       const P = PROPS[kind];
       if (!P) return false;
       const h = P.size / 2;
-      P.build(kit.site({ n: kind, id: 0, k: 'prop', lv: 1 }, [[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h]], P.face), kit);
+      const site = kit.site({ n: kind, id: 0, k: 'prop', lv: 1 }, [[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h]], face || P.face);
+      raised(TR ? TR.h(x, -y) : 0, () => P.build(site, kit));
+      if (P.keep && world.addKeepOut) world.addKeepOut((px, pz, r = 0) => Math.hypot(px - x, pz + y) < P.keep + r);
       return true;
     },
     // 有頂蓋的徒步街（印度街）：蓋它的採光罩
-    cover(pz) { if (pz.cov) indiaStreet(pz, kit); },
+    cover(pz) { if (pz.cov) raised(TR && pz.c ? TR.h(pz.c[0], -pz.c[1]) : 0, () => indiaStreet(pz, kit)); },
     makeAtlas: kit.makeAtlas,
   };
 }

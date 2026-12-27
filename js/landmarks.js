@@ -87,7 +87,7 @@ export function buildLandmarks(scene, world, D, api) {
   const white = mat(0xf4f1e6, { roughness: 0.6 });
 
   // ---------- 砂拉越州議會大廈：九角星平面 + 金色傘形屋頂 ----------
-  if (D.special.dun) {
+  if (D.special.dun && !world.dunBuilt) { // 舊的州議會（備用）：新的在 js/lm/dun.js
     const poly = unflat(D.special.dun.p), c = centroid(poly);
     const floors = [{ h: 4.6, cell: () => CELL.HG }];
     for (let i = 0; i < 6; i++) floors.push({ h: 4.2, cell: () => CELL.HU });
@@ -176,7 +176,7 @@ export function buildLandmarks(scene, world, D, api) {
       if (L > best) { best = L; dir = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; }
     }
     const Wd = Math.max(11.5, best + 1.5), g = new THREE.Group();
-    g.position.set(c[0], 0, -c[1]);
+    g.position.set(c[0], world.hAt(c[0], -c[1]), -c[1]);
     g.rotation.y = Math.atan2(dir[1], dir[0]);
     const red = mat(0xc0281f, { roughness: 0.5 }), granite = mat(0x9a5846, { roughness: 0.55 }), planter = mat(0x2f9a5a, { roughness: 0.7 }), lantern = mat(0xd2281e, { roughness: 0.5, emissive: 0x3a0806 }), green = mat(0x2f7d4f, { roughness: 0.6 }), ridge = mat(0x1f5d3a), gd = mat(0xe0a11b, { metalness: 0.4, roughness: 0.4 });
     for (const s of [1, -1]) {
@@ -218,14 +218,14 @@ export function buildLandmarks(scene, world, D, api) {
   // ---------- 貓雕像、大旗桿、KUCHING 字牌、紀念碑 ----------
   let catN = 0;
   for (const p of D.pois) {
-    const x = p.x, z = -p.y;
+    const x = p.x, z = -p.y, gy = world.hAt(x, z); // gy：腳下的地面高度
     if (p.k === 'cat') {
       catN++; // 貓柱、貓家族雕像：world.js 已經照真實外觀蓋了（js/lm/cat_column.js、js/lm/cat_family.js）
     } else if (p.k === 'flag') {
       const Hp = 82;
-      scene.add(taperRod([x, 0, z], [x, Hp, z], 0.7, 0.28, mat(0xe6e6e2, { metalness: 0.5, roughness: 0.4 }), 10));
-      scene.add(M(new THREE.CylinderGeometry(2.6, 3, 1, 16), mat(0xd9d4c6), x, 0.5, z));
-      scene.add(bigFlag(sarawakFlag(), 20, 10, x + 0.3, Hp - 6, z));
+      scene.add(taperRod([x, gy - 1, z], [x, gy + Hp, z], 0.7, 0.28, mat(0xe6e6e2, { metalness: 0.5, roughness: 0.4 }), 10));
+      scene.add(M(new THREE.CylinderGeometry(2.6, 3, 2.4, 16), mat(0xd9d4c6), x, gy - 0.2, z)); // 基座往下多做一截：坡上低的那一側才不會懸空
+      scene.add(bigFlag(sarawakFlag(), 20, 10, x + 0.3, gy + Hp - 6, z));
       world.addCircle(x, z, 3);
     } else if (p.k === 'sign') {
       const tex = canvasTexture(1024, 200, (g, w, h) => {
@@ -240,13 +240,13 @@ export function buildLandmarks(scene, world, D, api) {
         });
       });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.54), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.6 }));
-      m.position.set(x, 1.9, z);
+      m.position.set(x, gy + 1.9, z);
       scene.add(m);
-      scene.add(M(new THREE.BoxGeometry(13.4, 0.6, 1.2), mat(0xd9d4c6), x, 0.3, z));
+      scene.add(M(new THREE.BoxGeometry(13.4, 0.6, 1.2), mat(0xd9d4c6), x, gy + 0.3, z));
       world.addSeg(x - 6.7, z, x + 6.7, z, false);
     } else if (p.k === 'memorial') {
-      scene.add(M(new THREE.BoxGeometry(3, 1, 3), mat(0xcfc9ba), x, 0.5, z));
-      scene.add(taperRod([x, 1, z], [x, 7, z], 0.75, 0.3, mat(0xbdb6a6), 4));
+      scene.add(M(new THREE.BoxGeometry(3, 1, 3), mat(0xcfc9ba), x, gy + 0.5, z));
+      scene.add(taperRod([x, gy + 1, z], [x, gy + 7, z], 0.75, 0.3, mat(0xbdb6a6), 4));
       world.addCircle(x, z, 2);
     }
   }
@@ -288,7 +288,7 @@ export function buildLandmarks(scene, world, D, api) {
         const px = a[0] + ux * t - uy * (r.w / 2 + 0.9), py = a[1] + uy * t + ux * (r.w / 2 + 0.9);
         if (Math.abs(px) > D.hx - 4 || Math.abs(py) > D.hy - 4 || world.keepOut(px, -py, 0.6) || world.resolveCircle(px, -py, 0.6, null).hit) continue;
         const g = new THREE.Group();
-        g.position.set(px, 0, -py);
+        g.position.set(px, world.lvl(px, -py), -py);
         g.rotation.y = Math.atan2(uy, ux);
         g.add(M(new THREE.CylinderGeometry(0.05, 0.05, 3.1, 6), poleMat, 0, 1.55, 0));
         for (const s of [1, -1]) {

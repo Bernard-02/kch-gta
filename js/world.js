@@ -8,10 +8,11 @@ import * as MT from './materials.js';
 import { LIGHT, skyMaterial } from './env.js';
 import { createLandmarks } from './heritage.js';
 import { curtainTexture } from './lmkit.js';
-import { createShophouses, GH, Frame } from './shophouse.js';
+import { createShophouses, GH, Frame, lift } from './shophouse.js';
 import { dressStreets } from './street.js';
 import { buildLandmarks } from './landmarks.js';
 import { setupTemple, loadTemple, templeOutline } from './temple.js';
+import { createTerrain } from './terrain.js';
 const THREE = window.THREE;
 
 export const GRAVITY = 16;
@@ -140,6 +141,19 @@ export async function createWorld(scene) {
   const rnd = seeded(20261225);
   // anim：每一格都會呼叫的動畫清單。要隨時間動的東西（旗子、樹葉…）把函數 push 進來，參數是（累計秒數, dt）
   const world = { data: D, bounds: { hx: HX, hz: HZ }, vehicles: [], anim: [], time: 0 };
+  // 地勢（js/terrain.js）：載不到就當成全部是平地
+  const TR = createTerrain(await fetch(new URL('data/terrain.json', import.meta.url)).then((r) => (r.ok ? r.json() : null)).catch(() => null) || { x0: 0, y0: 0, step: 10, nx: 2, ny: 2, h: [0, 0, 0, 0] });
+  world.terrain = TR;
+  world.hAt = TR.h; // 這一點的地面（人行道那一層）有多高
+  // 擺在地上的東西的矩陣：位置 (x, y, z)、車頭朝 h、「上」是那一點的地面法線（斜坡上車身、影子跟著地面斜）。平地上等於只繞 y 軸轉 h
+  const gn = [0, 1, 0];
+  world.groundMatrix = (out, x, y, z, h, sx = 1, sy = 1, sz = 1) => {
+    const n = TR.normal(x, z, gn), fx = Math.sin(h), fz = Math.cos(h), d = fx * n[0] + fz * n[2];
+    let Fx = fx - n[0] * d, Fy = -n[1] * d, Fz = fz - n[2] * d;
+    const l = Math.hypot(Fx, Fy, Fz) || 1; Fx /= l; Fy /= l; Fz /= l;
+    const Rx = n[1] * Fz - n[2] * Fy, Ry = n[2] * Fx - n[0] * Fz, Rz = n[0] * Fy - n[1] * Fx; // 右 = 上 × 前
+    return out.set(Rx * sx, n[0] * sy, Fx * sz, x, Ry * sx, n[1] * sy, Fy * sz, y, Rz * sx, n[2] * sy, Fz * sz, z, 0, 0, 0, 1);
+  };
 
   // ------------------------------------------------------------ 天空、光線
   scene.fog = new THREE.Fog(new THREE.Color(0xddd3bd).multiplyScalar(0.8), 240, 1700);
@@ -166,7 +180,7 @@ export async function createWorld(scene) {
     // 陰影範圍跟著看的位置走，並對齊到陰影貼圖的像素，走動時陰影邊緣才不會閃
     const z = LIGHT.sunDir, x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), px = (SHR * 2) / SHM, c = new THREE.Vector3(), t = new THREE.Vector3();
     world.aimSun = (tx, tz) => {
-      c.set(tx, 0, tz);
+      c.set(tx, TR.h(tx, tz), tz); // 對準那裡的地面（坡上的地面比河邊高好幾公尺）
       const a = Math.round(c.dot(x) / px) * px, b = Math.round(c.dot(y) / px) * px, d = c.dot(z);
       t.set(0, 0, 0).addScaledVector(x, a).addScaledVector(y, b).addScaledVector(z, d);
       sun.target.position.copy(t);
@@ -299,16 +313,41 @@ export async function createWorld(scene) {
   // 底層地面先畫，其他圖層照固定順序一層一層蓋上去（不比深度，但會寫入深度，後面的建築和車才擋得住）。
   //
   // 車走的地面（馬路、露天停車場）比人行道低一階（RY；路緣石的頂跟人行道齊平——使用者 2026-12-27：「這個路墩其實是平的，它之間的磚塊不是凹進去的」）。
-  // 底層地面是蓋滿整個岸的一大片，馬路要「挖下去」：先把車走的地面的形狀畫進模板緩衝（stencil，只是記號，不畫顏色），
-  // 人行道高度的圖層（底層地面、草地、紅磚、木板、路緣石的頂）只畫記號以外的地方，馬路高度的圖層（柏油、標線、路上的人孔蓋和影子）只畫記號裡面。
+  // 底層地面是蓋滿整個岸的一大片，馬路要「挖下去」：用模板緩衝（stencil）做記號，
+  // 人行道高度的圖層只畫記號以外的地方，馬路高度的圖層（柏油、標線、路上的人孔蓋和影子）只畫記號裡面。
   // 這樣所有鋪在地上的東西都不用自己去扣掉馬路；馬路邊上那一圈 15 公分高的立面（路緣石、水泥邊）是真的立體的，照一般的方式畫。
+  //
+  // 第 22 版起地面有高低起伏（js/terrain.js），前面的山坡會擋住後面的地面，所以不能再「不比深度照順序蓋」。畫的順序：
+  //   1. 底層地面（k = 0）：照一般的方式畫（寫深度），包含馬路底下那一塊——它就是「人行道高度的整片地面」。
+  //      底下另外墊一片平的（y = −0.35，同樣的材質）：地面的三角形沿著地勢的格線切開之後，接縫偶爾會漏一個像素，漏出來的是這一片、看不出來。
+  //   2. 記號 A：車走的地面的形狀，鋪在人行道的高度，跟底層比深度（LEQUAL + 往前推一點）：只有「看得到的」那些像素記成 1
+  //      （被前面的山坡擋住的馬路不會記到），順便塗上柏油的顏色（馬路的接縫、坡頂那一線漏出來的就是這個顏色）。
+  //   3. 記號 B：記成 1 的像素把深度清成最遠（從這個洞看下去是馬路和路緣石的立面，它們比人行道低，要重新比深度）。
+  //   4. 人行道高度的圖層（k > 0）：只畫記號以外；跟底層共平面，用 LEQUAL + polygonOffset，k 越大推得越前面；不寫深度
+  //      （寫了的話，推前過的深度會把站在地上的東西的腳吃掉一點）。圖層之間誰蓋誰照畫的順序（k）。
+  //   5. 馬路高度的圖層（sunk）：只畫記號裡面。柏油（馬路、停車場）是洞裡的「底」，照一般的方式畫、寫深度；
+  //      標線、路上的人孔蓋和影子跟第 4 步一樣（LEQUAL + polygonOffset、不寫深度）。
+  // 圖層的幾何都先經過 TR.drape()：跨過地勢格線的三角形沿著格線切開、加上地面高度，所以每一層跟底層是同一片斜面。
   const RY = -0.15, MARK_Y = RY + 0.012;
   const WALK_LV = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc }, ROAD_LV = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc };
   world.roadY = RY; world.stencil = { walk: WALK_LV, road: ROAD_LV };
-  // o.sunk = true：馬路高度的圖層
-  const layer = (map, k, color = 0xffffff, o = {}, amt = 1) => { const { sunk, ...rest } = o; const m = MT.weather(mat(color, { map, roughness: 0.95, ...rest }), 'ground', amt * 1.2); Object.assign(m, sunk ? ROAD_LV : WALK_LV); m.userData.order = k; if (k > 0) m.depthFunc = THREE.AlwaysDepth; return m; };
+  // 一個「貼在地面上」的材質該有的設定：k = 圖層順序（0 = 底層地面），sunk = 在馬路的高度，
+  // solid = 它底下沒有別的地面（洞裡的柏油、河面上的平台）：要寫深度
+  const groundState = (m, k, sunk = false, solid = false) => {
+    if (sunk) Object.assign(m, ROAD_LV); else if (k > 0) Object.assign(m, WALK_LV);
+    if (k > 0 && !(sunk && solid)) {
+      m.depthFunc = THREE.LessEqualDepth; m.depthWrite = !!solid;
+      m.polygonOffset = true; m.polygonOffsetFactor = solid ? -1 : -1 - k; m.polygonOffsetUnits = solid ? -4 : -4 - 4 * k;
+    }
+    m.userData.order = k;
+    return m;
+  };
+  world.groundState = groundState;
+  // o.sunk = true：馬路高度的圖層；o.solid = true：見上面
+  const layer = (map, k, color = 0xffffff, o = {}, amt = 1) => { const { sunk, solid, ...rest } = o; return groundState(MT.weather(mat(color, { map, roughness: 0.95, ...rest }), 'ground', amt * 1.2), k, sunk, solid); };
   const add = (batch, material, shadow = false) => {
     if (!batch.count) return null;
+    if (material.userData.order !== undefined && !batch.noDrape) { const n0 = batch.i.length / 3; TR.drape(batch); (world.drapeLog = world.drapeLog || []).push([material.userData.order, n0, batch.i.length / 3]); } // 地面的圖層：蓋到地勢上
     const m = new THREE.Mesh(batch.build(), material);
     m.receiveShadow = true;
     m.castShadow = shadow;
@@ -325,8 +364,22 @@ export async function createWorld(scene) {
     if (area2(np) < 0) np.reverse();
     south.flat(sp, 0, 4);
     north.flat(np, 0, 9);
-    add(south, layer(paveTex, 0, 0xffffff, { normalMap: pave.normalMap, roughness: 0.82 }));
-    add(north, layer(grassTex, 0));
+    const baseS = layer(paveTex, 0, 0xffffff, { normalMap: pave.normalMap, roughness: 0.82 }), baseN = layer(grassTex, 0);
+    if (TR.top > 0) for (const [B, m, poly, uvS] of [[south, baseS, sp, 4], [north, baseN, np, 9]]) {
+      // 墊底的那一片：蓋到地勢上之前的原樣、放低一點
+      const g = B.build(), q = g.attributes.position;
+      for (let i = 0; i < q.count; i++) q.setY(i, -0.35);
+      const under = new THREE.Mesh(g, m);
+      under.renderOrder = -9 + 0.1; under.receiveShadow = true; under.frustumCulled = false;
+      scene.add(under);
+      // 蓋到地勢上：整格都在岸裡面的格子直接用格子鋪（兩個三角形），其餘的照外框切
+      const cells = TR.interiorCells(poly), n0 = B.i.length / 3;
+      TR.drape(B, { skip: cells }); TR.gridCells(B, cells, uvS);
+      B.noDrape = true;
+      (world.drapeLog = world.drapeLog || []).push([0, n0, B.i.length / 3]);
+    }
+    add(south, baseS);
+    add(north, baseN);
     // 範圍外的遠地
     const BIG = 5000;
     for (const [x0, y0, x1, y1] of [[-BIG, -BIG, BIG, -FAR], [-BIG, FAR, BIG, BIG], [-BIG, -FAR, XW, FAR], [XE, -FAR, BIG, FAR]]) {
@@ -335,10 +388,13 @@ export async function createWorld(scene) {
     add(far, layer(grassTex, 0, 0xf2f0e2));
     // 水面：帶泥色的河水 + 波紋法線，反射天空
     const rip = T('ripple', MT.ripple);
-    rip.repeat.set((XE - XW + 40) / 13, (FAR * 2) / 13);
+    // 水面往地圖外多伸 1500 公尺（藏在遠地底下）：河的兩頭是遠地的邊緣，比水面高一公尺多、中間沒有牆，
+    // 從高處貼著水面看過去，視線會從那個縫底下鑽過去——水面夠長就還是看到水，不會看到天空
+    const WW = XE - XW + 3000;
+    rip.repeat.set(WW / 13, (FAR * 2) / 13);
     world.ripple = rip;
     const waterMat = new THREE.MeshStandardMaterial({ color: 0x6f9196, roughness: 0.14, metalness: 0.7, normalMap: rip, normalScale: new THREE.Vector2(0.9, 0.9) });
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(XE - XW + 40, FAR * 2), waterMat);
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(WW, FAR * 2), waterMat);
     water.rotation.x = -Math.PI / 2;
     water.position.set((XE + XW) / 2, -1.25, 0);
     water.receiveShadow = true;
@@ -358,7 +414,7 @@ export async function createWorld(scene) {
       }
     } else for (const p of D.parking) lots.flat(unflat(p), 0.012, 6);
     add(green, layer(grassTex, 1));
-    add(lots, layer(asphaltTex, 1, 0xf2f0ea, { sunk: !!D.lotSurf }));
+    add(lots, layer(asphaltTex, 1, 0xf2f0ea, { sunk: !!D.lotSurf, solid: !!D.lotSurf }));
   }
 
   // ------------------------------------------------------------ 道路
@@ -525,18 +581,27 @@ export async function createWorld(scene) {
         if (upward) road.i.push(k0 + a, k0 + b, k0 + c); else road.i.push(k0 + a, k0 + c, k0 + b);
       }
       inSurf = triTest(V, I);
-      // 模板記號：車走的地面的形狀（馬路 + 停車場），畫在人行道的高度、最先畫、不畫顏色也不寫深度
+      // 模板記號：車走的地面的形狀（馬路 + 停車場），鋪在人行道的高度。A：看得到的地方記成 1；B：記成 1 的地方把深度清成最遠
       const hole = new Batch();
       tris(hole, V, I, 0, () => [0, 0]);
       if (D.lotSurf) { tris(hole, D.lotSurf.v, D.lotSurf.i, 0, () => [0, 0]); inLot = triTest(D.lotSurf.v, D.lotSurf.i); }
-      const hm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
-      hm.userData.order = -0.5;
-      const hmesh = add(hole, hm);
-      if (hmesh) { hmesh.receiveShadow = false; hmesh.frustumCulled = false; }
+      const hmA = new THREE.MeshBasicMaterial({ color: 0x55565a, depthWrite: false, depthFunc: THREE.LessEqualDepth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+      hmA.userData.order = 0.3;
+      const meshA = add(hole, hmA);
+      if (meshA) { meshA.receiveShadow = false; meshA.frustumCulled = false; }
+      // B：一片貼滿畫面、放在最遠的平面，只在記號是 1 的像素寫深度
+      const hmB = new THREE.ShaderMaterial({
+        vertexShader: 'void main() { gl_Position = vec4(position.xy, 1.0, 1.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
+        colorWrite: false, depthFunc: THREE.AlwaysDepth, depthWrite: true, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc,
+      });
+      const meshB = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), hmB);
+      meshB.renderOrder = -9 + 0.4; meshB.frustumCulled = false;
+      scene.add(meshB);
     }
     world.onRoad = inSurf;                                  // 在不在馬路的柏油上（不含停車場）
     world.sunk = (x, z) => inSurf(x, z) || inLot(x, z);     // 在不在車走的地面上（比人行道低一階）
-    world.lvl = (x, z) => (world.sunk(x, z) ? RY : 0);      // 這一點的地面高度（不算騎樓、橋、地標的平台）
+    world.flatLvl = (x, z) => (world.sunk(x, z) ? RY : 0);  // 相對於人行道那一層的高度（0 或 RY）：畫圖層用的幾何用這個，地勢由 TR.drape 加上去
+    world.lvl = (x, z) => TR.h(x, z) + (world.sunk(x, z) ? RY : 0); // 這一點的地面實際高度（不算騎樓、橋、地標的平台）：擺東西用這個
 
     // 離最近車道邊緣的距離（負的代表在路面上）；skipRoad 可以排除自己那條路
     world.roadDist = (x, z, skipRoad = -1) => {
@@ -700,14 +765,15 @@ export async function createWorld(scene) {
       KB.x = x1; KB.z = z1;
       return KB;
     };
+    { const n0 = [kerb.i.length / 3, lip.i.length / 3]; TR.drape(kerb); TR.drape(lip); (world.drapeLog = world.drapeLog || []).push(['kerb', n0[0], kerb.i.length / 3], ['lip', n0[1], lip.i.length / 3]); } // 立面跟著地勢走（它們不是圖層，add 不會自動蓋）
     const km = add(kerb, MT.weather(new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.9 }), 'ground', 0.7));
     if (km) km.receiveShadow = true;
     add(lip, MT.weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 'ground', 0.9));
     add(ped, layer(brickTex, 2, 0xffffff, { normalMap: brick.normalMap, roughness: 0.86 }));
     add(lipTop, layer(null, 2.4, 0xffffff, { vertexColors: true }, 0.75));
     add(kerbTop, layer(kerbTex, 2.5, 0xffffff, { roughness: 0.9 }, 0.6));
-    add(road, layer(asphaltTex, 3, 0xffffff, { sunk: true }, 0.9));
-    add(pier, layer(plank.map, 1, 0xffffff, { normalMap: plank.normalMap, roughness: 0.78 })); // 平台的木板（蓋在底層地面上面，所以跟岸邊重疊的那一點點不會搶）
+    add(road, layer(asphaltTex, 3, 0xffffff, { sunk: true, solid: true }, 0.9));
+    add(pier, layer(plank.map, 1, 0xffffff, { normalMap: plank.normalMap, roughness: 0.78, solid: true })); // 平台的木板（底下是河，自己要寫深度；比底層地面往前推一點，跟岸邊重疊的那一點點不會搶）
   }
 
   // ------------------------------------------------------------ 建築
@@ -715,9 +781,16 @@ export async function createWorld(scene) {
   const wallB = new Batch(), WB = { quad: (a, b2, c, d, uv, col, k, n) => wallB.quad(a, b2, c, d, uv, col, n) }, roofB = new Batch(), tileB = new Batch(); // tileB：鋪瓦的屋頂
   const WHITE = COL('#ffffff');
 
+  // 目前在蓋的這一棟：ref = 整棟的基準高度（樓層線、屋頂照它；平地是 0），sloped = 是不是在斜坡上。
+  // 斜坡上的一般建築：整棟的樓層線是連續的（基準是外框上最高的那一點），每一間的牆腳各自落到自己腳下的地面——
+  // 低的那一側一樓那一格拉長一點，差得多就多露出幾層（像真的蓋在坡上的樓，下坡那一面看起來比較高）。
+  let SITE = { ref: 0, sloped: false };
+  const siteOf = (poly, flat) => { if (flat || !TR.top) return { ref: 0, sloped: false, lo: 0 }; const mm = TR.minMax(poly, 2.5); return mm[1] > 0.02 ? { ref: mm[1], sloped: true, lo: mm[0] } : { ref: 0, sloped: false, lo: 0 }; };
   // 把多邊形的每一道牆切成一個個開間，每個開間每層樓貼一格圖集
   function addWalls(poly, o) {
     let bay = o.seed | 0;
+    const ref = o.ref ?? SITE.ref, sloped = (o.sloped ?? SITE.sloped) && !o.y0; // y0 有給的（疊在屋頂上的那一圈、水上的樁）不看地面
+    const f0 = o.floors[0], f1 = o.floors[1];
     for (let i = 0; i < poly.length; i++) {
       const a = poly[i], b = poly[(i + 1) % poly.length];
       const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
@@ -729,11 +802,22 @@ export async function createWorld(scene) {
         const ax = a[0] + dx * t0, az = -(a[1] + dy * t0), bx = a[0] + dx * t1, bz = -(a[1] + dy * t1);
         const id = bay++, col = o.tint(id);
         if (o.onBay) o.onBay((ax + bx) / 2, (az + bz) / 2, nrm[0], nrm[2], L / nb, id);
-        let y = o.y0 || 0;
-        if (y < 0) { wallB.quad([ax, y, az], [bx, y, bz], [bx, 0, bz], [ax, 0, az], cellUV(CELL.PLAIN), col, nrm); y = 0; }
+        const Q = (ya, yb, cell) => wallB.quad([ax, ya, az], [bx, ya, bz], [bx, yb, bz], [ax, yb, az], cellUV(cell), col, nrm);
+        let y = (o.y0 || 0) + ref;
+        if (sloped) {
+          const g = Math.min(TR.h(ax, az), TR.h(bx, bz), TR.h((ax + bx) / 2, (az + bz) / 2), ref); // 這一間腳下最低的地方
+          const k = f1 ? Math.max(0, Math.floor((ref - g) / f1.h + 0.35)) : 0, top0 = ref + f0.h - k * (f1 ? f1.h : 0);
+          Q(g - 0.6, g, CELL.PLAIN);                                 // 牆腳（埋在土裡，取樣沒取到的低點才看得到）
+          Q(g, top0, short ? CELL.PLAIN : f0.cell(id, 0));           // 一樓：從這一間的地面到樓層線
+          for (let e = 0; e < k; e++) Q(top0 + e * f1.h, top0 + (e + 1) * f1.h, short ? CELL.PLAIN : f1.cell(id, 1)); // 下坡那一側多露出來的樓層
+          y = ref + f0.h;
+          for (let fi = 1; fi < o.floors.length; fi++) { const f = o.floors[fi]; Q(y, y + f.h, short ? CELL.PLAIN : f.cell(id, fi)); y += f.h; }
+          continue;
+        }
+        if (o.y0 < 0) { Q(y, ref, CELL.PLAIN); y = ref; }
         o.floors.forEach((f, fi) => {
           const cell = short ? CELL.PLAIN : f.cell(id, fi);
-          wallB.quad([ax, y, az], [bx, y, bz], [bx, y + f.h, bz], [ax, y + f.h, az], cellUV(cell), col, nrm);
+          Q(y, y + f.h, cell);
           y += f.h;
         });
       }
@@ -783,7 +867,8 @@ export async function createWorld(scene) {
   const shops = createShophouses(world, { isParty, inPoly, realBy });
   const lmk = createLandmarks(world, { core: shops.core, fine: shops.fine }); // 照真實外觀蓋的地標（js/heritage.js）
   for (const pz of D.plazas || []) lmk.cover(pz);
-  for (const p of D.pois) if (p.k === 'cat') lmk.prop(p.col ? 'cat-column' : 'cat-family', p.x, p.y); // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡
+  for (const p of D.pois) if (p.k === 'cat') lmk.prop(p.col ? 'cat-column' : 'cat-family', p.x, p.y);
+  if (D.special.dun) { const d = D.special.dun; world.dunBuilt = lmk.prop('dun', d.x, d.y, d.f && { to: [d.x + d.f[0] * 100, d.y + d.f[1] * 100], exact: true }); } // 州議會：第 22 版起是地標等級的模型（js/lm/dun.js），landmarks.js 裡舊的那一個不蓋了 // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡
   // 河邊的涼亭：瓦頂、木天花板、樑和方柱
   function shelter(poly, H) {
     const cen = centroid(poly), B = shops.core.get(cen[0], -cen[1], 'trim'), cream = COL('#d9d0bd'), wood = COL('#8a6246'), n = poly.length;
@@ -819,10 +904,16 @@ export async function createWorld(scene) {
       H = GH + (b.lv - 1) * FH;
       const parapet = hash(id) % 5 < 2;
       const inner = shops.building(poly, b, { y0, parapet, cellUV, wallB: () => WB });
+      // 屋頂：照平地蓋，蓋完抬到這一棟的基準高度（斜坡上是最高那一間的地板）
+      lift.begin(); lift.touch(roofB); lift.touch(tileB);
       addRoof(poly, H, { inset: 4.2, rise: 2.5, overhang: parapet ? 0 : 0.8, tile: true, fascia: parapet ? null : COL('#cfc6b2'), color: PAL.shopRoof[hash(id) % PAL.shopRoof.length], topColor: COL('#a07a68') });
+      lift.end(inner.ref || 0);
       if (!overWater) wallPoly(inner);
       continue;
-    } else if (b.k === 'modern') {
+    }
+    SITE = siteOf(poly, overWater);
+    lift.begin(); lift.touch(roofB); lift.touch(tileB); // 屋頂、棚子的柱子：照平地蓋，蓋完整批抬到 SITE.ref（牆是 addWalls 自己照地面處理）
+    if (b.k === 'modern') {
       const hotel = hash(id) % 2 === 0, tint = PAL.modern[hash(id * 3) % PAL.modern.length];
       const floors = floorsOf(b.lv, 5, 3.6, () => CELL.MG, () => (hotel ? CELL.MF2 : CELL.MF1));
       floors.push({ h: 1.2, cell: () => CELL.MTOP });
@@ -853,7 +944,7 @@ export async function createWorld(scene) {
       H = 8.4;
       addWalls(poly, { seed: id, bayW: 4.6, floors: [{ h: 4.6, cell: () => CELL.HG }, { h: 3.8, cell: () => CELL.HU }], y0, tint: () => COL('#f6f4ee') });
       roofB.flat(poly, H, 1, COL('#dfe3e0'));
-      if (area2(poly) > 300) domes.push([c[0], H, -c[1], Math.min(11, Math.sqrt(area2(poly)) * 0.2)]);
+      if (area2(poly) > 300) domes.push([c[0], H + SITE.ref, -c[1], Math.min(11, Math.sqrt(area2(poly)) * 0.2)]);
     } else if (b.k === 'parking') {
       H = b.lv * 3.2;
       addWalls(poly, { seed: id, bayW: 7, floors: floorsOf(b.lv, 3.2, 3.2, () => CELL.PF, () => CELL.PF), y0, tint: () => COL('#d5d0c6') });
@@ -862,27 +953,28 @@ export async function createWorld(scene) {
       // 開放式的棚子：只有柱子和屋頂
       H = 4.4;
       shelter(poly, H);
-      continue;
     } else {
       H = 3.3;
       addWalls(poly, { seed: id, bayW: 6, floors: [{ h: H, cell: () => CELL.PLAIN }], y0, tint: () => COL('#e6dfd0') });
       addRoof(poly, H, { inset: 1.2, rise: 0.8, overhang: 0.3, tile: true, color: COL('#a8543a') });
     }
-    if (!overWater) wallPoly(poly);
+    lift.end(SITE.ref, SITE.sloped ? SITE.ref - SITE.lo + 0.3 : 0); // 第二個數：貼地的東西（棚子的柱腳）往下伸到最低的地方
+    if (b.k !== 'roof' && !overWater) wallPoly(poly);
   }
 
-  // 甘榜屋（北岸）：高腳屋、鋅板屋頂
+  // 甘榜屋（北岸）：高腳屋、鋅板屋頂。坡上的屋子：地板在腳下最高的那一點，牆腳各自落地
   for (const [x, y, rot, w, d, ci] of D.houses) {
     const c = Math.cos(rot), s = Math.sin(rot);
     const corner = (lx, ly) => [x + c * lx - s * ly, y + s * lx + c * ly];
     const poly = [corner(-w / 2, -d / 2), corner(w / 2, -d / 2), corner(w / 2, d / 2), corner(-w / 2, d / 2)];
     const id = hash(Math.round(x * 10) + Math.round(y * 10) * 977) % 100000, wall = PAL.kampungWall[ci], zinc = PAL.zinc[(ci + id) % PAL.zinc.length];
     const H = 4.1;
+    SITE = siteOf(poly, false);
     addWalls(poly, { seed: id, bayW: 4.2, floors: [{ h: H, cell: () => CELL.KW }], tint: () => wall });
     // 兩面坡的屋頂，屋脊沿著長邊
     const along = w >= d;
     const e = 0.6, hw = w / 2 + e, hd = d / 2 + e, rise = 1.9;
-    const P = (lx, ly, yy) => { const q = corner(lx, ly); return [q[0], yy, -q[1]]; };
+    const P = (lx, ly, yy) => { const q = corner(lx, ly); return [q[0], yy + SITE.ref, -q[1]]; };
     if (along) {
       roofB.quad(P(-hw, -hd, H), P(hw, -hd, H), P(hw, 0, H + rise), P(-hw, 0, H + rise), null, zinc);
       roofB.quad(P(hw, hd, H), P(-hw, hd, H), P(-hw, 0, H + rise), P(hw, 0, H + rise), null, zinc);
@@ -896,6 +988,7 @@ export async function createWorld(scene) {
     }
     wallPoly(poly);
   }
+  SITE = { ref: 0, sloped: false };
 
   // ------------------------------------------------------------ 河岸、橋、地圖邊界
   const bridgeLine = unflat(D.bridge.p).map((p) => [p[0], -p[1]]);
@@ -1059,7 +1152,8 @@ export async function createWorld(scene) {
   // 腳下的地面高度。y 是目前的高度：只算「踩得到」的那一層橋面，頭頂上的橋不算
   // steps = true：樓梯回傳一階一階的高度（給腳掌踩）；平常樓梯是一道斜坡
   world.groundAt = (x, z, y = 0, steps = false) => {
-    let h = y < 1.4 && world.arcadeAt(x, z) ? 0.14 : world.sunk(x, z) ? RY : 0; // 車走的地面（馬路、停車場）比人行道低一階
+    const af = world.arcadeY(x, z); // 騎樓、門廊的地板（那一間自己的高度）
+    let h = af !== undefined && y < af + 1.26 ? af : TR.h(x, z) + (world.sunk(x, z) ? RY : 0); // 車走的地面（馬路、停車場）比人行道低一階
     for (const c of bridge.near(x, z, BW / 2 + 0.3)) {
       const bh = bridge.height(c[1]);
       if (bh <= y + 1.3 && bh > h) h = bh;
@@ -1071,10 +1165,10 @@ export async function createWorld(scene) {
   // 給車子用的地面高度：馬路邊那一階（路緣石、水泥邊）當成 45 公分長的小斜坡，車身才不會在輪子壓上去的那一格瞬間跳 15 公分
   const RAMP = 0.45;
   world.rideAt = (x, z, y = 0) => {
-    const h = world.groundAt(x, z, y);
-    if (h !== RY) return h;
+    const h = world.groundAt(x, z, y), g = TR.h(x, z);
+    if (Math.abs(h - g - RY) > 1e-4) return h; // 不在車走的地面上（或是在別的東西上面）
     const t = world.edgeDist(x, z, RAMP) / RAMP;
-    return RY * t * t * (3 - 2 * t);
+    return g + RY * t * t * (3 - 2 * t);
   };
 
   const R = { x: 0, z: 0, nx: 0, nz: 0, hit: false, other: null };
@@ -1131,14 +1225,14 @@ export async function createWorld(scene) {
   // 鏡頭從 (tx,tz) 往 (cx,cz) 拉，回傳被高牆擋住前能走的比例（0~1）
   world.cameraClip = (tx, tz, cx, cz, cy = 0) => {
     let best = 1;
-    const rx = cx - tx, rz = cz - tz;
+    const rx = cx - tx, rz = cz - tz, up = cy - TR.h(tx, tz); // up：鏡頭比那裡的地面高多少
     const x0 = Math.floor(Math.min(tx, cx) / CS), x1 = Math.floor(Math.max(tx, cx) / CS), z0 = Math.floor(Math.min(tz, cz) / CS), z1 = Math.floor(Math.max(tz, cz) / CS);
     for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
       const sl = segGrid.get(key(gx, gz));
       if (!sl) continue;
       for (const id of sl) {
         const s = segs[id];
-        if (!s[4] || (s[4] === 2 && cy < 3.1)) continue;
+        if (!s[4] || (s[4] === 2 && up < 3.1)) continue;
         if (s[5] !== undefined && (cy < s[5] || cy > s[6] + 0.6)) continue; // 只在某個高度範圍的牆：鏡頭在那個高度才擋
         const sx = s[2] - s[0], sz = s[3] - s[1], den = rx * sz - rz * sx;
         if (Math.abs(den) < 1e-9) continue;
@@ -1240,7 +1334,7 @@ export async function createWorld(scene) {
           const cx = a[0] + ux * d, cz = -(a[1] + uy * d);
           let prev = null;
           for (let k = -3; k <= 3; k++) {
-            const t = k / 3, x = cx - uy * span * t, z = cz - ux * span * t, y = 6.1 + 0.7 * t * t;
+            const t = k / 3, x = cx - uy * span * t, z = cz - ux * span * t, y = 6.1 + 0.7 * t * t + TR.h(cx, cz);
             lanterns.push([x, y - 0.32, z, 0]);
             if (prev) strings.push(prev[0], prev[1], prev[2], x, y, z);
             prev = [x, y, z];
@@ -1350,9 +1444,8 @@ export async function createWorld(scene) {
       const list = parked.filter((p) => p.type === type);
       if (!list.length) continue;
       for (const p of list) {
-        p.y = world.lvl(p.x, p.z); // 停在馬路、停車場上的車比人行道低一階
-        dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(0, p.h, 0); dummy.updateMatrix();
-        p.matrix = dummy.matrix.clone();
+        p.y = world.lvl(p.x, p.z); // 停在馬路、停車場上的車比人行道低一階；斜坡上車身跟著地面斜
+        p.matrix = world.groundMatrix(new THREE.Matrix4(), p.x, p.y, p.z, p.h);
         p.col = new THREE.Color(p.color);
       }
       const make = (lod, n) => {
@@ -1448,7 +1541,8 @@ export async function createWorld(scene) {
     im.castShadow = true;
     im.frustumCulled = false;
     scene.add(im);
-    nearInst(im, spots.map(([x, z, rot]) => { dummy.position.set(x, 0, z); dummy.rotation.set(0, rot, 0); dummy.updateMatrix(); return [x, z, dummy.matrix.clone()]; }), 300);
+    for (const sp of spots) sp[3] = world.lvl(sp[0], sp[1]); // 燈桿腳下的高度（旗子也要用）
+    nearInst(im, spots.map(([x, z, rot, y]) => { dummy.position.set(x, y, z); dummy.rotation.set(0, rot, 0); dummy.updateMatrix(); return [x, z, dummy.matrix.clone()]; }), 300);
   }
 
   // ------------------------------------------------------------ 地標
@@ -1481,10 +1575,9 @@ export async function createWorld(scene) {
   if (rm) rm.frustumCulled = false;
 
   {
-    const markMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xf2f0e8, roughness: 0.9, side: THREE.DoubleSide, depthFunc: THREE.AlwaysDepth });
+    const markMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xf2f0e8, roughness: 0.9, side: THREE.DoubleSide });
     MT.weather(markMat, 'paint');
-    markMat.userData.order = 4;
-    Object.assign(markMat, ROAD_LV); // 標線都畫在車走的地面上
+    groundState(markMat, 4, true); // 標線都畫在車走的地面上
     const mm = add(marks, markMat);
     if (mm) mm.receiveShadow = true;
   }

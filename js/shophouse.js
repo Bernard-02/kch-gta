@@ -47,6 +47,23 @@ export class Soup {
     return g;
   }
 }
+// 地勢（第 22 版）：東西都是照「地面在 y = 0」蓋的，蓋完再整批抬到實際的地面高度。
+// lift.begin() 之後從 Chunks 拿過的容器都會被記下來（連同當時已經有多少頂點）；lift.end(dy, feet) 把這段時間新加的頂點全部抬高 dy。
+// feet > 0：原本貼地（y ≤ 0.001）的頂點另外往下伸 feet 公尺（柱腳、牆腳、台階的立面埋進斜坡裡，低的那一側才不會懸空）。
+// 不是從 Chunks 拿的容器（world.js 的 wallB、roofB…）用 lift.touch(容器) 自己登記。
+// 可以一層套一層：裡面那一層抬過的頂點，外面那一層結束時會再抬一次（等於位移相加）。
+// 注意：容器要在 begin() 之後才拿（site.K()、core.get() 都是）；先拿好放在變數裡、之後才 begin() 的話，那個容器不會被記到。
+export const lift = {
+  stack: [],
+  begin() { this.stack.push(new Map()); },
+  touch(s) { for (const m of this.stack) if (!m.has(s)) m.set(s, s.p.length); return s; },
+  end(dy = 0, feet = 0) {
+    const m = this.stack.pop();
+    if (dy || feet) for (const [s, from] of m) { const p = s.p; for (let k = from + 1; k < p.length; k += 3) p[k] = feet && p[k] <= 0.001 ? p[k] - feet + dy : p[k] + dy; }
+  },
+  // 包一段：蓋的時候當成平地，蓋完抬高 dy
+  wrap(dy, feet, f) { if (!dy && !feet) return f(); this.begin(); try { return f(); } finally { this.end(dy, feet); } },
+};
 // 依位置分塊。key 是材質名，core 永遠畫，fine 只在附近畫
 export class Chunks {
   constructor(size) { this.size = size; this.map = new Map(); }
@@ -54,6 +71,7 @@ export class Chunks {
     const k = Math.floor(x / this.size) + ',' + Math.floor(z / this.size) + ',' + name;
     let s = this.map.get(k);
     if (!s) { this.map.set(k, (s = new Soup())); s.name = name; }
+    if (lift.stack.length) lift.touch(s);
     return s;
   }
   flush(scene, mats, opt = {}) {
@@ -123,13 +141,16 @@ export function createShophouses(world, api) {
   const bays = [];               // 給街道家具用
   const stats = { bays: 0, arcade: 0, real: 0, realUp: 0, realLost: 0 };
 
-  world.arcadeAt = (x, z) => {
+  // 騎樓、門廊的地板高度（不在騎樓裡回傳 undefined）。斜坡上每一間的地板各自一個高度（q.y）
+  world.arcadeY = (x, z) => {
     const l = arc.get(Math.floor(x / AG) * 4096 + Math.floor(z / AG));
-    if (l) for (const q of l) if (inPoly(q, x, z)) return true;
-    return false;
+    if (l) for (const q of l) if (inPoly(q, x, z)) return q.y;
+    return undefined;
   };
-  world.addArcade = (q) => addArcade(q); // 地標的迴廊、門廊也用這個（地板比路面高 14 公分、人走得上去）
-  function addArcade(q) {
+  world.arcadeAt = (x, z) => world.arcadeY(x, z) !== undefined;
+  world.addArcade = (q, y = FL) => addArcade(q, y); // 地標的迴廊、門廊也用這個（地板比路面高 14 公分、人走得上去）
+  function addArcade(q, y = FL) {
+    q.y = y;
     const xs = q.map((p) => p[0]), zs = q.map((p) => p[1]);
     for (let cx = Math.floor(Math.min(...xs) / AG); cx <= Math.floor(Math.max(...xs) / AG); cx++) for (let cz = Math.floor(Math.min(...zs) / AG); cz <= Math.floor(Math.max(...zs) / AG); cz++) {
       const k = cx * 4096 + cz;
@@ -247,7 +268,7 @@ export function createShophouses(world, api) {
   // ---------- 一樓：騎樓 ----------
   // F：柱線（外牆線）；G：退進去的店面線；q：地面四角（世界 x,z）
   // shop：這一間開什麼店（SHOPS 的編號；≥ REAL0 是地圖上真的有名字的店）。up：樓上另一家（旅館、公司…）的編號，沒有就是 -1
-  function ground(F, w, G, gw, u, shop, id, up = -1) {
+  function ground(F, w, G, gw, u, shop, id, up = -1, base = 0) {
     const real = shop >= REAL0, look = real ? SHOPS[shop][5] : shop;   // 店裡的樣子、鐵門…照十六種裡的哪一種
     const SG = (i) => (i >= REAL0 ? K('rsign') : K('sign')), SU = (i, vert) => (i >= REAL0 ? realSignUV(i - REAL0) : signUV(i, vert));
     const cx = F.ax + F.tx * w / 2, cz = F.az + F.tz * w / 2, K = (n) => core.get(cx, cz, n), N = (n) => fine.get(cx, cz, n);
@@ -347,7 +368,7 @@ export function createShophouses(world, api) {
       const pr = N('prop'); for (const x of [a, b]) { pr.quad(P(x - 0.02, y0 - 0.02, z), P(x + 0.02, y0 - 0.02, z), P(x + 0.02, 2.5, 0.02), P(x - 0.02, 2.5, 0.02), null, C('#6b6660')); pr.quad(P(x + 0.02, y0 - 0.05, z), P(x - 0.02, y0 - 0.05, z), P(x - 0.02, 2.46, 0.02), P(x + 0.02, 2.46, 0.02), null, C('#4a4641')); }
     }
     props(F, w, G, gw, u, shop, id, h, N, closed);
-    bays.push({ F, w, id, shop: look, h, real, name: real ? SHOPS[shop][0] : '', up: up >= 0 ? SHOPS[up][0] : '' });
+    bays.push({ F, w, id, shop: look, h, real, name: real ? SHOPS[shop][0] : '', up: up >= 0 ? SHOPS[up][0] : '', y: base }); // y：這一間的地板底（騎樓地板在 y + 0.14）
   }
 
   // 柱子：柱礎、柱身、柱頭
@@ -481,6 +502,40 @@ export function createShophouses(world, api) {
       }
       for (const p of places) if (!p.done) stats.realLost++;
     }
+    // ---- 地勢：這一棟是不是在斜坡上。在的話，臨街的每一間「一樓」（騎樓地板、柱子、店面）各自落在自己門口的地面上（一間一階），
+    // 樓上、女兒牆、屋頂整棟用同一個高度 ref（最高那一間的地板），一樓和樓上之間差的那一段補一條素牆。
+    const TR = world.terrain, hAt = (p) => TR.h(p[0], -p[1]);
+    let sloped = false, ref = 0, lo = 0;
+    if (TR && TR.top > 0) { const mm = TR.minMax(poly, 2.5); lo = mm[0]; sloped = mm[1] > 0.02; }
+    // 一間的騎樓地板要比它腳下（門口到店面那一段）的地面都高：取最高的那一點。回傳 [騎樓底下最高, 全部最低, 店裡那一段最高]
+    // （店裡的地面如果比騎樓還高——街道沿著山腰走、店在靠山那一側——店裡另外墊一階，見下面）
+    const bayGround = (fp, gp, w, gw, u, nin) => {
+      let hi = -1e9, low = 1e9, room = -1e9;
+      for (const t of [0, 0.5, 1]) for (const [p, len, ds] of [[fp, w, [-0.6, 0]], [gp, gw, [0, 2]]]) for (const d of ds) {
+        const v = hAt([p[0] + u[0] * len * t + nin[0] * d, p[1] + u[1] * len * t + nin[1] * d]);
+        if (d === 2) { if (v > room) room = v; } else if (v > hi) hi = v;
+        if (v < low) low = v;
+      }
+      return [hi, low, room];
+    };
+    const bases = new Map();
+    if (sloped) {
+      ref = -1e9;
+      for (let i = 0; i < n; i++) {
+        if (!street[i]) continue;
+        const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]), e = R.E[i], u = R.dir[i];
+        if (L < 0.05) continue;
+        const nb = L < 2.6 ? 1 : Math.max(1, Math.round(L / 5.2)), w = L / nb, gw = ((e.e[0] - e.s[0]) * u[0] + (e.e[1] - e.s[1]) * u[1]) / nb;
+        for (let j = 0; j < nb; j++) {
+          const g = bayGround([a[0] + u[0] * w * j, a[1] + u[1] * w * j], [e.s[0] + u[0] * gw * j, e.s[1] + u[1] * gw * j], w, gw, u, R.nin[i]);
+          bases.set(i * 256 + j, g); if (g[0] > ref) ref = g[0];
+        }
+      }
+      if (ref === -1e9) ref = lo; // 沒有臨街的面：整棟坐在最低的那一點，高的那一側埋進坡裡
+    }
+    inner.ref = ref;
+    // 後牆、側牆：整棟抬到 ref，牆腳往下伸到這一段腳下最低的地方
+    const WBK = sloped ? { quad: (p0, p1, p2, p3, uv, col, k, nrm) => o.wallB().quad([p0[0], p0[1] + ref, p0[2]], [p1[0], p1[1] + ref, p1[2]], [p2[0], p2[1] + ref, p2[2]], [p3[0], p3[1] + ref, p3[2]], uv, col, k, nrm) } : null;
     let bay = id | 0;
     for (let i = 0; i < n; i++) {
       const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
@@ -491,13 +546,16 @@ export function createShophouses(world, api) {
       const nb = L < 2.6 ? 1 : Math.max(1, Math.round(L / 5.2)), w = L / nb, gl = (e.e[0] - e.s[0]) * u[0] + (e.e[1] - e.s[1]) * u[1], gw = gl / nb;
       if (!street[i]) {
         // 後面、側面、跟隔壁共用的牆：貼圖集就好
+        const WBi = WBK || o.wallB();
         for (let j = 0; j < nb; j++) {
           const bid = bay++, col = scale(WALLS[mixh(id * 31 + (bid >> 1)) % WALLS.length], 0.74), short = L < 2.6;
           if (party[i] && lv < 3) { /* 被隔壁擋住的一樓不用畫 */ }
           const fp = [a[0] + u[0] * w * j, a[1] + u[1] * w * j], F = F0(fp), gp = [e.s[0] + u[0] * gw * j, e.s[1] + u[1] * gw * j], G = F0(gp);
-          if (!party[i]) G.face(o.wallB(), 0, gw, o.y0, BEAM, 0, o.cellUV(short ? CELL.PLAIN : CELL.SBK), col);
-          if (!party[i]) F.face(o.wallB(), 0, w, BEAM, GH, 0, o.cellUV(CELL.PLAIN), col);
-          for (let f = 1; f < lv; f++) F.face(o.wallB(), 0, w, GH + (f - 1) * FH, GH + f * FH, 0, o.cellUV(short || party[i] ? CELL.PLAIN : [CELL.SU1, CELL.SU3, CELL.SU4][mixh(bid * 7 + f) % 3]), col);
+          let y0 = o.y0;
+          if (sloped) y0 = Math.min(hAt(gp), hAt([gp[0] + u[0] * gw / 2, gp[1] + u[1] * gw / 2]), hAt([gp[0] + u[0] * gw, gp[1] + u[1] * gw])) - ref - 0.3;
+          if (!party[i]) G.face(WBi, 0, gw, Math.min(y0, BEAM - 1), BEAM, 0, o.cellUV(short ? CELL.PLAIN : CELL.SBK), col);
+          if (!party[i]) F.face(WBi, 0, w, BEAM, GH, 0, o.cellUV(CELL.PLAIN), col);
+          for (let f = 1; f < lv; f++) F.face(WBi, 0, w, GH + (f - 1) * FH, GH + f * FH, 0, o.cellUV(short || party[i] ? CELL.PLAIN : [CELL.SU1, CELL.SU3, CELL.SU4][mixh(bid * 7 + f) % 3]), col);
         }
         continue;
       }
@@ -515,14 +573,35 @@ export function createShophouses(world, api) {
         F = F0(fp); const G = F0(gp);
         stats.bays++;
         const rs = realAt.get(i * 256 + j);
-        ground(F, w, G, gw, U, rs?.main ?? shopForBay(id, bid - id), bid, rs?.up ?? -1);
+        const g = sloped ? bases.get(i * 256 + j) : null, base = g ? g[0] : 0;
+        // 一樓：照平地蓋，蓋完抬到這一間自己的高度；貼地的柱腳、台階立面往下伸到門口最低的地方
+        if (g) lift.begin();
+        ground(F, w, G, gw, U, rs?.main ?? shopForBay(id, bid - id), bid, rs?.up ?? -1, base);
         column(F, j ? 0 : COLW / 2 + 0.02, U);
         if (j === nb - 1) column(F, w - COLW / 2 - 0.02, U);
+        if (g) {
+          // 地板兩側的立面（隔壁那一間比較低的時候，從那邊看過來才不會看到地板底下是空的）
+          const KB = core.get(F.ax + F.tx * w / 2, F.az + F.tz * w / 2, 'kerb'), kc = C('#cfc9bb'), a0 = F.p(0, 0, 0.1), a1 = F.p(w, 0, 0.1), b0 = G.p(0, 0, 0), b1 = G.p(gw, 0, 0), up = (q) => [q[0], FL, q[2]];
+          KB.quad(b0, a0, up(a0), up(b0), [0, 0, IN / 2, 0.5], kc, [0.55, 0.55, 0.8, 0.8]);
+          KB.quad(a1, b1, up(b1), up(a1), [0, 0, IN / 2, 0.5], kc, [0.55, 0.55, 0.8, 0.8]);
+          // 店裡的地面比騎樓高：店裡墊高一階（門檻），不然後面的地面會從店裡的地板冒出來
+          if (g[2] > base + FL - 0.03) {
+            const sy = g[2] - base + 0.05, px = 0.34;
+            core.get(F.ax + F.tx * w / 2, F.az + F.tz * w / 2, 'floor').quad(G.p(px, sy, 0), G.p(gw - px, sy, 0), G.p(gw - px, sy, -1.95), G.p(px, sy, -1.95), [0, 0, (gw - px * 2) / 2.4, 0.8], U.floor, [0.55, 0.55, 0.3, 0.3]);
+            KB.quad(G.p(px, FL, 0.01), G.p(gw - px, FL, 0.01), G.p(gw - px, sy, 0.01), G.p(px, sy, 0.01), [0, 0, gw / 2, 0.3], kc, [0.7, 0.7, 0.9, 0.9]);
+          }
+          lift.end(base, base - g[1] + 0.3);
+          // 一樓的簷口到樓上之間補一條素牆
+          if (ref - base > 0.02) F.face(core.get(F.ax + F.tx * w / 2, F.az + F.tz * w / 2, 'plaster'), 0, w, base + GH - 0.13, ref + GH, 0, [0, 0, w / 3, (ref - base + 0.13) / 3], U.wall);
+          addArcade([[F.ax, F.az], [F.ax + F.tx * w, F.az + F.tz * w], [G.ax + G.tx * gw, G.az + G.tz * gw], [G.ax, G.az]], base + FL);
+          lift.begin();
+        }
         for (let f = 1; f < lv; f++) upper(F, w, GH + (f - 1) * FH, U, bid, f === lv - 1);
         if (par) parapet(F, w, GH + (lv - 1) * FH, U, bid);
+        if (g) lift.end(ref);
       }
       const q = [W(a), W(c), W(e.e), W(e.s)];
-      addArcade(q);
+      if (!sloped) addArcade(q);
       // 碰撞：柱線只擋車（人可以走進騎樓），鏡頭高的時候也擋
       world.addSeg(a[0], -a[1], c[0], -c[1], 2);
     }

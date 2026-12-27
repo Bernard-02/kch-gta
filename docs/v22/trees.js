@@ -209,7 +209,8 @@ export async function buildTrees(scene, world, trees, { hash, addCircle, paved }
     const h = hash(i * 7 + kind), v = kinds[kind][(vi === undefined ? hash(i * 31 + 5) : vi) % kinds[kind].length], t = head.trees[v], z = -y, rot = (h % 628) / 100;
     addCircle(x, z, BASE[kind] * s);
     const sy = s * (0.94 + ((h >>> 9) % 100) / 100 * 0.12), c = Math.cos(rot) * s, n = Math.sin(rot) * s;
-    return { x, z, v, rot, m: [c, 0, -n, 0, 0, sy, 0, 0, n, 0, c, 0, x, 0, z, 1], R: t.r * s, H: t.h * sy, rad: Math.hypot(t.r * s, t.h * sy / 2), pit: paved(x, z), s };
+    const gy = world.hAt ? world.hAt(x, z) - (world.terrain && !world.terrain.flatAt(x, z, 1) ? 0.12 : 0) : 0; // 腳下的地面；斜坡上往下種一點，樹頭低的那一側才不會懸空
+    return { x, z, gy, v, rot, m: [c, 0, -n, 0, 0, sy, 0, 0, n, 0, c, 0, x, gy, z, 1], R: t.r * s, H: t.h * sy, rad: Math.hypot(t.r * s, t.h * sy / 2), pit: paved(x, z), s };
   });
   const inst = (geo, mat, n) => {
     const im = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
@@ -267,10 +268,10 @@ export async function buildTrees(scene, world, trees, { hash, addCircle, paved }
     let nf = 0;
     const fa = far.instanceMatrix.array, pl = [];
     for (const it of order) {
-      sph.center.set(it.x, it.H / 2, it.z); sph.radius = it.rad + 0.6;
+      sph.center.set(it.x, it.gy + it.H / 2, it.z); sph.radius = it.rad + 0.6;
       const vis = fr.intersectsSphere(sph), s = sets[it.v];
       let cast = false;
-      if (sun && it.d < 190) { const dx = it.x - sp.x, dy = it.H / 2 - sp.y, dz = it.z - sp.z; cast = Math.abs(dx * ax.x + dy * ax.y + dz * ax.z) < sc.right + it.rad && Math.abs(dx * ay.x + dy * ay.y + dz * ay.z) < sc.top + it.rad; }
+      if (sun && it.d < 190) { const dx = it.x - sp.x, dy = it.gy + it.H / 2 - sp.y, dz = it.z - sp.z; cast = Math.abs(dx * ax.x + dy * ax.y + dz * ax.z) < sc.right + it.rad && Math.abs(dx * ay.x + dy * ay.y + dz * ay.z) < sc.top + it.rad; }
       if (vis && it.d < r0) s.N.push(it);
       if (vis && it.d < r1 && it.d > r0 - NEAR_BAND) s.A.push(it); else if (cast) s.B.push(it);
       if (vis && it.pit && it.d < 60) pl.push(it);
@@ -285,7 +286,7 @@ export async function buildTrees(scene, world, trees, { hash, addCircle, paved }
       s.mid.userData.all = fill(s.mid, s.A);
       stat.near += s.near.count; stat.mid += s.mid.userData.main; stat.cast += s.B.length;
     }
-    if (pit) pit.count = fill(pit, pl.map((it) => (it.pm = it.pm || { id: it.id, m: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, it.x, 0, it.z, 1] })));
+    if (pit) pit.count = fill(pit, pl.map((it) => (it.pm = it.pm || { id: it.id, m: world.groundMatrix ? world.groundMatrix(new THREE.Matrix4(), it.x, world.hAt(it.x, it.z), it.z, 0).elements.slice() : [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, it.x, 0, it.z, 1] })));
   };
   const prev = scene.onBeforeRender;
   scene.onBeforeRender = (r, sn, cam, rt) => {

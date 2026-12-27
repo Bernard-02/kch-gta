@@ -27,7 +27,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #zone:active{cursor:grabbing}
 #fatal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;text-align:center;font-size:16px;background:var(--plate);color:var(--ink);font-weight:500;line-height:1.7}
 /* 載入畫面：照片是遊戲自己拍的（tools/loading_shot.py → js/data/loading.jpg）。--focus：州議會在照片的左右哪裡，裁切時對準它（重拍後照工具印出來的數字改） */
-#loading{--focus:.615;--h:100vh;position:fixed;inset:0;z-index:19;overflow:hidden;background:linear-gradient(#a8968c,#e0b284 52%,#6d5a4a 72%,#1b1714);color:#fff}
+#loading{--focus:.671;--h:100vh;position:fixed;inset:0;z-index:19;overflow:hidden;background:linear-gradient(#a8968c,#e0b284 52%,#6d5a4a 72%,#1b1714);color:#fff}
 #loading .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%}
 /* 比 16:9 窄的螢幕會裁掉左右：把州議會移到畫面正中間（照片寬 = 高 × 16/9），但不超出照片邊緣 */
 @media (max-aspect-ratio:16/9){#loading .pic{object-position:clamp(100vw - var(--h) * 16 / 9,50vw - var(--focus) * var(--h) * 16 / 9,0px) 50%}}

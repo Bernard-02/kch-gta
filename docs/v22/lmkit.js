@@ -333,18 +333,19 @@ export class Site {
   }
   // ---- 碰撞（局部座標）
   // 一塊實心的長方形：四道牆都擋。y0、y1 給了就只擋那個高度範圍（例如平台上面的牆）
+  // （y0、y1 是地標自己的高度；場地被抬高的話（kit.baseY）這裡會一起加上去）
   solid(x0, x1, z0, z1, y0, y1, F = this.F) {
-    const c = [F.p(x0, 0, z0), F.p(x1, 0, z0), F.p(x1, 0, z1), F.p(x0, 0, z1)];
-    for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; this.kit.world.addSeg(a[0], a[2], b[0], b[2], true, y0, y1); }
+    const c = [F.p(x0, 0, z0), F.p(x1, 0, z0), F.p(x1, 0, z1), F.p(x0, 0, z1)], by = this.kit.baseY || 0;
+    for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) % 4]; this.kit.world.addSeg(a[0], a[2], b[0], b[2], true, y0 === undefined ? y0 : y0 + by, y1 === undefined ? y1 : y1 + by); }
   }
   // 一道牆（兩個局部座標的點）
-  seg(xa, za, xb, zb, y0, y1, F = this.F) { const a = F.p(xa, 0, za), b = F.p(xb, 0, zb); this.kit.world.addSeg(a[0], a[2], b[0], b[2], true, y0, y1); }
+  seg(xa, za, xb, zb, y0, y1, F = this.F) { const a = F.p(xa, 0, za), b = F.p(xb, 0, zb), by = this.kit.baseY || 0; this.kit.world.addSeg(a[0], a[2], b[0], b[2], true, y0 === undefined ? y0 : y0 + by, y1 === undefined ? y1 : y1 + by); }
   // 一根柱子（圓的）
   post(x, z, r = 0.3, F = this.F) { const p = F.p(x, 0, z); this.kit.world.addCircle(p[0], p[2], r); }
   // 走得進去的迴廊、門廊：地板比路面高 14 公分（跟店屋的五腳基一樣），人可以直接走上去
   floor(x0, x1, z0, z1, F = this.F) {
     const q = [F.p(x0, 0, z0), F.p(x1, 0, z0), F.p(x1, 0, z1), F.p(x0, 0, z1)].map((p) => [p[0], p[2]]);
-    if (this.kit.world.addArcade) this.kit.world.addArcade(q);
+    if (this.kit.world.addArcade) this.kit.world.addArcade(q, (this.kit.baseY || 0) + 0.14);
   }
   // 整個外框都擋（最省事：整棟不能進去）
   solidPoly(poly = this.poly) { for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; this.kit.world.addSeg(a[0], -a[1], b[0], -b[1], true); } }
@@ -353,7 +354,7 @@ export class Site {
 // ---------------------------------------------------------------- 工具箱本體
 export function createKit(world, env) {
   const cells = []; // 地標自己的字和圖：先排位置，最後一次畫成一張圖集
-  const AW = 2048, AH = 1536; let sx = 0, sy = 0, sh = 0, full = false;
+  const AW = 2048, AH = 2048; let sx = 0, sy = 0, sh = 0, full = false;
   // 要一塊 w × h 像素的格子，draw(g, w, h) 到時候會被呼叫來畫。回傳貼圖座標 [u0, v0, u1, v1]
   function art(w, h, draw) {
     w = Math.ceil(w); h = Math.ceil(h);

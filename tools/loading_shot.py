@@ -21,8 +21,13 @@ W, H, SS = 1920, 1080, 2          # 成品大小；SS：先畫大幾倍再縮小
 MAX_KB = 350
 
 # 座標：x = 東、z = −北、y 向上（公尺）。focus / radius：陰影涵蓋的範圍（圓心 x,z、半徑）
+# 第 22 版（州議會重做、朝西南坐在河邊的草丘上）之後重新定的角度：
+#   dun-sunset     從東南邊的高處看過去的黃昏（使用者給的第一張參考照的構圖：州議會在右、草丘和河在左）
+#   dun-front      從對岸河濱正面看的黃昏（使用者 2026-12-27 給的正面照的構圖）
+#   bridge-aerial  河面上空看州議會＋達魯哈納橋＋市區（使用者給的第二張參考照）
 PRESETS = {
-    'dun-sunset':    dict(pos=(-326, 22, 34),   at=(-222, 36, -239), fov=40, look='golden', focus=(-210, -190), radius=230),
+    'dun-sunset':    dict(pos=(-100, 30, 150),  at=(-236, 40, -226), fov=30, look='golden', focus=(-160, -120), radius=300),
+    'dun-front':     dict(pos=(-409, 6, -54),   at=(-173, 45, -239), fov=34, look='golden', focus=(-240, -180), radius=260),
     'bridge-aerial': dict(pos=(-600, 80, -325), at=(-255, 14, -120), fov=50, look='day',    focus=(-330, -190), radius=300),
 }
 

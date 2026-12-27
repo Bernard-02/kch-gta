@@ -45,6 +45,8 @@ async def main(steps, vw=1280, vh=720):
                   window.sim = (fake, secs) => { k.dbg.fake = fake || {}; const n = Math.round(secs*60); for (let i=0;i<n;i++) k.tick(1/60); k.render(); const p=k.player, v=p.vehicle; return {x:+p.x.toFixed(1), y:+p.y.toFixed(2), z:+p.z.toFixed(1), veh: v? v.kind:null, kmh: v? Math.round(v.speedKmh):null}; };
                   window.look = (px,py,pz, lx,ly,lz) => { k.camera.position.set(px,py,pz); k.camera.lookAt(lx,ly,lz); k.render(); return 1; };
                   window.tp = (x,z,yaw) => { k.player.x=x; k.player.z=z; if (yaw!==undefined) { k.player.yaw=yaw; k.cam.yaw=yaw; } return sim({}, 0.4); };
+                  // eye：站在 (x, z) 的地面上、眼睛離地 up 公尺，看向 (tx, tz) 地面上方 tup 公尺的地方（第 22 版起地面有高低，鏡頭高度不要寫死）
+                  window.eye = (x,z,tx,tz,up=1.7,tup=1.2) => { const w=k.world, g=(a,b)=>Math.max(w.groundAt(a,b,w.hAt(a,b)), w.hAt(a,b)); look(x, g(x,z)+up, z, tx, w.hAt(tx,tz)+tup, tz); return [+w.hAt(x,z).toFixed(2), +w.hAt(tx,tz).toFixed(2)]; };
                 }''')
                 for name, js in steps:
                     try:

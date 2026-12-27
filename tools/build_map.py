@@ -773,6 +773,63 @@ for i, t in enumerate(trees):
 for q in grove_left:
     trees.append(grove_palm(q))
     added += 1
+# 州議會四周（使用者 2026-12-27 給的正面照：蓋在河邊的草丘上，正面是一片乾淨的草坡斜到水邊，樹在兩側）。
+# 模型（js/lm/dun.js）的平台、字牆、樓梯佔到離中心 78 公尺；丘頂整平到 90 公尺（tools/build_terrain.py 的 DUN_PAD），再往外是草坡。
+# - 正面朝哪：外框的九個角裡特別凸出去的那一個（大門），記在 special.dun.f（單位向量 [東, 北]），heritage.js、載入畫面都照它
+# - 甘榜屋：丘頂上的、正面草坡上的拿掉
+# - 樹：丘頂上的往外挪到圈外；正面那一個扇形（左右各 58°、到 150 公尺）裡的轉到扇形外面（不刪，後面的樹編號才不會變）
+# - 通到建築的便道：切到圈外（不然會一頭插進平台的擋土牆裡）
+if 'dun' in special:
+    dcx, dcy, DR = special['dun']['x'], special['dun']['y'], 84.0
+    dp = unflat(special['dun']['p'])
+    far = max(dp, key=lambda q: math.hypot(q[0] - dcx, q[1] - dcy))
+    fl = math.hypot(far[0] - dcx, far[1] - dcy)
+    fx, fy = (far[0] - dcx) / fl, (far[1] - dcy) / fl
+    special['dun']['f'] = [round(fx, 4), round(fy, 4)]
+    FB = math.atan2(fx, fy)                                     # 正面的方位角
+    SECT, SR = math.radians(58), 150.0
+    off = lambda x, y: (math.atan2(x - dcx, y - dcy) - FB + math.pi) % (2 * math.pi) - math.pi   # 跟正面差幾度（−π～π）
+    nh = len(houses)
+    houses[:] = [hh for hh in houses if math.hypot(hh[0] - dcx, hh[1] - dcy) > DR + 14 and not (math.hypot(hh[0] - dcx, hh[1] - dcy) < SR and abs(off(hh[0], hh[1])) < SECT)]
+    moved = turned = 0
+    for t in trees:
+        dd = math.hypot(t[0] - dcx, t[1] - dcy)
+        if dd < DR:
+            k = (DR + 3 + (int(t[0] * 7 + t[1] * 13) % 12)) / max(dd, 1.0)
+            t[0], t[1] = round(dcx + (t[0] - dcx) * k, 1), round(dcy + (t[1] - dcy) * k, 1)
+            dd = math.hypot(t[0] - dcx, t[1] - dcy)
+            moved += 1
+        a = off(t[0], t[1])
+        if dd < SR and abs(a) < SECT:
+            na = FB + math.copysign(SECT + math.radians(3 + (int(t[0] * 11 + t[1] * 5) % 16)), a if a else 1)
+            t[0], t[1] = round(dcx + math.sin(na) * dd, 1), round(dcy + math.cos(na) * dd, 1)
+            turned += 1
+    cut = 0
+    for r in roads + peds:
+        P = [(r['p'][i], r['p'][i + 1]) for i in range(0, len(r['p']), 2)]
+        ins = [math.hypot(x - dcx, y - dcy) < DR for x, y in P]
+        if not any(ins) or all(ins):
+            if all(ins):
+                r['_drop'] = True
+                cut += 1
+            continue
+        # 只處理「一端伸進圈裡」的：從圈外那一端走到第一個進圈的點，在圈上截斷
+        if ins[0] and not ins[-1]:
+            P.reverse(); ins.reverse()
+        if ins[-1] and not ins[0]:
+            k = ins.index(True)
+            a, b = P[k - 1], P[k]
+            lo_, hi_ = 0.0, 1.0
+            for _ in range(30):
+                m = (lo_ + hi_) / 2
+                if math.hypot(a[0] + (b[0] - a[0]) * m - dcx, a[1] + (b[1] - a[1]) * m - dcy) < DR: hi_ = m
+                else: lo_ = m
+            P = P[:k] + [(round(a[0] + (b[0] - a[0]) * lo_, 1), round(a[1] + (b[1] - a[1]) * lo_, 1))]
+            r['p'] = [c for q in P for c in q]
+            cut += 1
+    roads[:] = [r for r in roads if not r.pop('_drop', False)]
+    peds[:] = [r for r in peds if not r.pop('_drop', False)]
+    print(f'DUN: front bearing {math.degrees(FB) % 360:.0f} deg; removed {nh - len(houses)} houses, moved {moved} trees off the mound, turned {turned} trees out of the front lawn, trimmed {cut} roads/paths')
 lawn_n = 0
 for l in GREENS['lawns']:
     parks.append({'p': l['p'], 'n': '', 'w': 0, 'h': l.get('h') or [], 'g': 1})

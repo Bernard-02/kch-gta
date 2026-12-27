@@ -116,6 +116,24 @@ export const brick = () => {
     o[3] = flat * (2.4 + r) + sp * 0.5 * flat;
   }, { normal: 0.55 });
 };
+// 碼頭的木板：一張 2 公尺。板寬 12.5 公分，板子順著貼圖的 y 方向，接頭每塊錯開
+export const planks = () => {
+  const n = noise(), S = 512;
+  return bake(S, S, (x, y, o) => {
+    const i = x >> 5, fx = x & 31;
+    const r = h2(i, 3), r2 = h2(i + 50, 7);
+    const joint = (r2 * S) | 0, dj = Math.min((y - joint + S) % S, (joint - y + S) % S);
+    const e = Math.min(fx, 31 - fx, dj * 1.4) + (at(n.c, x * 0.5, y * 0.5) - 0.5) * 1.1;
+    const flat = smooth(0.5, 2.4, e);
+    const grain = (at(n.a, x * 4 + i * 53, y * 0.5) - 0.5) * 0.36 + (at(n.c, x * 2 + i * 17, y * 0.5) - 0.5) * 0.14; // 木紋順著板子
+    const worn = smooth(0.5, 0.95, at(n.a, x * 0.25, y * 0.25));
+    const k = 0.8 + r * 0.34 + grain - worn * 0.16 + (h2(x, y) - 0.5) * 0.06;
+    const grey = r2 > 0.7 ? 0.5 : 0.18; // 有些板子曬得比較白
+    const R = 146 * k, G = 112 * k, B = 80 * k, m = 150 * k;
+    o[0] = (R + (m - R) * grey) * flat + 34 * (1 - flat); o[1] = (G + (m * 0.96 - G) * grey) * flat + 27 * (1 - flat); o[2] = (B + (m * 0.9 - B) * grey) * flat + 21 * (1 - flat);
+    o[3] = flat * (2.2 + r * 0.7) + grain * 0.9;
+  }, { normal: 0.6 });
+};
 // 柏油：一張 6 公尺。顆粒為主，明顯的補丁、裂縫留給大尺度的變化，避免重複
 export const asphalt = () => {
   const n = noise(), S = 1024;

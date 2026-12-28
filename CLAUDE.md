@@ -13,7 +13,7 @@
 - 回覆用繁體中文，白話，不講技術細節。
 
 ## 技術
-- Three.js r149 UMD（全域 `THREE`，從 jsDelivr 載入），自己的程式是 ES modules，沒有打包工具。
+- Three.js r149 UMD（全域 `THREE`，從 jsDelivr 載入），自己的程式是 ES modules。寫的時候不用打包；發版時 `tools/build.py` 用 esbuild 併成一個檔案（第 33 版起，esbuild 裝在 `/home/claude/esb`）。
 - `THREE.ColorManagement.legacyMode = false`、`outputEncoding = sRGBEncoding`、ACES 色調映射（曝光、太陽、天空的數值都在 `js/env.js`，顏色都是配合它調的；新東西的顏色要在這個光線下看過）。場景有環境貼圖（`scene.environment`），車漆和玻璃會反射。
 - 座標：資料是（東, 北）公尺；世界 x = 東、z = −北、y 向上。朝向 h：前方 = (sin h, cos h)。模型朝 +Z，模型的左邊是 +X。右駕、靠左行駛。
 
@@ -23,9 +23,9 @@
 - 工作區連不上模型／材質網站（Sketchfab、Poly Haven、ambientCG…），外部素材要請使用者下載後傳進對話。
 
 ## 檔案
-- `index.html`：HUD 和載入畫面。整個 repo 根目錄可以直接當靜態網站部署（Vercel 不需要建置步驟）。
+- `index.html`：HUD 和載入畫面。整個 repo 根目錄可以直接當靜態網站跑（開發用）；公開的是打包過的 `docs/`。
   - 載入畫面（第 21 版起）：一張**遊戲自己拍的**照片（`js/data/loading.jpg`）＋路牌樣式的標題＋進度條。照片用 `tools/loading_shot.py` 拍：`python3 -I tools/build.py N` 之後 `python3 -I tools/loading_shot.py [預設名稱]`，構圖和光線（黃昏、白天）都寫在檔案最上面的 `PRESETS` / `LOOKS`，只在拍照的頁面裡換天空和太陽、不動遊戲的檔案。現在有三個預設（第 22 版州議會重做之後重新定的）：`dun-sunset`（從東南邊高處看的黃昏：州議會在右、草丘和河在左、遠處是橋——使用者第一張參考照的構圖，**目前用這張**）、`dun-front`（從對岸河濱正面看的黃昏——他 2026-12-27 給的正面照的構圖）、`bridge-aerial`（河面上空看州議會＋達魯哈納橋＋市區——他第二張參考照的構圖）。三張都已經傳給使用者看，**最後用哪一張等他決定**（要換就 `python3 -I tools/loading_shot.py <名稱>`，它會把那一張存成 `js/data/loading.jpg`）。構圖參考的照片在 `/home/claude/refs/loading/` 和 `/home/claude/refs/landmarks/dun_front_user.png`（別人拍的、只能當參考）。地圖或地標改了就重拍一次；重拍後工具會印出州議會在照片左右的位置，填進 `index.html` 的 `--focus`。
-- `js/data/`：地圖、人物模型、貼圖。程式用 `new URL('data/…', import.meta.url)` 讀取。
+- `js/data/`：地圖、人物模型、貼圖。**一律用 `js/asset.js` 讀**（`json`、`texture`、`blob`、`url`），不要自己 `fetch` 或 `TextureLoader`：正式版的檔名帶指紋、頁面一打開就先下載。不是一開始就要用的檔案加進 `tools/build.py` 的 `LATER`。
 - `js/main.js`：主迴圈、輸入→物理→動作→鏡頭→介面。`window.__kr` 是測試入口。
 - `js/world.js`：從 `js/data/kuching.json` 生成城市（路、路緣、人行道、建築、招牌、路燈、路邊停車、碰撞、小地圖）。檔案很大，同時只能有一個人改。
   - 路面不是一條一條畫的：`tools/build_roads.py` 先把所有的路合成一整片（`D.surf`，三角形；露天停車場另外一包 `D.lotSurf`），扣掉建築，再算出它整圈外框上的線：有路緣石的（`D.kerbs`，黑白相間）和沒有的（`D.lips`：小巷、便道、停車場邊，素面水泥邊），方向都是「車走的地面在左手邊」。遊戲直接照畫。**改了路的資料（或重跑 `build_map.py`）之後一定要重跑 `python3 -I tools/build_roads.py js/data/kuching.json`**。
@@ -88,7 +88,8 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 32 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 33 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
 ## 怎麼測
@@ -117,7 +118,7 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 
 ## 發版（只有主 agent 做）
 1. `python3 -I tools/build.py N --docs` → 跑最後一輪檢查 → `git commit`。
-2. 更新 artifact（`dist/` 裡的 `index.html` + `vN/*`，取代舊檔）。
+2. 更新 artifact（`dist/` 裡的全部檔案，取代舊檔）。
 3. `git push origin lead:main`。GitHub Pages 會自己重新部署 `docs/`，大約一分鐘。
 - 使用者看成果的兩個地方：Claude 裡的 artifact，和 <https://bernard-02.github.io/kch-gta/>（2026-12-27 起；Pages 要使用者自己在 repo 的 Settings → Pages 選 `main` / `/docs` 才會開，我這邊的 GitHub 權限碰不到 Pages 設定）。兩邊左上角的「第 N 版」要一樣。
 - 使用者的流程：在網址上玩 → 回到對話裡說要改什麼（最好附截圖）→ 我改完發版 → 他重新整理網頁、看版號有沒有變。
@@ -368,6 +369,19 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - Jalan Wawasan：黑白路緣石、紅磚人行道、兩邊草帶和行道樹（`build_map.py` 的 `WAW_*`）；爬坡段中間那條假的分隔島填成路面（`build_roads.py` 的 `JOIN`），畫雙白線（`build_marks.py` 的 `DOUBLE`）。
 - 檢查：車子開過 Wawasan 兩個方向、後巷、Borneo、Bukit Mata、主教府的車道、Lebuh Temple 都沒卡住、沒有跳階；人從院子走上走廊、走到主教府；兩道牆兩側、用跳的都過不去；破洞 0／56、剔除 0／24 有差、近處沒有重疊閃爍；起點 502 次繪製／102.5 萬面。
 - 還沒做：北岸（州議會到瑪格麗塔堡那片山）也比真的低——東 9、北 327 那條路真的是 +16，遊戲裡 8.6。希爾頓、HASIL 旁邊真的有擋土牆的地方現在是斜坡。
+
+## 第 33 版做了什麼（2026-12-28）
+使用者附三張街景：「黃金橋…不應該是有樓梯的，應該是一個完整的坡道」「不知道為什麽這次要loading那麽久」「boonia 的那間應該不是角落的，而且人行道也沒有那麽寬，這邊是有停車位的」「hilton那邊往下坡，右手邊應該是一個壽山亭停車場，跟一些比較高大的樹」「往下的view也不對」。
+- **載入**：以前每一版整個資料夾換名字、程式拆成一百三十幾個檔案，所以每次更新都從頭下載 11 MB、排隊 160 次。現在程式併成一個檔、資料檔名帶指紋、一打開就同時下載、存進瀏覽器（Cache Storage `kuching-rush`，GitHub Pages 每次部署都會讓一般快取失效，所以要自己存），有真的進度條（`asset.js` 的 `step(進度, 文字)`；新增很花時間的步驟就在 `world.js` 加一個）。模擬 20 Mbps：17.0 → 13～14 秒（第一次）、約 10 秒（之後；測試機沒有顯示卡，光畫第一格就要四秒多，真的電腦會短很多）。字型改成自己帶（`js/data/barlow-*.woff2`，OFL）。造型 A 的貼圖換過去才下載。
+- **黃金橋南岸**：`build_bridge.py` 的 `H0` 1.8 → 0.3，整條橋面一路緩緩升上去；落地平台外面是扇形斜面（`bridge.js` 的 `LAND`、`apron`）＋四支短柱（汽車上不去，摩托車可以）；河堤矮牆在平台那一段開口（`bridge.landIn`）。北岸本來就沒有樓梯。
+- **浮羅岸**：Boonia 不再是最後一間，多了轉角的 Hotlink＋刺青店（建築 #3027，`js/lm/hotlink_corner.js`；`kapit_row.js` 的 Boonia、福州驛站照街景重做）、小巷往東移。路邊的斜停車格：`build_roads.py` 的 `WIDEN`（路面鋪到騎樓外 1.9 公尺）＋`build_map.py` 的 `PAD_BAYS`（`lotRows` 帶 `st: 1`＝路邊的格子：只看車道、不畫黃線；`f` = 停幾成滿）。#3018 的外框照衛星圖重量。
+- **Jalan Bukit Mata 下坡**：中線照街景相機走過的位置重畫（`REAL_PATH` 129257599，比地圖檔靠北四、五公尺）。停車場、草地、大樹在 `build_map.py`「後處理：壽山亭停車場」；欄杆、灌木、棕竹、小屋、鐵絲網、牌子、箭頭牌、坡底的黑白路墩、松樹、竹子、白矮牆在 `js/lm/bukit_mata.js`。大樹＝小葉種放大 2.2～2.9 倍（約 15～18 公尺）。
+  - 地形：`terrain.json` 多了 `fine`（只要比較細、沒有斷崖的範圍，5 公尺一格，可以有好幾塊；`terrain.js` 的 `WINS`）。停車場是平的（+1.8～+2.5），馬路比它高六公尺：`build_terrain.py` 的 `siew_san_teng()`。北邊土丘的高度是照街景估的。
+- **Corner of Good Hope**（`js/lm/good_hope.js`，建築 #3028，從 #89520 切出來：`build_bays.py` 的 `PART`）：照使用者給的 2015 年街景做白牆；2024 年漆成黃色紅黑斜角，檔案最上面 `LOOK = 'yellow'` 就換過去。坡底的松樹、竹子也是 2015 年的樣子（2024 年已經砍了）。
+- 葉子卡片一律用 `leaf` 材質（兩面一樣亮）；`partsA` 是給鐵窗花這種硬的東西用的，拿來做葉子背面會變黑（Wawasan 牆腳的蜘蛛蘭就是這樣，改掉了）。零件圖集多一列：`PARTS.PINE`、`BAMBOO`、`FAN`。
+- 地標字圖集加到 4096×3584，用到 3035。
+- 檢查：車子從希爾頓開到大伯公廟、左轉車道、開進停車場、浮羅岸、小巷；人走上橋到北岸再走回來、摩托車上橋、汽車被短柱擋住；浮羅岸騎樓走得通；破洞 0／160、剔除 8 個視角 0 差異；閃爍只剩零星幾點（順便修掉 Meritin 旁邊樓梯間柱子疊在一起的面）。
+- 測試機記憶體只有 8 GB：三個瀏覽器同時開會被系統砍掉，`/home/claude/mainscr/wshot.sh` 會先等記憶體夠。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0. **載入畫面用哪一張**：等使用者從三張裡選（或再指定角度）。

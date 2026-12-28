@@ -38,7 +38,6 @@ HUMPS = [([(-288.2 + 19.6 * i / 9, -75.8 - 14.4 * i / 9) for i in range(10)], MB
 Y_ZEBRA = [((-255.2, -98.2), MB_E, 0), ((-259.3, -107.3), MB_W, 0)]
 STOPS = [((-260.0, -96.0), MB_E, 0), ((-252.3, -110.4), MB_W, 0)]
 LANE_MARK = [('>', (-263.6, -93.5), MB_E, 0), ('AWAS', (-267.6, -90.9), MB_E, 0), ('SLOW', (-292.5, -73.2), MB_E, 0), ('>', (-248.6, -112.9), MB_W, 2.1), ('AWAS', (-245.2, -115.3), MB_W, 2.1), ('SLOW', (-150.2, -154.4), (0.86, -0.5), 2.1)]
-ISLE = [[(-429.64, 17.51), (-385.3, -12.7), (-349.0, -37.73), (-257.8, -102.4)], [(-255.0, -104.0), (-243.8, -111.0), (-230.7, -119.1), (-220.2, -126.0), (-211.4, -130.3), (-194.05, -138.17), (-178.65, -145.8), (-168.45, -150.5), (-152.95, -156.8), (-144.95, -161.75), (-133.8, -170.8)]]   # 跟 build_map.py 的 BAZ_W、BAZ_E 一樣：島兩邊各一條白實線
 SIGNAL_AT = [(-258.9, -101.6, MB_W, 0, -4.7), (-254.0, -104.6, MB_E, 0, -4.5)]                    # 站在分隔島上的兩支：(東, 北, 來車方向, 第幾組, 橫臂；負的往左伸)
 # 黃色網格路口：四個角（畫外框和對角線）
 BOX = [('Bukit Mata 號誌', [(219, -341), (236, -338.5), (237.5, -351), (220.5, -354)]), ('Wawasan／Pearl', [(-552.4, -189.2), (-541.4, -193.9), (-545.6, -201.8), (-556.4, -197.0)]),
@@ -149,18 +148,13 @@ def main(path, debug=None):
         for k in (0, 1):
             c = a + lw * (k + 0.5)
             if word == '>': white.append(quad(p, t, -1.9, 0.7, c - 0.09, c + 0.09)); f = lambda u, v: (p[0] + t[0] * u - t[1] * v, p[1] + t[1] * u + t[0] * v); white.append([round(q, 2) for w in (f(0.7, c - 0.36), f(2.0, c), f(2.0, c), f(0.7, c + 0.36)) for q in w]); continue   # noqa: E731,E702
-            gw, gap, gh, sw = 0.46, 0.13, 2.4, 0.11; x0 = -c - (len(word) * gw + (len(word) - 1) * gap) / 2
+            gw, gap, gh, sw = 0.4, 0.12, 2.4, 0.1; x0 = -c - (len(word) * gw + (len(word) - 1) * gap) / 2
             for ch in word:
                 for st in GLYPH[ch]:
                     for (ax, ay), (bx, by) in zip([(x0 + u * gw, v * gh) for u, v in st], [(x0 + u * gw, v * gh) for u, v in st][1:]):
                         L = math.hypot(bx - ax, by - ay) or 1; ux, uy = (bx - ax) / L, (by - ay) / L; wx = sw / 2 * (0.75 + 0.9 * abs(ux)); e = sw * 0.3; f = lambda x, y: (p[0] + rt[0] * x + t[0] * y, p[1] + rt[1] * x + t[1] * y)   # noqa: E731
                         white.append([round(q, 2) for w in (f(ax - ux * e + uy * wx, ay - uy * e - ux * wx), f(bx + ux * e + uy * wx, by + uy * e - ux * wx), f(bx + ux * e - uy * wx, by + uy * e + ux * wx), f(ax - ux * e - uy * wx, ay - uy * e + ux * wx)) for q in w])
                 x0 += gw + gap
-    for M in ISLE:
-        for o in (1.15, -1.15):
-            c = list(LineString(M).offset_curve(o, join_style=2).coords)
-            for a, b in zip(c, c[1:]):
-                L = math.dist(a, b); t = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); white.append(quad(a, t, 0, L, -0.06, 0.06))
     for p, d, turn in ARROWS:                    # 車道上的箭頭：0 直走、1 右彎、-1 左彎
         l = math.hypot(*d); t = (d[0] / l, d[1] / l); r = (t[1], -t[0])
         f = lambda x, y: (p[0] + r[0] * x + t[0] * y, p[1] + r[1] * x + t[1] * y)   # noqa: E731

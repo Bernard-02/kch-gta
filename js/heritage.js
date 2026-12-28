@@ -90,6 +90,8 @@ import brookeCafe from './lm/brooke_cafe.js';
 import tuneHotel from './lm/tune_hotel.js';
 import policeCentral from './lm/police_central.js';
 import brookeMemorial from './lm/brooke_memorial.js';
+import bazaarMedian from './lm/bazaar_median.js';
+import courtYard from './lm/court_yard.js';
 import cimbRow from './lm/cimb_row.js';
 import bemBuilding from './lm/bem_building.js';
 import busasiaRow from './lm/busasia_row.js';
@@ -216,6 +218,8 @@ export const PROPS = {
   'astana-landing': { build: astanaLanding, size: 10, face: { to: [-438.4, 246.6], exact: true }, keep: 7 },   // 總督府的碼頭亭、圍牆、草坡上的 ASTANA 字
   memorial: { build: brookeMemorial, size: 10, face: { to: [-464.3, 68], exact: true }, keep: 4 },              // 舊法院前的布洛克紀念碑
   wawasan: { build: wawasan, size: 4 },   // Jalan Wawasan 爬坡段的擋土牆、欄杆、有頂的斜坡走廊（位置和高度照 terrain.json 的 win）
+  'bazaar-median': { build: bazaarMedian, size: 4 },   // 海唇街分隔島：花盆、T 字路燈、電線、布旗、路名牌（座標寫在檔案裡）
+  'court-yard': { build: courtYard, size: 4 },   // 舊法庭前庭和東側草地：石墩、樹籬、綠燈柱、立體字、蒲公英燈、i 牌（座標寫在檔案裡）
   'bukit-mata': { build: bukitMata, size: 4 },   // Jalan Bukit Mata 下坡：欄杆、壽山亭停車場的小屋和圍籬、坡上的灌木、坡底的黑白路墩、松樹、竹子（座標寫在檔案裡）
   'abell-street': { build: abellStreet, size: 4 },   // 貓柱安全島的綠籬、石板路、路口的欄杆（座標寫在檔案裡）
   'cat-column': { build: catColumn, size: 8, face: { to: [503, -347.8], exact: true } },   // 貓柱（浮羅岸路口）：正面朝西邊的浮羅岸路

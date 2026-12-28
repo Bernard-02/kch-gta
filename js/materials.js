@@ -180,7 +180,7 @@ export const courtSlab = () => {
   return bake(S, S, (x, y, o) => {
     const i = x >> 6, j = y >> 6, fx = x & 63, fy = y & 63, u = (i + 0.5) * 0.6, v = (j + 0.5) * 0.6, dia = (Math.floor((u + v) / 4.8) + Math.floor((u - v + 9.6) / 4.8)) & 1, r = h2(i, j + 2), r2 = h2(i + 33, j);
     const e = Math.min(fx, fy, 63 - fx, 63 - fy) + (at(n.c, x * 0.5, y * 0.5) - 0.5) * 1.2, flat = smooth(0.2, 1.8, e), sp = n.c[((y & NM) * N) + (x & NM)], a = at(n.a, x * 0.25, y * 0.25), b = at(n.b, x * 0.12 + 50, y * 0.12);
-    const c = r2 > 0.965 ? [128, 92, 86] : r2 > 0.935 ? [140, 120, 84] : dia ? [104, 105, 107] : [134, 134, 131], k = 0.94 + (r - 0.5) * 0.16 + (sp - 0.5) * 0.2 + (h2(x, y) - 0.5) * 0.08 - smooth(0.45, 0.95, a) * 0.2 - smooth(0.6, 0.9, b) * 0.12;
+    const c = r2 > 0.975 ? [122, 92, 88] : r2 > 0.96 ? [128, 115, 90] : dia ? [99, 101, 104] : [118, 119, 118], k = 0.92 + (r - 0.5) * 0.12 + (sp - 0.5) * 0.2 + (h2(x, y) - 0.5) * 0.08 - smooth(0.45, 0.95, a) * 0.2 - smooth(0.6, 0.9, b) * 0.12;
     for (let q = 0; q < 3; q++) o[q] = c[q] * k * flat + [58, 57, 54][q] * (1 - flat);
     o[3] = flat * (2 + r * 0.6) + sp * 0.4;
   }, { normal: 0.4 });
@@ -195,6 +195,18 @@ export const waveSetts = () => {
     for (let q = 0; q < 3; q++) o[q] = c[q] * k * flat + 50 * (1 - flat);
     o[3] = flat * (2 + r) + sp * 0.4;
   }, { normal: 0.45 });
+};
+// 修剪過的樹籬：密密麻麻的小葉子（一張 0.8 公尺）。每一格撒一片橢圓的葉子，高的蓋住低的，縫裡是暗的
+export const hedge = () => {
+  const S = 256, C = 11, G = Math.floor(S / C), Q = S / G;
+  return bake(S, S, (x, y, o) => {
+    const gx = Math.floor(x / Q), gy = Math.floor(y / Q); let best = 0, k = 0.3, t = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const cx = gx + i, cy = gy + j, hx = (cx + G) % G, hy = (cy + G) % G, a = h2(hx, hy) * 6.283, dx = x - (cx + 0.2 + 0.6 * h2(hx + 40, hy)) * Q, dy = y - (cy + 0.2 + 0.6 * h2(hx, hy + 40)) * Q, u = dx * Math.cos(a) + dy * Math.sin(a), v = -dx * Math.sin(a) + dy * Math.cos(a), d = (u * u) / 64 + (v * v) / 20, z = h2(hx + 9, hy + 70);
+      if (d < 1 && z + 0.15 > best) { best = z + 0.15; k = 0.5 + 0.62 * z + (v > 0 ? 0.1 : -0.06) - d * 0.12; t = h2(hx + 3, hy + 21); }
+    }
+    o[0] = (118 + t * 40) * k; o[1] = (168 + t * 24) * k; o[2] = (62 + t * 14) * k; o[3] = best * 3;
+  }, { normal: 0.6 });
 };
 // 碼頭的木板：一張 2 公尺。板寬 12.5 公分，板子順著貼圖的 y 方向，接頭每塊錯開
 export const planks = () => {

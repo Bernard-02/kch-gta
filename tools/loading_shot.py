@@ -264,7 +264,7 @@ async def run(jobs, quick, default):
             await page.goto(f'http://127.0.0.1:{port}/index.html')
             await page.wait_for_function('window.__kr || !document.getElementById("fatal").hidden', timeout=300000)
             if not await page.evaluate('!!window.__kr'): sys.exit('遊戲沒有啟動：' + await page.inner_text('#fatal'))
-            await page.evaluate('async () => { __kr.dbg.paused = true; await __kr.world.templeReady; if (document.fonts) await document.fonts.ready; }')
+            await page.evaluate('async () => { __kr.dbg.paused = true; if (document.fonts) await document.fonts.ready; }')
             print('studio', await page.evaluate(STUDIO), flush=True)
             for name, preset in jobs:
                 t, look, s = time.time(), LOOKS[preset['look']], 0.5 if quick else SS

@@ -60,6 +60,7 @@ import steamship from './lm/steamship.js';
 import waterfrontOffice from './lm/waterfront_office.js';
 import godownAmphi from './lm/godown_amphi.js';
 import plazaTents from './lm/plaza_tents.js';
+import tuaPekKong from './lm/tua_pek_kong.js';
 import brookeMemorial from './lm/brooke_memorial.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
@@ -69,6 +70,8 @@ import indiaStreet from './lm/india_street.js';
 // 名稱要跟 kuching.json 裡 buildings[].n 一樣；地圖上沒有名字的建築用「#編號」（buildings[].id）。face：正面朝哪——{ to: [東, 北] } 朝著那個點（資料座標）
 // keep：[x0, x1, z0, z1]（地標的局部座標）外框以外另外要空出來的一塊（雨遮底下、前院）：路燈、護柱、花槽不要長在這裡
 export const LANDMARKS = {
+  // 第 27 版：大伯公廟整組照街景重蓋（取代使用者給的 ChatGPT 模型）。蓋的時候用自己的座標（tpk_plan.js 的 T），face 只是給預覽和外框用
+  'Tua Pek Kong Temple': { build: tuaPekKong, face: { to: [-64.6, -238.3], exact: true } },
   // 第 25 版：同一次街景普查的第二批
   'Electra House': { build: electraHouse, face: { to: [-768, -113], exact: true } },
   'Saujana Car Park Complex': { build: saujana, face: { to: [-820, -238], exact: true } },

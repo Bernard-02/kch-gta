@@ -11,7 +11,6 @@ import { curtainTexture } from './lmkit.js';
 import { createShophouses, GH, Frame, lift } from './shophouse.js';
 import { dressStreets } from './street.js';
 import { buildLandmarks } from './landmarks.js';
-import { setupTemple, loadTemple, templeOutline } from './temple.js';
 import { createTerrain } from './terrain.js';
 import { createBridge, buildBridge } from './bridge.js';
 import { paintMarks, buildSignals } from './signals.js';
@@ -307,7 +306,6 @@ export async function createWorld(scene) {
   world.addGround = (f) => extraGround.push(f);
   world.addKeepOut = (f) => keepOuts.push(f);
   world.keepOut = (x, z, r = 0) => keepOuts.some((f) => f(x, z, r));
-  setupTemple(world);
 
   // ------------------------------------------------------------ 地面、河
   const SOUTH = unflat(D.south), NORTH = unflat(D.north);
@@ -917,7 +915,6 @@ export async function createWorld(scene) {
   }
   const domes = [], posts = [];
   for (const b of D.buildings) {
-    if (world.templeSite && b.n === 'Tua Pek Kong Temple') continue; // 大伯公廟用真的模型（temple.js）
     const poly = unflat(b.p), id = b.id, c = centroid(poly);
     if (lmk.build(b, poly)) continue; // 地標：外觀和碰撞都由它自己負責
     const overWater = inWater(c[0], c[1]);
@@ -1354,8 +1351,8 @@ export async function createWorld(scene) {
   // ------------------------------------------------------------ 路邊停車（每一台都可以坐進去開走）
   const parked = [];
   world.parked = parked;
-  const cuts = (D.marks && D.marks.cut) || [], sigs = D.signals || [];
-  world.noPark = (x, z, m = 0) => cuts.some((c) => Math.hypot(x - c[0], z + c[1]) < c[2] + m) || sigs.some((c) => Math.hypot(x - c.x, z + c.y) < 5 + m);
+  const cuts = (D.marks && D.marks.cut) || [], sigs = D.signals || [], quiet = D.noPark || []; // quiet：整段不停車的地方（大伯公廟前面那個路口）
+  world.noPark = (x, z, m = 0) => quiet.some((c) => Math.hypot(x - c[0], z + c[1]) < c[2]) || cuts.some((c) => Math.hypot(x - c[0], z + c[1]) < c[2] + m) || sigs.some((c) => Math.hypot(x - c.x, z + c.y) < 5 + m);
   // 只畫附近的實例：list = [x, z, 矩陣]
   const insts = [];
   const nearInst = (im, list, r) => { im.count = 0; insts.push([im, list, r]); };
@@ -1547,7 +1544,6 @@ export async function createWorld(scene) {
   buildLandmarks(scene, world, D, { Batch, addWalls, addRoof, roofB, wallB, unflat, centroid, offsetPoly, COL, CELL, cellUV, domes, streetNames });
   buildBoats(scene, world);
   buildBridge(scene, world, bridge, MT.weather(std({ map: plasterT.map, roughness: 0.92, envMapIntensity: 1.5 }), 'wall', 0.85));
-  world.templeReady = loadTemple(scene, world).catch((e) => { console.warn('大伯公廟載入失敗', e); return null; }); // 背景載入，不擋開場
 
   const wm = add(wallB, MT.weather(new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.88 }), 'wall', 0.8), true);
   const rm = add(roofB, MT.weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 'wall', 0.7), true);
@@ -1617,7 +1613,6 @@ export async function createWorld(scene) {
       for (let i = 0; i < I.length; i += 3) { g.moveTo(X(V[I[i] * 2]), Y(V[I[i] * 2 + 1])); g.lineTo(X(V[I[i + 1] * 2]), Y(V[I[i + 1] * 2 + 1])); g.lineTo(X(V[I[i + 2] * 2]), Y(V[I[i + 2] * 2 + 1])); g.closePath(); }
       g.fill();
     }
-    if (world.templeSite) { path(templeOutline().map(([x, z]) => [x, -z]), true); g.fillStyle = '#e9b3a4'; g.fill(); } // 大伯公廟的平台
     for (const b of D.buildings) {
       path(unflat(b.p), true);
       g.fillStyle = { heritage: '#d9cbb0', temple: '#d88a7a', mosque: '#cfd8d2', modern: '#b9c0c8' }[b.k] || '#d9b08f';

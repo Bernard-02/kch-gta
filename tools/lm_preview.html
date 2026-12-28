@@ -105,7 +105,7 @@ const VIEWS = {
 };
 function view(nm, o) {
   const v = o || VIEWS[nm], w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = v.fov || 58; camera.updateProjectionMatrix();
   camera.up.set(...(v.up || [0, 1, 0])); camera.position.set(...v.p); camera.lookAt(...v.l);
   renderer.render(scene, camera);
   document.getElementById('tag').textContent = `${name} · ${nm || ''} · ${Math.round(tris)} 面 · 外框 ${W.toFixed(1)} × ${Dp.toFixed(1)} m · 最高 ${top.toFixed(1)} m`;

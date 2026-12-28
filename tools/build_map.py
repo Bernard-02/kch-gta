@@ -609,6 +609,9 @@ for eb in EXTRA_BUILDINGS:
 # 其實連在一起的建築群：外框合成一塊，交給同一個地標去蓋（另一棟從資料裡拿掉）
 # Riverbank Suites + Imperial Riverbank Hotel Kuching：同一棟粉橘色的大樓，入口雨遮就在兩塊外框的交界上（js/lm/riverbank.js）
 MERGE = {4728: [62235]}
+buildings[:] = [b for b in buildings if b.get('id') != 42747]   # SEDC 辦公樓由 Sarawak Plaza 那個檔一起蓋；商場的外框一個點都不要動（模型照頂點順序對位）
+for b in buildings:                      # OSM 把這家飯店畫成兩塊，建築那一塊沒有名字（js/lm/grand_margherita.js，同一天）
+    if b.get('id') == 88972: b['n'] = 'Grand Margherita Hotel'
 for keep, others in MERGE.items():
     kb = next(b for b in buildings if b.get('id') == keep)
     u = SPoly(unflat(kb['p'])).buffer(0.15)
@@ -618,11 +621,12 @@ for keep, others in MERGE.items():
         buildings.remove(ob)
     u = orient(u.buffer(-0.15).simplify(0.25), 1.0)
     kb['p'] = flat([(round(x, 1), round(y, 1)) for x, y in list(u.exterior.coords)[:-1]])
-HOTEL_ZH = {'Sheraton Kuching Hotel': ('喜來登酒店', 75), 'Hilton Kuching': ('希爾頓酒店', 85), 'Riverside Majestic Hotel Astana Wing': ('', 60), 'Riverbank Suites': ('', 55)}
+HOTEL_ZH = {'Sheraton Kuching Hotel': ('喜來登酒店', 75), 'Hilton Kuching': ('希爾頓酒店', 85), 'Riverside Majestic Hotel Astana Wing': ('', 60), 'Riverbank Suites': ('', 55),
+            'Grand Margherita Hotel': ('', 60), 'Sarawak Plaza': ('', 50), 'Tun Jugah Mall': ('', 50)}
 for b in buildings:
     if b.get('n') in HOTEL_ZH:
-        c = centroid(unflat(b['p']))
-        rec = {'k': 'place', 'x': round(c[0], 1), 'y': round(c[1], 1), 'n': b['n'], 'r': HOTEL_ZH[b['n']][1]}
+        c = (370.0, -163.0) if b['n'] == 'Grand Margherita Hotel' else centroid(unflat(b['p']))   # 這家的外框拖得很長，用門廊的位置
+        rec = {'k': 'place', 'x': round(c[0], 1), 'y': round(c[1], 1), 'n': 'Tun Jugah' if b['n'] == 'Tun Jugah Mall' else b['n'], 'r': HOTEL_ZH[b['n']][1]}
         if HOTEL_ZH[b['n']][0]:
             rec['z'] = HOTEL_ZH[b['n']][0]
         pois.append(rec)
@@ -653,6 +657,13 @@ for lot in LOTS:
     keep = poly.buffer(1.5)
     trees[:] = [t for t in trees if not keep.contains(SPoint(t[0], t[1]))]
     print(f"lot at building {lot['b']}: {round(poly.area)} m2, {len(lot['rows'])} rows of {int(L // 2.6)} bays, removed {before - len(trees)} trees")
+
+# Grand Margherita 門口那一排停車位（使用者 2026-12-28 的街景、衛星圖都有）：在飯店和它前面的車道中間，車頭朝飯店。
+GM_LOT = {'road': ((318.5, -157.9), (350.0, -177.7)), 'in': (0.532, 0.847), 'near': 1.6, 'deep': 7.8, 'bay': 5.1}
+_a, _b = GM_LOT['road']; _n = GM_LOT['in']; _at = lambda p, d: (p[0] + _n[0] * d, p[1] + _n[1] * d)   # noqa: E731
+GM_POLY = SPoly([_at(_a, GM_LOT['near']), _at(_b, GM_LOT['near']), _at(_b, GM_LOT['deep']), _at(_a, GM_LOT['deep'])])
+parking.append(flat([(round(x, 1), round(y, 1)) for x, y in list(orient(GM_POLY, 1.0).exterior.coords)[:-1]]))
+lot_rows.append({'a': rnd(_at(_a, GM_LOT['bay'])), 'b': rnd(_at(_b, GM_LOT['bay'])), 'd': [_n[0], _n[1]], 'pitch': 2.6, 'len': 5.0})
 
 # ------------------------------------------------------------ 後處理：南岸的樹和草地（照實際的樹蔭分布）
 # 使用者 2026-12-27：「樹你沒有種好，現在很多地方都禿禿的」。OSM 檔裡整個老城區只有 19 棵樹、幾塊綠地的資料，以前南岸的樹是沿河岸和
@@ -755,7 +766,9 @@ if HILTON_O:
 # 其他地方的椰子樹從俯視圖分不出來，要等使用者的街景。原本落在這裡的雨樹、小樹就地換成椰子樹（不刪，後面的樹編號才不會跟著變）。
 # 第五個數 = 指定造型（0 = 高的、樹幹斜的、有椰子；1 = 矮的），不給就照編號亂數挑（js/trees.js）。
 PALM_GROVE = [(119.5, -189), (123.5, -186.3), (127.5, -185), (131.5, -186.5), (135.5, -188), (139, -190.5), (125, -191.5), (129.5, -190.5),
-              (133.5, -193), (137.5, -195), (122, -195.5), (127.5, -196.5), (111.5, -197), (116, -197.8), (107.3, -203)]
+              (133.5, -193), (137.5, -195), (122, -195.5), (127.5, -196.5), (111.5, -197), (116, -197.8), (107.3, -203),
+              # Grand Margherita 前面草地上那一叢（五棵細高的）和往右的兩棵、Tun Jugah 側面人行道上的兩棵（使用者 2026-12-28 的兩張街景）
+              (324.5, -141.5), (326.8, -143.2), (325.2, -145), (328.6, -145.8), (327, -147.6), (337.2, -152.8), (349.6, -167.0), (408.6, -246.0), (404.4, -256.5)]
 grove_left = list(PALM_GROVE)
 
 
@@ -836,10 +849,34 @@ for l in GREENS['lawns']:
     lawn_n += 1
 print(f"greens: south bank trees {dropped} -> {added} (skipped {skipped} of {len(GREENS['trees'])}); kinds {[sum(1 for t in trees if not is_north((t[0], t[1])) and t[2] == k) for k in (0, 1, 2)]}; lawns +{lawn_n}; trees total {len(trees)}")
 
+# ------------------------------------------------------------ 後處理：達魯哈納橋
+for _p in pois:                          # 報地名的中心點移到新的橋中央
+    if _p['n'] == 'Jambatan Darul Hana': _p['x'], _p['y'], _p['r'] = -395.0, 190.0, 165
+# 前面撒樹、擺房子用的是 OSM 的中心線（不改，亂數才不會變）；遊戲畫的橋用 tools/build_bridge.py 對著衛星圖量的那一份。
+# 橋、觀景台、落地的地方旁邊的樹往外挪（不刪，後面的樹編號才不會變），壓到的甘榜屋拿掉；北岸落地的圓環鋪一塊圓的鋪面。
+BRIDGE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'bridge.json')))
+_bl = unflat(BRIDGE['p'])
+_spots = [(x, y, 5.0) for x, y in _bl] + [(*BRIDGE['land'], 9.0), (*BRIDGE['ring'], 11.0)]
+_moved, _nh = 0, len(houses)
+for t in trees:
+    if GM_POLY.buffer(1.5).contains(SPoint(t[0], t[1])): t[0], t[1] = round(t[0] + _n[0] * 5.5, 1), round(t[1] + _n[1] * 5.5, 1)
+for t in trees:
+    for _ in range(12):
+        hit = min(_spots, key=lambda q: math.dist((t[0], t[1]), q[:2]) - q[2])
+        d = math.dist((t[0], t[1]), hit[:2])
+        if d >= hit[2]: break
+        k = (hit[2] + 0.5) / max(d, 0.1)
+        t[0], t[1] = round(hit[0] + (t[0] - hit[0]) * k, 1), round(hit[1] + (t[1] - hit[1]) * k, 1)
+        _moved += 1
+houses[:] = [hh for hh in houses if min(math.dist((hh[0], hh[1]), q[:2]) - q[2] for q in _spots) > 5.0]
+_cx, _cy = BRIDGE['ring']
+plazas.append({'p': flat([(round(_cx + 7.3 * math.cos(a * math.pi / 14), 2), round(_cy + 7.3 * math.sin(a * math.pi / 14), 2)) for a in range(28)]), 'n': 'Darul Hana ring', 'cov': 0, 'w': 0, 'c': []})
+print(f'bridge (measured): {BRIDGE["len"]} m; {_moved} tree nudges, {_nh - len(houses)} houses removed')
+
 data = {
     'hx': round(HX, 1), 'hy': round(HY, 1),
     'south': flat(SOUTH), 'north': flat(NORTH),
-    'bridge': {'p': flat(bridge), 'w': BRIDGE_W},
+    'bridge': BRIDGE,
     'roads': roads, 'peds': peds, 'buildings': buildings, 'special': special,
     'parks': parks, 'parking': parking, 'piers': piers, 'plazas': plazas, 'lotRows': lot_rows,
     'houses': houses, 'trees': trees, 'pois': pois, 'spawns': spawns, 'start': start,

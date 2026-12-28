@@ -90,7 +90,7 @@ export function dressStreets(scene, world, D, o) {
       const c = 2 + (k >>> 11) % 3, z0 = Math.min(dep - 0.95, 1.7), lean = ((k >>> 13) & 1 ? 1 : -1) * 0.42;
       for (let i = 0; i < c; i++) {
         const [x, z] = at(w * 0.5 + (i - (c - 1) / 2) * 0.82, z0);
-        if (!free(x, z, 0.55) || !keep(x, z, 3)) continue;
+        if (!free(x, z, 0.55) || !keep(x, z, 3) || world.noPark(x, z, -1)) continue;
         const yaw = Math.atan2(F.nx, F.nz) + lean + ((k >>> (i + 14)) & 3) * 0.05, sc = SCOOTER_COLORS[(k >>> (i * 3 + 16)) % SCOOTER_COLORS.length];
         // 車頭朝馬路（騎上去按前進就能直接騎走，不會一頭撞上騎樓柱子）
         // 碰撞：沿著車身排四個小圓，整台車從頭到尾都擋得住

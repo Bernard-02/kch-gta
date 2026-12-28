@@ -13,10 +13,11 @@ import { dressStreets } from './street.js';
 import { buildLandmarks } from './landmarks.js';
 import { setupTemple, loadTemple, templeOutline } from './temple.js';
 import { createTerrain } from './terrain.js';
+import { createBridge, buildBridge } from './bridge.js';
+import { paintMarks, buildSignals } from './signals.js';
 const THREE = window.THREE;
 
 export const GRAVITY = 16;
-const BRIDGE_H = 9; // 橋面最高點
 
 // ------------------------------------------------------------ 幾何小工具
 export class Batch {
@@ -103,6 +104,25 @@ function offsetPoly(poly, d) {
     out.push([b[0] + bx * m, b[1] + by * m]);
   }
   return out;
+}
+// 屋頂往內縮的那一圈（addRoof 用）：跟 offsetPoly 一樣有 n 個點、點 i 對應外框的點 i，但是短邊（街角的切角、細碎的轉折）縮到不見的時候
+// 兩端收成同一點（左右兩片屋頂的交點），不會翻過去跟隔壁那片疊在一起（第 23 版：Centrepoint 旁邊那棟的屋頂疊了兩層、會閃）。做不到就回傳 null
+function insetRoof(poly, d) {
+  const n = poly.length, E = poly.map((a, i) => { const b = poly[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return { u, q: [a[0] - u[1] * d, a[1] + u[0] * d] }; });
+  const alive = E.map(() => true), prev = (i) => { let k = (i + n) % n, c = 0; while (!alive[k] && c++ < n) k = (k + n - 1) % n; return k; }, next = (i) => { let k = i % n, c = 0; while (!alive[k] && c++ < n) k = (k + 1) % n; return k; };
+  const cut = (i) => { // 點 i：它前面和後面還在的那兩條邊的交點
+    const A = E[prev(i - 1)], B = E[next(i)], x = A.u[0] * B.u[1] - A.u[1] * B.u[0];
+    if (Math.abs(x) < 0.06) { if (A.u[0] * B.u[0] + A.u[1] * B.u[1] < 0) return null; const v = poly[i % n]; return [v[0] - (A.u[1] + B.u[1]) / 2 * d, v[1] + (A.u[0] + B.u[0]) / 2 * d]; }
+    const t = ((B.q[0] - A.q[0]) * B.u[1] - (B.q[1] - A.q[1]) * B.u[0]) / x;
+    return [A.q[0] + A.u[0] * t, A.q[1] + A.u[1] * t];
+  };
+  for (let c = n; c >= 3;) {
+    let worst = 0.02, w = -1;
+    for (let i = 0; i < n; i++) if (alive[i]) { const a = cut(i), b = cut(i + 1); if (!a || !b) return null; const l = (b[0] - a[0]) * E[i].u[0] + (b[1] - a[1]) * E[i].u[1]; if (l < worst) { worst = l; w = i; } }
+    if (w < 0) return poly.map((_, i) => cut(i));
+    alive[w] = false; c--;
+  }
+  return null;
 }
 function mergeGeos(list) {
   const p = [], n = [];
@@ -828,9 +848,9 @@ export async function createWorld(scene) {
     const col = o.color;
     let inner = null;
     if (o.inset > 0) {
-      for (const k of [1, 0.55, 0.3]) {
-        const cand = offsetPoly(poly, o.inset * k);
-        const ok = area2(cand) > area2(poly) * 0.12 && cand.every((p) => inPoly(poly, p[0], p[1]));
+      for (const k of [1, 0.8, 0.55, 0.3]) {
+        const cand = insetRoof(poly, o.inset * k);
+        const ok = cand && area2(cand) > area2(poly) * 0.12 && cand.every((p) => inPoly(poly, p[0], p[1]));
         if (ok) { inner = { p: cand, rise: o.rise * k }; break; }
       }
     }
@@ -850,7 +870,7 @@ export async function createWorld(scene) {
       // 簷口封板和下緣
       if (o.fascia) for (const [y0, y1, sgn] of [[baseY - 0.16, baseY, 1]]) roofB.quad([a[0], y0, -a[1]], [b[0], y0, -b[1]], [b[0], y1, -b[1]], [a[0], y1, -a[1]], null, o.fascia);
     }
-    RB.flat(inner.p, top, 2.4, o.topColor || col);
+    RB.flat(inner.p.filter((p, i, a) => { const q = a[(i + 1) % a.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.01; }), top, 2.4, o.topColor || col);
     return top;
   }
   world.addWalls = addWalls;
@@ -991,48 +1011,9 @@ export async function createWorld(scene) {
   SITE = { ref: 0, sloped: false };
 
   // ------------------------------------------------------------ 河岸、橋、地圖邊界
-  const bridgeLine = unflat(D.bridge.p).map((p) => [p[0], -p[1]]);
-  const BW = D.bridge.w;
-  const bridge = { pts: bridgeLine, cum: [0], w: BW, minX: 1e9, maxX: -1e9, minZ: 1e9, maxZ: -1e9 };
-  for (let i = 0; i < bridgeLine.length; i++) {
-    const p = bridgeLine[i];
-    if (i) bridge.cum.push(bridge.cum[i - 1] + Math.hypot(p[0] - bridgeLine[i - 1][0], p[1] - bridgeLine[i - 1][1]));
-    bridge.minX = Math.min(bridge.minX, p[0] - 4); bridge.maxX = Math.max(bridge.maxX, p[0] + 4);
-    bridge.minZ = Math.min(bridge.minZ, p[1] - 4); bridge.maxZ = Math.max(bridge.maxZ, p[1] + 4);
-  }
-  bridge.len = bridge.cum[bridge.cum.length - 1];
-  bridge.height = (s) => (BRIDGE_H * (1 - Math.cos((2 * Math.PI * clamp(s, 0, bridge.len)) / bridge.len))) / 2;
-  // 橋在南端有一圈螺旋坡道，平面上會跟自己交叉，所以同一個位置可能有上下兩層。
-  // 回傳所有在 lim 公尺內的橋面：[[距離, 沿橋的長度], ...]
-  bridge.near = (x, z, lim) => {
-    const out = [];
-    if (x < bridge.minX || x > bridge.maxX || z < bridge.minZ || z > bridge.maxZ) return out;
-    for (let i = 0; i < bridgeLine.length - 1; i++) {
-      const a = bridgeLine[i], b = bridgeLine[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
-      const t = L2 ? clamp(((x - a[0]) * dx + (z - a[1]) * dz) / L2, 0, 1) : 0;
-      const d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
-      if (d <= lim) out.push([d, bridge.cum[i] + Math.sqrt(L2) * t]);
-    }
-    return out;
-  };
-  bridge.sample = (s) => {
-    let i = 0;
-    while (i < bridge.cum.length - 2 && bridge.cum[i + 1] < s) i++;
-    const a = bridgeLine[i], b = bridgeLine[i + 1], L = bridge.cum[i + 1] - bridge.cum[i] || 1, t = (s - bridge.cum[i]) / L;
-    return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, y: bridge.height(s), s };
-  };
-  // 每 3 公尺取一個點，欄杆和橋面都用這組點
-  bridge.samples = [];
-  {
-    const N = Math.ceil(bridge.len / 3);
-    for (let i = 0; i <= N; i++) bridge.samples.push(bridge.sample((bridge.len * i) / N));
-    bridge.samples.forEach((p, i) => {
-      const a = bridge.samples[Math.max(0, i - 1)], b = bridge.samples[Math.min(N, i + 1)];
-      const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
-      p.nx = -dz / l; p.nz = dx / l;
-    });
-  }
+  const bridge = createBridge(D, TR); // 達魯哈納橋：踩得到的地面在 js/bridge.js
   world.bridge = bridge;
+  world.addKeepOut(bridge.keepOut);
 
   {
     const kerb = new Batch(), stone = COL('#bdb6a6'), dark = COL('#8f897c');
@@ -1048,8 +1029,6 @@ export async function createWorld(scene) {
           const p = [a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n];
           const q = [a[0] + ((b[0] - a[0]) * (j + 1)) / n, a[1] + ((b[1] - a[1]) * (j + 1)) / n];
           const mx = (p[0] + q[0]) / 2, mz = -(p[1] + q[1]) / 2;
-          // 橋落地的地方（橋面還很低）河岸要開口，人才能走上橋
-          if (bridge.near(mx, mz, BW / 2 + 0.35).some((c) => bridge.height(c[1]) < 1.5)) continue;
           // 平台接上岸的地方也要開口。這一小段有任何一點在平台上，就再切成 50 公分一格，只留不在平台上的
           const wet = (pt) => !onDeck(pt[0] - nx * 0.25, pt[1] - ny * 0.25); // 往水那一側探 25 公分：是水就要有牆
           const fine = wet(p) && wet(q) && wet([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]) ? 1 : Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.5));
@@ -1110,13 +1089,6 @@ export async function createWorld(scene) {
     const m = add(B, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide }));
     if (m) m.castShadow = false;
   }
-  // 橋的欄杆（碰撞）。欄杆只擋「跟它同一層」的人，橋下的人可以走過去
-  for (const sgn of [1, -1]) {
-    for (let i = 0; i < bridge.samples.length - 1; i++) {
-      const a = bridge.samples[i], b = bridge.samples[i + 1], h = BW / 2;
-      addSeg(a.x + a.nx * sgn * h, a.z + a.nz * sgn * h, b.x + b.nx * sgn * h, b.z + b.nz * sgn * h, false, Math.min(a.y, b.y) - 0.6, Math.max(a.y, b.y) + 1.7);
-    }
-  }
   // 地圖邊界：工地圍籬
   {
     const hoard = canvasTexture(128, 64, (g, w, h) => {
@@ -1154,10 +1126,8 @@ export async function createWorld(scene) {
   world.groundAt = (x, z, y = 0, steps = false) => {
     const af = world.arcadeY(x, z); // 騎樓、門廊的地板（那一間自己的高度）
     let h = af !== undefined && y < af + 1.26 ? af : TR.h(x, z) + (world.sunk(x, z) ? RY : 0); // 車走的地面（馬路、停車場）比人行道低一階
-    for (const c of bridge.near(x, z, BW / 2 + 0.3)) {
-      const bh = bridge.height(c[1]);
-      if (bh <= y + 1.3 && bh > h) h = bh;
-    }
+    const bh = bridge.ground(x, z, y, steps); // 達魯哈納橋：橋面、觀景台、南岸的平台和樓梯
+    if (bh > h) h = bh;
     for (const f of extraGround) { const e = f(x, z, y, steps); if (e > h) h = e; }
     return h;
   };
@@ -1359,6 +1329,8 @@ export async function createWorld(scene) {
   // ------------------------------------------------------------ 路邊停車（每一台都可以坐進去開走）
   const parked = [];
   world.parked = parked;
+  const cuts = (D.marks && D.marks.cut) || [], sigs = D.signals || [];
+  world.noPark = (x, z, m = 0) => cuts.some((c) => Math.hypot(x - c[0], z + c[1]) < c[2] + m) || sigs.some((c) => Math.hypot(x - c.x, z + c.y) < 5 + m);
   // 只畫附近的實例：list = [x, z, 矩陣]
   const insts = [];
   const nearInst = (im, list, r) => { im.count = 0; insts.push([im, list, r]); };
@@ -1384,6 +1356,7 @@ export async function createWorld(scene) {
             const off = (r.w / 2 - 1.0) * side;
             const x = a[0] + ux * d - uy * off, z = -(a[1] + uy * d + ux * off);
             if (Math.abs(x) > HX - 6 || Math.abs(z) > HZ - 6) continue;
+            if (world.noPark(x, z, 2.2)) continue; // 斑馬線、號誌前面不停車
             // 跟路口保持距離：車頭、車尾、中間都不能壓到別條路
             let clear = true;
             for (const t of [-2.6, 0, 2.6]) if (world.roadDist(x + ux * t, z - uy * t, ri) < 1.4) clear = false;
@@ -1546,7 +1519,8 @@ export async function createWorld(scene) {
   }
 
   // ------------------------------------------------------------ 地標
-  buildLandmarks(scene, world, D, { Batch, addWalls, addRoof, roofB, wallB, unflat, centroid, offsetPoly, COL, CELL, cellUV, domes, bridge, BRIDGE_H, streetNames });
+  buildLandmarks(scene, world, D, { Batch, addWalls, addRoof, roofB, wallB, unflat, centroid, offsetPoly, COL, CELL, cellUV, domes, streetNames });
+  buildBridge(scene, world, bridge, MT.weather(std({ map: plasterT.map, roughness: 0.92, envMapIntensity: 1.5 }), 'wall', 0.85));
   world.templeReady = loadTemple(scene, world).catch((e) => { console.warn('大伯公廟載入失敗', e); return null; }); // 背景載入，不擋開場
 
   const wm = add(wallB, MT.weather(new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.88 }), 'wall', 0.8), true);
@@ -1579,6 +1553,15 @@ export async function createWorld(scene) {
     MT.weather(markMat, 'paint');
     groundState(markMat, 4, true); // 標線都畫在車走的地面上
     const mm = add(marks, markMat);
+    // 黃色橫條、斑馬線、停止線、黃色網格：疊在車道線上面一層
+    const cross = new Batch();
+    if (paintMarks(cross, D, MARK_Y, COL)) {
+      const cm = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xf2f0e8, roughness: 0.9, side: THREE.DoubleSide });
+      MT.weather(cm, 'paint'); groundState(cm, 4.6, true);
+      const m2 = add(cross, cm);
+      if (m2) m2.castShadow = false;
+    }
+    buildSignals(scene, world, D);
     if (mm) mm.receiveShadow = true;
   }
 

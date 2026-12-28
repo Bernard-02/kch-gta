@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""馬路上的標線和紅綠燈：黃色橫條（減速的緩衝帶）、斑馬線、停止線、黃色網格、號誌 → kuching.json 的 marks、signals。
+
+使用者 2026-12-28：「馬路上有黃色的緩衝帶，以及斑馬綫，還有紅綠燈的部分，你可以比照地圖幫我補上嗎」。
+位置是對著衛星圖讀的（z=20 的截圖，只當參考、不進 repo；讀圖工具 tools/ref/roadgrid.py），號誌路口跟 OSM 的 highway=traffic_signals 對過：四個路口都在。
+遊戲裡的路比實際窄一點、位置差一兩公尺，所以這裡只寫「在哪一條路的哪一段」，左右寬度由這支程式貼合遊戲的路面（D.surf）去算。
+順序：build_map → build_roads → build_marks（要用 D.surf）→ build_decks → build_shops → build_terrain。
+用法：python3 -I tools/build_marks.py js/data/kuching.json [除錯圖.png]
+"""
+import json, math, sys
+from shapely.geometry import Polygon, LineString, Point
+from shapely.ops import unary_union
+
+# 黃色橫條：路中線上的起點、終點（資料座標），整個車道寬都畫，每 2.6 公尺一條、38 公分寬
+BARS = [
+    ('TAR／Sarawak Plaza 和 Tun Jugah 中間', (412, -209.5), (457, -231.5)),
+    ('McDonald\'s 前面那條往南', (358.5, -233.5), (376.5, -267)),
+    ('同一條，路口前最後一小段', (380.5, -275), (388.5, -286)),
+    ('Jalan Bukit Mata 往西，Wisma Hasil 旁邊', (340, -316), (367, -304)),
+    ('TAR 往西南，Riverside 前面', (152, -166.5), (118, -179.5)),
+    ('TAR 往東，Riverbank Suites 到 Grand Margherita', (281, -156), (314, -172.5)),
+    ('TAR，大伯公廟旁邊', (-1, -253), (-47, -247)),
+]
+# 斑馬線：中心點；方向（沿著車道）自動取最近那條路的方向。st：要不要在前面畫停止線
+ZEBRA = [
+    ('Sarawak Plaza 西口', (406, -206.8), 1), ('Tun Jugah 東口', (462, -233.8), 1), ('貓家族雕像旁', (346, -190.5), 0),
+    ('Bukit Mata 號誌西側', (215, -345.5), 1), ('Bukit Mata 號誌南側', (228, -357.5), 1), ('Jalan Borneo 口', (146, -360), 0),
+    ('Main Bazaar 往 TAR', (-77, -235.6), 1), ('大伯公廟前', (-73.5, -253.5), 1), ('Main Bazaar 西側車道', (-88.7, -250), 0),
+    ('Main Bazaar／Wayang', (-130.5, -194), 0), ('Lebuh Wayang', (-176, -271), 1), ('Jalan Wawasan 東端', (-184, -252), 1),
+    ('Jalan Pearl', (-565, -190), 1), ('Tun Abang Haji Openg', (-541.5, -190), 1), ('Jalan Wawasan 西端', (-508, -204), 0),
+    ('Main Bazaar／Bishopsgate', (-257, -108), 0),
+]
+# 黃色網格路口：四個角（畫外框和對角線）
+BOX = [('Bukit Mata 號誌', [(219, -341), (236, -338.5), (237.5, -351), (220.5, -354)]), ('Wawasan／Pearl', [(-552.4, -189.2), (-541.4, -193.9), (-545.6, -201.8), (-556.4, -197.0)])]
+# 號誌：路口中心、每一個進路口的方向（燈桿位置附近的一點、車子開進來的方向 [東, 北]、第幾組同時綠）；arm：橫臂伸到路上幾公尺
+SIGNALS = [
+    ('Bukit Mata', [((213, -338.5), (1, 0.12), 0, 5.0), ((243, -351.5), (-1, -0.12), 0, 5.0), ((224.5, -369), (0.02, 1), 1, 3.6)]),
+    ('Wawasan／Pearl', [((-567, -186.5), (0.93, -0.37), 0, 4.2), ((-538, -207.5), (-0.95, 0.3), 0, 4.2), ((-531.5, -176), (-0.47, -0.88), 1, 4.2)]),
+    ('大伯公廟／Lebuh Temple', [((-71, -256.5), (-0.62, -0.78), 0, 3.6), ((-91.5, -267), (0.66, 0.75), 1, 3.6)]),
+    ('Lebuh Wayang', [((-179.5, -275), (0.08, 1), 0, 3.0), ((-188, -249), (0.95, -0.3), 1, 3.6)]),
+]
+BAR_W, BAR_STEP, INSET = 0.38, 2.6, 0.45
+Z_LEN, Z_W, Z_GAP = 3.0, 0.5, 0.55
+
+
+def un(f): return [(f[i], f[i + 1]) for i in range(0, len(f), 2)]
+
+
+def main(path, debug=None):
+    D = json.load(open(path))
+    V, I = un(D['surf']['v']), D['surf']['i']
+    surf = unary_union([Polygon([V[I[k]], V[I[k + 1]], V[I[k + 2]]]).buffer(0.01) for k in range(0, len(I), 3)])
+    roads = [(LineString(un(r['p'])), r) for r in D['roads'] if len(r['p']) >= 4]
+    yellow, white, cut, report = [], [], [], []
+
+    def road_dir(p):
+        ln, r = min(roads, key=lambda t: t[0].distance(Point(p)) - t[1]['w'] * 0.3)
+        s = ln.project(Point(p)); a, b = ln.interpolate(max(0, s - 2.5)), ln.interpolate(min(ln.length, s + 2.5))
+        l = math.hypot(b.x - a.x, b.y - a.y) or 1
+        return ((b.x - a.x) / l, (b.y - a.y) / l), r
+
+    def across(p, t, limit=11.0):   # 過 p、垂直於 t 的線被路面切出來的那一段（往左、往右各多遠）
+        n = (-t[1], t[0])
+        g = LineString([(p[0] - n[0] * limit, p[1] - n[1] * limit), (p[0] + n[0] * limit, p[1] + n[1] * limit)]).intersection(surf)
+        for q in (g.geoms if hasattr(g, 'geoms') else [g]):
+            if q.length > 1 and q.distance(Point(p)) < 0.6:
+                c = [(x - p[0]) * n[0] + (y - p[1]) * n[1] for x, y in q.coords]
+                return min(c), max(c)
+        return None
+
+    def quad(p, t, u0, u1, v0, v1):  # 沿路 u、橫向 v
+        n = (-t[1], t[0]); f = lambda u, v: (p[0] + t[0] * u + n[0] * v, p[1] + t[1] * u + n[1] * v)   # noqa: E731
+        return [round(c, 2) for q in (f(u0, v0), f(u1, v0), f(u1, v1), f(u0, v1)) for c in q]
+
+    for name, a, b in BARS:
+        L = math.dist(a, b); n = int(L / BAR_STEP) + 1; got = []; d = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+        for i in range(n):
+            k = i * BAR_STEP / L; p = (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
+            t, _ = road_dir(p)
+            if abs(t[0] * d[0] + t[1] * d[1]) < math.cos(math.radians(14)): t = d       # 最近的那條路是岔路：用這一段自己的方向
+            if t[0] * d[0] + t[1] * d[1] < 0: t = (-t[0], -t[1])
+            s = across(p, t)
+            if s and s[1] - s[0] >= 3: got.append((p, t, s))
+        if not got: report.append(f'bars {name}: 沒有落在路上！'); continue
+        lo, hi = sorted(g[2][0] for g in got)[len(got) // 2], sorted(g[2][1] for g in got)[len(got) // 2]
+        for p, t, s in got:                                                              # 岔路口、停車場口那幾條不要跟著伸進去
+            yellow.append(quad(p, t, -BAR_W / 2, BAR_W / 2, max(s[0], lo - 0.8) + INSET, min(s[1], hi + 0.8) - INSET))
+        report.append(f'bars {name}: {len(got)}/{n} 條，寬 {hi - lo:.1f}')
+    for name, p, st in ZEBRA:
+        t, r = road_dir(p); s = across(p, t)
+        if not s:                                                                        # 遊戲的路跟衛星圖差了幾公尺：移到最近的路中線上
+            ln = min((l for l, _ in roads), key=lambda l: l.distance(Point(p))); q = ln.interpolate(ln.project(Point(p)))
+            if ln.distance(Point(p)) < 9: p = (q.x, q.y); t, r = road_dir(p); s = across(p, t)
+        if not s: report.append(f'zebra {name}: 沒有落在路上！'); continue
+        w = s[1] - s[0]; m = max(2, int((w - 0.5) / (Z_W + Z_GAP))); v = (s[0] + s[1]) / 2 - (m * (Z_W + Z_GAP) - Z_GAP) / 2
+        for i in range(m): white.append(quad(p, t, -Z_LEN / 2, Z_LEN / 2, v + i * (Z_W + Z_GAP), v + i * (Z_W + Z_GAP) + Z_W))
+        cut.append([round(p[0], 1), round(p[1], 1), 2.4 + w / 2])
+        if st:  # 停止線：單行道一條，雙向道兩邊各半條（靠左走）
+            c = (s[0] + s[1]) / 2
+            if r.get('o'): white.append(quad(p, t, -Z_LEN / 2 - 1.5, -Z_LEN / 2 - 1.1, s[0] + INSET, s[1] - INSET))
+            else:
+                white.append(quad(p, t, -Z_LEN / 2 - 1.5, -Z_LEN / 2 - 1.1, c + 0.1, s[1] - INSET)); white.append(quad(p, t, Z_LEN / 2 + 1.1, Z_LEN / 2 + 1.5, s[0] + INSET, c - 0.1))
+        report.append(f'zebra {name}: {r.get("n", "")} 寬 {w:.1f}、{m} 條' + (' ＋停止線' if st else ''))
+
+    def line(a, b, w):
+        L = math.dist(a, b); t = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); g = LineString([a, b]).intersection(surf.buffer(-0.3))
+        for q in (g.geoms if hasattr(g, 'geoms') else [g]):
+            if q.length > 0.5: c = q.coords; yellow.append(quad(c[0], t, 0, q.length, -w / 2, w / 2))
+    for name, q in BOX:
+        for i in range(4): line(q[i], q[(i + 1) % 4], 0.22)
+        line(q[0], q[2], 0.18); line(q[1], q[3], 0.18)
+    # 燈桿：從那一點往左（靠左行駛，燈在車道左邊的人行道上）找到路面的邊，再退 0.7 公尺
+    signals = []
+    for gi, (name, arms) in enumerate(SIGNALS):
+        for p, d, phase, arm in arms:
+            l = math.hypot(*d); d = (d[0] / l, d[1] / l); left = (-d[1], d[0]); best = None
+            for k in range(-10, 80):   # 往左找（往右最多退兩公尺半）
+                q = (p[0] + left[0] * k * 0.25, p[1] + left[1] * k * 0.25)
+                if surf.distance(Point(q)) > 0.7: 
+                    # 右邊要是路面
+                    if surf.distance(Point(q[0] - left[0] * 1.6, q[1] - left[1] * 1.6)) < 0.01 and (best is None or abs(k) < abs(best[1])): best = (q, k)
+            if not best: report.append(f'signal {name} {p}: 找不到路邊'); continue
+            q = best[0]; signals.append({'x': round(q[0], 2), 'y': round(q[1], 2), 'd': [round(d[0], 3), round(d[1], 3)], 'g': gi, 'p': phase, 'a': arm})
+            report.append(f'signal {name}: ({q[0]:.1f}, {q[1]:.1f}) 移了 {abs(best[1]) * 0.25:.1f} 公尺')
+    D['marks'] = {'y': yellow, 'w': white, 'cut': cut}; D['signals'] = signals
+    json.dump(D, open(path, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    print('\n'.join(report)); print(f'黃 {len(yellow)}、白 {len(white)}、號誌 {len(signals)} 支')
+
+
+if __name__ == '__main__':
+    main(*sys.argv[1:3])

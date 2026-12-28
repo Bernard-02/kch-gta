@@ -78,7 +78,7 @@ def main(path, debug=None):
     water = Polygon(S + N[::-1]).buffer(0)
     bankS, bankN = LineString(S), LineString(N)
     depth = lambda g: min(bankS.distance(g), bankN.distance(g))  # noqa: E731
-    bridge = LineString(un(D['bridge'])) if D.get('bridge') and len(D['bridge']) >= 4 else None
+    bridge = LineString(un(D['bridge']['p'])) if D.get('bridge') else None
 
     # ---------- 平台：碼頭
     parts = []

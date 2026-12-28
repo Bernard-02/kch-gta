@@ -50,8 +50,10 @@
 - `js/facade.js`：建築外牆貼圖圖集（十六種店面）、招牌圖集。真實的店接在十六種後面（`SHOPS[REAL0 + k]`，`addRealShops`），招牌另外一張圖集（`makeRealSignAtlas`，每家一格 341×52，最多 234 家）。
   - `js/data/shops.json`：`tools/build_shops.py` 從使用者的 OSM 檔整理出來的真實店家（名字、類型、位置、落在哪一棟店屋）。遊戲載入時把每一家配到那棟店屋最近的臨街開間（`shophouse.js` 的 `building()`）：一樓的大招牌、騎樓裡的小匾、直招牌都換成它的名字，店內照類型借用十六種裡的一種；同一間配不下的（多半是樓上的旅館、公司）掛在直招牌上。`world.shopStats` 有配到幾家。
   - 改了地圖資料（`kuching.json`）之後要重跑 `python3 -I tools/build_shops.py <osm> js/data/kuching.json js/data/shops.json`。
-- `js/landmarks.js`：舊的地標（黃金橋、牌坊、旗桿、路牌；舊的州議會還留在檔案裡當備用，`world.dunBuilt` 是 true 就不蓋）。
-- `js/heritage.js` + `js/lm/*.js` + `js/lmkit.js`：**照真實外觀用程式蓋的地標建築**（第 22 版為止：州議會、方塔、舊法院、郵政總局、圓塔、The Pavilion、瑪格麗塔堡、鳳山寺、上帝廟、華族歷史文物館、聖多馬座堂、印度清真寺、喜來登、Hilton、Riverbank Suites＋Imperial Riverbank Hotel、Riverside Majestic 的 Astana Wing、McDonald's 那一棟、Riverbank Suites 旁的圓形尖頂建築、貓柱、貓家族雕像、印度街頂蓋）。做法、規矩、預覽工具都寫在 `LANDMARKS.md`。`heritage.js` 的 `LANDMARKS` 登記「建築名稱（或 #編號）→ 哪個檔案、正面朝哪」，`PROPS` 登記不是建築的（貓柱、貓家族雕像、州議會——它在地圖資料裡不是一般建築，位置和正面方向在 `D.special.dun`）；`world.js` 蓋房子的迴圈遇到登記過的就交給它（外觀和碰撞都由地標自己負責，外框範圍自動變成路燈護柱的禁區）。蓋出來的面丟進店屋那幾個合併網格；多了六種材質（`lwall` 乾淨的白牆、`tile` 屋瓦、`lsign` 地標的字、`curtain` 玻璃帷幕、`glass` 亮面、`canopy` 半透明採光罩），`tools/lm_preview.html` 裡有同一套、改了要一起改。**地標都是子 agent（Opus）照 `LANDMARKS.md` 一棟一棟做的，一棟大約十分鐘；主 agent 負責找參考圖、寫交辦、看圖、放進城市、檢查。**
+- `js/bridge.js`：達魯哈納橋（第 23 版重做，使用者 2026-12-28 給四張照片）。資料是 `D.bridge`（`tools/build_bridge.py` 對著衛星圖量的中心線、每 2 公尺一個高度、觀景台和塔的位置 → `tools/data/bridge.json` → `build_map.py` 放進地圖）。`createBridge(D, TR)` 給「踩得到的地面」（`bridge.ground`：橋面上下兩層、兩座觀景台、南岸平台和樓梯）、`bridge.at(s)`（沿橋 s 公尺的點）、`bridge.frames[0|1].p(u, y, v)`（南／北觀景台的座標：u 沿橋、v 往觀景台，塔往 −v 倒）；`buildBridge` 蓋外觀和碰撞。**橋上的東西擋人要給高度範圍**（`world.addSeg(..., y0, y1)`；`addCircle` 沒有高度，橋下的柱子會把橋面上的人也擋住）。
+- `js/signals.js`：馬路上的黃色橫條、斑馬線、停止線、黃色網格（`paintMarks`，疊在車道線上面一層）和會變燈的紅綠燈（`buildSignals`；`world.signals.state(i, t)` 問第 i 支現在幾號燈：0 紅 1 黃 2 綠，之後做車流用）。資料 `D.marks`、`D.signals` 是 `tools/build_marks.py` 算的：檔案最上面的清單寫「哪條路的哪一段」（對著衛星圖讀的），左右寬度自動貼合遊戲的路面。要加、要改就改那幾張清單。`world.noPark(x, z)`：斑馬線、號誌旁邊不停車。
+- `js/landmarks.js`：舊的地標（牌坊、旗桿、路牌；舊的州議會還留在檔案裡當備用，`world.dunBuilt` 是 true 就不蓋）。
+- `js/heritage.js` + `js/lm/*.js` + `js/lmkit.js`：**照真實外觀用程式蓋的地標建築**（第 23 版為止：州議會、方塔、舊法院、郵政總局、圓塔、The Pavilion、瑪格麗塔堡、鳳山寺、上帝廟、華族歷史文物館、聖多馬座堂、印度清真寺、喜來登、Hilton、Riverbank Suites＋Imperial Riverbank Hotel、Riverside Majestic 的 Astana Wing、McDonald's 那一棟、Riverbank Suites 旁的圓形尖頂建築、貓柱、貓家族雕像、印度街頂蓋、Grand Margherita、Sarawak Plaza＋SEDC、Tun Jugah、達魯哈納橋北端的涼亭 `gazebo.js`）。做法、規矩、預覽工具都寫在 `LANDMARKS.md`。`heritage.js` 的 `LANDMARKS` 登記「建築名稱（或 #編號）→ 哪個檔案、正面朝哪」，`PROPS` 登記不是建築的（貓柱、貓家族雕像、州議會——它在地圖資料裡不是一般建築，位置和正面方向在 `D.special.dun`）；`world.js` 蓋房子的迴圈遇到登記過的就交給它（外觀和碰撞都由地標自己負責，外框範圍自動變成路燈護柱的禁區）。蓋出來的面丟進店屋那幾個合併網格；多了六種材質（`lwall` 乾淨的白牆、`tile` 屋瓦、`lsign` 地標的字、`curtain` 玻璃帷幕、`glass` 亮面、`canopy` 半透明採光罩），`tools/lm_preview.html` 裡有同一套、改了要一起改。**地標都是子 agent（Opus）照 `LANDMARKS.md` 一棟一棟做的，一棟大約十分鐘；主 agent 負責找參考圖、寫交辦、看圖、放進城市、檢查。**
   - 參考照片在 `/home/claude/refs/landmarks/`（維基共享資源的截圖、使用者自己傳的 Google 街景截圖；只當參考、不能當貼圖）。使用者的 Claude 桌面版開著時可以用內建瀏覽器再去看（commons.wikimedia.org 他已經允許）。**使用者會自己截街景傳過來指出哪裡不對、要加什麼（2026-12-27：McDonald's 那一棟和停車場、喜來登、貓柱）——他的截圖是最好的參考，收到就直接照著做。**
   - 單獨預覽：`python3 -I tools/lm_shot.py "<建築名稱>" [視角…] [--col]`，圖在 `shots/lm_*.jpg`。
 - `js/temple.js`：大伯公廟。模型是使用者給的（原檔 `assets/temple/Kuching_Temple_v2.glb`，ChatGPT 生成：13 個部件、6.2 萬面、頂點色 + 5 張貼圖），用 `tools/bake_static.py` 轉成 `js/data/temple*`（位置和 UV 壓成 16 位元、沒有法線所以用 flatShading）。開場後在背景載入（`world.templeReady`），不擋開場。
@@ -71,18 +73,18 @@
   - `bake_player.py` 轉檔時會順手修三個小地方並印出來：肩膀上袖子頂端的小開口（凸出肩線）、脖子比下巴底下亮（加一段下巴陰影）、貼圖沒用到的黑色區域（填上旁邊的顏色）。第一版模型要加 `--fix-sides`（它的貼圖只畫了正背面）。
   - 換模型後用 `tools/pose_check.js`（`MEAS()`）量站姿、坐摩托車、坐汽車時的鞋底高度、手腕離錨點多遠、手肘膝蓋角度，再看截圖。
 - `js/footik.js`：腳掌配合地面高度（樓梯、台階）。兩種造型各在自己的腿上做；樓梯要給一階一階的高度：`world.groundAt(x, z, y, true)`（第四個參數），平常樓梯是斜坡。
-- 地圖資料的順序：`build_map.py`（OSM → `kuching.json`）→ `build_roads.py` → `build_decks.py` → `build_shops.py` → `build_terrain.py`（地勢，見上面）。整套重跑的結果跟現有的檔案完全一樣（2026-12-27 驗證過），所以可以放心改 `build_map.py` 再重跑；**要改建築分類、切建築的話寫在 `build_map.py` 最後面「後處理」那一段、不要用亂數**（前面照亂數擺的樹、樓層數才不會全部跟著變）。
+- 地圖資料的順序：`build_map.py`（OSM → `kuching.json`）→ `build_roads.py` → `build_marks.py`（標線、號誌）→ `build_decks.py` → `build_shops.py` → `build_terrain.py`（地勢，見上面）。**一次跑完：`sh tools/build_all.sh <OSM 檔>`**。整套重跑的結果跟現有的檔案完全一樣（2026-12-27 驗證過），所以可以放心改 `build_map.py` 再重跑；**要改建築分類、切建築的話寫在 `build_map.py` 最後面「後處理」那一段、不要用亂數**（前面照亂數擺的樹、樓層數才不會全部跟著變）。
 - **樹和草地**：南岸（老城區）的樹和草地不是從 OSM 來的（OSM 檔裡整個老城區只有 19 棵樹），是 `tools/data/greens.json`——對著衛星圖整理出來的參考資料：樹冠的位置和大小 `[東, 北, 半徑]`、草地的外框（可以有洞 `h`）。`build_map.py` 最後面「後處理：南岸的樹和草地」把它變成 `D.trees`（樹冠 4.6 公尺以上種雨樹、小的種小樹、河邊的小樹一半換椰子樹；樹幹落在路邊牆邊就往旁邊挪）和 `D.parks`（帶 `g: 1`、`h` 洞）。北岸的樹還是照舊亂數撒的。
   - 要增減樹：直接改 `tools/data/greens.json`，或在 `build_map.py` 那一段加（Hilton 門口那一排椰子樹、Hilton 東北角那一叢 `PALM_GROVE` 就是這樣加的），再重跑整套地圖資料。樹的資料是 `[東, 北, 樹種, 縮放, 造型]`，第五個數可以指定同一種樹裡的第幾個造型（椰子樹 0 = 高的斜的、1 = 矮的），不給就照編號亂數挑。**原本那個位置已經有樹的話就地改、不要刪**（後面的樹的編號一變，造型和角度會全部跟著變）。
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 22 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 23 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
 ## 怎麼測
 ```
-python3 -I tools/build.py 20         # 測試時不要改版號、不要加 --docs
+python3 -I tools/build.py 23         # 測試時不要改版號、不要加 --docs
 python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS], ...]，檔名空字串就不截圖
 ```
 頁面裡可用：`sim(假輸入, 秒)`、`look(相機位置xyz, 看向xyz)`、`eye(x, z, 看向x, 看向z, 眼睛離地幾公尺 = 1.7, 目標離地幾公尺 = 1.2)`（站在那一點的地面上看過去；**第 22 版起地面有高低，測試鏡頭的高度不要寫死，用這個**）、`tp(x, z, yaw)`、`__kr.world / player / vehicles / char`。
@@ -94,6 +96,8 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 做法：分頁用 `resize_window` 設成 1500×1100（截圖會是 1224×897）→ 開 `https://www.google.com/maps/@<緯度>,<經度>,19z/data=!3m1!1e3` → 關掉標籤（滑到左下角「圖層」→「更多」→ 取消「標籤」；頁面重新載入後勾選框和畫面會不同步，用 JS 讀 `[role=checkbox]` 的 `aria-checked`、該點幾下點幾下，**點完等 8 秒以上再截圖**）→ 截圖。用完記得 `resize_window preset: desktop`。
 - 對位是算出來的、不用手調：網址上的經緯度就是畫面正中央；19 級時截圖 1 像素 = 0.366 公尺；資料座標 x =（經度 − 110.34948）× 111278.76、y =（緯度 − 1.5596）× 110574（`tools/ref/satmosaic.py`）。疊上建築外框檢查過，誤差 2～3 公尺。
 - **不要用拖曳移動地圖**（有慣性，一拖就飛出去 900 公尺）；每一格都用網址跳過去。
+- 要看路面標線、橋這種細的東西用 **z=20**（1 像素 = 0.183 公尺，一張 224×164 公尺）；`tools/ref/roadgrid.py` 把一張截圖切出一塊、疊上資料座標和遊戲的路緣石線。`browser_batch` 一批最多 50 秒，**一批只排兩張**（每張等 14 秒），排三張會整批失敗、連前面的圖都拿不到。橋和路口的截圖在 `/home/claude/refs/sat/bridge/`、`/home/claude/refs/sat/roads/`。
+- **衛星不是從正上方拍的**：越高的東西在圖上往東偏越多（每高 1 公尺偏 0.445 公尺、往南 0.05）。量橋、高樓頂的位置要扣掉（見 `tools/build_bridge.py`）；量地面的東西不用。
 - 現有的截圖：南岸 z=19 共 10 格（`/home/claude/refs/sat/A1…B5`，拼好的是 `mosaic.png`，1 像素 = 0.5 公尺、跟 `tools/ref/mapplot.py` 的俯視圖同一個座標）。西邊三分之一（x < −400）那幾張有一層灰霧，自動找樹不準，是對著加強對比的放大圖手動補的。北岸沒有拍。
 
 ## 發版（只有主 agent 做）
@@ -108,7 +112,7 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 只有主 agent 發佈到 artifact 和改版號。子 agent 只改程式、跑測試、回報。
 - 一次只做交辦的範圍，不要順手重構別的檔案。
 - 新的外觀元件先在獨立場景裡擺出來截圖檢查（參考 `cars.js` 的做法），再放進城市。
-- 面數有預算：整個場景目前約 108 萬三角形、700 次繪製（第 22 版起點視角），著色器約 61 種，已經偏重，還沒在真的手機或顯示卡上量過；加東西前先想能不能省。大量重複的東西用 InstancedMesh，遠處用簡化版。
+- 面數有預算：整個場景目前約 110 萬三角形、705 次繪製（第 23 版起點視角），著色器約 64 種，已經偏重，還沒在真的手機或顯示卡上量過；加東西前先想能不能省。大量重複的東西用 InstancedMesh，遠處用簡化版。
 - 素材只用授權清楚的：Microsoft Rocketbox（MIT，人物與動作，`/home/claude/rocketbox` 有 clone）、Kenney / Quaternius / KayKit（CC0）。街景照片只能當參考，不能當貼圖。不做有廠牌標誌的車。
 - 店名：**用真的**（使用者 2026-12-27 決定：「我想要用真名，但可能外觀有 60% 像就好，不需要完全一模一樣」）。地圖檔裡有名字的店掛真店名（`tools/build_shops.py`），沒有資料的店面才用內建的十六種虛構店名。招牌只有字：底色、字體是照店的類型配的，不照實際招牌；**連鎖品牌也只寫名字、不放標誌**。之後的任務不要把真實的店寫成負面角色（黑店、犯罪場所）。這是我給使用者的風險說明，不是法律意見；要公開營利前他說會再確認。
 
@@ -251,16 +255,27 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
   - 州議會跟照片還差的地方（做的 agent 自己列的）：簷口的格柵是實心條紋不是透空的、金色偏黃、背面沒有參考照、擋土牆實際往兩側繞得更遠。平台上不去。
   - 草丘、北岸的草地是 20 公尺一格的斜面，近看稜角看得出來。
 
+## 第 23 版做了什麼（2026-12-28）
+使用者給了達魯哈納橋的四張照片（「我找了一些照片，你或許可以嘗試看看」），接著三張街景（Grand Margherita、Sarawak Plaza、Tun Jugah）加上「馬路上有黃色的緩衝帶，以及斑馬綫，還有紅綠燈的部分，你可以比照地圖幫我補上嗎」：
+- **達魯哈納橋重做**（`js/bridge.js`，資料 `tools/build_bridge.py`）：S 形橋面、兩座往外倒的 A 字形橋塔（犀鳥頭塔尖）、28 條斜索、兩座金色頂的觀景台、南岸的環形上橋道和樓梯、北端的圓形廣場和兩層頂的涼亭。長 330 公尺（公開資料 335）、塔距 132（133），位置和彎度是衛星圖量的；橋面高度沒有公開資料，是照坡度推的。走得完全程、摩托車也騎得過去。
+- **三棟建築**：`js/lm/grand_margherita.js`（8,829 面）、`js/lm/sarawak_plaza.js`（7,795 面，連後面的 SEDC 辦公樓；大看板是自己畫的圖案，不是原本的廣告）、`js/lm/tun_jugah.js`（13,852 面）。三塊場地加進 `PADS` 整平。Grand Margherita 走得到大門、門口多一排停車格；Sarawak Plaza 正門的寬樓梯走得上去（檔案裡自己的 `addGround`）；Tun Jugah 的騎樓和轉角大門走得進去。背面、看不到街景的那幾面是推測的，SEDC 的高度是估的。
+  - **`exact` 的地標是照外框的頂點順序對位的**：把兩塊外框合起來（`MERGE`）會改掉頂點，模型整棟歪掉（Sarawak Plaza + SEDC 第一次放進城市就是這樣）。要合併就先合再叫 agent 做；已經做好的，把多的那一塊直接從 `buildings` 拿掉。
+- **馬路標線和紅綠燈**（`js/signals.js`、`tools/build_marks.py`）：黃色橫條 7 段、斑馬線 16 處、黃色網格 2 塊、紅綠燈 4 個路口 10 支（24 秒一輪會變燈）。位置照衛星圖；遊戲的路比真的窄，所以條數少一點。**現在沒有車流，燈只是會變，沒有車要遵守。**
+- **屋頂疊兩層的毛病**：街角有切角的店屋，屋頂往內縮的那一圈會翻過去、兩片疊在一起（遠看會閃、近看破一個三角形），全城 19 棟。`world.js` 的 `insetRoof` 取代原本的 `offsetPoly` 算內圈（掃 Tun Jugah 門口時發現的，從很早的版本就有）。
+- 載入畫面三個角度都重拍（橋變了），用的還是 `dun-sunset`。
+- 檢查：閃爍——Grand Margherita 門口、Sarawak Plaza 門口、Tun Jugah 路口站著，沿 Jalan Abell 往東走 50 格，橋面、黃色橫條，都沒有新東西在閃；破洞種子 23 共 32 張都是 0；起點視角 110.1 萬面／705 次繪製／64 種著色器（第 22 版 107.9 萬／696／61）。
+- 畫走得到／走不到的地圖：`world.resolveCircle(x, z, 0.25, null, y).hit` 每 0.5 公尺問一次、從路上往外淹（flood fill），一眼看出牆有沒有洞；頂點上會有單格的假洞，要真的走過去確認。
+
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0. **載入畫面用哪一張**：等使用者從三張裡選（或再指定角度）。
 0.5. 坡度的後續：使用者看過之後哪裡的坡不對，在 `tools/build_terrain.py` 調（哪一條路要更陡／更平、哪一塊要整平）；Hilton 靠山那一側的擋土牆；斜坡店屋門口的樓梯。
-1. 地標還沒做的：Riverside Majestic 的主樓和 Riverside Shopping Complex（Astana Wing 東邊，還是通用的方塊大樓）、Grand Margherita、Merdeka Palace、Plaza Merdeka、Tun Jugah、Wisma Bukit Mata、OCBC、Standard Chartered 那一棟（貓家族雕像後面）這些現代大樓（現在是通用的方塊大樓；喜來登、Hilton 的做法可以照抄）、海唇街尾的舊關稅局／砂拉越輪船公司一帶。達魯哈納橋是舊的做法（`landmarks.js`）：塔是直的桿子（實際是斜的 A 字形）、橋面一段一段的，從載入畫面的空拍角度看最明顯。使用者指到哪一棟就先做哪一棟。
+1. 地標還沒做的：Riverside Majestic 的主樓和 Riverside Shopping Complex（Astana Wing 東邊，還是通用的方塊大樓）、Merdeka Palace、Plaza Merdeka、Wisma Bukit Mata、OCBC、Standard Chartered 那一棟（貓家族雕像後面）、Centrepoint 這些現代大樓；海唇街尾的舊關稅局／砂拉越輪船公司一帶；北岸的 The Astana（總督府）、北岸的樹和甘榜、遠山。使用者指到哪一棟就先做哪一棟。
 1.5. 店名：有真名的只有地圖檔裡的兩百家，其餘一千四百多個店面還是十六個虛構店名輪流用。使用者給店名（或街景截圖）就補；補法是在 `build_shops.py` 加一份手動清單。
 2. 車子拉到新街道的水準；使用者想要 Myvi、Axia、Hilux 這類常見車（不放廠牌標誌）。
 3. 現代大樓、古蹟建築的立面深度和材質。
 4. 路人：先把一個做好再鋪開（使用者要求）。現在有現成的路：請使用者照新主角（第二版）的格式再生成幾個角色（華人、馬來人、印度人、原住民），用 `bake_player.py` 轉檔、照造型 B 的做法帶動；遠處要減面版。路人要會處理路緣石（主角是要跳才過得去；路人至少要走缺口、或自動抬腳跨過去，不能穿過去）。第二版的格式已經驗證過可以直接用（骨架名稱、比例、貼圖都對），給 ChatGPT 的提示詞照它寫，只換長相和衣服。
 5. 人物動作：上下車（開門、坐進去）、出拳（B 自帶的動作還沒接）、受傷倒地。
-6. 車流、斑馬線、紅綠燈。
+6. 車流（紅綠燈已經會變，`world.signals.state(i, t)` 可以問）。
 7. 燈籠、遮雨棚跟著風擺動（接 `cloth.js` 的 `WIND`）。
 8. 警察通緝、下雨、任務。
 9. 在真的手機和顯示卡上量效能；Vercel 部署（repo `Bernard-02/kch-gta` 已可直接部署）。

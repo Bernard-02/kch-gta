@@ -21,6 +21,10 @@ import catColumn from './lm/cat_column.js';
 import catFamily from './lm/cat_family.js';
 import hilton from './lm/hilton.js';
 import roundHouse from './lm/round_house.js';
+import gazebo from './lm/gazebo.js';
+import grandMargherita from './lm/grand_margherita.js';
+import sarawakPlaza from './lm/sarawak_plaza.js';
+import tunJugah from './lm/tun_jugah.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
 import dun from './lm/dun.js';
@@ -29,6 +33,12 @@ import indiaStreet from './lm/india_street.js';
 // 名稱要跟 kuching.json 裡 buildings[].n 一樣；地圖上沒有名字的建築用「#編號」（buildings[].id）。face：正面朝哪——{ to: [東, 北] } 朝著那個點（資料座標）
 // keep：[x0, x1, z0, z1]（地標的局部座標）外框以外另外要空出來的一塊（雨遮底下、前院）：路燈、護柱、花槽不要長在這裡
 export const LANDMARKS = {
+  // 使用者 2026-12-28 的三張街景：Riverbank Suites 往前的白色飯店、Sarawak Plaza（連後面的 SEDC 辦公樓）、對面棕色的 Tun Jugah
+  'Grand Margherita Hotel': { build: grandMargherita, face: { to: [343, -212], exact: true }, keep: [-12, 7, 44, 61] },
+  'Sarawak Plaza': { build: sarawakPlaza, face: { to: [396, -290], exact: true }, keep: [-43, 23, 18, 36.5] },
+  'Tun Jugah Mall': { build: tunJugah, face: { to: [499, -153], exact: true } },
+  // 達魯哈納橋北端旁邊和 Pengkalan Sapi 的涼亭（以前是白色圓筒、小洋房）
+  ...Object.fromEntries([86966, 86967, 92012, 92013, 92014, 92015, 94288].map((id) => ['#' + id, { build: gazebo, face: [0, -1], high: true }])),
   'Kuching Square Tower': { build: squareTower, face: { to: [-470, 20] } },            // 方塔：門朝南（朝舊法院、海唇街口），背後是河
   'Old Court House': { build: oldCourthouse, face: { to: [-479, 41] } },               // 舊法院：鐘樓和前院朝東北（朝布洛克紀念碑、河邊）
   'Fort Margherita': { build: fortMargherita, face: { to: [-10, 40] } },               // 瑪格麗塔堡（北岸）：朝河
@@ -72,7 +82,7 @@ export function createLandmarks(world, env) {
       const L = (b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id];
       if (!L) return false;
       const site = kit.site(b, poly, L.face);
-      raised(TR && TR.top > 0 ? TR.minMax(poly, 2)[0] : 0, () => L.build(site, kit));
+      raised(TR && TR.top > 0 ? TR.minMax(poly, 2)[L.high ? 1 : 0] : 0, () => L.build(site, kit)); // high：坐在最高的那一點（自己有台基的涼亭）
       if (L.keep && world.addKeepOut) {
         const [kx0, kx1, kz0, kz1] = L.keep, q = [[kx0, kz0], [kx1, kz0], [kx1, kz1], [kx0, kz1]].map(([x, z]) => { const p = site.F.p(x, 0, z); return [p[0], p[2]]; });
         world.addKeepOut((x, z, r = 0) => inPoly(q, x, z) || (r > 0 && q.some((c, i) => { const d = q[(i + 1) % 4], ex = d[0] - c[0], ez = d[1] - c[1], t = Math.max(0, Math.min(1, ((x - c[0]) * ex + (z - c[1]) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - c[0] - ex * t, z - c[1] - ez * t) < r; })));

@@ -82,7 +82,7 @@ function sarawakFlag() {
 }
 
 export function buildLandmarks(scene, world, D, api) {
-  const { Batch, addWalls, unflat, centroid, COL, CELL, bridge, BRIDGE_H, domes } = api;
+  const { Batch, addWalls, unflat, centroid, COL, CELL, domes } = api;
   const gold = new THREE.MeshStandardMaterial({ color: 0xd9a41c, metalness: 0.55, roughness: 0.36, side: THREE.DoubleSide });
   const white = mat(0xf4f1e6, { roughness: 0.6 });
 
@@ -113,49 +113,6 @@ export function buildLandmarks(scene, world, D, api) {
       scene.add(taperRod([x, 0, z], [x, H, z], 0.9, 0.8, ring, 8));
       world.addCircle(x, z, 1);
     }
-  }
-
-  // ---------- 達魯哈納橋：S 形人行橋、兩座斜塔和鋼索 ----------
-  {
-    const B = new Batch(), deckC = COL('#b79b78'), fascia = COL('#d9a41c'), rail = COL('#f4f1e6');
-    const samples = bridge.samples, N = samples.length - 1, W = bridge.w, at = bridge.sample;
-    const P = (p, side, off, dy) => [p.x + p.nx * side * off, p.y + dy, p.z + p.nz * side * off];
-    for (let i = 0; i < N; i++) {
-      const a = samples[i], b = samples[i + 1], h = W / 2;
-      B.quad(P(a, -1, h, 0.02), P(b, -1, h, 0.02), P(b, 1, h, 0.02), P(a, 1, h, 0.02), null, deckC);
-      B.quad(P(a, 1, h + 0.2, -0.7), P(b, 1, h + 0.2, -0.7), P(b, -1, h + 0.2, -0.7), P(a, -1, h + 0.2, -0.7), null, fascia);
-      for (const s of [1, -1]) {
-        B.quad(P(a, s, h + 0.2, -0.7), P(b, s, h + 0.2, -0.7), P(b, s, h + 0.2, 0.12), P(a, s, h + 0.2, 0.12), null, fascia);
-        B.quad(P(a, s, h, 0.02), P(b, s, h, 0.02), P(b, s, h, 1.15), P(a, s, h, 1.15), null, rail);
-        B.quad(P(a, s, h + 0.2, 0.12), P(b, s, h + 0.2, 0.12), P(b, s, h, 0.12), P(a, s, h, 0.12), null, fascia);
-      }
-    }
-    const deck = new THREE.Mesh(B.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }));
-    deck.castShadow = deck.receiveShadow = true;
-    scene.add(deck);
-    // 橋墩
-    for (let s = 40; s < bridge.len - 30; s += 46) {
-      const p = at(s);
-      if (p.y > 1.5) scene.add(taperRod([p.x, -1.6, p.z], [p.x, p.y - 0.7, p.z], 0.7, 0.5, white, 8));
-    }
-    // 斜塔 + 鋼索
-    const cablePts = [];
-    [[0.3, 1], [0.7, -1]].forEach(([f, side]) => {
-      const s0 = bridge.len * f, p = samples[Math.round(N * f)];
-      const base = [p.x + p.nx * side * 7, -1.5, p.z + p.nz * side * 7];
-      const top = [p.x - p.nx * side * 3.5, p.y + 40, p.z - p.nz * side * 3.5];
-      scene.add(taperRod(base, top, 1.3, 0.4, white, 10));
-      scene.add(M(new THREE.SphereGeometry(0.9, 10, 8), gold, top[0], top[1], top[2]));
-      for (let k = -8; k <= 8; k++) {
-        if (!k) continue;
-        const q = at(Math.max(4, Math.min(bridge.len - 4, s0 + k * 9)));
-        const qi = samples[Math.round((q.s / bridge.len) * N)];
-        cablePts.push(top[0], top[1], top[2], q.x - qi.nx * side * W / 2, q.y + 1.1, q.z - qi.nz * side * W / 2);
-      }
-    });
-    const cg = new THREE.BufferGeometry();
-    cg.setAttribute('position', new THREE.Float32BufferAttribute(cablePts, 3));
-    scene.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0xf2efe6 })));
   }
 
   // ---------- 清真寺的圓頂 ----------

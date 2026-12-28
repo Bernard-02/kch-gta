@@ -53,8 +53,12 @@ PADS = {
     'Tua Pek Kong Temple': (0.0, PADM, 20.0),
     'Pejabat Pos Besar Kuching': (0.0, PADM, 20.0),
     '#39823': (0.0, PADM, 20.0),
+    'Grand Margherita Hotel': (0.0, PADM, 20.0),
+    'Sarawak Plaza': (0.0, PADM, 20.0),
+    'Tun Jugah Mall': (0.0, PADM, 20.0),
 }
-BRIDGE_PAD = (0.0, PADM, 25.0)                # 橋的兩端落在平地上
+BRIDGE_PAD = (0.0, PADM, 25.0)                # 橋的南端落在平地上
+RING_PAD = (5.0, 20.0, 16.0)                  # 橋的北端：落在州議會草丘旁邊一個高起來的圓環（照片裡橋是跨過河邊步道、落在坡上的）
 TALL = {'Sheraton Kuching Hotel': 97, 'Hilton Kuching': 61, 'Riverside Majestic Hotel Astana Wing': 75, 'Riverbank Suites': 42}
 
 
@@ -141,7 +145,7 @@ def main(path, debug=None):
         if key in PADS:
             pads.append((Polygon(unflat(b['p'])).buffer(0), PADS[key]))
     bl_ = unflat(D['bridge']['p'])
-    pads += [(Point(bl_[0]), BRIDGE_PAD), (Point(bl_[-1]), BRIDGE_PAD)]
+    pads += [(Point(bl_[0]), BRIDGE_PAD), (LineString([D['bridge']['ring'], (-281.0, 248.0)]), RING_PAD)]   # 圓環到旁邊的涼亭
     assert len(pads) == len(PADS) + 2 + (1 if dun else 0), '有整平的場地在地圖資料裡找不到'
     for g, (lv, mg, bl) in pads:
         near = prep(g.buffer(mg + bl + 1))

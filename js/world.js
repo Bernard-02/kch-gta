@@ -937,7 +937,7 @@ export async function createWorld(scene) {
   };
   for (const b of D.buildings) {
     const poly = unflat(b.p), id = b.id, c = centroid(poly);
-    if (lmk.build(b, poly)) { const t = lmk.solid(b); if (t) blockView(poly, (TR.top > 0 ? TR.minMax(poly, 2)[0] : 0) + t[0], t[1]); continue; } // 地標：外觀和碰撞都由它自己負責
+    if (lmk.build(b, poly)) { const t = lmk.solid(b); if (t) { const g = TR.top > 0 ? TR.minMax(poly, 2)[0] : 0; if (t[0]) blockView(poly, g + t[0], t[1]); if (t[2]) cull.block(t[2], g + t[3]); } continue; } // 地標：外觀和碰撞都由它自己負責
     const overWater = inWater(c[0], c[1]);
     const y0 = overWater ? -1.4 : 0;
     let H = 0;

@@ -262,7 +262,7 @@ function row(site, kit, T) {
   // ================================================================ 海園燕窩
   { const x0 = b[3], x1 = b[4], st = C('#a89a88'), red = C('#b3202a'), P = 0.62;
     for (const [p, q] of [[x0, x0 + P], [x1 - P, x1]]) { bx(Q, p, q, 3.35, 7.55, -0.5, 0, st, 'flr'); for (const y of [4.35, 5.35, 6.35]) bare(nq, p, q, y, y + 0.03, 0, 0.012, C('#6f6456'), 'f'); }
-    bx(Q, x0, x1, 7.4, 7.68, -0.5, 0.03, st, 'flrtd'); bx(Q, x0 + P, x1 - P, 3.35, 3.62, -0.4, 0, st, 'ftd'); bare(Q, x0 + P, x1 - P, 3.62, 3.92, -0.4, -0.03, red, 'ftd');
+    bx(Q, x0, x1, 7.4, 7.68, -0.5, 0.03, st, 'flrtd'); bx(Q, x0 + P, x1 - P, 3.32, 3.62, -0.4, 0, st, 'ftd'); bare(Q, x0 + P, x1 - P, 3.62, 3.92, -0.4, -0.03, red, 'ftd');
     T.sign(G, x0 + P, x1 - P, 6.05, 7.4, -0.4, -0.02, kit.art(320, 94, (g, w, h) => { g.fillStyle = '#b81f2b'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(60,0,8,0.45)'; for (const k of [0.25, 0.5, 0.75]) { g.beginPath(); g.moveTo(w * k, 0); g.lineTo(w * k, h); g.stroke(); } g.fillStyle = '#f6f3ec'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${h * 0.62}px "Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif CJK TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif`; [...'海園燕窩'].forEach((t, i) => g.fillText(t, w * (0.14 + 0.24 * i), h * 0.54)); }), red);
     // 新春大帆布：自己設計——桃紅到深紅的底、金色的圓月、雲、梅花、山
     panel(S, G, x0 + P, x1 - P, 3.92, 6.05, -0.05, kit.art(260, 116, (g, w, h) => {
@@ -292,7 +292,7 @@ function row(site, kit, T) {
 
   // ================================================================ 騎樓（XPAX 到海園）
   { const x1 = b[4]; K('floor').quad(G.p(0, FL, -0.06), G.p(x1, FL, -0.06), G.p(x1, FL, ZS), G.p(0, FL, ZS), [0, 0, x1 / 2.4, 1.1], C('#a89f92')); bx(W, 0, x1, 0, FL, ZS, -0.06, C('#8f8f88'), 'flr'); site.floor(0, x1, ZS, -0.06, G); fan(W, [G.p(0, HC, ZS), G.p(x1, HC, ZS), G.p(x1, HC, -0.1), G.p(0, HC, -0.1)], c.white, 0.62);
-    for (const x of b.slice(0, 5)) { const a = x === 0 ? 0 : x - 0.2, e = x + 0.24; bx(W, a, e, 0, 3.4, -0.55, -0.1, c.white, 'fblr'); site.solid(a, e, -0.55, -0.1, undefined, undefined, G); }
+    for (const x of b.slice(0, 5)) { const a = x === 0 ? 0 : x - 0.2, e = x + 0.24; bx(W, a, e, 0, 3.4, -0.55, -0.112, c.white, 'fblr'); site.solid(a, e, -0.55, -0.1, undefined, undefined, G); }
     const hs = [[0.5, 2.9, 'roll'], [3.2, 6, 'shop'], [6.9, 9.2, 'roll'], [9.5, 11.7, 'shop'], [12.6, 15.0, 'glass'], [15.3, 17.1, 'roll'], [17.9, 23.0, 'gate']]; wall(W, G, 0, x1, 0, HC, hs.map(([p, q]) => ({ x0: p, x1: q, y0: FL, y1: 2.75 })), paint('#cfcabf', 1.2), { z: ZS, depth: 0.2, k: 0.9 });
     for (const [p, q, t] of hs) { if (t === 'roll') T.roll(G, p, q, FL, 2.75, ZS - 0.19, C('#a7a8a4')); else if (t === 'gate') { T.shop(G, p, q, FL, 2.75, ZS - 0.19, ['#c4262a', '#d8b04a', '#8f1c22']); T.gate(G, p, p + 2.4, FL, 2.75, ZS - 0.04, C('#b9bab6')); T.gate(G, q - 0.9, q, FL, 2.75, ZS - 0.04, C('#b9bab6')); } else if (t === 'glass') { T.win(G, p, q, FL, 2.75, ZS - 0.19, { n: 3, tr: 0.2 }); } else T.shop(G, p, q, FL, 2.75, ZS - 0.19, t === 'red' ? ['#c4262a', '#d8b04a', '#c4262a', '#8f1c22'] : ['#a8743a', '#c9a24a', '#8a8f94', '#b04a3a']); }
     for (let i = 0; i < 3; i++) bare(nq, 7.1 + i * 0.75, 7.75 + i * 0.75, FL, FL + 0.45 + (i % 2) * 0.35, ZS + 0.05, ZS + 0.6, C('#b08a5a'), 'flrt'); // 紙箱

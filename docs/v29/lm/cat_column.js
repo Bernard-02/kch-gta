@@ -88,6 +88,12 @@ export default function build(site, kit) {
   const pal = { pink: C('#e58f94'), eye: C('#2d4654'), red, gold };
   const Y1 = 0.55, Y2 = 1.8, Y3 = 2.8, Y4 = 7.7, Y5 = 9.7, Y6 = 11.2;   // 石墩頂、台座頂、柱座頂、柱身頂、柱頭頂、藍方塊頂（城垛再高 0.24）
 
+  // 第 29 版：照街景重新量過高度（總高約 13.3 公尺，以前是 11.4；差最多的是頂上的藍方塊）。做法：全部照舊的高度蓋，最後把 y 照這張對照表拉長。
+  const YMAP = [[0, 0], [Y1, 0.5], [Y2, 1.8], [Y3, 2.95], [Y4, 7.95], [Y5, 10.3], [Y6, 13.0], [Y6 + 0.24, 13.32]];
+  const remap = (y, a, b) => { let i = 1; while (i < YMAP.length - 1 && y > YMAP[i][a]) i++; const p = YMAP[i - 1], q = YMAP[i]; return p[b] + (y - p[a]) / (q[a] - p[a]) * (q[b] - p[b]); };
+  const marks = [P, Q, n, aw, awK, LS].map((B) => [B, B.p.length]);
+  const real = (pts, y0, k) => pts.map(([x, y]) => [x * k, remap(y0 + y * k, 1, 0)]);   // 剪影不要跟著拉長：先換算回舊的高度
+
   // 一圈四面的斜面（正方形，半寬 h0 → h1）
   const slope = (B, h0, h1, y0, y1, col, k = 1) => { for (let i = 0; i < 4; i++) { const G = turn(F, 0, 0, i * Math.PI / 2); fan(B, [G.p(-h0, y0, h0), G.p(h0, y0, h0), G.p(h1, y1, h1), G.p(-h1, y1, h1)], col, k, [[-h0 / 3, y0 / 3], [h0 / 3, y0 / 3], [h1 / 3, y1 / 3 + 0.1], [-h1 / 3, y1 / 3 + 0.1]]); } };
   const slab = (B, h, y0, y1, col, f = 'fblrt', k = 1) => box(B, F, -h, h, y0, y1, -h, h, col, f, 3, k);
@@ -200,7 +206,7 @@ export default function build(site, kit) {
   slab(Q, HB + 0.05, YC - 0.14, YC, shade(topBlue, 0.55), 'fblrtd');
   for (const { G, w } of rectWalls(F, -HB - 0.05, HB + 0.05, -HB - 0.05, HB + 0.05)) crenels(Q, G, 0, w, YC, shade(topBlue, 0.55), { w: 0.19, gap: 0.14, h: 0.24, t: 0.15, corner: true });
   // 走路的貓（舉起一隻前掌）和天秤的剪影
-  const CAT = [[-0.2, 0], [-0.13, 0], [-0.12, 0.09], [0.1, 0.1], [0.13, 0], [0.2, 0], [0.19, 0.08], [0.23, 0.17], [0.22, 0.24], [0.33, 0.24], [0.33, 0.28], [0.18, 0.285], [0.08, 0.265], [-0.1, 0.27], [-0.11, 0.36], [-0.09, 0.43], [-0.15, 0.4], [-0.2, 0.41], [-0.25, 0.45], [-0.25, 0.35], [-0.21, 0.28], [-0.23, 0.22], [-0.31, 0.24], [-0.34, 0.33], [-0.38, 0.32], [-0.36, 0.2], [-0.23, 0.13]].map((p) => [p[0] * 0.92, p[1] * 0.85 + YB + 0.25]);
+  const CATR = [[-0.2, 0], [-0.13, 0], [-0.12, 0.09], [0.1, 0.1], [0.13, 0], [0.2, 0], [0.19, 0.08], [0.23, 0.17], [0.22, 0.24], [0.33, 0.24], [0.33, 0.28], [0.18, 0.285], [0.08, 0.265], [-0.1, 0.27], [-0.11, 0.36], [-0.09, 0.43], [-0.15, 0.4], [-0.2, 0.41], [-0.25, 0.45], [-0.25, 0.35], [-0.21, 0.28], [-0.23, 0.22], [-0.31, 0.24], [-0.34, 0.33], [-0.38, 0.32], [-0.36, 0.2], [-0.23, 0.13]].map((p) => [p[0] * 0.92, p[1] * 0.85]);
   for (let i = 0; i < 4; i++) {
     const A = turn(F, 0, 0, i * Math.PI / 2), G = new Frame(A.ax + A.nx * HB, A.az + A.nz * HB, A.tx, A.tz, A.nx, A.nz);
     // 白、紅兩道山形的橫帶
@@ -208,10 +214,10 @@ export default function build(site, kit) {
       const Yp = (x) => y + 0.16 * (1 - Math.abs(x) / HB) - 0.05, z0 = 0, X = [-HB - z, 0, HB + z];
       for (let e = 0; e < 2; e++) { const a = X[e], b = X[e + 1]; fan(Q, [G.p(a, Yp(a), z), G.p(b, Yp(b), z), G.p(b, Yp(b) + h, z), G.p(a, Yp(a) + h, z)], col); fan(Q, [G.p(a, Yp(a) + h, z), G.p(b, Yp(b) + h, z), G.p(b, Yp(b) + h, z0), G.p(a, Yp(a) + h, z0)], col, 0.9); fan(Q, [G.p(a, Yp(a), z0), G.p(b, Yp(b), z0), G.p(b, Yp(b), z), G.p(a, Yp(a), z)], col, 0.6); }
     }
-    plate(Q, G, CAT, 0, 0.02, gold, false);
-    const ys = YB + 0.94;
-    plate(n, G, [[-0.07, ys], [0.07, ys], [0.025, ys + 0.05], [0.04, ys + 0.15], [0.02, ys + 0.24], [0.25, ys + 0.24], [0.25, ys + 0.265], [0, ys + 0.3], [-0.25, ys + 0.265], [-0.25, ys + 0.24], [-0.02, ys + 0.24], [-0.04, ys + 0.15], [-0.025, ys + 0.05]], 0, 0.02, gold, false);
-    for (const s of [-1, 1]) { plate(n, G, [[-0.08, 0.1], [-0.04, 0.065], [0.04, 0.065], [0.08, 0.1]].map((p) => [s * 0.23 + p[0], ys + p[1]]), 0, 0.02, gold, false); for (const e of [-1, 1]) rod(n, G.p(s * 0.23, ys + 0.24, 0.015), G.p(s * 0.23 + e * 0.07, ys + 0.1, 0.015), 0.008, 0.008, gold, { seg: 3 }); }
+    plate(Q, G, real(CATR, 10.62, 1.55), 0, 0.02, gold, false);
+    const y0 = 12.0, sk = 1.75;
+    plate(n, G, real([[-0.07, 0], [0.07, 0], [0.025, 0.05], [0.04, 0.15], [0.02, 0.24], [0.25, 0.24], [0.25, 0.265], [0, 0.3], [-0.25, 0.265], [-0.25, 0.24], [-0.02, 0.24], [-0.04, 0.15], [-0.025, 0.05]], y0, sk), 0, 0.02, gold, false);
+    for (const s of [-1, 1]) { plate(n, G, real([[-0.08, 0.1], [-0.04, 0.065], [0.04, 0.065], [0.08, 0.1]].map((p) => [s * 0.23 + p[0], p[1]]), y0, sk), 0, 0.02, gold, false); for (const e of [-1, 1]) { const [u, v] = real([[s * 0.23, 0.24], [s * 0.23 + e * 0.07, 0.1]], y0, sk); rod(n, G.p(u[0], u[1], 0.015), G.p(v[0], v[1], 0.015), 0.012, 0.012, gold, { seg: 3 }); } }
 
     // 金色飄帶：中間一段往外鼓，兩邊往角落翹起來（上面不放字）
     const rib = (pts, h, col) => { for (let e = 0; e < pts.length - 1; e++) { const a = pts[e], b = pts[e + 1], t = 0.035, up = (p, d, zz) => G.p(p[0], p[1] + d, p[2] + zz); fan(Q, [up(a, 0, 0), up(b, 0, 0), up(b, h, 0), up(a, h, 0)], col, 1); fan(Q, [up(b, 0, -t), up(a, 0, -t), up(a, h, -t), up(b, h, -t)], col, 0.6); fan(Q, [up(a, 0, -t), up(b, 0, -t), up(b, 0, 0), up(a, 0, 0)], col, 0.55); } };
@@ -232,6 +238,7 @@ export default function build(site, kit) {
   // 貓和貓中間的小花草
   for (let i = 0; i < 4; i++) { const G = turn(F, 0, 0, i * Math.PI / 2); for (const x of [i % 2 ? -0.4 : 0.4]) { cyl(n, G, x, 1.32, 0.1, 0.13, Y2, Y2 + 0.17, C('#8a5a3c'), { seg: 5, m: 0, top: true }); for (let j = 0; j < 7; j++) { const g = turn(G, x, 1.32, j * TAU / 7 + x), t = 0.16 + (j % 3) * 0.05; fan(aw, [g.p(0, Y2 + 0.15, 0), g.p(0.05, Y2 + 0.18 + t, 0.07), g.p(0, Y2 + 0.2 + t * 1.5, 0.17), g.p(-0.05, Y2 + 0.18 + t, 0.07)], j % 3 === 2 ? C('#c9793a') : C('#7f9440')); } } }
 
+  for (const [B, n0] of marks) for (let i = n0 + 1; i < B.p.length; i += 3) B.p[i] = remap(B.p[i], 0, 1);
   // ---- 碰撞：整個石墩都擋
   site.solid(-2.3, 2.3, -2.3, 2.3);
 }

@@ -326,7 +326,14 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - **路**：`tools/build_map.py` 的 `REAL_PATH`（way 編號 → 對著衛星圖重畫的中線、路寬、線道數）；`real_paths()` 會把同一條 way 沒換掉的後半段用原本的寬度接下去（編號加 `r`）。記錄裡的 `k:1` ＝窄路但還是要有黑白路緣石。
 - **草地**：`ABELL_LAWNS`（parks 記錄帶 `i:1` ＝安全島上的草地：路邊那一條紅磚不鋪上來、護柱路燈花槽不長上來）、`ABELL_TREES`、`ABELL_BRICK`（這一帶人行道的紅褐色地磚）、`ABELL_LOT`＋兩排 `lot_rows`（CIMB 前面的停車場，靠馬路那排是斜的）。
 - **路面標線**：`tools/build_marks.py` 的 `BOX`（黃網格）、`LINES`（停止線）、`HATCH`（槽化線）、`ARROWS`（車道箭頭）。
-- `js/lm/abell_street.js`：龍船花綠籬、亂石板小路、過節的黃色彎竿、欄杆（`RAILS`）、雙臂路燈，座標直接寫資料座標。
+- `js/lm/abell_street.js`：龍船花綠籬、壓花水泥小路、過節的黃色彎竿、欄杆（`RAILS`，離路緣石 0.55 公尺）、雙臂路燈，座標直接寫資料座標。**這一帶的路形再改，要重新對一次**（量「欄杆離 `D.kerbs` 多遠」）。
+- **十棟建築照 2024～2026 的街景重蓋**（以前全部是同一種三層店屋）：`cimb_row`（#13545）、`bem_building`（#76339 粉紅鋸齒樓）、`busasia_row`（#97917 幼蘋樓／RJ／Wisma Ho Ho Lim）、`kapit_row`（#97918 加帛旅社＋七間）、`hin_ann`（#13913 興安會館、XPAX、CPH、My Place、海園燕窩、Bo-ni）、`haiyen_row`（#73998 人間茶坊到燒臘第一家，西山牆的漁夫壁畫是自己設計的）、`green_arch_row`（#13587 青天書店、海華樓）、`atmosferah`（#97952）、`meritin_hotel`（#42039）、`chung_hing`（#14181）。`kapit_row` 用 `busasia_row` 的 `rowKit`；`haiyen_row`、`green_arch_row` 用 `hin_ann` 的 `parts`；`meritin_hotel`、`chung_hing` 用 `atmosferah` 的 `tools`。
+  - 普查：`/home/claude/refs/abell/NOTES_AB.md`（A 建築、B 馬路、C 貓柱安全島，座標都換成遊戲座標）、`buildings.json`、`ab_*.jpg`。看不清楚的店名留空。
+- **貓柱**：照街景量過的高度（總高約 13.3 公尺，以前 11.4）：`cat_column.js` 還是照舊的高度蓋，最後用 `YMAP` 把 y 拉到真的高度（剪影先反算，不會被拉長）。位置改到 (549.7, -365.7)，台座四個角離路緣石都有 0.8 公尺以上。
+- `heritage.js` 的 `SOLID` 後面可以再加「四邊形、高度」（外框裡只有一塊是高的）。`world.lmSites[建築編號]` 是地標自己的座標（除錯用）。
+- 地圖邊界的圍籬：貼著房子的那幾段不放（以前從興安會館的騎樓中間穿過去、擋在中興酒店門口）。碰撞還在。
+- 地標字圖集改成 4096×2560，**又快滿了**（`world.lmAtlas.rows` 2556／2560，剩每一層右邊的空位）：下次加招牌多的建築先把 `AH` 加到 3072。
+- 找「兩片疊在同一個平面」的新辦法：同一個鏡頭，把 `camera.near` 改一點點再畫一次，會變的點就是在搶深度的地方；再用 `Raycaster` 打那一點，列出距離一樣的兩個面、換成地標的座標，就知道是哪兩塊。
 - 停車場和馬路兩塊鋪面中間以前有 3 公分的縫（透出下面的地磚、看起來像一條細線），`build_roads.py` 的 `lot_only` 改成往路面底下多伸 6 公分。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）

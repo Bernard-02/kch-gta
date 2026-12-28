@@ -277,7 +277,7 @@ export default function build(site, kit) {
       if (i === 3) { win(F, h[0].x0, h[0].x1, FLO, 2.75, z, { n: 2, fr: C('#2a2c2e'), gl: C('#3a3532') }); T.roller(F, h[1].x0, h[1].x1, FLO, 2.75, z, C('#5a5d5e')); }
       else { win(F, h[0].x0, h[0].x1, FLO, 2.75, z, { n: 3, fr: C('#2a2c2e'), gl: C('#3a3532') }); if (h[1].y0 > 0.5) win(F, h[1].x0, h[1].x1, h[1].y0, 2.75, z, { n: 2, fr: C('#2a2c2e'), gl: C('#4a3f34') }); else T.open(F, h[1].x0, h[1].x1, FLO, 2.75, z, ['#7a5434', '#3f4a44', '#b08a4a']); }
     }
-    for (let i = 0; i <= n4; i++) { const x = XC + g * i, a = i === 0 ? x + 0.02 : x - 0.28, b = i === n4 ? x - 0.02 : x + 0.28; bx(P, F, a, b, -0.8, 3.75, ZF - 0.55, ZF - 0.02, C('#3b3e42'), 'fblr'); site.solid(a, b, ZF - 0.55, ZF - 0.02); }
+    for (let i = 0; i <= n4; i++) { const x = XC + g * i, a = i === 0 ? x + 0.02 : x - 0.28, b = i === n4 ? x - 0.02 : x + 0.28; bx(P, F, a, b, -0.8, 3.75, ZF - 0.55, ZF - 0.006, C('#3b3e42'), 'fblr'); site.solid(a, b, ZF - 0.55, ZF - 0.02); }
     fan(P, [F.p(XC, 3.4, zi), F.p(XB, 3.4, zi), F.p(XB, 3.4, ZF - 0.5), F.p(XC, 3.4, ZF - 0.5)], whiteS, 0.7); bx(P, F, XC, XB, 3.4, 3.75, ZF - 0.5, ZF - 0.03, C('#3b3e42'), 'fbd');
     // 屋頂：鋅板兩坡、後坡短，接到後棟的平頂
     const zr = -0.8, yr = 13.9, ye = 11.7, zb = -6.0, yb = 12.0, line = [[ZF - 0.3, ye], [zr, yr], [zb, yb]];

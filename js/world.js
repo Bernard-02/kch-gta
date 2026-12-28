@@ -1164,6 +1164,7 @@ export async function createWorld(scene) {
       for (const e of [0, 1]) for (let i = 0; i < 3; i++) plast.quad(at(e, i, 1), at(e, i, -1), at(e, i + 1, -1), at(e, i + 1, 1), null, c, [0.7, 0.7, 0.8, 0.8]);
     };
     const corners = [[-HX, -HZ], [HX, -HZ], [HX, HZ], [-HX, HZ]];
+    const edgeB = D.buildings.map((b) => unflat(b.p)).filter((p) => p.some((q) => Math.abs(Math.abs(q[0]) - HX) < 8 || Math.abs(Math.abs(q[1]) - HZ) < 8));
     for (let i = 0; i < 4; i++) {
       const a = corners[i], b = corners[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
       // 河面上不放圍籬
@@ -1175,6 +1176,7 @@ export async function createWorld(scene) {
         // 兩公尺一格：路通出去的地方改放一排矮的紅白塑膠路障（看得到外面的街），其他的才是工地圍籬
         for (let k = 0; k < 4; k++) {
           const u = [p[0] + (q[0] - p[0]) * k / 4, p[1] + (q[1] - p[1]) * k / 4], v = [p[0] + (q[0] - p[0]) * (k + 1) / 4, p[1] + (q[1] - p[1]) * (k + 1) / 4];
+          { const mx = (u[0] + v[0]) / 2, mz = (u[1] + v[1]) / 2, ox = Math.abs(a[0] - b[0]) < 1 ? Math.sign(a[0]) : 0, oz = ox ? 0 : Math.sign(a[1]); if ([0, 1.2, 2.4, 3.4].some((d) => edgeB.some((p) => inPoly(p, mx + ox * d, -(mz + oz * d))))) continue; } // 貼著房子的那幾段不放圍籬：房子自己就是邊界（不然會從騎樓中間穿過去、擋在店面前）
           if (world.roadDist((u[0] + v[0]) / 2, (u[1] + v[1]) / 2, -1) < 2.2) barrier(u, v, (j * 4 + k) & 1);
           else { const yu = TR.h(u[0], u[1]), yv = TR.h(v[0], v[1]); B.quad([v[0], yv - 0.1, v[1]], [u[0], yu - 0.1, u[1]], [u[0], yu + Hh, u[1]], [v[0], yv + Hh, v[1]], [k, 0, k + 1, 1]); }
         }

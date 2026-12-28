@@ -122,7 +122,7 @@ export default function build(site, kit) {
     const a = U[i], b = U[i + 1]; bx(col.B || P, F, a, b, beam[0], beam[1], ZF - 0.35, ZF, col, 'fbd'); const last = i === U.length - 2;
     for (const [x0, x1] of [[a, a + w / 2], [last ? b - w : b - w / 2, b]]) { bx(P, F, x0, x1, -0.8, beam[0], ZF - dz, ZF, col, 'fblr'); bx(nP, F, x0 - 0.01, x1 + 0.01, FLO, 0.5, ZF - dz - 0.01, ZF + 0.012, shade(col, 0.78), 'fblrt'); }
     site.solid(b - w / 2, last ? b : b + w / 2, ZF - dz, ZF); };
-  site.solid(U[0] - 0.2, U[0] + 0.2, ZF - 0.42, ZF); bx(P, F, U[0] - 0.2, U[0], -0.8, 4.0, ZF - 0.42, ZF, paint('#d98a5a', 1.2), 'fblr');
+  site.solid(U[0] - 0.2, U[0] + 0.2, ZF - 0.42, ZF); bx(P, F, U[0] - 0.2, U[0] - 0.004, -0.8, 4.0, ZF - 0.42, ZF - 0.012, paint('#d98a5a', 1.2), 'fblr');
   const shopf = (i, col, fill) => { const a = U[i], b = U[i + 1], hs = fill.map((f) => ({ x0: a + f[0], x1: a + f[1], y0: f[3] ?? FLO, y1: 2.75 })); wall(P, F, a, b, -0.8, HC + 0.1, hs, col, { z: ZI, depth: 0.16 });
     hs.forEach((h, j) => { const t = fill[j][2], z = ZI - 0.15; if (t === 'gate') T.gate(F, h.x0, h.x1, h.y0, h.y1, z);
       else if (t === 'roll') T.roller(F, h.x0, h.x1, h.y0, h.y1, z, C('#8f9692')); else if (t === 'open') T.open(F, h.x0, h.x1, h.y0, h.y1, z, fill[j][4]); else win(F, h.x0, h.x1, h.y0, h.y1, z, { n: 3, fr: alu, gl: C('#46524f'), tr: 0.8 }); }); };

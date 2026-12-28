@@ -355,7 +355,7 @@ export class Site {
 // ---------------------------------------------------------------- 工具箱本體
 export function createKit(world, env) {
   const cells = []; // 地標自己的字和圖：先排位置，最後一次畫成一張圖集
-  const AW = 2048, AH = 3584, shelves = []; let top = 0, full = false; // 一層一層的架子：每一格放進「高度最接近、右邊還有空位」的那一層，沒有才開新的一層
+  const AW = 4096, AH = 2560, shelves = []; let top = 0, full = false; // 一層一層的架子：每一格放進「高度最接近、右邊還有空位」的那一層，沒有才開新的一層
   // 要一塊 w × h 像素的格子，draw(g, w, h) 到時候會被呼叫來畫。回傳貼圖座標 [u0, v0, u1, v1]
   function art(w, h, draw) {
     w = Math.ceil(w); h = Math.ceil(h);

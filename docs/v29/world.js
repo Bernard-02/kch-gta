@@ -655,6 +655,8 @@ export async function createWorld(scene) {
 
     // 路緣石（黑白相間）、路邊黃線、紅磚人行道：讓車道跟旁邊的地面分開
     const KH = 0.15, KW = 0.3, WALK = 2.3, LW = 0.14, KTOP = 0.03; // KTOP：路緣石頂的高度（比紅磚 0.028 高一點點，等於齊平）；LW：水泥邊的壓頂寬
+    const isles = D.parks.filter((p) => p.i).map((p) => unflat(p.p));
+    world.addKeepOut((x, z) => isles.some((p) => inPoly(p, x, -z)));
     D.roads.forEach((r, ri) => {
       if (r.w < 5.4 || r.t === 'service' || r.t === 'track') return;
       const line = unflat(r.p);
@@ -672,6 +674,7 @@ export async function createWorld(scene) {
             if (Math.abs(m[0]) > HX + 30 || Math.abs(m[2]) > HZ + 30) continue;
             const clearOf = world.roadDist(m[0], m[2], ri);
             // 人行道（被別條路蓋住的部分反正看不到）
+            { const q = at((t0 + t1) / 2, r.w / 2 + KW + 0.7, 0); if (isles.some((p) => inPoly(p, q[0], -q[2]))) continue; }
             ped.quad(at(t0, r.w / 2 + KW, 0.028), at(t1, r.w / 2 + KW, 0.028), at(t1, r.w / 2 + KW + WALK, 0.028), at(t0, r.w / 2 + KW + WALK, 0.028),
               [d0 / 3.2, 0, d1 / 3.2, WALK / 3.2], null, [0, 1, 0]);
             if (D.kerbs || clearOf < 0.45) continue; // 有整理過的路緣石線就用那個（見下面）；舊做法：路口不放路緣和黃線
@@ -899,6 +902,7 @@ export async function createWorld(scene) {
   for (const pz of D.plazas || []) lmk.cover(pz);
   for (const p of D.pois) if (p.k === 'cat' || p.k === 'memorial') lmk.prop(p.k === 'memorial' ? 'memorial' : p.col ? 'cat-column' : 'cat-family', p.x, p.y);
   lmk.prop('astana-landing', -424.5, 345.6);
+  lmk.prop('abell-street', 549.7, -365.1, { to: [549.7, -300], exact: true });
   for (const q of river.props) lmk.prop(q.k, q.x, q.y, { to: q.to, exact: true }); // 河濱的檔口、碼頭亭、白塔…（位置在 js/riverside.js）
   if (D.special.dun) { const d = D.special.dun; world.dunBuilt = lmk.prop('dun', d.x, d.y, d.f && { to: [d.x + d.f[0] * 100, d.y + d.f[1] * 100], exact: true }); } // 州議會：第 22 版起是地標等級的模型（js/lm/dun.js），landmarks.js 裡舊的那一個不蓋了 // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡
   // 河邊的涼亭：瓦頂、木天花板、樑和方柱
@@ -933,7 +937,7 @@ export async function createWorld(scene) {
   };
   for (const b of D.buildings) {
     const poly = unflat(b.p), id = b.id, c = centroid(poly);
-    if (lmk.build(b, poly)) { const t = lmk.solid(b); if (t) blockView(poly, (TR.top > 0 ? TR.minMax(poly, 2)[0] : 0) + t[0], t[1]); continue; } // 地標：外觀和碰撞都由它自己負責
+    if (lmk.build(b, poly)) { const t = lmk.solid(b); if (t) { const g = TR.top > 0 ? TR.minMax(poly, 2)[0] : 0; if (t[0]) blockView(poly, g + t[0], t[1]); if (t[2]) cull.block(t[2], g + t[3]); } continue; } // 地標：外觀和碰撞都由它自己負責
     const overWater = inWater(c[0], c[1]);
     const y0 = overWater ? -1.4 : 0;
     let H = 0;
@@ -1160,6 +1164,7 @@ export async function createWorld(scene) {
       for (const e of [0, 1]) for (let i = 0; i < 3; i++) plast.quad(at(e, i, 1), at(e, i, -1), at(e, i + 1, -1), at(e, i + 1, 1), null, c, [0.7, 0.7, 0.8, 0.8]);
     };
     const corners = [[-HX, -HZ], [HX, -HZ], [HX, HZ], [-HX, HZ]];
+    const edgeB = D.buildings.map((b) => unflat(b.p)).filter((p) => p.some((q) => Math.abs(Math.abs(q[0]) - HX) < 8 || Math.abs(Math.abs(q[1]) - HZ) < 8));
     for (let i = 0; i < 4; i++) {
       const a = corners[i], b = corners[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
       // 河面上不放圍籬
@@ -1171,6 +1176,7 @@ export async function createWorld(scene) {
         // 兩公尺一格：路通出去的地方改放一排矮的紅白塑膠路障（看得到外面的街），其他的才是工地圍籬
         for (let k = 0; k < 4; k++) {
           const u = [p[0] + (q[0] - p[0]) * k / 4, p[1] + (q[1] - p[1]) * k / 4], v = [p[0] + (q[0] - p[0]) * (k + 1) / 4, p[1] + (q[1] - p[1]) * (k + 1) / 4];
+          { const mx = (u[0] + v[0]) / 2, mz = (u[1] + v[1]) / 2, ox = Math.abs(a[0] - b[0]) < 1 ? Math.sign(a[0]) : 0, oz = ox ? 0 : Math.sign(a[1]); if ([0, 1.2, 2.4, 3.4].some((d) => edgeB.some((p) => inPoly(p, mx + ox * d, -(mz + oz * d))))) continue; } // 貼著房子的那幾段不放圍籬：房子自己就是邊界（不然會從騎樓中間穿過去、擋在店面前）
           if (world.roadDist((u[0] + v[0]) / 2, (u[1] + v[1]) / 2, -1) < 2.2) barrier(u, v, (j * 4 + k) & 1);
           else { const yu = TR.h(u[0], u[1]), yv = TR.h(v[0], v[1]); B.quad([v[0], yv - 0.1, v[1]], [u[0], yu - 0.1, u[1]], [u[0], yu + Hh, u[1]], [v[0], yv + Hh, v[1]], [k, 0, k + 1, 1]); }
         }

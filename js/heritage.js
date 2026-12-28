@@ -227,7 +227,7 @@ export function createLandmarks(world, env) {
     build(b, poly) {
       const L = (b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id];
       if (!L) return false;
-      const site = kit.site(b, poly, L.face);
+      const site = kit.site(b, poly, L.face); (world.lmSites = world.lmSites || {})[b.id] = site.F;
       raised(L.at ? TR.h(L.at[0], -L.at[1]) : TR && TR.top > 0 ? TR.minMax(poly, 2)[L.high ? 1 : 0] : 0, () => L.build(site, kit)); // at：坐在這一點（門口）的高度；high：坐在最高的那一點（自己有台基的涼亭）
       if (L.keep && world.addKeepOut) {
         const [kx0, kx1, kz0, kz1] = L.keep, q = [[kx0, kz0], [kx1, kz0], [kx1, kz1], [kx0, kz1]].map(([x, z]) => { const p = site.F.p(x, 0, z); return [p[0], p[2]]; });

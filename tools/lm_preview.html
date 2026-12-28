@@ -11,12 +11,12 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script type="module">
 const THREE = window.THREE;
-THREE.ColorManagement.legacyMode = false;
 const { LIGHT, skyMaterial, setupRenderer } = await import('../js/env.js');
 const MT = await import('../js/materials.js');
 const { Chunks } = await import('../js/shophouse.js');
 const { createLandmarks, LANDMARKS } = await import('../js/heritage.js');
 const { curtainTexture } = await import('../js/lmkit.js');
+THREE.ColorManagement.legacyMode = false; // 跟 main.js 一樣：模組都載入之後才打開（光線的顏色就是這樣調的）
 const q = new URLSearchParams(location.search), name = q.get('name') || Object.keys(LANDMARKS)[0];
 const D = await (await fetch('../js/data/kuching.json')).json();
 // name 可以是建築名稱、「#編號」（沒有名字的建築，例如 #39823），或配合 poi=東,北&size=公尺 在那個點上擺一塊方形場地（雕像、柱子這種不是建築的地標）

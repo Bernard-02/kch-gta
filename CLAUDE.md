@@ -59,10 +59,9 @@
 - `js/heritage.js` + `js/lm/*.js` + `js/lmkit.js`：**照真實外觀用程式蓋的地標建築**（第 25 版為止，完整名單看 `heritage.js` 的登記表：州議會、方塔、舊法院、郵政總局、圓塔、The Pavilion、瑪格麗塔堡、鳳山寺、上帝廟、華族歷史文物館、聖多馬座堂、印度清真寺、喜來登、Hilton、Riverbank Suites＋Imperial Riverbank Hotel、Riverside Majestic 的 Astana Wing、McDonald's 那一棟、Riverbank Suites 旁的圓形尖頂建築、貓柱、貓家族雕像、印度街頂蓋、Grand Margherita、Sarawak Plaza＋SEDC、Tun Jugah、達魯哈納橋北端的涼亭 `gazebo.js`、UTC＋Topspot、Wisma Bukit Mata、HASIL、Riverside Majestic 主樓＋商場、Plaza Merdeka＋Waterfront Hotel、Merdeka Palace、Plaza Aurora、Harbour View、Pelita 停車樓、Gateway、華商大廈、SEGi；第 25 版那二十四棟見下面「第 25 版做了什麼」）。做法、規矩、預覽工具都寫在 `LANDMARKS.md`。`heritage.js` 的 `LANDMARKS` 登記「建築名稱（或 #編號）→ 哪個檔案、正面朝哪」，`PROPS` 登記不是建築的（貓柱、貓家族雕像、州議會——它在地圖資料裡不是一般建築，位置和正面方向在 `D.special.dun`）；`world.js` 蓋房子的迴圈遇到登記過的就交給它（外觀和碰撞都由地標自己負責，外框範圍自動變成路燈護柱的禁區）。蓋出來的面丟進店屋那幾個合併網格；多了六種材質（`lwall` 乾淨的白牆、`tile` 屋瓦、`lsign` 地標的字、`curtain` 玻璃帷幕、`glass` 亮面、`canopy` 半透明採光罩），`tools/lm_preview.html` 裡有同一套、改了要一起改。**地標都是子 agent（Opus）照 `LANDMARKS.md` 一棟一棟做的，一棟大約十分鐘；主 agent 負責找參考圖、寫交辦、看圖、放進城市、檢查。**
   - 參考照片在 `/home/claude/refs/landmarks/`（維基共享資源的截圖、使用者自己傳的 Google 街景截圖；只當參考、不能當貼圖）。使用者的 Claude 桌面版開著時可以用內建瀏覽器再去看（commons.wikimedia.org 他已經允許）。**使用者會自己截街景傳過來指出哪裡不對、要加什麼（2026-12-27：McDonald's 那一棟和停車場、喜來登、貓柱）——他的截圖是最好的參考，收到就直接照著做。**
   - 單獨預覽：`python3 -I tools/lm_shot.py "<建築名稱>" [視角…] [--col]`，圖在 `shots/lm_*.jpg`。
-- `js/temple.js`：大伯公廟。模型是使用者給的（原檔 `assets/temple/Kuching_Temple_v2.glb`，ChatGPT 生成：13 個部件、6.2 萬面、頂點色 + 5 張貼圖），用 `tools/bake_static.py` 轉成 `js/data/temple*`（位置和 UV 壓成 16 位元、沒有法線所以用 flatShading）。開場後在背景載入（`world.templeReady`），不擋開場。
-  - 重新轉檔：`python3 -I tools/bake_static.py assets/temple/Kuching_Temple_v2.glb js/data temple --drop "Street apron" --detail "Festival,Lanterns and trim,Carved stonework,Incense burner,Street lamps" --far assets/temple/Kuching_Temple_v2_far.glb`
-  - 擺放位置和朝向在檔案最上面的 `TEMPLE`。碰撞和地面高度是照模型手寫的（`setupTemple`）：2.8 公尺高的平台、兩側樓梯走得上去、大殿前的圓形台階、欄杆、柱子、香爐。模型自帶的馬路（Street apron）沒有用。
-  - 之後的地標照這個做法：`world.addGround(fn)` 登記走得上去的高度、`world.addKeepOut(fn)` 讓路燈護柱花槽不要長在範圍裡、有高度範圍的牆用 `world.addSeg(..., tall, y0, y1)`（街上的人車和平台上的人各碰各的牆，鏡頭也照高度判斷）。
+- 大伯公廟（第 27 版整組重蓋，取代使用者給的 ChatGPT 模型）：`js/lm/tua_pek_kong.js` 登記，分四個檔案——`tpk_ground.js`（九龍壁、兩層平台、階梯、欄杆、盆栽、旗桿、**走得上去的高度和平台碰撞**）、`tpk_hall.js`（主殿、拜亭、燈籠串、後棚、戲台；`FESTIVE = false` 就把過年的燈籠串收掉）、`tpk_gate.js`（山門、慈善會、圍牆、兩座六角化寶爐、兩個香爐）、`tpk_street.js`（外圈人行道的欄杆、方柱、說明牌、電箱）。共用的平面座標、高度在 `tpk_plan.js`（`T` = 廟自己的座標；`SHIFT` = 整組往後挪 2.5／2 公尺，遊戲的路口比真的寬一點，不挪花台會壓到馬路）。
+  - 尺寸是從街景、平台環景、衛星圖交會量的：`/home/claude/refs/landmarks/NOTES_tpk.md`。對照工具 `/home/claude/scratch/tpkview.py`：用照片的相機位置拍模型、左右並排。
+  - 使用者原本的模型還留在 `assets/temple/`（遊戲已經沒有用到；舊的 `js/temple.js` 和 `js/data/temple*` 在第 26 版以前的 git 紀錄裡，備份在 `/home/claude/old_temple/`）。
 - `js/terrain.js`：地勢（地面的高低起伏）。讀 `js/data/terrain.json`，提供「這一點多高」、地面法線、把一包平地上的三角形蓋到地勢上（`drape`）。說明見上面 `world.js` 的「地勢」。
 - `js/env.js`：色調映射、光線、環境貼圖。`js/materials.js`：載入時用 canvas 生成的材質（舊灰泥、鐵捲門、木百葉、地磚、屋瓦…，部分有法線貼圖）和一層依世界座標的髒污。
 - `js/shophouse.js`：店屋的立體部分（真的凹進去的五腳基、店內、凹窗與百葉、簷口、盒狀招牌、遮雨棚、冷氣、水管電線）。`js/street.js`：街道小物（護柱、花槽、路邊裝飾用的摩托車、垃圾桶、標誌桿、水溝蓋、導盲磚、車底陰影）。
@@ -82,12 +81,12 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 26 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 27 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
 ## 怎麼測
 ```
-python3 -I tools/build.py 26         # 測試時不要改版號、不要加 --docs
+python3 -I tools/build.py 27         # 測試時不要改版號、不要加 --docs
 python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS], ...]，檔名空字串就不截圖
 ```
 頁面裡可用：`sim(假輸入, 秒)`、`look(相機位置xyz, 看向xyz)`、`eye(x, z, 看向x, 看向z, 眼睛離地幾公尺 = 1.7, 目標離地幾公尺 = 1.2)`（站在那一點的地面上看過去；**第 22 版起地面有高低，測試鏡頭的高度不要寫死，用這個**）、`tp(x, z, yaw)`、`__kr.world / player / vehicles / char`。
@@ -299,6 +298,14 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - **路牌改成綠色**（使用者：「這個路牌應該是長得綠色的才對，不是現在這個藍色的」，附海唇街、友海街、古晉貓眼嶺路三張實拍）：街上的路牌重做（`js/roadsigns.js`，全部合併成三次繪製，以前是兩百多個物件）；左上角標題、小地圖上的街名牌、載入畫面的標題也換成同一種（`index.html` 的 `--sign`）。真的牌子上有市徽，沒有畫，只寫 DBKU／MBKS。
 - **第二批真店名**：`streets_B.json` 285 家（Gambier、India、Court House、Green Hill、Khoo Hun Yeang、浮羅岸、Abell、Chan Chin Ann、Song Thian Cheok、Borneo），合計沿街抄的 478 家。
 - Jalan China 的中文照實物改成「中國街」（以前寫大井巷）。
+
+## 第 27 版做了什麼（2026-12-28）
+- **大伯公廟整組重蓋**（使用者：「我覺得你也可以如法炮製，去調整一下大伯公廟的3d模型，因爲chat給的那個其實不是完整的」）：沿街景走一圈＋平台上的環景，量出整組的平面，三個 agent 分頭蓋（見上面「檔案」）。真的廟是一整組：馬蹄形九龍壁、兩層平台、主殿、拜亭、兩座六角化寶爐、兩個香爐、戲台「福德台」、後棚、山門「壽山亭」、慈善會。**唯一的入口是 Jalan Bukit Mata 的山門**（跟真的一樣），爬大階梯上去，走得到拜亭底下。龍、壁畫、門神、石雕都是自己設計的，沒有照描。推測的部分：主殿後牆、後棚背面、戲台東側、殿內。
+  - 四周：馬路和九龍壁之間整片紅磚人行道（`build_map.py` 的 `plazas`）、後面草地和幾棵大樹、路口的灰鐵欄杆；廟前面不停車（`D.noPark`：`[東, 北, 半徑]`）。
+- **顏色的坑**：模組最外層用 `new THREE.Color()` 算的顏色，是在 `main.js` 打開色彩管理之前算的，在城市裡會變淡、變粉（鳳山寺、上帝廟的紅牆以前是鮭魚色），預覽頁卻是對的。`lmkit.js` 的 `C()` 現在一律照 sRGB 換算；預覽頁的載入順序也改成跟遊戲一樣（以前預覽比遊戲暗、藍）。**新的檔案一律用 `C()`，不要直接 new。**
+- **新的三棟**（主 agent 自己照街景做的）：中央警局（`police_central.js`，寶藍尖拱）、Tune Hotel（`tune_hotel.js`）、James Brooke Bistro & Cafe（`brooke_cafe.js`，走得進去）。
+- 照沿街筆記補的：浮羅岸路尾南側一整排店屋、Green Hill 的文華酒店和粉紅樓（`EXTRA_BUILDINGS` 3018～3022，外框是照路邊推的）；`SURVEYED` 改掉樓層或種類猜錯的十棟；90370 不是樓，改成草坡。
+- **地圖邊界**：2.4 公尺的藍白圍籬降到 1.3 公尺，路通出去的地方改放紅白塑膠路障，看得到外面的街（以前浮羅岸路中間被一道高牆切開）。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0. **載入畫面用哪一張**：等使用者從三張裡選（或再指定角度）。

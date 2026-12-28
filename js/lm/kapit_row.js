@@ -1,9 +1,10 @@
 // 浮羅岸路頭、貓柱旁邊的一整排店屋（Jalan Padungan 北側、Jalan Chan Chin Ann 轉角，OSM #97918）。從西往東：
 // Kapit Hotel 加帛旅社（四層：淺灰牆、綠色粗糙牆面、深灰樓板帶、一條條棕色橫木條、直立的鐵架招牌、斜切轉角上的金字、頂樓白綠相間的直條板）→
 // 兩間橘褐色三層高的老店 → 麵新茶室 Mee Sin Cafe（二層）→ 亞歷山大公司 Alexander Company（紅褐直柱、淺藍板）→ 建興公司 Kien Hin Co.（奶黃、紅簷）→
-// 福州驛站 Foochow Estay Cafe（灰褐二層、紅浪板屋頂）→ Boonia 畫框店（奶白三層）。東側：刺青店、電話店；北面是後巷。
-// 參考：/home/claude/refs/abell/ab_97918_*.jpg（2026-02、2024-09）、user4_column.png。沒看清楚的店名留空；咖啡店的圓形標誌、機油廠牌都不畫，只寫店名。
-import { C, LIME, paint, shade, wall, row, shutters, panel, cyl, disc, fan, rod, PARTS, partUV } from '../lmkit.js';
+// 福州驛站 Foochow Estay Cafe（灰褐二層、白色小格窗、樓下綠色捲簾）→ 好雅文 Boonia Frame Gallery（奶白三層、頂樓露台、褐紅色大屋簷）。北面是後巷。
+// 東邊再過去是另一棟（#3027，js/lm/hotlink_corner.js）：Boonia 的東牆是共用的牆，只有高出隔壁屋頂的那一截看得到；騎樓一路通過去。
+// 參考：/home/claude/refs/abell/ab_97918_*.jpg（2026-02、2024-09）、user4_column.png；福州驛站、Boonia 照 /home/claude/refs/v33/（user_padungan.png 是使用者自己截的，2026-02）。沒看清楚的店名留空；咖啡店的圓形標誌、機油廠牌都不畫，只寫店名；外送平台的廣告不照抄。
+import { C, LIME, paint, shade, wall, row, shutters, panel, cyl, disc, fan, rod, PARTS, partUV, Frame } from '../lmkit.js';
 import { rowKit, STROKES } from './busasia_row.js';
 
 const GOLD = { // 轉角的四個金字：每一筆 [x0, y0, x1, y1]，10 × 10
@@ -12,6 +13,41 @@ const GOLD = { // 轉角的四個金字：每一筆 [x0, y0, x1, y1]，10 × 10
   旅: [[2.4, 9.9, 3, 8.7], [.4, 8, 4.9, 8], [2.3, 8, 2.1, 5], [2.1, 5, .4, .5], [2.2, 5.6, 4.3, 5.6], [4.3, 5.6, 3.9, .9], [3.9, .9, 2.8, 1.4], [6.6, 9.9, 5.3, 7.2], [6.2, 8.4, 9.7, 8.4], [8.9, 7, 6.1, 5.9], [6.4, 6.2, 6.4, .8], [6.4, .8, 7.6, 1.8], [7.6, 5.9, 8.2, 3.4], [8.2, 3.4, 9.9, .5], [9.3, 5, 7.7, 3.5]],
   社: [[2.2, 9.8, 3, 8.6], [.5, 7.6, 4.2, 7.6], [4.2, 7.6, .3, 3.5], [2.5, 5.6, 2.5, .2], [2.8, 5, 4.3, 3.6], [4.9, 5.9, 9.5, 5.9], [7.2, 9.4, 7.2, 1], [4.4, 1, 9.9, 1]],
 };
+
+// 福州驛站的立體字（10 × 10 的格子，y 向上）
+const EST = {
+  福: { w: 10, s: [[2.1, 9.9, 2.9, 8.7], [.5, 7.8, 4.2, 7.8], [4.2, 7.8, .3, 3.5], [2.4, 5.7, 2.4, -.1], [2.8, 5, 4.2, 3.7], [5, 9.4, 9.8, 9.4], [5.7, 8.1, 9.1, 8.1], [5.7, 6.1, 9.1, 6.1], [5.7, 8.1, 5.7, 6.1], [9.1, 8.1, 9.1, 6.1], [5.2, 4.9, 9.6, 4.9], [5.2, 2.5, 9.6, 2.5], [5.2, .2, 9.6, .2], [5.2, 4.9, 5.2, .2], [9.6, 4.9, 9.6, .2], [7.4, 4.9, 7.4, .2]] },
+  州: { w: 10, s: [[1.2, 6.9, .5, 4.5], [2.5, 9.6, 2.4, 4], [2.4, 4, .8, .1], [3.7, 6.9, 4.4, 5], [5.3, 9.4, 5.3, .8], [6.7, 6.9, 7.4, 5], [8.8, 9.8, 8.8, 0]] },
+  驛: { w: 10, s: [[.9, 9.6, 4.4, 9.6], [.9, 9.6, .9, 4.3], [2.6, 9.6, 2.6, 4.3], [.9, 7.9, 4.3, 7.9], [.9, 6.1, 4.3, 6.1], [.9, 4.3, 4.6, 4.3], [4.6, 4.3, 4.2, .5], [4.2, .5, 3.3, 1], [.6, 3, .2, .9], [1.6, 2.8, 1.8, 1.4], [2.7, 2.8, 3, 1.6], [5.4, 9.6, 9.8, 9.6], [5.4, 7.5, 9.8, 7.5], [5.4, 9.6, 5.4, 7.5], [9.8, 9.6, 9.8, 7.5], [6.9, 9.6, 6.9, 7.5], [8.3, 9.6, 8.3, 7.5], [5.9, 6.1, 9.4, 6.1], [7.6, 7, 7.6, 4.8], [5.1, 4.7, 9.9, 4.7], [6.4, 4.4, 6.9, 3.4], [8.8, 4.4, 8.2, 3.4], [5.4, 3.1, 9.8, 3.1], [5.9, 1.6, 9.3, 1.6], [7.6, 3.1, 7.6, -.4]] },
+  站: { w: 10, s: [[2.1, 9.9, 2.7, 8.5], [.4, 7.6, 4.4, 7.6], [1.3, 6.3, 1.9, 3.1], [3.7, 6.3, 2.9, 2.5], [.2, 1.1, 4.6, 2], [7.1, 9.8, 7.1, 4.9], [7.1, 7.5, 9.8, 7.5], [5.3, 4.8, 9.5, 4.8], [5.3, .3, 9.5, .3], [5.3, 4.8, 5.3, .3], [9.5, 4.8, 9.5, .3]] },
+  F: { w: 5, s: [[0, 0, 0, 10], [0, 10, 5, 10], [0, 5.2, 4.3, 5.2]] },
+  C: { w: 6, s: [[6, 8.2, 4.4, 10], [4.4, 10, 1.8, 10], [1.8, 10, 0, 7.8], [0, 7.8, 0, 2.2], [0, 2.2, 1.8, 0], [1.8, 0, 4.4, 0], [4.4, 0, 6, 1.8]] },
+};
+// 好雅文三個字：自己寫的毛筆字（每一筆是一串點 [x, y]，10 × 10、y 向上；最後兩個數是起筆、收筆的粗細）
+const INK = [
+  [[[2.7, 9.7], [2, 6.6], [1.1, 4.6], [2.6, 3.2], [4.5, .8]], 1.1, .8], [[[4, 7.1], [3.3, 3.8], [.5, .3]], 1.1, .3], [[[.1, 6.2], [5, 7.1]], .8, 1], [[[5.7, 8.9], [9, 9.3], [7.5, 7.1]], .9, .6], [[[7.5, 7.1], [7.9, 3], [7.4, .3], [6.2, 1.2]], 1, .3], [[[5.1, 4.9], [9.9, 5.5]], .8, 1.1],
+  [[[10.9, 9.3], [14.6, 9.6]], .8, .9], [[[12, 9.2], [11.5, 6.5], [14.9, 6.8]], .8, .8], [[[13.5, 9.3], [13.6, .5], [12.4, 1.3]], 1.1, .3], [[[13.3, 6.3], [10.4, 1.7]], .9, .2], [[[16.7, 9.9], [14.9, 5.9]], 1, .3], [[[15.9, 7.7], [15.9, -.1]], .9, .8], [[[17.7, 10], [18.3, 8.7]], .7, 1], [[[15.9, 7.7], [19.7, 8.1]], .7, .9], [[[15.9, 5.5], [19.3, 5.8]], .6, .7], [[[15.9, 3.3], [19.3, 3.6]], .6, .7], [[[15.9, .8], [20, 1.2]], .7, 1], [[[17.8, 7.9], [17.7, 1]], .8, .7],
+  [[[25, 10], [26, 8.5]], .7, 1.2], [[[21.2, 7.2], [29.6, 7.9]], .9, 1.1], [[[27.8, 7.6], [25.6, 3.4], [21, .1]], 1.1, .3], [[[23.3, 6.7], [25.5, 3.2], [30, .4]], .6, 1.5],
+];
+// 牆上的黑水漬：一條橫的面切成小段，每段上下緣各給一個深淺（1 = 牆本來的顏色），兩頭淡掉。用乾淨的灰泥（跟牆同一種），邊緣才看不出一塊一塊
+export function soot(T, G, x0, x1, y0, y1, z, col, top, bot, amp, step = 0.4) {
+  const m = Math.max(4, Math.round((x1 - x0) / step)), g = (x1 - x0) / m, ks = Array.from({ length: m + 1 }, (_, i) => [top, bot].map((v) => (v > 0.94 ? 1 : 1 - (1 - v + amp * T.rnd()) * Math.min(1, i / 1.5, (m - i) / 1.5))));
+  for (let i = 0; i < m; i++) { const a = x0 + g * i, b = a + g; fan(T.nP, [G.p(a, y0, z), G.p(b, y0, z), G.p(b, y1, z), G.p(a, y1, z)], col, [ks[i][1], ks[i + 1][1], ks[i + 1][0], ks[i][0]], [[a / 3, y0 / 3], [b / 3, y0 / 3], [b / 3, y1 / 3], [a / 3, y1 / 3]]); }
+}
+// 一叢葉子：x, y, z 是根部，r 半徑、h 高，n 片。hang：往下垂（蕨類）
+export function leafy(T, G, x, y, z, r, h, n, col, hang = 0) {
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4 + T.rnd(), q = 0.25 + 0.75 * T.rnd(), t = hang ? 0.2 + 0.5 * T.rnd() : (i + 0.6) / n, c = Math.cos(a), s = Math.sin(a), k = r * q * (hang ? 0.3 : 0.55 + 0.6 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)) - 0.25), w = (hang ? 0.016 : 0.028) + 0.016 * T.rnd(), len = (hang ? 0.95 : 0.62) * r * (0.7 + 0.5 * T.rnd()), y0 = y + h * t, up = hang ? 0.25 : 0.55 - 0.5 * T.rnd();
+    const p = G.p(x + c * k, y0, z + s * k), m = [k + len * 0.5, y0 + len * (up + 0.12)], e = G.p(x + c * (k + len), y0 + len * (hang ? -0.55 : up - 0.12), z + s * (k + len));
+    fan(T.nA, [G.p(x + c * m[0] - s * w, m[1], z + s * m[0] + c * w), e, G.p(x + c * m[0] + s * w, m[1], z + s * m[0] - c * w), p], col, 0.6 + 0.6 * T.rnd()); // 從葉子最寬的地方分成兩個三角形（從葉柄分會變成一片直立的鰭）
+  }
+}
+// 盆栽：陶盆＋一叢葉子
+export function potted(T, G, x, z, r, h, n, o = {}) {
+  const y = o.y ?? 0.14, p = o.pr ?? 0.2, ph = o.ph ?? 0.32; cyl(T.nQ, G, x, z, p * 0.7, p, y, y + ph, o.pot || C('#a4583a'), { seg: 8, m: 0 }); cyl(T.nQ, G, x, z, p * 1.12, p * 1.12, y + ph, y + ph + 0.05, shade(o.pot || C('#a4583a'), 1.15), { seg: 8, m: 0, top: true });
+  for (let i = 0; i < (o.stems ?? 5); i++) { const a = i * 2.2, c = Math.cos(a) * r * 0.45, s = Math.sin(a) * r * 0.45; rod(T.nA, G.p(x + c * 0.2, y + ph, z + s * 0.2), G.p(x + c, y + h * 0.85, z + s), 0.012, 0.008, C('#5c6b34'), { seg: 3 }); }
+  leafy(T, G, x, y + ph, z, r, h - ph, n, o.leaf || C('#5f9440'));
+}
 
 export default function build(site, kit) {
   const F = site.F, T = rowKit(site, kit), { P, O, Q, GL, PT, S, A, nP, nO, nQ, nA, bx, edge, win, ac, rnd } = T, CN = site.K('canopy');
@@ -118,10 +154,10 @@ export default function build(site, kit) {
   }
 
   // ================================================================ 朝浮羅岸路的店：騎樓是一整條，樓上一間一間不同
-  const arc = (i, col, beam = [HC, 4.0], w = 0.36, dz = 0.42) => { // 騎樓：右邊界的柱子、橫樑
+  const arc = (i, col, beam = [HC, 4.0], w = 0.36, dz = 0.42, pc = col) => { // 騎樓：右邊界的柱子、橫樑。w 兩間共用的柱子多寬（各畫一半），pc 柱子的顏色
     const a = U[i], b = U[i + 1]; bx(col.B || P, F, a, b, beam[0], beam[1], ZF - 0.35, ZF, col, 'fbd'); const last = i === U.length - 2;
-    for (const [x0, x1] of [[a, a + w / 2], [last ? b - w : b - w / 2, b]]) { bx(P, F, x0, x1, -0.8, beam[0], ZF - dz, ZF, col, 'fblr'); bx(nP, F, x0 - 0.01, x1 + 0.01, FLO, 0.5, ZF - dz - 0.01, ZF + 0.012, shade(col, 0.78), 'fblrt'); }
-    site.solid(b - w / 2, last ? b : b + w / 2, ZF - dz, ZF); };
+    for (const [x0, x1] of [[a, a + w / 2], [last ? b - w : b - w / 2, b]]) { bx(P, F, x0, x1, -0.8, beam[0], ZF - dz, ZF, pc, 'fblr'); bx(nP, F, x0 - 0.01, x1 + 0.01, FLO, 0.5, ZF - dz - 0.01, ZF + 0.012, shade(pc, 0.78), 'fblrt'); }
+    site.solid(last ? b - w : b - w / 2, last ? b : b + w / 2, ZF - dz, ZF); };
   site.solid(U[0] - 0.2, U[0] + 0.2, ZF - 0.42, ZF); bx(P, F, U[0] - 0.2, U[0] - 0.004, -0.8, 4.0, ZF - 0.42, ZF - 0.012, paint('#d98a5a', 1.2), 'fblr');
   const shopf = (i, col, fill) => { const a = U[i], b = U[i + 1], hs = fill.map((f) => ({ x0: a + f[0], x1: a + f[1], y0: f[3] ?? FLO, y1: 2.75 })); wall(P, F, a, b, -0.8, HC + 0.1, hs, col, { z: ZI, depth: 0.16 });
     hs.forEach((h, j) => { const t = fill[j][2], z = ZI - 0.15; if (t === 'gate') T.gate(F, h.x0, h.x1, h.y0, h.y1, z);
@@ -181,34 +217,84 @@ export default function build(site, kit) {
     top(a, b, ZF, 10.2, 4.8, 11.5, -4.5, 9.6, redR, { wl: 9.5, wr: 6.6, wc: conc, fh: 0.5, fc: C('#94342e'), over: 0.6 }); for (const [x, s] of [[a, 1], [b, -1]]) bx(O, F, Math.min(x, x + s * 0.12), Math.max(x, x + s * 0.12), 8.6, 10.2, ZF - 1.6, ZF - 0.02, conc, 'frl', 0.9);
     shopf(4, umber, [[0.3, 1.5, 'gate'], [1.8, 4.1, 'open', FLO, ['#2f3a5a', '#b0342c', '#8a8d90']]]);
   }
-  { // ---- 福州驛站：灰褐色二層、白色小格窗（一扇推開）、紅浪板屋頂
-    const a = U[5], b = U[6], h = { x0: a + 0.85, x1: a + 3.45, y0: 4.95, y1: 6.75 }, wf = C('#eceae2'); arc(5, umber); wal(P, a, b, 4.0, 7.6, [h], umber);
-    win(F, h.x0, h.x1, h.y0, h.y1, ZF - 0.16, { n: 8, tr: 0.75, fr: wf, gl: C('#6b7674'), t: 0.06 }); for (const y of [5.4, 5.85]) bx(nQ, F, h.x0, h.x1, y, y + 0.045, ZF - 0.16, ZF - 0.11, wf, 'f');
-    { const e = edge([h.x0 - 0.35, ZF + 0.42], [h.x0, ZF]); win(e.G, 0, e.w, 4.98, 6.25, 0, { n: 2, tr: 0.5, fr: wf, gl: C('#6b7674'), t: 0.05 }); bx(Q, e.G, 0, e.w, 4.98, 6.25, -0.03, 0, wf, 'b'); }
-    T.sign(F, a + 0.95, a + 3.35, 4.12, 4.8, ZF, '#a89788', (g, W, H, t) => { t('福州驛站', 0.5, 0.3, 0.5, '#e8352a', { f: 'cjk', max: 0.7 }); t('FOOCHOW ESTAY CAFE', 0.5, 0.77, 0.36, '#e8352a'); }, { px: 62, d: 0.03 }); bx(P, F, a + 0.3, b - 0.55, 3.3, 3.98, ZF, ZF + 0.12, white, 'flrtd');
-    ac(F, a + 3.95, 4.75, ZF, 0.95); T.pipe(F, b - 0.1, 0.2, 7.3, ZF + 0.02, C('#5f534a')); top(a, b, ZF, 7.6, 5.0, 9.7, -2.6, 7.7, redR, { fc: C('#6d3a34') });
-    shopf(5, umber, [[0.6, 3.1, 'roll'], [3.3, 4.1, 'glass', 0.6]]);
+  { // ---- 福州驛站：灰褐色二層、白色小格窗（最左邊一扇推開）、牆上直接釘立體字、暗紅色的深屋簷；樓下灰藍色柱子、綠色捲簾
+    const a = U[5], b = U[6], tp = paint('#a38f80', 1.3), blue = paint('#a9bac6', 1.25), wf = shade(C('#f2f1ea'), 1.12), h = { x0: a + 0.92, x1: a + 3.42, y0: 4.86, y1: 6.52 };
+    arc(5, tp, [HC, 4.0], 0.6, 0.42, blue); site.solid(a, a + 0.3, ZF - 0.42, ZF); wal(P, a, b, 4.0, 7.6, [h], tp, { depth: 0.2 });
+    // 窗：三格，每格上面氣窗 3 × 2 小片、下面兩扇各 2 × 4 小片
+    const z = ZF - 0.12, yt = 5.93, g = (h.x1 - h.x0) / 3, v = (x, y0, y1, t, B = nQ, d = 0.05) => bx(B, F, x - t / 2, x + t / 2, y0, y1, z, z + d, wf, 'flr'), l = (x0, x1, y, t, B = nQ, d = 0.045) => bx(B, F, x0, x1, y - t / 2, y + t / 2, z, z + d, wf, 'ftd');
+    panel(GL, F, h.x0 + g / 2, h.x1, h.y0, yt, z, null, C('#46535a')); panel(GL, F, h.x0, h.x1, yt, h.y1, z, null, C('#5d6d70')); panel(Q, F, h.x0, h.x0 + g / 2, h.y0, yt, z - 0.05, null, C('#15110f'));
+    for (let i = 0; i <= 3; i++) v(Math.min(h.x1 - 0.045, Math.max(h.x0 + 0.045, h.x0 + g * i)), h.y0, h.y1, 0.09, Q, 0.07);
+    for (let i = 0; i < 3; i++) { const x = h.x0 + g * i; v(x + g / 2, h.y0, yt, 0.075, Q, 0.06); for (const k of [1, 2]) v(x + g * k / 3, yt, h.y1, 0.032); for (const k of [0.25, 0.75]) if (i || k > 0.5) v(x + g * k, h.y0, yt, 0.032); }
+    l(h.x0, h.x1, yt, 0.09, Q, 0.065); l(h.x0, h.x1, h.y1 - 0.04, 0.08, Q, 0.07); l(h.x0 + g / 2, h.x1, h.y0 + 0.05, 0.1, Q, 0.07); l(h.x0, h.x1, (yt + h.y1) / 2, 0.032); for (let k = 1; k < 4; k++) l(h.x0 + g / 2, h.x1, h.y0 + (yt - h.y0) * k / 4, 0.032);
+    { const e = edge([h.x0 - 0.27, ZF + 0.36], [h.x0, ZF + 0.02]), G = e.G, y0 = h.y0 + 0.03, y1 = yt - 0.03; panel(GL, G, 0, e.w, y0, y1, 0, null, C('#7d8a8a')); bx(Q, G, 0, e.w, y0, y1, -0.04, -0.012, wf, 'blrtd'); // 推開的那一扇
+      for (const [p, q, t, B] of [[0, 0.055, 0, Q], [e.w - 0.055, e.w, 0, Q], [e.w / 2 - 0.016, e.w / 2 + 0.016, 0, nQ]]) bx(B, G, p, q, y0, y1, 0, 0.03, wf, 'flr'); for (let k = 0; k <= 4; k++) { const y = y0 + (y1 - y0) * k / 4, t = k % 4 ? 0.016 : 0.035; bx(k % 4 ? nQ : Q, G, 0, e.w, y - t, y + t, 0, 0.026, wf, 'ftd'); } }
+    bx(P, F, h.x0 - 0.14, h.x1 + 0.14, h.y0 - 0.1, h.y0, ZF, ZF + 0.12, tp, 'flrtd', 1.06); for (const [p, q, y0, y1] of [[h.x0 - 0.07, h.x0, h.y0, h.y1 + 0.07], [h.x1, h.x1 + 0.07, h.y0, h.y1 + 0.07], [h.x0, h.x1, h.y1, h.y1 + 0.07]]) bx(Q, F, p, q, y0, y1, ZF, ZF + 0.035, wf, 'flrtd');
+    // 左右的壁柱、簷口下一道、招牌底下兩道線腳
+    for (const [p, q] of [[a, a + 0.3], [b - 0.34, b]]) { bx(P, F, p, q, 4.05, 6.9, ZF, ZF + 0.07, tp, 'flr', 0.95); for (const [y, d] of [[6.9, 0.11], [7.0, 0.16], [7.1, 0.12]]) bx(P, F, Math.max(a, p - d * 0.4), Math.min(b, q + d * 0.4), y, y + 0.1, ZF, ZF + d, tp, 'flrtd', 0.92); }
+    bx(P, F, a, b, 3.9, 4.05, ZF, ZF + 0.14, tp, 'fbtd', 1.05); bx(P, F, a, b, 3.72, 3.8, ZF, ZF + 0.07, tp, 'ftd', 0.95); bx(P, F, a, b, 3.3, 3.42, ZF, ZF + 0.06, tp, 'ftd', 0.9); soot(T, F, a + 0.32, b - 0.32, 3.42, 3.72, ZF + 0.013, tp, 0.72, 1, 0.3, 0.3); soot(T, F, a + 0.32, b - 0.36, 4.05, 4.75, ZF + 0.013, tp, 1, 0.8, 0.15, 0.3); bx(P, F, a, b, 7.3, 7.5, ZF, ZF + 0.05, tp, 'fd', 0.8);
+    // 牆上的字：紅色中文、橘色英文
+    { let x = a + 1.52; for (const ch of '福州驛站') { for (const q of EST[ch].s) T.stroke(Q, F, q, x, 4.36, 0.34, 0.042, ZF, ZF + 0.05, shade(C('#e02c26'), 1.45), 0.45); x += 0.375; } T.word(F, 'FOOCHOW ESTAY CAFE', a + 0.96, 4.12, 0.175, 0.042, ZF, ZF + 0.05, shade(C('#f07030'), 1.6), { set: { ...STROKES, ...EST }, gap: 1.75, dark: 0.4 }); }
+    ac(F, a + 3.78, 4.55, ZF, 1.12, C('#e6e5de')); T.pipe(F, b - 0.42, 4.05, 4.62, ZF + 0.02, C('#d9d3c4')); rod(nQ, F.p(b - 0.5, 4.5, ZF + 0.06), F.p(b - 0.2, 3.9, ZF + 0.2), 0.018, 0.018, C('#3a3632'), { seg: 3 });
+    rod(nQ, F.p(a + 0.02, 5.0, ZF + 0.1), F.p(a + 0.42, 4.98, ZF + 0.1), 0.02, 0.02, C('#e2e0da'), { seg: 3 }); rod(nQ, F.p(a + 0.42, 4.98, ZF + 0.1), F.p(a + 0.2, 4.2, ZF + 0.1), 0.028, 0.02, C('#2a2624'), { seg: 3 }); bx(nQ, F, a + 0.34, a + 0.5, 3.76, 3.86, ZF + 0.07, ZF + 0.17, C('#26221f'), 'flrtd');
+    leafy(T, F, a + 0.66, 4.06, ZF + 0.1, 0.34, 0.4, 44, C('#9aba5e'), 1); leafy(T, F, b - 0.08, 4.7, ZF + 0.1, 0.2, 0.3, 16, C('#6f9a48'), 1);
+    top(a, b, ZF, 7.6, 5.0, 9.7, -2.6, 7.7, redR, { fc: C('#5b2623'), over: 0.62, fh: 0.2 });
+    // 樓下：裡面暗暗的咖啡店、右邊一段摺疊門；騎樓外緣兩片綠色捲簾，左邊收得高、右邊放得低
+    shopf(5, tp, [[0.4, 3.05, 'open', FLO, ['#5b4a3c', '#77685a', '#4a4f4c']], [3.2, 4.05, 'gate']]);
+    const slat = (g, W, H) => { g.fillStyle = '#149a48'; g.fillRect(0, 0, W, H); for (let y = 0; y < H; y += 5) { g.fillStyle = 'rgba(0,45,18,0.30)'; g.fillRect(0, y, W, 1.6); g.fillStyle = 'rgba(190,255,205,0.10)'; g.fillRect(0, y + 2.4, W, 1.2); } }, gr = shade(C('#149a48'), 1.1), xm = a + 2.2, zb = ZF - 0.1;
+    for (const [x0, x1, y0, dr] of [[a + 0.31, xm, 2.28, (g, W, H) => slat(g, W, H)], [xm + 0.03, b - 0.31, 0.98, (g, W, H, t) => { slat(g, W, H); t('福州驛站', 0.5, 0.42, 0.17, '#eef6ec', { f: 'cjk', max: 0.8 }); t('Foochow Estay Cafe', 0.5, 0.56, 0.085, '#eef6ec', { max: 0.86, wt: 500 }); }]]) {
+      panel(S, F, x0, x1, y0, 3.27, zb, T.art(x1 - x0, 3.27 - y0, '#149a48', dr, 55), undefined, 1.15); panel(Q, new Frame(...F.p(x1, 0, zb - 0.02).filter((_, k) => k !== 1), -F.tx, -F.tz, -F.nx, -F.nz), 0, x1 - x0, y0, 3.27, 0, null, shade(gr, 0.75)); bx(nQ, F, x0 - 0.02, x1 + 0.02, y0 - 0.05, y0, zb - 0.045, zb + 0.025, C('#0d5a2b'), 'fbrltd'); bx(nQ, F, x0, x1, 3.16, 3.3, zb - 0.09, zb + 0.05, gr, 'fbd', 0.8); }
+    site.solid(xm + 0.03, b - 0.3, zb - 0.05, zb + 0.03); for (const x of [xm + 0.25, b - 0.55]) rod(nQ, F.p(x, FLO, zb), F.p(x, 0.95, zb), 0.008, 0.008, C('#d9d4c8'), { seg: 3 });
+    { const x = a + 1.45, zt = ZI + 0.62, m = C('#cfcac0'), st = C('#5a3426'); cyl(nQ, F, x, zt, 0.46, 0.46, 0.84, 0.88, m, { seg: 14, m: 0, top: true, bottom: true }); cyl(nQ, F, x, zt, 0.05, 0.05, FLO, 0.84, C('#3a3a3a'), { seg: 6, m: 0 }); cyl(nQ, F, x, zt, 0.24, 0.06, FLO, 0.22, C('#3a3a3a'), { seg: 8, m: 0 }); for (const [dx, dz] of [[-0.66, -0.1], [0.66, 0.05]]) { cyl(nQ, F, x + dx, zt + dz, 0.15, 0.17, 0.52, 0.57, st, { seg: 8, m: 0, top: true }); for (let i = 0; i < 4; i++) { const u = Math.PI * (0.25 + i / 2); rod(nQ, F.p(x + dx + Math.cos(u) * 0.12, 0.52, zt + dz + Math.sin(u) * 0.12), F.p(x + dx + Math.cos(u) * 0.17, FLO, zt + dz + Math.sin(u) * 0.17), 0.013, 0.013, C('#2f2f2f'), { seg: 3 }); } } site.post(x, zt, 0.44); }
+    potted(T, F, b - 0.62, ZF + 0.24, 0.2, 0.62, 16, { y: 0, pr: 0.17, ph: 0.26, stems: 0, leaf: C('#7d9a55') });
   }
-  { // ---- Boonia 畫框店：奶白三層，二樓有一片褐色浪板雨遮，三樓是退進去的陽台
-    const a = U[6], b = U[7], hs = [{ x0: a + 0.45, x1: a + 1.75, y0: 5.0, y1: 6.7 }, { x0: a + 2.2, x1: b - 0.65, y0: 5.0, y1: 6.7 }]; arc(6, ivory); wal(P, a, b, 4.0, 8.95, hs, ivory); for (const h of hs) win(F, h.x0, h.x1, h.y0, h.y1, ZF - 0.16, { n: 2, tr: 0.72, fr: C('#7d8486'), gl: C('#4d5c60') });
-    ac(F, b - 0.7, 4.62, ZF, 1.1); ac(F, a + 1.1, 4.62, ZF, 0.95); bx(P, F, a, a + 0.18, 4, 8.9, ZF, ZF + 0.1, ivory, 'flr'); bx(P, F, b - 0.18, b, 4, 8.9, ZF, ZF + 0.1, ivory, 'flr'); bx(P, F, a, b, 8.85, 8.98, ZF - 0.12, ZF + 0.14, white, 'fbtd'); bx(P, F, a, b, 8.1, 8.2, ZF, ZF + 0.08, ivory, 'ftd');
-    { const n = 14, g = (b - a - 0.1) / n; for (let i = 0; i < n; i++) fan(A, [F.p(a + 0.05 + g * i, 6.92, ZF + 0.95), F.p(a + 0.05 + g * (i + 1), 6.92, ZF + 0.95), F.p(a + 0.05 + g * (i + 1), 7.3, ZF + 0.02), F.p(a + 0.05 + g * i, 7.3, ZF + 0.02)], C(i % 2 ? '#64463c' : '#7d5a4e')); for (const x of [a + 0.3, b - 0.3]) rod(nQ, F.p(x, 6.4, ZF + 0.02), F.p(x, 6.92, ZF + 0.9), 0.02, 0.02, C('#55504c'), { seg: 3 }); }
-    const zz = ZF - 1.3, q = [{ x0: a + 0.4, x1: a + 1.6, y0: 9.1, y1: 10.0 }, { x0: a + 2.0, x1: a + 2.9, y0: 8.1, y1: 10.05 }, { x0: a + 3.2, x1: b - 0.3, y0: 9.1, y1: 10.0 }]; wall(P, F, a, b, 8.0, 10.35, q, ivory, { z: zz, depth: 0.1, k: 0.82 }); for (const h of q) win(F, h.x0, h.x1, h.y0, h.y1, zz - 0.09, { n: 2, fr: C('#7d8486') });
-    fan(P, [F.p(a, 8.08, ZF), F.p(b, 8.08, ZF), F.p(b, 8.08, zz), F.p(a, 8.08, zz)], ivory, 0.85); for (const x of [a, b - 0.16]) bx(P, F, x, x + 0.16, 8.9, 10.35, ZF - 0.2, ZF, ivory, 'fblr'); bx(P, F, a, a + 0.1, 8.0, 10.35, zz, ZF - 0.2, ivory, 'lr', 0.85); bx(P, F, b - 0.1, b, 8.0, 10.35, zz, ZF - 0.2, ivory, 'l', 0.85);
-    T.sign(F, a + 0.08, b - 0.02, 3.35, 4.5, ZF + 0.02, '#e2cf72', (g, W, H, t) => { g.fillStyle = '#25274a'; g.fillRect(W * 0.38, H * 0.12, W * 0.46, H * 0.38); t('Boonia', 0.61, 0.33, 0.34, '#f0e8d0', { f: 'serif' }); t('frame gallery', 0.61, 0.76, 0.32, '#3a362c', { f: 'serif', wt: 500 }); }, { px: 62 });
-    top(a, b, ZF, 10.35, 5.6, 11.9, -2.6, 10.1, brownR, { wr: 10.2, wl: 7.4, wc: ivory, wB: P, over: 0.55, fc: C('#6a3630'), fh: 0.2 });
-    shopf(6, ivory, [[0.35, 2.9, 'glass', 0.5], [3.1, 4.1, 'open', FLO, ['#8a6a42', '#c9b27a', '#5a4a3a']]]);
-  }
-
-  // ================================================================ 東側（小巷）：二層素牆、刺青店、電話店
-  { bx(P, F, U[7], U[7] + 0.03, 4.0, 10.2, ZF - 0.05, ZF, ivory, 'f'); const e = edge([U[7] + 0.03, ZF], [19.85, ZB]), G = e.G, w = e.w, wh = paint('#dde0e2', 1.4), zc = 16.1, up1 = [{ x0: 4, x1: 5.6, y0: 5, y1: 6.4 }, { x0: 9, x1: 10.6, y0: 8, y1: 9.3 }], hs = [{ x0: 11.6, x1: 14.9, y0: FLO, y1: 2.7 }], h2 = [{ x0: 17.0, x1: 21.2, y0: FLO, y1: 2.8 }, { x0: 22.4, x1: 23.4, y0: 0, y1: 2.2 }], u2 = [{ x0: 17.6, x1: 19.2, y0: 4.8, y1: 6.1 }, { x0: 20.8, x1: 22.4, y0: 4.8, y1: 6.1 }, { x0: 24, x1: 25.2, y0: 4.8, y1: 6.1 }];
-    bx(P, G, 0, 2.4, 2.95, 4.0, -0.35, 0, ivory, 'fbd'); wall(P, G, 2.4, zc, -0.8, 4.0, hs, wh, { depth: 0.16 }); wall(P, G, 0, zc, 4.0, 10.25, up1, ivory, { depth: 0.16 }); wall(P, G, zc, w, -0.8, 7.0, [...h2, ...u2].filter((q) => q.y0 < 3), wh, { depth: 0.16 });
-    for (const q of [...up1, ...u2]) { win(G, q.x0, q.x1, q.y0, q.y1, q.x0 > zc ? 0.01 : -0.15, { n: 3, fr: C('#c9ccca') }); bx(nP, G, q.x0 - 0.1, q.x1 + 0.1, q.y1 + 0.05, q.y1 + 0.13, 0, 0.4, wh, 'flrtd'); }
-    win(G, 11.6, 14.9, FLO, 2.7, -0.15, { n: 3, fr: C('#2a2c2e'), gl: C('#33302e') }); T.sign(G, 11.3, 15.2, 2.95, 3.85, 0.02, '#c86a3a', (g, W, H, t) => { t('TATTOO', 0.5, 0.42, 0.6, '#6d1616'); t('71ST SKIN SLAVERY', 0.5, 0.82, 0.24, '#3a1512'); }, { px: 48 });
-    T.open(G, 17.0, 21.2, FLO, 2.8, -0.15, ['#d82a34', '#eceae6', '#5a6066']); T.sign(G, 16.6, 21.6, 3.0, 4.0, 0.02, '#d82a34', (g, W, H, t) => { t('HOTLINK', 0.5, 0.4, 0.56, '#f4f2ee'); t('KEDAI ALAT TELEKOMUNIKASI', 0.5, 0.82, 0.24, '#f4f2ee'); }, { px: 44 }); panel(PT, G, 22.4, 23.4, 0, 2.2, -0.15, partUV(PARTS.PANEL), C('#7c8a86'));
-    T.stain(G, 0, w, 3.95, 4.12, 0.02, conc, 0.7, 0.9, 0.35, 0.8); for (const x of [2.5, 7.8, 16.1, 23.8]) T.pipe(G, x, 0, x > zc ? 6.8 : 7.3, 0.02, C('#a9a69c')); for (const [x, y] of [[7.0, 4.7], [12.2, 5.2], [19.9, 4.4], [23.2, 4.5]]) ac(G, x, y, 0, 0.95);
-    // 小巷那一段後棟的屋頂
-    fan(A, [F.p(U[6], 7.0, ZB), F.p(U[6], 7.0, -2.6), F.p(U[7] - 0.05, 7.0, -2.6), F.p(U[7] - 0.15, 7.0, ZB)], C('#a5574b')); bx(P, F, U[6], U[7] - 0.05, 7.0, 10.1, -2.7, -2.6, ivory, 'b', 0.85);
+  { // ---- 好雅文 Boonia Frame Gallery：奶白三層。白色大招牌、兩台冷氣、一整排深色玻璃百葉、深色浪板雨遮；再上去一段素牆，頂樓是露台、壓著一片褐紅色的大屋簷
+    const a = U[6], b = U[7], cr = paint('#eae4da', 1.46), pink = paint('#c98d86', 1.2), mar = shade(C('#5d2b26'), 1.15), marR = shade(C('#7d3a31'), 1.15), sof = paint('#e6e0d9', 1.6), wh = shade(C('#f1f1ec'), 1.15);
+    const h = { x0: a + 0.52, x1: a + 3.42, y0: 4.98, y1: 6.42 }, YP = 8.38, YS = 10.05, zz = ZF - 3.0, zo = ZF + 0.95, zr = 6.2, yr = 11.15, zb = -2.6, yb = 9.6, zq = zr - (yr - YS) / (yr - yb) * (zr - zb);
+    arc(6, cr, [HC, 4.0], 0.5); wal(P, a, b, 4.0, YP, [h], cr, { depth: 0.2 });
+    // 五片深色玻璃百葉
+    { const z = ZF - 0.17, m = 5, g = (h.x1 - h.x0) / m, n = 10, d = (h.y1 - h.y0 - 0.1) / n; panel(Q, F, h.x0, h.x1, h.y0, h.y1, z, null, C('#181b1d'));
+      for (let i = 0; i < m; i++) for (let k = 0; k < n; k++) { const x0 = h.x0 + g * i + 0.03, x1 = x0 + g - 0.06, y = h.y0 + 0.05 + d * k; fan(GL, [F.p(x0, y, z + 0.085), F.p(x1, y, z + 0.085), F.p(x1, y + d * 0.96, z + 0.03), F.p(x0, y + d * 0.96, z + 0.03)], C('#465257'), 0.72 + 0.4 * rnd()); }
+      for (let i = 0; i <= m; i++) { const x = Math.min(h.x1 - 0.025, Math.max(h.x0 + 0.025, h.x0 + g * i)); bx(i % m ? nQ : Q, F, x - 0.025, x + 0.025, h.y0, h.y1, z, z + 0.12, wh, 'flr'); } for (const y of [h.y0, h.y1 - 0.05]) bx(Q, F, h.x0, h.x1, y, y + 0.05, z, z + 0.12, wh, 'ftd'); }
+    for (const [p, q, y0, y1] of [[h.x0 - 0.34, h.x0 - 0.2, 4.72, 6.66], [h.x1 + 0.2, h.x1 + 0.34, 4.72, 6.66], [h.x0 - 0.2, h.x1 + 0.2, 6.54, 6.66], [h.x0 - 0.2, h.x1 + 0.2, 4.72, 4.86]]) bx(P, F, p, q, y0, y1, ZF, ZF + 0.12, cr, 'flrtd', 1.02);
+    for (const [p, q] of [[a, a + 0.2], [b - 0.2, b]]) bx(P, F, p, q, 4, YP - 0.1, ZF, ZF + 0.1, cr, 'flr'); ac(F, a + 1.4, 4.24, ZF + 0.02, 1.2, C('#e9e8e1')); ac(F, a + 3.58, 4.24, ZF + 0.02, 1.2, C('#e9e8e1'));
+    for (const x of [a + 1.4, a + 3.58]) { disc(nQ, F, x - 0.096, 4.588, 0.255, ZF + 0.552, C('#8b908e'), { seg: 12 }); disc(nQ, F, x - 0.096, 4.588, 0.06, ZF + 0.575, C('#f0efe9'), { seg: 8 }); for (let k = 0; k < 6; k++) { const u = k * Math.PI / 6, c = Math.cos(u) * 0.25, s = Math.sin(u) * 0.25; fan(nQ, [F.p(x - 0.096 - c + s * 0.03, 4.588 - s - c * 0.03, ZF + 0.563), F.p(x - 0.096 + c + s * 0.03, 4.588 + s - c * 0.03, ZF + 0.563), F.p(x - 0.096 + c - s * 0.03, 4.588 + s + c * 0.03, ZF + 0.563), F.p(x - 0.096 - c - s * 0.03, 4.588 - s + c * 0.03, ZF + 0.563)], C('#5e6361')); } }
+    // 招牌：白底，中間一塊黃底的毛筆字，下面黑色英文
+    bx(Q, F, a + 0.05, b - 0.04, 2.96, 4.14, ZF + 0.02, ZF + 0.14, C('#dfe1e0'), 'lrtd'); panel(S, F, a + 0.05, b - 0.04, 2.96, 4.14, ZF + 0.14, T.art(b - a - 0.09, 1.18, '#f4f5f4', (g, W, H) => {
+      g.fillStyle = '#eeb63c'; g.fillRect(W * 0.27, H * 0.07, W * 0.48, H * 0.55); g.fillStyle = 'rgba(255,240,190,0.18)'; g.fillRect(W * 0.27, H * 0.07, W * 0.48, H * 0.2);
+      const u = H * 0.0475, ox = W * 0.51 - u * 15.6, oy = H * 0.585; g.fillStyle = '#17130f';
+      for (const [pts, w0, w1] of INK) { let len = 0; const sg = pts.slice(1).map((p, i) => { const d = Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]); len += d; return d; }); let run = 0; sg.forEach((d, i) => { const m = Math.max(3, Math.ceil(d * 6)); for (let k = 0; k <= m; k++) { const f = k / m, t = (run + d * f) / len, w = w0 + (w1 - w0) * t - 0.28 * Math.sin(Math.PI * t), x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f; g.beginPath(); g.ellipse(ox + (x + 0.5) * u, oy - y * u, Math.max(0.35, w * 0.62) * u, Math.max(0.3, w * 0.5) * u, -0.6, 0, 7); g.fill(); } run += d; }); }
+      g.fillStyle = '#1b1b1d'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = `900 ${H * 0.2}px "Arial Black", "Helvetica Neue", Arial, sans-serif`; const words = ['Boonia', 'Frame', 'Gallery'], sp = H * 0.045, ww = words.map((s) => [...s].reduce((q, c) => q + g.measureText(c).width + sp, 0)), tot = ww.reduce((p, q) => p + q, 0), room = W * 0.72, k = Math.min(1, (room - W * 0.1) / tot), gap = (room - tot * k) / 2; let x = W * 0.16;
+      words.forEach((s, i) => { for (const c of s) { g.save(); g.translate(x, H * 0.815); g.scale(k, 1); g.fillText(c, 0, 0); g.restore(); x += (g.measureText(c).width + sp) * k; } x += gap; });
+    }, 84), undefined, 1.35);
+    // 深色浪板雨遮：一凹一凸，底下三角鐵架
+    { const n = 26, x0 = a + 0.04, x1 = b + 0.05, g = (x1 - x0) / n, yw = 7.12, ye = 7.0, zf = ZF + 1.08; for (let i = 0; i < n; i++) { const p = x0 + g * i, q = p + g, u = i % 2 ? 0.035 : 0, v = 0.035 - u; fan(A, [F.p(p, ye + u, zf), F.p(q, ye + v, zf), F.p(q, yw + v, ZF + 0.01), F.p(p, yw + u, ZF + 0.01)], C(i % 2 ? '#4e4d49' : '#6a6862'), 0.95 + 0.15 * rnd()); }
+      const st = C('#5c3a30'); bx(Q, F, x0, x1, ye - 0.05, ye - 0.01, zf - 0.09, zf - 0.03, st, 'fbd'); bx(nQ, F, x0, x1, 6.99, 7.03, ZF + 0.52, ZF + 0.56, st, 'fbd');
+      for (const x of [a + 0.24, (a + b) / 2, b - 0.24]) { rod(Q, F.p(x, 6.62, ZF + 0.02), F.p(x, ye - 0.03, zf - 0.06), 0.02, 0.02, st, { seg: 4 }); rod(nQ, F.p(x, 7.06, ZF + 0.02), F.p(x, ye - 0.04, zf - 0.06), 0.018, 0.018, st, { seg: 3 }); for (const t of [0.3, 0.62]) rod(nQ, F.p(x, 6.62 + (ye - 6.65) * t, ZF + 1.0 * t), F.p(x, 7.05 - 0.1 * t, ZF + 1.0 * (t + 0.12)), 0.012, 0.012, st, { seg: 3 }); } }
+    // 露台：矮牆、壓頂、退進去三公尺的後牆；左邊半截粉紅矮牆，右邊整個打開
+    bx(P, F, a - 0.03, b + 0.02, YP - 0.02, YP + 0.12, ZF - 0.22, ZF + 0.13, wh, 'fblrtd', 0.97); soot(T, F, a + 0.2, b - 0.2, YP - 0.6, YP - 0.02, ZF + 0.013, cr, 0.74, 1, 0.26, 0.2); soot(T, F, a + 0.2, b - 0.2, 4.15, 4.7, ZF + 0.013, cr, 1, 0.78, 0.15, 0.3); bx(P, F, a, b, 7.6, YP, ZF - 0.2, ZF - 0.19, cr, 'b', 0.9); fan(P, [F.p(a, 7.6, ZF - 0.2), F.p(b, 7.6, ZF - 0.2), F.p(b, 7.6, zz), F.p(a, 7.6, zz)], conc, 0.8);
+    { const hs = [{ x0: a + 0.45, x1: a + 1.65, y0: 8.75, y1: 9.7 }, { x0: a + 2.05, x1: a + 2.95, y0: 7.6, y1: 9.7 }, { x0: a + 3.3, x1: b - 0.25, y0: 8.75, y1: 9.7 }]; wall(P, F, a, b, 7.6, YS, hs, cr, { z: zz, depth: 0.1, k: 0.8 }); for (const q of hs) win(F, q.x0, q.x1, q.y0, q.y1, zz - 0.09, { n: 2, fr: C('#8f9596') }); }
+    bx(P, F, a, a + 0.12, 7.6, 8.95, zz, ZF - 0.2, pink, 'lrt'); bx(P, F, a, a + 0.12, YP + 0.12, 8.95, ZF - 0.24, ZF - 0.2, pink, 'f'); bx(P, F, b - 0.14, b - 0.01, 7.6, YP, zz, ZF - 0.2, cr, 'l', 0.85); bx(P, F, b - 0.18, b + 0.02, YP, YP + 0.1, zz, ZF - 0.22, wh, 'lrt', 0.95);
+    bx(P, F, a + 0.01, a + 0.19, YP + 0.1, YS, ZF - 0.2, ZF - 0.02, wh, 'fblr'); bx(Q, F, b - 0.3, b - 0.22, YP + 0.1, YS, ZF - 0.16, ZF - 0.08, C('#4c4844'), 'fblr'); bx(P, F, b - 0.2, b - 0.02, YP + 0.1, YS, zz - 0.02, zz + 0.14, cr, 'flr', 0.9);
+    leafy(T, F, a + 0.12, 9.0, ZF + 0.02, 0.24, 0.7, 14, C('#7c9a52')); leafy(T, F, b - 0.05, YP + 0.1, ZF - 0.4, 0.3, 0.35, 12, C('#7c9a52'));
+    // 大屋簷：淺色平底、褐紅色封板，往前伸一公尺；屋面在封板後面慢慢高上去
+    { const x0 = a - 0.08, x1 = b + 0.14, n = 5; fan(P, [F.p(x0, YS, zz - 0.1), F.p(x1, YS, zz - 0.1), F.p(x1, YS, zo), F.p(x0, YS, zo)], sof, 0.86); for (let i = 1; i < n; i++) bx(nQ, F, x0 + (x1 - x0) * i / n - 0.012, x0 + (x1 - x0) * i / n + 0.012, YS - 0.015, YS - 0.012, zz, zo - 0.05, C('#a59a8e'), 'd', 1.6); for (let i = 1; i < 4; i++) bx(nQ, F, x0, x1, YS - 0.013, YS - 0.012, zz + (zo - zz) * i / 4 - 0.012, zz + (zo - zz) * i / 4 + 0.012, C('#a59a8e'), 'd', 1.6);
+      bx(Q, F, x0, x1, YS - 0.05, YS + 0.2, zo - 0.06, zo + 0.02, mar, 'fblrtd'); bx(nQ, F, x0 - 0.03, x1 + 0.03, YS + 0.1, YS + 0.22, zo + 0.02, zo + 0.13, shade(mar, 0.85), 'flrtd'); T.slope([[x0, YS + 0.2, zo], [x1, YS + 0.2, zo], [x1, yr, zr], [x0, yr, zr]], marR); T.slope([[x1, yb, zb - 0.1], [x0, yb, zb - 0.1], [x0, yr, zr], [x1, yr, zr]], marR, 0.86);
+      const ga = [[zo, YS - 0.05], [zq, YS - 0.05], [zr, yr], [zo, YS + 0.2]]; fan(Q, ga.map(([z, y]) => F.p(x1, y, z)), mar); fan(Q, ga.map(([z, y]) => F.p(x0, y, z)).reverse(), mar); for (const x of [x0, x1]) fan(A, [F.p(x, YS, zq), F.p(x, yb - 0.02, zb - 0.1), F.p(x, yb, zb - 0.1), F.p(x, YS + 0.02, zq)], mar); }
+    // 兩邊高出隔壁屋頂的側牆（東邊是跟 #3027 共用的牆：往後微微收窄）
+    const e = edge([b, ZF], [19.85, ZB]), G = e.G, side = (put, y0, s) => { const f = (q) => fan(P, s ? q.map(put) : q.map(put).reverse(), cr, 0.94); f([[ZF, y0], [zz, y0], [zz, YP], [ZF, YP]]); f([[zz, y0], [zb, y0], [zb, yb], [zq, YS], [zz, YS]]); };
+    side(([z, y]) => G.p(ZF - z, y, 0.014), 6.0, 1); side(([z, y]) => F.p(a - 0.014, y, z), 7.4, 0); bx(P, G, ZF - zb, e.w, 5.4, 7.0, -0.05, 0.014, cr, 'f', 0.9); soot(T, G, 0, ZF - zz, 7.3, YP - 0.02, 0.028, cr, 0.7, 1, 0.3, 0.3); soot(T, G, ZF - zz, ZF - zb, 7.6, 8.5, 0.028, cr, 1, 0.7, 0.25, 0.5); soot(T, G, ZF - zz, ZF - zq, 9.0, YS - 0.06, 0.028, cr, 0.66, 1, 0.25, 0.4);
+    for (const [x, w0] of [[5.2, 1.1], [9.4, 1.1]]) { win(G, x, x + w0, 8.75, 9.55, 0.03, { n: 2, fr: C('#c9ccca') }); bx(nP, G, x - 0.08, x + w0 + 0.08, 9.6, 9.68, 0.014, 0.34, cr, 'flrtd'); } T.pipe(G, 3.3, 7.6, 9.95, 0.02, C('#cfcabd'));
+    // 左邊界：米色塑膠落水管，上面接雨遮、下面到地上
+    for (const [p, q] of [[[a + 0.05, 8.2, ZF + 0.17], [a + 0.05, 4.3, ZF + 0.17]], [[a + 0.05, 4.3, ZF + 0.17], [a - 0.12, 4.0, ZF + 0.22]], [[a - 0.12, 4.0, ZF + 0.22], [a - 0.12, 0.1, ZF + 0.08]], [[a - 0.12, 0.12, ZF + 0.08], [a - 0.05, 0.08, ZF + 0.3]]]) rod(Q, F.p(...p), F.p(...q), 0.05, 0.05, C('#d3c7b2'), { seg: 6 }); for (const y of [1.6, 2.9, 5.4, 6.9]) bx(nQ, F, (y > 4 ? a + 0.05 : a - 0.12) - 0.065, (y > 4 ? a + 0.05 : a - 0.12) + 0.065, y, y + 0.07, ZF + 0.02, ZF + (y > 4 ? 0.23 : 0.2), C('#b9ad98'), 'flrtd');
+    // 樓下：左邊深色木框玻璃門（裡面掛著畫框），中間一段牆，摺疊鐵門，右邊一扇窗；門上一條黃底的舊招牌
+    { const wd = C('#3f2a1f'), q = [{ x0: a + 0.32, x1: a + 1.98, y0: FLO, y1: 2.6 }, { x0: a + 2.3, x1: a + 3.1, y0: FLO, y1: 2.6 }, { x0: a + 3.22, x1: b - 0.2, y0: 0.85, y1: 2.6 }], z = ZI - 0.15; wall(P, F, a, b, -0.8, HC + 0.1, q, cr, { z: ZI, depth: 0.16, k: 0.92 });
+      panel(Q, F, q[0].x0, q[0].x1, FLO, 2.6, z, null, C('#2b211b')); const cs = ['#7e9aa8', '#b86a4a', '#d9c48a', '#5f7f5a', '#c9a0a0', '#e0dccf', '#6a5a8a', '#8a4a3a']; for (let i = 0; i < 8; i++) { const x = q[0].x0 + 0.16 + (i % 2) * 0.33, y = 0.55 + (i >> 1) * 0.49, w = 0.27, hh = 0.36; bx(nQ, F, x, x + w, y, y + hh, z, z + 0.03, C(i % 3 ? '#a8803f' : '#6b4526'), 'flrt'); panel(nQ, F, x + 0.04, x + w - 0.04, y + 0.04, y + hh - 0.04, z + 0.042, null, C(cs[i])); }
+      for (const [x0, x1, y0, y1] of [[q[0].x0, q[0].x0 + 0.09, FLO, 2.6], [q[0].x1 - 0.09, q[0].x1, FLO, 2.6], [q[0].x0 + 0.83, q[0].x0 + 0.92, FLO, 2.6], [q[0].x0, q[0].x1, 2.48, 2.6], [q[0].x0, q[0].x0 + 0.83, FLO, 0.45]]) bx(Q, F, x0, x1, y0, y1, z, z + 0.1, wd, 'flrtd'); bx(Q, F, q[0].x0 + 0.92, q[0].x1 - 0.09, FLO, 0.95, z, z + 0.07, wd, 'ft', 1.15); panel(GL, F, q[0].x0 + 0.98, q[0].x1 - 0.15, 1.02, 2.4, z + 0.05, null, C('#3a3f3d')); bx(nQ, F, q[0].x0 + 0.92, q[0].x1 - 0.09, 0.95, 1.02, z, z + 0.08, wd, 'ftd'); bx(nQ, F, q[0].x0 + 0.97, q[0].x0 + 1.0, 1.05, 1.4, z + 0.1, z + 0.14, C('#c9b27a'), 'flr');
+      T.gate(F, q[1].x0, q[1].x1, FLO, 2.6, z, C('#a8a39a')); win(F, q[2].x0, q[2].x1, 0.85, 2.6, z, { n: 2, fr: alu, gl: C('#4d5654') }); bx(nQ, F, q[2].x0 + 0.1, q[2].x0 + 0.4, 1.5, 1.95, z + 0.05, z + 0.06, C('#e9e6dc'), 'f'); bx(nQ, F, q[2].x0 + 0.52, q[2].x0 + 0.75, 1.3, 1.62, z + 0.05, z + 0.06, C('#d9b08a'), 'f');
+      T.sign(F, a + 0.3, a + 3.1, 2.68, 2.98, ZI + 0.01, '#d9a92e', (g, W, H, t) => { t('FRAME  GALLERY', 0.5, 0.54, 0.66, '#3a2413', { wt: 600 }); }, { px: 56, d: 0.05 }); }
+    for (const [x, z, r, hh] of [[a + 0.52, ZF - 0.24, 0.36, 1.25], [a + 1.12, ZF - 0.2, 0.34, 1.35], [a + 2.95, ZF - 0.24, 0.36, 1.1], [a + 3.5, ZF - 0.2, 0.34, 1.0]]) { potted(T, F, x, z, r + 0.06, hh, 105, { leaf: C(x < a + 1 ? '#5b9438' : '#69a243'), pr: 0.17, ph: 0.26 }); site.post(x, z, 0.22); }
+    // 後棟的屋頂（隔壁 #3027 的後段比它矮一點）
+    fan(A, [F.p(a, 7.0, ZB), F.p(a, 7.0, zb), F.p(b - 0.05, 7.0, zb), F.p(b - 0.15, 7.0, ZB)], C('#a5574b')); bx(P, F, a, b - 0.05, 7.0, yb - 0.04, zb - 0.1, zb, cr, 'b', 0.85);
   }
 
   // ================================================================ 後巷（北面）：高低不一的後棟和小院子

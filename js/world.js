@@ -1635,6 +1635,15 @@ shopRoofs(b, poly, H, inner, parapet);
       const ax = row.a[0], az = -row.a[1], bx = row.b[0], bz = -row.b[1], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, dx = row.d[0], dz = -row.d[1];
       const n = Math.floor(L / row.pitch), h = Math.atan2(dx, dz), m0 = (L - n * row.pitch) / 2, hl = row.len / 2;
       const wd = uz * dx - ux * dz > 0 ? 0.05 : -0.05; // 四角的順序要讓面朝上，不然白線被當成背面、變暗
+      if (row.par) { // 順著路停的一排：沒有格線，一台一台稍微停得不齊
+        for (let k = 0; k < n; k++) {
+          const hk = hash(ri * 9973 + k * 131 + 77); if (hk % 100 >= row.f) continue;
+          const j = ((hk >> 8) % 100) / 100 - 0.5, x = ax + ux * (m0 + (k + 0.5) * row.pitch + j * 0.7) - uz * j * 0.16, z = az + uz * (m0 + (k + 0.5) * row.pitch + j * 0.7) + ux * j * 0.16; if (world.resolveCircle(x, z, 0.95, null).hit) continue;
+          const type = parkType(hk), reach = CAR_TYPES[type].L / 2 - 1, h2 = h + (((hk >> 4) % 100) / 100 - 0.5) * 0.05, ids = [addCircle(x + Math.sin(h2) * reach, z + Math.cos(h2) * reach, 0.95), addCircle(x - Math.sin(h2) * reach, z - Math.cos(h2) * reach, 0.95)];
+          parked.push({ type, x, z, h: h2, color: parkColor(hk, type), ids, taken: false });
+        }
+        return;
+      }
       const line = (lx, lz) => marks.quad([lx - ux * wd - dx * hl, MARK_Y, lz - uz * wd - dz * hl], [lx + ux * wd - dx * hl, MARK_Y, lz + uz * wd - dz * hl],
         [lx + ux * wd + dx * hl, MARK_Y, lz + uz * wd + dz * hl], [lx - ux * wd + dx * hl, MARK_Y, lz - uz * wd + dz * hl], null, null, [0, 1, 0]);
       let prev = false;

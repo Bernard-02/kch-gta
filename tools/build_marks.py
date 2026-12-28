@@ -138,6 +138,9 @@ def main(path, debug=None):
             t, a, b = lane_zone(p, d, pk); m = (a + b) / 2
             for v0, v1 in ((a, m - 0.24), (m + 0.24, b)): yellow.append(quad(p, t, -0.275, 0.275, v0, v1))
         cut.append([round(pts[-1][0], 1), round(pts[-1][1], 1), 5.0])
+    if D.get('siam'):                           # 浮羅岸 Siam、Makan Sama 門口的便道：一道道黃色減速帶
+        t = D['siam']['d']
+        for x, y, o0, o1 in D['siam']['humps']: yellow.append(quad((x, y), t, -0.27, 0.27, -o1, -o0))
     for p, d, pk in Y_ZEBRA:
         t, a, b = lane_zone(p, d, pk); m = max(2, int((b - a + 0.6) / 1.1)); v = (a + b) / 2 - (m * 1.1 - 0.6) / 2
         for i in range(m): yellow.append(quad(p, t, -1.15, 1.15, v + i * 1.1, v + i * 1.1 + 0.5))

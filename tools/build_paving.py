@@ -19,6 +19,7 @@ un = lambda f: list(zip(f[0::2], f[1::2]))   # noqa: E731
 polys = lambda g: [q for q in (g.geoms if hasattr(g, 'geoms') else [g]) if q.geom_type == 'Polygon' and not q.is_empty]   # noqa: E731
 FAR = 950
 BRICK_ISLES = [(350.5, -205.3), (-385.3, -12.7), (-349.0, -37.73), (-220.2, -126.0)]             # 整塊鋪紅磚的安全島（貓家族雕像那一塊、海唇街的兩段分隔島，使用者的街景）
+CEMENT_ISLES = [(460.9, -325.2), (450.0, -319.6), (490.0, -340.6)]             # 整塊素水泥的路墩：浮羅岸 Siam 門口那一條（使用者的街景：窄窄的黑白路墩，不是草地）
 BAND, FILL, REACH = 3.0, 3.4, 9.0          # 靠路那一條至少多寬；離房子剩不到 2×FILL 就整片鋪滿；最遠鋪到離路多遠
 
 def tri_union(s):
@@ -39,10 +40,11 @@ for name, line, sgn in (('south', D['south'], -1), ('north', D['north'], 1)):
     isles = [g for g in polys(free) if g.area < 7000 and not g.touches(land.exterior) and g.boundary.distance(land.exterior) > 0.5 and g.intersection(bld).area < 1]
     for g in isles:
         g2 = g.difference(unary_union([parks, mall])); brick = name == 'south' and any(Point(x, y).within(g) for x, y in BRICK_ISLES)
-        side = Polygon() if name == 'north' or g.buffer(-4.5).is_empty else KL.buffer(2.4, cap_style='flat').intersection(g2).buffer(-0.2).buffer(0.2)
+        thin = name == 'south' and g.area < 400 and any(g.distance(Point(x, y)) < 0.4 for x, y in CEMENT_ISLES)
+        side = Polygon() if thin or name == 'north' or g.buffer(-4.5).is_empty else KL.buffer(2.4, cap_style='flat').intersection(g2).buffer(-0.2).buffer(0.2)
         for q in polys(g2.difference(side.buffer(0.01))):
             if q.area < 0.4: continue
-            out['brick' if brick else 'cement' if q.buffer(-0.8).is_empty else 'green'].append(q)
+            out['brick' if brick else 'cement' if thin or q.buffer(-0.8).is_empty else 'green'].append(q)
         out['brick'] += [q for q in polys(side) if q.area > 8]
     rest = free.difference(unary_union(isles)) if isles else free
     if name == 'north': continue        # 北岸（甘榜、總督府、州議會）：路邊是草，沒有人行道
@@ -137,6 +139,11 @@ for z, ln in PDG:
     S, P, N = stations(ln, 0.6); bad = [i for i in range(len(S)) if math.sin(i * 0.73) + math.sin(i * 0.31 + 2) > 1.12]       # 斷掉、補成石板的地方
     gap = unary_union([LineString([(P[i][0] - N[i][0] * 16, P[i][1] - N[i][1] * 16), (P[i][0] + N[i][0] * 16, P[i][1] + N[i][1] * 16)]).buffer(0.31, cap_style='flat') for i in bad]) if bad else Polygon()
     r = unary_union([q for b in band for q in polys(b.difference(gap)) if q.area > 0.2]); ro.append(along(r, ln)); sl.append(along(g.difference(r), ln))
+if D.get('siamWalk'):                            # Siam 門口那條便道旁邊的人行道：墨綠石板、靠路邊一條粉紅地磚
+    W0 = D['siamWalk']; z = Polygon(W0).buffer(0).difference(unary_union([drive, bld, parks])).buffer(-0.02).buffer(0.02); ln = LineString(W0[:2]); [carve(k, z) for k in ('brick', 'green', 'cement')]
+    S, P, N = stations(ln, 0.6); bad = [i for i in range(len(S)) if math.sin(i * 0.73) + math.sin(i * 0.31 + 2) > 1.12]
+    gap = unary_union([LineString([(P[i][0] - N[i][0] * 6, P[i][1] - N[i][1] * 6), (P[i][0] + N[i][0] * 6, P[i][1] + N[i][1] * 6)]).buffer(0.31, cap_style='flat') for i in bad])
+    r = unary_union([q for q in polys(ln.buffer(0.86, cap_style='flat').difference(ln.buffer(0.56)).intersection(z).difference(gap)) if q.area > 0.1]); ro.append(along(r, ln)); sl.append(along(z.difference(r), ln))
 # Jalan Bukit Mata：停車場那一側的人行道，坡底松樹那個島沿著路緣石的一條
 bm = next(r for r in D['roads'] if r.get('n') == 'Jalan Bukit Mata' and len(r['p']) > 30); bl = LineString(un(bm['p']))
 zone = LineString([q for q in un(bm['p']) if q[0] < 63 and q[1] < -283]).buffer(-7.5, single_sided=True).difference(bl.buffer(1.6))

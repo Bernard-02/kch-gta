@@ -154,6 +154,8 @@ def main(path, debug=None):
     pads = []
     if dun:
         pads.append((Point(dun['x'], dun['y']), DUN_PAD))
+    if not any(b['id'] == 3014 for b in D['buildings']):
+        PADS.pop('#3014', None)      # 造型還沒做好、還沒放進地圖的
     for b in D['buildings']:
         key = b.get('n') if b.get('n') in PADS else '#%d' % b['id']
         if key in PADS:

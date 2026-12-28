@@ -5,7 +5,7 @@
 
 座標：x = 東（公尺）、y = 北（公尺），原點在匯出範圍的中心。
 """
-import json, math, random, sys
+import json, math, os, random, sys
 import xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw
 
@@ -603,12 +603,14 @@ EXTRA_BUILDINGS = [
     {'id': 3011, 'k': 'modern', 'lv': 22, 'n': 'Gateway Kuching', 'p': [(322, -460), (386, -455), (388, -440), (325, -438)]},
     {'id': 3012, 'k': 'modern', 'lv': 9, 'n': '華商大廈', 'p': [(250, -457), (276, -457), (276, -431), (250, -431)]},
     {'id': 3013, 'k': 'modern', 'lv': 6, 'n': 'SEGi College Sarawak', 'p': [(279, -457), (318, -458), (318, -438), (279, -438)]},
-    {'id': 3014, 'k': 'modern', 'lv': 8, 'n': 'Borneo Cultures Museum', 'p': [(-747, -437), (-783, -425), (-813, -402), (-833, -447), (-855, -481), (-822, -504), (-789, -516), (-771, -482)]},
-    {'id': 3015, 'k': 'modern', 'lv': 1, 'n': 'Open Air Market', 'p': [(-789, -61), (-773, -61), (-773, -45), (-789, -45)]},
-    {'id': 3016, 'k': 'modern', 'lv': 2, 'n': 'The Astana', 'p': [(-482, 430), (-394, 430), (-394, 466), (-482, 466)]},   # 砂拉越總督府：真正的位置在地圖北界外面，當背景
-    {'id': 3017, 'k': 'modern', 'lv': 1, 'n': "St Mary's Hall", 'p': [(-250, -378), (-215, -361), (-221, -349), (-256, -366)]},        # 聖瑪麗小學的風雨操場（開放的棚子）
+    {'id': 3014, 'f': 'borneo_museum', 'k': 'modern', 'lv': 8, 'n': 'Borneo Cultures Museum', 'p': [(-747, -437), (-783, -425), (-813, -402), (-833, -447), (-855, -481), (-822, -504), (-789, -516), (-771, -482)]},
+    {'id': 3015, 'f': 'open_market', 'k': 'modern', 'lv': 1, 'n': 'Open Air Market', 'p': [(-789, -61), (-773, -61), (-773, -45), (-789, -45)]},
+    {'id': 3016, 'f': 'astana', 'k': 'modern', 'lv': 2, 'n': 'The Astana', 'p': [(-482, 430), (-394, 430), (-394, 466), (-482, 466)]},   # 砂拉越總督府：真正的位置在地圖北界外面，當背景
+    {'id': 3017, 'f': 'st_mary_hall', 'k': 'modern', 'lv': 1, 'n': "St Mary's Hall", 'p': [(-250, -378), (-215, -361), (-221, -349), (-256, -366)]},        # 聖瑪麗小學的風雨操場（開放的棚子）
 ]
 for eb in EXTRA_BUILDINGS:
+    if eb.get('f') and not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../js/lm', eb['f'] + '.js')):
+        continue   # 造型還沒做好的先不放（不然會變成一塊通用的方塊大樓）
     q = eb['p']
     if sum(q[i][0] * q[(i + 1) % len(q)][1] - q[(i + 1) % len(q)][0] * q[i][1] for i in range(len(q))) < 0:
         q = q[::-1]
@@ -699,7 +701,7 @@ lot_rows.append({'a': rnd(_at(_a, GM_LOT['bay'])), 'b': rnd(_at(_b, GM_LOT['bay'
 # 隨便撒的，博物館、河濱、聖多馬座堂後面的山坡、大伯公廟後面那幾片樹林都是空的地磚。
 # tools/data/greens.json 是對著衛星圖整理出來的參考資料：樹冠的位置和大小（東, 北, 半徑）、草地的外框（可以有洞）。衛星圖只當參考、不在 repo 裡；
 # 之後要增減，直接改那個檔案（或在下面的 EXTRA_TREES 補）。這裡把南岸原本的樹全部換成它。
-import os   # noqa: E402
+
 from shapely.ops import unary_union   # noqa: E402
 from shapely.prepared import prep   # noqa: E402
 

@@ -35,6 +35,8 @@ import segi from './lm/segi.js';
 import plazaMerdeka from './lm/plaza_merdeka.js';
 import merdekaPalace from './lm/merdeka_palace.js';
 import plazaAurora from './lm/plaza_aurora.js';
+import harbourView from './lm/harbour_view.js';
+import pelitaCarpark from './lm/pelita_carpark.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
 import dun from './lm/dun.js';
@@ -54,6 +56,8 @@ export const LANDMARKS = {
   'Plaza Merdeka': { build: plazaMerdeka, face: { to: [-668.2, -300.8], exact: true }, keep: [-19, 2, 32, 46.5] },   // 商場＋上面的 Waterfront Hotel
   'Merdeka Palace Hotel & Suites': { build: merdekaPalace, face: { to: [-784, -267], exact: true } },
   'Plaza Aurora': { build: plazaAurora, face: { to: [-458, -221], exact: true }, keep: [-17, 19, 41, 54.5] },
+  'Harbour View Hotel': { build: harbourView, face: { to: [-81, -259], exact: true } },
+  'PELITA Car Park Complex': { build: pelitaCarpark, face: { to: [-177, -248], exact: true } },
   // 使用者 2026-12-28 的三張街景：Riverbank Suites 往前的白色飯店、Sarawak Plaza（連後面的 SEDC 辦公樓）、對面棕色的 Tun Jugah
   'Grand Margherita Hotel': { build: grandMargherita, face: { to: [343, -212], exact: true }, keep: [-12, 7, 44, 61] },
   'Sarawak Plaza': { build: sarawakPlaza, face: { to: [396, -290], exact: true }, keep: [-43, 23, 18, 36.5] },

@@ -242,6 +242,7 @@ export default function build(site, kit) {
     lathe(A, F, cx, cz, [[r - 0.05, 22.6], [r * 0.85, 23.35], [r * 0.5, 23.95], [0.02, 24.2]], C('#8d8f90'), { seg: 16 });
     for (const [s, h] of [[2.8, 4.4], [6.7, 8.1], [9.6, 11.2], [12.9, 14.4], [16.3, 17.7]]) for (let i = 0; i < 6; i++) { const a = 0.15 + Math.PI * (0.22 + i * 0.262), ca = Math.cos(a), sa = Math.sin(a), g = new Frame(F.p(cx, 0, cz)[0], F.p(cx, 0, cz)[2], F.tx * sa - F.nx * ca, F.tz * sa - F.nz * ca, F.tx * ca + F.nx * sa, F.tz * ca + F.nz * sa); panel(GL, g, -0.36, 0.36, s, h, r + 0.02, null, dark); }
     site.post(cx, cz, r, F);
+    site.seg(-1.2, ZF, cx, cz, undefined, undefined, F); site.seg(EW, -3.4, cx, cz, undefined, undefined, F);   // 角塔兩邊的牆接到塔心，中間不要留縫
   }
 
   // ================================================================ 後面的停車樓：一層一層白色護牆、中間黑的空隙

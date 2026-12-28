@@ -25,6 +25,18 @@ import gazebo from './lm/gazebo.js';
 import grandMargherita from './lm/grand_margherita.js';
 import sarawakPlaza from './lm/sarawak_plaza.js';
 import tunJugah from './lm/tun_jugah.js';
+import utc from './lm/utc.js';
+import wismaBukitMata from './lm/wisma_bukit_mata.js';
+import wismaHasil from './lm/wisma_hasil.js';
+import riversideMain from './lm/riverside_main.js';
+import gateway from './lm/gateway.js';
+import huashang from './lm/huashang.js';
+import segi from './lm/segi.js';
+import plazaMerdeka from './lm/plaza_merdeka.js';
+import merdekaPalace from './lm/merdeka_palace.js';
+import plazaAurora from './lm/plaza_aurora.js';
+import harbourView from './lm/harbour_view.js';
+import pelitaCarpark from './lm/pelita_carpark.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
 import dun from './lm/dun.js';
@@ -33,6 +45,19 @@ import indiaStreet from './lm/india_street.js';
 // 名稱要跟 kuching.json 裡 buildings[].n 一樣；地圖上沒有名字的建築用「#編號」（buildings[].id）。face：正面朝哪——{ to: [東, 北] } 朝著那個點（資料座標）
 // keep：[x0, x1, z0, z1]（地標的局部座標）外框以外另外要空出來的一塊（雨遮底下、前院）：路燈、護柱、花槽不要長在這裡
 export const LANDMARKS = {
+  // 第 24 版：自己沿著 Google 街景找出來的（使用者 2026-12-28：「你不能自己找哪裏缺了補上去嗎」）
+  'UTC Kuching (Urban Transformation Centre)': { build: utc, face: { to: [325.5, -300], exact: true }, keep: [-46, -34, 48, 56] },
+  'Wisma Bukit Mata Kuching': { build: wismaBukitMata, face: { to: [370, -240] }, keep: [-38, 38, 13, 17] },
+  'Wisma Hasil': { build: wismaHasil, face: { to: [328.4, -395.9], exact: true }, keep: [-9, 9, 15, 21], at: [298, -315] },
+  'Riverside Shopping Complex': { build: riversideMain, face: { to: [254.5, -148.4], exact: true }, keep: [-38, -6, 24, 44] },   // 飯店主樓＋商場＋西邊的停車樓
+  '#3011': { build: gateway, face: { to: [355.25, 500], exact: true } },      // Gateway Kuching、華商大廈、SEGi：在玩家走得到的範圍南邊外面，是天際線
+  '#3012': { build: huashang, face: { to: [265, 500], exact: true } },
+  '#3013': { build: segi, face: { to: [298.5, 500], exact: true } },
+  'Plaza Merdeka': { build: plazaMerdeka, face: { to: [-668.2, -300.8], exact: true }, keep: [-19, 2, 32, 46.5] },   // 商場＋上面的 Waterfront Hotel
+  'Merdeka Palace Hotel & Suites': { build: merdekaPalace, face: { to: [-784, -267], exact: true } },
+  'Plaza Aurora': { build: plazaAurora, face: { to: [-458, -221], exact: true }, keep: [-17, 19, 41, 54.5] },
+  'Harbour View Hotel': { build: harbourView, face: { to: [-81, -259], exact: true } },
+  'PELITA Car Park Complex': { build: pelitaCarpark, face: { to: [-177, -248], exact: true } },
   // 使用者 2026-12-28 的三張街景：Riverbank Suites 往前的白色飯店、Sarawak Plaza（連後面的 SEDC 辦公樓）、對面棕色的 Tun Jugah
   'Grand Margherita Hotel': { build: grandMargherita, face: { to: [343, -212], exact: true }, keep: [-12, 7, 44, 61] },
   'Sarawak Plaza': { build: sarawakPlaza, face: { to: [396, -290], exact: true }, keep: [-43, 23, 18, 36.5] },
@@ -82,7 +107,7 @@ export function createLandmarks(world, env) {
       const L = (b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id];
       if (!L) return false;
       const site = kit.site(b, poly, L.face);
-      raised(TR && TR.top > 0 ? TR.minMax(poly, 2)[L.high ? 1 : 0] : 0, () => L.build(site, kit)); // high：坐在最高的那一點（自己有台基的涼亭）
+      raised(L.at ? TR.h(L.at[0], -L.at[1]) : TR && TR.top > 0 ? TR.minMax(poly, 2)[L.high ? 1 : 0] : 0, () => L.build(site, kit)); // at：坐在這一點（門口）的高度；high：坐在最高的那一點（自己有台基的涼亭）
       if (L.keep && world.addKeepOut) {
         const [kx0, kx1, kz0, kz1] = L.keep, q = [[kx0, kz0], [kx1, kz0], [kx1, kz1], [kx0, kz1]].map(([x, z]) => { const p = site.F.p(x, 0, z); return [p[0], p[2]]; });
         world.addKeepOut((x, z, r = 0) => inPoly(q, x, z) || (r > 0 && q.some((c, i) => { const d = q[(i + 1) % 4], ex = d[0] - c[0], ez = d[1] - c[1], t = Math.max(0, Math.min(1, ((x - c[0]) * ex + (z - c[1]) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - c[0] - ex * t, z - c[1] - ez * t) < r; })));

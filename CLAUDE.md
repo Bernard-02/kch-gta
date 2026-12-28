@@ -88,7 +88,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 28 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 29 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
 ## 怎麼測
@@ -320,6 +320,14 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - **河濱整條重做**（使用者：「河濱的那些應該是有一些檔口的…現在感覺空空的，而且河濱的圍欄好像也不太正確」）：矮石牆和米白欄杆換成黑色鑄鐵花欄杆；渦紋地磚、圓盤燈柱和彩色燈泡串、方尖花盆、橘色垃圾桶、長椅；四座碼頭亭、浮動碼頭、舷梯；方塔前面的下水石階和鱷魚；白塔、圓亭、公廁；檔口照 2024-02 的夜景環景（最熱鬧的時候）。河水從藍綠改成土黃綠。
   - **檔口的年代**：DBKU 2024-07-01 起不准在河濱擺攤，2024-09 街景是空的；2025-10 以後的評論又說有。使用者記得有攤子，所以照 2024-02 做。使用者如果說現在哪些攤還在、哪些不在，改 `riverside.js` 的 `props`。
   - 飲料冰櫃、攤位看板都不放真的商標；字只有普查看得清楚的店名。
+
+## 第 29 版做了什麼（2026-12-28）
+使用者給三張街景：Tunku Abdul Rahman／Abell 路口「應該是長這樣才對」、Chan Chin Ann「其實是三個 lane 的，但在游戲裏變成了2個」、往貓柱的店屋「都不正確」、貓柱「不可能超過路墩」、「要幫我種些草跟裝飾性的草叢」。
+- **路**：`tools/build_map.py` 的 `REAL_PATH`（way 編號 → 對著衛星圖重畫的中線、路寬、線道數）；`real_paths()` 會把同一條 way 沒換掉的後半段用原本的寬度接下去（編號加 `r`）。記錄裡的 `k:1` ＝窄路但還是要有黑白路緣石。
+- **草地**：`ABELL_LAWNS`（parks 記錄帶 `i:1` ＝安全島上的草地：路邊那一條紅磚不鋪上來、護柱路燈花槽不長上來）、`ABELL_TREES`、`ABELL_BRICK`（這一帶人行道的紅褐色地磚）、`ABELL_LOT`＋兩排 `lot_rows`（CIMB 前面的停車場，靠馬路那排是斜的）。
+- **路面標線**：`tools/build_marks.py` 的 `BOX`（黃網格）、`LINES`（停止線）、`HATCH`（槽化線）、`ARROWS`（車道箭頭）。
+- `js/lm/abell_street.js`：龍船花綠籬、亂石板小路、過節的黃色彎竿、欄杆（`RAILS`）、雙臂路燈，座標直接寫資料座標。
+- 停車場和馬路兩塊鋪面中間以前有 3 公分的縫（透出下面的地磚、看起來像一條細線），`build_roads.py` 的 `lot_only` 改成往路面底下多伸 6 公分。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0. **載入畫面用哪一張**：等使用者從三張裡選（或再指定角度）。

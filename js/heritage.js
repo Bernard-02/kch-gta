@@ -48,6 +48,19 @@ import cityInn from './lm/city_inn.js';
 import yayasanSarawak from './lm/yayasan_sarawak.js';
 import barrackBlock from './lm/barrack_block.js';
 import wismaEmpire from './lm/wisma_empire.js';
+import borneoMuseum from './lm/borneo_museum.js';
+import astana from './lm/astana.js';
+import astanaLanding from './lm/astana_landing.js';
+import marian from './lm/marian.js';
+import stMary from './lm/st_mary.js';
+import stMaryHall from './lm/st_mary_hall.js';
+import songketGallery from './lm/songket_gallery.js';
+import masjidHidayatul from './lm/masjid_hidayatul.js';
+import steamship from './lm/steamship.js';
+import waterfrontOffice from './lm/waterfront_office.js';
+import godownAmphi from './lm/godown_amphi.js';
+import plazaTents from './lm/plaza_tents.js';
+import brookeMemorial from './lm/brooke_memorial.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
 import dun from './lm/dun.js';
@@ -68,6 +81,17 @@ export const LANDMARKS = {
   'Yayasan Sarawak Building': { build: yayasanSarawak, face: { to: [-764.2, -291.5], exact: true }, keep: [-9, 4, 16, 21] },
   '#81997': { build: barrackBlock, face: { to: [-597.8, -244.9], exact: true }, keep: [-28, -18, -3, 4] },   // 有老虎窗的老樓；keep 是小巷上的藍色拱棚
   'Wisma Empire': { build: wismaEmpire, face: { to: [-762.8, -207.8], exact: true } },
+  '#3014': { build: borneoMuseum, face: { to: [-756, -372], exact: true }, at: [-770, -430] },   // 婆羅洲文化博物館：蓋在草坡平台上，在玩家走得到的範圍西南角外面
+  '#3016': { build: astana, face: { to: [-458, 344], exact: true }, at: [-438, 436] },             // 對岸的總督府
+  'The Marian': { build: marian, face: { to: [-182.4, -215.8], exact: true }, keep: [-19.5, 19.3, 0.8, 19.7] },
+  'SK St. Mary (M)': { build: stMary, face: { to: [-189.6, -467.5], exact: true }, keep: [-27.2, 30.1, 2.4, 36.3] },
+  '#3017': { build: stMaryHall, face: { to: [-270.7, -291.7], exact: true } },
+  'Songket and Keringkam Gallery': { build: songketGallery, face: { to: [-686.3, -346.9], exact: true }, keep: [-10.2, 17.9, 1.6, 21.7] },
+  'Masjid Hidayatul Rahman': { build: masjidHidayatul, face: { to: [530.6, 96.5], exact: true }, keep: [-9.7, 6.7, 11.1, 19.5] },
+  'Sarawak Steamship': { build: steamship, face: { to: [-412.1, -6.8], exact: true }, keep: [-20, 20, 10, 12.5] },   // 河濱的舊倉庫
+  '#88666': { build: waterfrontOffice, face: { to: [-384.9, -24.9], exact: true } },
+  '#40290': { build: godownAmphi, face: { to: [-311.5, -81.1], exact: true }, keep: [-13.6, 13.6, 7, 8.5] },
+  '#98992': { build: plazaTents, face: { to: [-409.4, 68.6], exact: true }, keep: [-6.4, 38.6, 20.1, 25.5] },
   // 第 24 版：自己沿著 Google 街景找出來的（使用者 2026-12-28：「你不能自己找哪裏缺了補上去嗎」）
   'UTC Kuching (Urban Transformation Centre)': { build: utc, face: { to: [325.5, -300], exact: true }, keep: [-46, -34, 48, 56] },
   'Wisma Bukit Mata Kuching': { build: wismaBukitMata, face: { to: [370, -240] }, keep: [-38, 38, 13, 17] },
@@ -108,6 +132,8 @@ export const LANDMARKS = {
 
 // 不是建築的地標（雕像、柱子）：擺在地圖上的一個點，場地是那個點周圍 size 公尺見方的一塊
 export const PROPS = {
+  'astana-landing': { build: astanaLanding, size: 10, face: { to: [-438.4, 246.6], exact: true }, keep: 7 },   // 總督府的碼頭亭、圍牆、草坡上的 ASTANA 字
+  memorial: { build: brookeMemorial, size: 10, face: { to: [-464.3, 68], exact: true }, keep: 4 },              // 舊法院前的布洛克紀念碑
   'cat-column': { build: catColumn, size: 8, face: { to: [500, -351], exact: true } },   // 貓柱（浮羅岸路口）：正面朝西邊的浮羅岸路
   'cat-family': { build: catFamily, size: 9, face: { to: [380, -205], exact: true } },   // 貓家族雕像（McDonald's 前面的安全島）：大白貓朝西
   dun: { build: dun, size: 160, face: { to: [-251.7, 177.4], exact: true }, keep: 84 },  // 砂拉越州議會大廈（北岸）：金色傘形屋頂、九角星平面，蓋在河邊的草丘上，正面朝西南對著河（world.js 會照地圖資料的 special.dun.f 給正確的方向）。keep：這個半徑裡不放路燈護柱

@@ -446,9 +446,41 @@ export function createShophouses(world, api) {
     if ((k >>> 25) % 100 < 60) { G.box(B, 0.06, 0.28, 1.5, 1.85, 0, 0.1, C('#8f938c'), 'flrtd', 0, 0.7); }
   }
 
+  // ---------- 整棟幾層 ----------
+  // 沿街抄過的店有每一間實際的樓層（p.lv）和牆色（p.wall）。一整排在地圖上是同一塊外框、同一個樓層數，但實際上高高低低：
+  // 整棟照抄到的樓層裡矮的那一種蓋，比它高的間由 extra() 往上加。抄到的不到四間就照地圖。
+  const plans = new Map();
+  function plan(b) {
+    if (plans.has(b.id)) return plans.get(b.id);
+    const l = (realBy.get(b.id) || []).filter((p) => p.st && p.lv).map((p) => p.lv).sort((x, y) => x - y);
+    const r = l.length < 4 ? { lv: b.lv, tall: false, un: b.lv } : { lv: Math.max(2, l[Math.floor(l.length * 0.12)]), un: l[l.length >> 1] };
+    if (r.tall === undefined) r.tall = l[l.length - 1] > r.lv;
+    plans.set(b.id, r);
+    return r;
+  }
+  // 比整棟高的那一間：樓上再加 k 層（正面跟樓下一樣的窗，兩側和背面素牆，平屋頂）。leftUp / rightUp：隔壁那一間蓋到幾層，被擋住的側牆不畫
+  function extra(F, w, U, id, lv, top, leftUp, rightUp, poly) {
+    for (let f = lv; f < top; f++) upper(F, w, GH + (f - 1) * FH, U, id, f === top - 1);
+    parapet(F, w, GH + (top - 1) * FH, U, id);
+    const cx = F.ax + F.tx * w / 2, cz = F.az + F.tz * w / 2, PL = core.get(cx, cz, 'plaster'), P = (x, y, z) => F.p(x, y, z), c = scale(U.wall, 0.82);
+    let dp = 11;
+    for (; dp > 4; dp -= 1) { const a = P(0.1, 0, -dp), e = P(w - 0.1, 0, -dp); if (inPoly(poly, a[0], -a[2]) && inPoly(poly, e[0], -e[2])) break; }
+    const y1 = GH + (top - 1) * FH, wallAt = (from, x, side) => {
+      const y0 = GH + (Math.max(lv, from) - 1) * FH - 0.4;
+      if (from >= top) return;
+      const uv = [0, y0 / 3, dp / 3, (y1 + 0.5) / 3];
+      if (side < 0) PL.quad(P(x, y0, -dp), P(x, y0, 0), P(x, y1 + 0.5, 0), P(x, y1 + 0.5, -dp), uv, c, [0.8, 0.9, 1, 1]);
+      else PL.quad(P(x, y0, 0), P(x, y0, -dp), P(x, y1 + 0.5, -dp), P(x, y1 + 0.5, 0), uv, c, [0.9, 0.8, 1, 1]);
+    };
+    wallAt(leftUp, 0, -1); wallAt(rightUp, w, 1);
+    const yb = GH + (lv - 1) * FH - 0.4;
+    PL.quad(P(w, yb, -dp), P(0, yb, -dp), P(0, y1 + 0.5, -dp), P(w, y1 + 0.5, -dp), [0, yb / 3, w / 3, (y1 + 0.5) / 3], c, [0.8, 0.8, 1, 1]);
+    core.get(cx, cz, 'trim').quad(P(0, y1 + 0.02, -0.2), P(w, y1 + 0.02, -0.2), P(w, y1 + 0.45, -dp), P(0, y1 + 0.45, -dp), [0, 0, w / 3, dp / 3], C('#8d8a82'), [0.7, 0.7, 1, 1]);
+  }
+
   // ---------- 一整棟 ----------
   function building(poly, b, o) {
-    const n = poly.length, id = b.id, lv = b.lv, d = new Array(n).fill(0), street = [], party = [];
+    const n = poly.length, id = b.id, PLN = plan(b), lv = PLN.lv, d = new Array(n).fill(0), street = [], party = [];
     for (let i = 0; i < n; i++) {
       const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]), nx = (c[1] - a[1]) / (L || 1), ny = -(c[0] - a[0]) / (L || 1);
       let st = 0, pt = 0; const m = Math.max(2, Math.round(L / 4));
@@ -482,7 +514,27 @@ export function createShophouses(world, api) {
       for (let i = 0; i < n; i++) {
         if (!street[i] || !d[i]) continue;
         const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]), u = R.dir[i], nb = L < 2.6 ? 1 : Math.max(1, Math.round(L / 5.2)), w = L / nb;
-        for (let j = 0; j < nb; j++) slots.push({ k: i * 256 + j, x: a[0] + u[0] * w * (j + 0.5), y: a[1] + u[1] * w * (j + 0.5), u });
+        for (let j = 0; j < nb; j++) slots.push({ k: i * 256 + j, x: a[0] + u[0] * w * (j + 0.5), y: a[1] + u[1] * w * (j + 0.5), u, w });
+      }
+      // 沿街抄過的店：照順序排進去（隔壁還是隔壁），整條街一起算、讓大家離自己的位置最近。排不下的留給後面兩輪
+      const sv = places.filter((p) => p.st && slots.length).map((p) => {
+        let k = 0, bd = 1e9;
+        slots.forEach((q, t) => { const l = Math.hypot(p.x - q.x, p.y - q.y); if (l < bd) { bd = l; k = t; } });
+        const q = slots[k];
+        return { p, s: k + ((p.x - q.x) * q.u[0] + (p.y - q.y) * q.u[1]) / q.w, bd };
+      }).filter((e) => e.bd < 14).sort((A, B) => A.s - B.s);
+      if (sv.length > 1) {
+        const M = slots.length, N = sv.length, SKIP = 2.6, D = Array.from({ length: N + 1 }, () => new Float64Array(M + 1)), T = Array.from({ length: N + 1 }, () => new Uint8Array(M + 1));
+        for (let i = 1; i <= N; i++) { D[i][0] = D[i - 1][0] + SKIP; T[i][0] = 1; }
+        for (let j = 1; j <= M; j++) T[0][j] = 2;
+        for (let i = 1; i <= N; i++) for (let j = 1; j <= M; j++) {
+          const m = D[i - 1][j - 1] + Math.abs(sv[i - 1].s - (j - 1)) + (sv[i - 1].p.upper ? 0.8 : 0), a = D[i - 1][j] + SKIP - (sv[i - 1].p.upper ? 1 : 0), e = D[i][j - 1];
+          if (m <= a && m <= e) { D[i][j] = m; T[i][j] = 0; } else if (e <= a) { D[i][j] = e; T[i][j] = 2; } else { D[i][j] = a; T[i][j] = 1; }
+        }
+        for (let i = N, j = M; i > 0;) {
+          const t = T[i][j];
+          if (t === 0) { const { p } = sv[i - 1]; realAt.set(slots[j - 1].k, { main: p.i, wall: p.wall, lv: p.lv }); p.done = true; stats.real++; i--; j--; } else if (t === 2) j--; else i--;
+        }
       }
       const cost = (p, q) => { const dx = p.x - q.x, dy = p.y - q.y, along = Math.abs(dx * q.u[0] + dy * q.u[1]), across = Math.abs(dx * q.u[1] - dy * q.u[0]); return along + across * 0.3; };
       for (const pass of ['main', 'up']) {
@@ -496,7 +548,7 @@ export function createShophouses(world, api) {
         for (const [, p, q] of pairs) {
           const cur = realAt.get(q.k) || {};
           if (p.done || cur[pass] !== undefined) continue;
-          cur[pass] = p.i; realAt.set(q.k, cur); p.done = true;
+          cur[pass] = p.i; if (p.wall && !cur.wall) { cur.wall = p.wall; cur.lv = p.lv; } realAt.set(q.k, cur); p.done = true;
           if (pass === 'main') stats.real++; else stats.realUp++;
         }
       }
@@ -566,13 +618,14 @@ export function createShophouses(world, api) {
         const bid = bay++, h = mixh(id * 101 + bid);
         if (!run) { run = 2 + (h >>> 5) % 3; look = { style: [0, 1, 2, 2, 0, 1, 2][(h >>> 9) % 7], trim: TRIM[(h >>> 13) % TRIM.length], par: (h >>> 17) % 3, dado: DADO[(h >>> 21) % DADO.length] }; }
         run--;
-        const cw = mixh(id * 7 + (h % 3 ? bid : bid + 1)), wall = WALLS[cw % WALLS.length];
+        const cw = mixh(id * 7 + (h % 3 ? bid : bid + 1)); let wall = WALLS[cw % WALLS.length];
         const s2 = (h >>> 3) % 7 === 0 ? 3 : look.style; // 偶爾一間改建成鋁窗
-        const U = { ...look, style: s2, lv, wall, pil: (cw >>> 5) & 1 ? look.trim : scale(wall, 0.97), shut: SHUT[(cw >>> 8) % SHUT.length], back: WALLS[(cw >>> 12) % 7], roll: ROLL[(cw >>> 16) % ROLL.length], awn: AWN[(cw >>> 20) % AWN.length], tin: C(['#8d6a55', '#6f8a86', '#a8a79e'][(cw >>> 4) % 3]), floor: [WHITE, C('#e8dcc8'), C('#cfd6cf'), C('#d9c0a8')][(id + (bid >> 1)) & 3] };
+        const rs = realAt.get(i * 256 + j), upTo = (jj) => { const r = jj < 0 || jj >= nb ? null : realAt.get(i * 256 + jj); return PLN.tall ? Math.max(lv, Math.min(5, r?.lv ?? PLN.un)) : lv; }, my = upTo(j);
+        if (rs?.wall) wall = C(rs.wall);
+        const U = { ...look, style: s2, lv: my, wall, pil: (cw >>> 5) & 1 ? look.trim : scale(wall, 0.97), shut: SHUT[(cw >>> 8) % SHUT.length], back: WALLS[(cw >>> 12) % 7], roll: ROLL[(cw >>> 16) % ROLL.length], awn: AWN[(cw >>> 20) % AWN.length], tin: C(['#8d6a55', '#6f8a86', '#a8a79e'][(cw >>> 4) % 3]), floor: [WHITE, C('#e8dcc8'), C('#cfd6cf'), C('#d9c0a8')][(id + (bid >> 1)) & 3] };
         const fp = [a[0] + u[0] * w * j, a[1] + u[1] * w * j], gp = [e.s[0] + u[0] * gw * j, e.s[1] + u[1] * gw * j];
         F = F0(fp); const G = F0(gp);
         stats.bays++;
-        const rs = realAt.get(i * 256 + j);
         const g = sloped ? bases.get(i * 256 + j) : null, base = g ? g[0] : 0;
         // 一樓：照平地蓋，蓋完抬到這一間自己的高度；貼地的柱腳、台階立面往下伸到門口最低的地方
         if (g) lift.begin();
@@ -596,8 +649,9 @@ export function createShophouses(world, api) {
           addArcade([[F.ax, F.az], [F.ax + F.tx * w, F.az + F.tz * w], [G.ax + G.tx * gw, G.az + G.tz * gw], [G.ax, G.az]], base + FL);
           lift.begin();
         }
-        for (let f = 1; f < lv; f++) upper(F, w, GH + (f - 1) * FH, U, bid, f === lv - 1);
-        if (par) parapet(F, w, GH + (lv - 1) * FH, U, bid);
+        for (let f = 1; f < lv; f++) upper(F, w, GH + (f - 1) * FH, U, bid, f === my - 1);
+        if (my > lv) extra(F, w, U, bid, lv, my, j ? upTo(j - 1) : lv, j < nb - 1 ? upTo(j + 1) : lv, poly);
+        else if (par) parapet(F, w, GH + (lv - 1) * FH, U, bid);
         if (g) lift.end(ref);
       }
       const q = [W(a), W(c), W(e.e), W(e.s)];
@@ -608,5 +662,5 @@ export function createShophouses(world, api) {
     return inner;
   }
 
-  return { building, core, fine, bays, stats };
+  return { building, plan, core, fine, bays, stats };
 }

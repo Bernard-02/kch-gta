@@ -20,7 +20,8 @@ function clip(poly, axis, v, sign) {
 }
 
 // HX HY：玩的範圍；south / north：兩岸的外框（資料座標，一直到 FAR）；boxes：地圖上的建築（{x0,x1,y0,y1}）；inPoly
-export function planBackdrop({ HX, HY, south, north, boxes, inPoly }) {
+export function planBackdrop({ HX, HY, south, north, boxes, inPoly, clear = [] }) {
+  const free = (x, y) => !clear.some((r) => x > r[0] && x < r[1] && y > r[2] && y < r[3]);
   const M = 16, blocks = [], trees = [], c = Math.cos(ROT), s = Math.sin(ROT);
   const at = (u, v) => [u * c - v * s, u * s + v * c];
   const outside = (x, y, m = M) => Math.abs(x) > HX + m || Math.abs(y) > HY + m;
@@ -30,7 +31,7 @@ export function planBackdrop({ HX, HY, south, north, boxes, inPoly }) {
     const [x, y] = at(i * STEP_X, j * STEP_Y), h = mix(i * 73 + j * 179 + 5), r = Math.hypot(Math.max(0, Math.abs(x) - HX), Math.max(0, Math.abs(y) - HY));
     if (r > 460 || Math.abs(y) > 900) continue;
     const W = STEP_X - 14, H = STEP_Y - 12, cor = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const q = at(i * STEP_X + a * W / 2, j * STEP_Y + b * H / 2); return q; });
-    if (!cor.every((q) => outside(q[0], q[1]) && inShore(q[0], q[1], south, 16))) continue;
+    if (!cor.every((q) => free(q[0], q[1]) && outside(q[0], q[1]) && inShore(q[0], q[1], south, 16))) continue;
     if (cor.concat([[x, y]]).some((q) => hitsBox(q[0], q[1], 9)) || boxes.some((q) => { const mx = (q.x0 + q.x1) / 2, my = (q.y0 + q.y1) / 2, u = (mx - x) * c + (my - y) * s, v = -(mx - x) * s + (my - y) * c; return Math.abs(u) < W / 2 + 9 && Math.abs(v) < H / 2 + 9; })) continue;
     const k = h % 100, south2 = y < -HY;                       // 南邊是小山坡、墓園，樹比較多；東西兩邊是街
     const kind = k < (south2 ? 42 : 22) ? 'green' : k < (south2 ? 52 : 33) ? 'tower' : 'rows';
@@ -42,13 +43,13 @@ export function planBackdrop({ HX, HY, south, north, boxes, inPoly }) {
     const [x, y] = at(i * sx + 11, j * sy + 7), h = mix(i * 131 + j * 977 + 3), r = Math.hypot(Math.max(0, Math.abs(x) - HX), Math.max(0, Math.abs(y) - HY));
     if (r > 190 || h % 100 < (y < -HY ? 34 : 16)) continue;
     const W = 38, H = 14.5, cor = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => at(i * sx + 11 + a * W / 2, j * sy + 7 + b * H / 2));
-    if (!cor.every((q) => outside(q[0], q[1], 9) && inShore(q[0], q[1], south, 14))) continue;
+    if (!cor.every((q) => free(q[0], q[1]) && outside(q[0], q[1], 9) && inShore(q[0], q[1], south, 14))) continue;
     if (cor.concat([[x, y]]).some((q) => hitsBox(q[0], q[1], 7)) || boxes.some((q) => { const dx = (q.x0 + q.x1) / 2 - x, dy = (q.y0 + q.y1) / 2 - y; return near(q, dx * c + dy * s, -dx * s + dy * c, W / 2 + 7, H / 2 + 7); })) continue;
     if (blocks.some((b) => b.kind !== 'green' && near(b, (b.x - x) * c + (b.y - y) * s, -(b.x - x) * s + (b.y - y) * c, (b.W + W) / 2 + 5, (b.H + H) / 2 + 6))) continue;
     small.push({ x, y, h, u: i * sx + 11, v: j * sy + 7, W, H, cor });
   }
   // 樹：綠地那幾格密一點，街區邊上零星幾棵；北岸圍籬外面一片林子
-  const tree = (x, y, h) => { if (outside(x, y, 6) && !hitsBox(x, y, 5) && !small.some((b) => near(b, (b.x - x) * c + (b.y - y) * s, -(b.x - x) * s + (b.y - y) * c, b.W / 2 + 3, b.H / 2 + 3))) trees.push([+x.toFixed(1), +y.toFixed(1), h % 5 ? 1 : 2, 0.9 + ((h >>> 5) % 40) / 100]); };
+  const tree = (x, y, h) => { if (free(x, y) && outside(x, y, 6) && !hitsBox(x, y, 5) && !small.some((b) => near(b, (b.x - x) * c + (b.y - y) * s, -(b.x - x) * s + (b.y - y) * c, b.W / 2 + 3, b.H / 2 + 3))) trees.push([+x.toFixed(1), +y.toFixed(1), h % 5 ? 1 : 2, 0.9 + ((h >>> 5) % 40) / 100]); };
   for (const b of blocks) {
     const n = b.kind === 'green' ? 9 : 3;
     for (let k = 0; k < n; k++) {

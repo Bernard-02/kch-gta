@@ -907,6 +907,14 @@ _cx, _cy = BRIDGE['ring']
 plazas.append({'p': flat([(round(_cx + 7.3 * math.cos(a * math.pi / 14), 2), round(_cy + 7.3 * math.sin(a * math.pi / 14), 2)) for a in range(28)]), 'n': 'Darul Hana ring', 'cov': 0, 'w': 0, 'c': []})
 print(f'bridge (measured): {BRIDGE["len"]} m; {_moved} tree nudges, {_nh - len(houses)} houses removed')
 
+# ---- 第 25 版：對岸的總督府——草坡前面不要有樹擋住房子和 ASTANA 字（照片裡只有東塔右前方一棵大的、左邊一叢）；清真寺門前擋住招牌的那棵拿掉
+_nt = len(trees)
+trees[:] = [t for t in trees if not (-506 < t[0] < -388 and 338 < t[1] < 480) and math.dist((t[0], t[1]), (473.9, 111.2)) > 1.5]
+trees += [[-404.0, 424.0, 1, 1.35], [-490.0, 385.0, 1, 1.1], [-497.0, 377.0, 2, 1.0], [-486.0, 376.0, 2, 0.9], [-378.0, 404.0, 1, 1.15], [-512.0, 398.0, 1, 1.2]]
+for q in pois:   # 紀念碑往旁邊讓兩公尺：平台才不會壓到舊法院前面的便道
+    if q['k'] == 'memorial': q['x'], q['y'] = -481.2, 43.2
+print(f'Astana / mosque: trees {_nt} -> {len(trees)}')
+
 data = {
     'hx': round(HX, 1), 'hy': round(HY, 1),
     'south': flat(SOUTH), 'north': flat(NORTH),

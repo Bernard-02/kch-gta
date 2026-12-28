@@ -201,10 +201,6 @@ export function buildLandmarks(scene, world, D, api) {
       scene.add(m);
       scene.add(M(new THREE.BoxGeometry(13.4, 0.6, 1.2), mat(0xd9d4c6), x, gy + 0.3, z));
       world.addSeg(x - 6.7, z, x + 6.7, z, false);
-    } else if (p.k === 'memorial') {
-      scene.add(M(new THREE.BoxGeometry(3, 1, 3), mat(0xcfc9ba), x, gy + 0.5, z));
-      scene.add(taperRod([x, gy + 1, z], [x, gy + 7, z], 0.75, 0.3, mat(0xbdb6a6), 4));
-      world.addCircle(x, z, 2);
     }
   }
 

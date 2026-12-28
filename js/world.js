@@ -889,7 +889,8 @@ export async function createWorld(scene) {
   const shops = createShophouses(world, { isParty, inPoly, realBy });
   const lmk = createLandmarks(world, { core: shops.core, fine: shops.fine }); // 照真實外觀蓋的地標（js/heritage.js）
   for (const pz of D.plazas || []) lmk.cover(pz);
-  for (const p of D.pois) if (p.k === 'cat') lmk.prop(p.col ? 'cat-column' : 'cat-family', p.x, p.y);
+  for (const p of D.pois) if (p.k === 'cat' || p.k === 'memorial') lmk.prop(p.k === 'memorial' ? 'memorial' : p.col ? 'cat-column' : 'cat-family', p.x, p.y);
+  lmk.prop('astana-landing', -424.5, 345.6);
   if (D.special.dun) { const d = D.special.dun; world.dunBuilt = lmk.prop('dun', d.x, d.y, d.f && { to: [d.x + d.f[0] * 100, d.y + d.f[1] * 100], exact: true }); } // 州議會：第 22 版起是地標等級的模型（js/lm/dun.js），landmarks.js 裡舊的那一個不蓋了 // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡
   // 河邊的涼亭：瓦頂、木天花板、樑和方柱
   function shelter(poly, H) {
@@ -987,7 +988,7 @@ export async function createWorld(scene) {
 
   // 圍籬外面的背景（js/backdrop.js）
   const outline = (P, y) => { const o = P.concat([[P[P.length - 1][0], y], [P[0][0], y]]); if (area2(o) < 0) o.reverse(); return o; };
-  const bd = planBackdrop({ HX, HY: HZ, south: outline(SOUTH, -FAR), north: outline(NORTH, FAR), boxes, inPoly });
+  const bd = planBackdrop({ HX, HY: HZ, south: outline(SOUTH, -FAR), north: outline(NORTH, FAR), boxes, inPoly, clear: [[-530, -370, 330, 500], [-880, -700, -540, -392]] });   // clear：總督府、博物館前面不要種樹、不要蓋房子
   {
     const r = buildBackdrop(bd, { Batch, COL, addWalls, addRoof, roofB, tileB, TR, lift, south: outline(SOUTH, -FAR), HX, HY: HZ, siteOf: (p) => siteOf(p, false), setSite: (v) => { SITE = v; }, wallCols: PAL.shop, roofCols: PAL.shopRoof, modernCols: PAL.modern });
     add(r.green, new THREE.MeshStandardMaterial({ map: grassTex, vertexColors: true, roughness: 0.95 }));
@@ -1109,7 +1110,16 @@ export async function createWorld(scene) {
       g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, h - 8, w, 8);
     });
     hoard.wrapS = THREE.RepeatWrapping;
-    const B = new Batch(), Hh = 2.4;
+    const B = new Batch(), Hh = 2.4, low = new Batch();
+    // 這幾段不擋視線：博物館前面（西南角）換成矮樹籬，總督府的草坡（北岸）什麼都不放，一樣走不過去
+    const LOW = [[-HX - 1, -HX + 95, HZ - 70, HZ + 1], [-515, -385, -HZ - 1, -HZ + 1]], lc = COL('#b4d08c'), lt = COL('#c4dc9c'), hedge = (p, q) => {
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / L * 0.38, nz = (q[0] - p[0]) / L * 0.38, m = Math.max(1, Math.ceil(L / 4));
+      for (let k = 0; k < m; k++) {
+        const a = [p[0] + (q[0] - p[0]) * k / m, p[1] + (q[1] - p[1]) * k / m], b = [p[0] + (q[0] - p[0]) * (k + 1) / m, p[1] + (q[1] - p[1]) * (k + 1) / m], ya = TR.h(a[0], a[1]), yb = TR.h(b[0], b[1]), h = 0.86;
+        for (const s of [1, -1]) low.quad([a[0] + nx * s, ya - 0.1, a[1] + nz * s], [b[0] + nx * s, yb - 0.1, b[1] + nz * s], [b[0] + nx * s, yb + h, b[1] + nz * s], [a[0] + nx * s, ya + h, a[1] + nz * s], [k * 2, 0, k * 2 + 2, 0.45], lc);
+        low.quad([a[0] - nx, ya + h, a[1] - nz], [b[0] - nx, yb + h, b[1] - nz], [b[0] + nx, yb + h, b[1] + nz], [a[0] + nx, ya + h, a[1] + nz], [k * 2, 0, k * 2 + 2, 0.4], lt);
+      }
+    };
     const corners = [[-HX, -HZ], [HX, -HZ], [HX, HZ], [-HX, HZ]];
     for (let i = 0; i < 4; i++) {
       const a = corners[i], b = corners[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -1118,10 +1128,12 @@ export async function createWorld(scene) {
       for (let j = 0; j < n; j++) {
         const p = [a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n], q = [a[0] + ((b[0] - a[0]) * (j + 1)) / n, a[1] + ((b[1] - a[1]) * (j + 1)) / n];
         if (inWater((p[0] + q[0]) / 2, -(p[1] + q[1]) / 2)) continue;
+        if (LOW.some((r) => (p[0] + q[0]) / 2 > r[0] && (p[0] + q[0]) / 2 < r[1] && (p[1] + q[1]) / 2 > r[2] && (p[1] + q[1]) / 2 < r[3])) { if (p[1] > 0) hedge(p, q); continue; }
         B.quad([q[0], 0, q[1]], [p[0], 0, p[1]], [p[0], Hh, p[1]], [q[0], Hh, q[1]], [0, 0, 4, 1]);
       }
       addSeg(a[0], a[1], b[0], b[1], false);
     }
+    add(low, new THREE.MeshStandardMaterial({ map: grassTex, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), true);
     const m = add(B, new THREE.MeshStandardMaterial({ map: hoard, roughness: 0.8, side: THREE.DoubleSide }));
     if (m) m.castShadow = false;
   }

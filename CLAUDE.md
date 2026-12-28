@@ -47,14 +47,15 @@
   - 河面上的平台（碼頭、棧道、水上清真寺的底座）：`tools/build_decks.py` 從 OSM 的碼頭外框算出平台範圍（`D.decks`）、表面（`D.deckSurf`，木板方向已經照各平台的長邊轉好）、臨水的邊（`D.deckEdges`）。遊戲照畫：木板面、邊上一圈橫樑、樁、欄杆（擋人也擋車）；河岸的矮牆在平台接上岸的地方自動開口；`world.onDeck(x, z)` 問這一點在不在平台上。靠河的步道帶著切好的鋪面（`peds[k].s`），紅磚只鋪到岸邊。**重跑 `build_map.py` 之後，`build_roads.py` 和 `build_decks.py` 都要重跑。**
   - 徒步街：`D.plazas` 是整片的行人徒步區（目前只有印度街 Jalan India），照外框鋪面；它的中線另外放在 `D.peds` 裡（帶 `a: 1`，只拿來查街名、畫小地圖）。`world.mallDist(x, z)` 回傳離徒步街（`t === 'pedestrian'` 的步道：印度街、Lorong Kai Joo）多遠；店屋面對徒步街的那一面也會開店面（`shophouse.js` 判斷臨街時除了 `roadDist` 也問它）。
   - `world.anim`：每格呼叫的動畫清單 `(time, dt) => {}`。`world.parked`：路邊停著、可以開走的車和摩托車（摩托車的 `kind` 是 `'scooter'`）。
-- `js/facade.js`：建築外牆貼圖圖集（十六種店面）、招牌圖集。真實的店接在十六種後面（`SHOPS[REAL0 + k]`，`addRealShops`），招牌另外一張圖集（`makeRealSignAtlas`，每家一格 341×52，最多 234 家）。
+- `js/facade.js`：建築外牆貼圖圖集（十六種店面）、招牌圖集。真實的店接在十六種後面（`SHOPS[REAL0 + k]`，`addRealShops`），招牌另外一張圖集（`makeRealSignAtlas`，每家一格 341×52，2048×4096，最多 468 家）。
   - `js/data/shops.json`：`tools/build_shops.py` 從使用者的 OSM 檔整理出來的真實店家（名字、類型、位置、落在哪一棟店屋）。遊戲載入時把每一家配到那棟店屋最近的臨街開間（`shophouse.js` 的 `building()`）：一樓的大招牌、騎樓裡的小匾、直招牌都換成它的名字，店內照類型借用十六種裡的一種；同一間配不下的（多半是樓上的旅館、公司）掛在直招牌上。`world.shopStats` 有配到幾家。
   - 改了地圖資料（`kuching.json`）之後要重跑 `python3 -I tools/build_shops.py <osm> js/data/kuching.json js/data/shops.json`。
 - `js/bridge.js`：達魯哈納橋（第 23 版重做，使用者 2026-12-28 給四張照片）。資料是 `D.bridge`（`tools/build_bridge.py` 對著衛星圖量的中心線、每 2 公尺一個高度、觀景台和塔的位置 → `tools/data/bridge.json` → `build_map.py` 放進地圖）。`createBridge(D, TR)` 給「踩得到的地面」（`bridge.ground`：橋面上下兩層、兩座觀景台、南岸平台和樓梯）、`bridge.at(s)`（沿橋 s 公尺的點）、`bridge.frames[0|1].p(u, y, v)`（南／北觀景台的座標：u 沿橋、v 往觀景台，塔往 −v 倒）；`buildBridge` 蓋外觀和碰撞。**橋上的東西擋人要給高度範圍**（`world.addSeg(..., y0, y1)`；`addCircle` 沒有高度，橋下的柱子會把橋面上的人也擋住）。
 - `js/signals.js`：馬路上的黃色橫條、斑馬線、停止線、黃色網格（`paintMarks`，疊在車道線上面一層）和會變燈的紅綠燈（`buildSignals`；`world.signals.state(i, t)` 問第 i 支現在幾號燈：0 紅 1 黃 2 綠，之後做車流用）。資料 `D.marks`、`D.signals` 是 `tools/build_marks.py` 算的：檔案最上面的清單寫「哪條路的哪一段」（對著衛星圖讀的），左右寬度自動貼合遊戲的路面。要加、要改就改那幾張清單。`world.noPark(x, z)`：斑馬線、號誌旁邊不停車。
 - `js/boats.js`：河上的船（第 24 版）：舢舨渡船（四條路線在兩岸之間來回、靠岸停十幾秒）、遊河船、快船。停的位置 `MOORED`、路線 `ROUTES` 在檔案中間；玩家還不能上船。
+- `js/backdrop.js`：圍籬外面的背景城市（第 25 版）：隨機排的店屋、大樓、樹，玩家走不到，不是真的街道。`planBackdrop` 的 `clear` 是不要蓋東西的範圍（總督府、博物館前面）。
 - `js/landmarks.js`：舊的地標（牌坊、旗桿、路牌；舊的州議會還留在檔案裡當備用，`world.dunBuilt` 是 true 就不蓋）。
-- `js/heritage.js` + `js/lm/*.js` + `js/lmkit.js`：**照真實外觀用程式蓋的地標建築**（第 24 版為止：州議會、方塔、舊法院、郵政總局、圓塔、The Pavilion、瑪格麗塔堡、鳳山寺、上帝廟、華族歷史文物館、聖多馬座堂、印度清真寺、喜來登、Hilton、Riverbank Suites＋Imperial Riverbank Hotel、Riverside Majestic 的 Astana Wing、McDonald's 那一棟、Riverbank Suites 旁的圓形尖頂建築、貓柱、貓家族雕像、印度街頂蓋、Grand Margherita、Sarawak Plaza＋SEDC、Tun Jugah、達魯哈納橋北端的涼亭 `gazebo.js`、UTC＋Topspot、Wisma Bukit Mata、HASIL、Riverside Majestic 主樓＋商場、Plaza Merdeka＋Waterfront Hotel、Merdeka Palace、Plaza Aurora、Harbour View、Pelita 停車樓、Gateway、華商大廈、SEGi）。做法、規矩、預覽工具都寫在 `LANDMARKS.md`。`heritage.js` 的 `LANDMARKS` 登記「建築名稱（或 #編號）→ 哪個檔案、正面朝哪」，`PROPS` 登記不是建築的（貓柱、貓家族雕像、州議會——它在地圖資料裡不是一般建築，位置和正面方向在 `D.special.dun`）；`world.js` 蓋房子的迴圈遇到登記過的就交給它（外觀和碰撞都由地標自己負責，外框範圍自動變成路燈護柱的禁區）。蓋出來的面丟進店屋那幾個合併網格；多了六種材質（`lwall` 乾淨的白牆、`tile` 屋瓦、`lsign` 地標的字、`curtain` 玻璃帷幕、`glass` 亮面、`canopy` 半透明採光罩），`tools/lm_preview.html` 裡有同一套、改了要一起改。**地標都是子 agent（Opus）照 `LANDMARKS.md` 一棟一棟做的，一棟大約十分鐘；主 agent 負責找參考圖、寫交辦、看圖、放進城市、檢查。**
+- `js/heritage.js` + `js/lm/*.js` + `js/lmkit.js`：**照真實外觀用程式蓋的地標建築**（第 25 版為止，完整名單看 `heritage.js` 的登記表：州議會、方塔、舊法院、郵政總局、圓塔、The Pavilion、瑪格麗塔堡、鳳山寺、上帝廟、華族歷史文物館、聖多馬座堂、印度清真寺、喜來登、Hilton、Riverbank Suites＋Imperial Riverbank Hotel、Riverside Majestic 的 Astana Wing、McDonald's 那一棟、Riverbank Suites 旁的圓形尖頂建築、貓柱、貓家族雕像、印度街頂蓋、Grand Margherita、Sarawak Plaza＋SEDC、Tun Jugah、達魯哈納橋北端的涼亭 `gazebo.js`、UTC＋Topspot、Wisma Bukit Mata、HASIL、Riverside Majestic 主樓＋商場、Plaza Merdeka＋Waterfront Hotel、Merdeka Palace、Plaza Aurora、Harbour View、Pelita 停車樓、Gateway、華商大廈、SEGi；第 25 版那二十四棟見下面「第 25 版做了什麼」）。做法、規矩、預覽工具都寫在 `LANDMARKS.md`。`heritage.js` 的 `LANDMARKS` 登記「建築名稱（或 #編號）→ 哪個檔案、正面朝哪」，`PROPS` 登記不是建築的（貓柱、貓家族雕像、州議會——它在地圖資料裡不是一般建築，位置和正面方向在 `D.special.dun`）；`world.js` 蓋房子的迴圈遇到登記過的就交給它（外觀和碰撞都由地標自己負責，外框範圍自動變成路燈護柱的禁區）。蓋出來的面丟進店屋那幾個合併網格；多了六種材質（`lwall` 乾淨的白牆、`tile` 屋瓦、`lsign` 地標的字、`curtain` 玻璃帷幕、`glass` 亮面、`canopy` 半透明採光罩），`tools/lm_preview.html` 裡有同一套、改了要一起改。**地標都是子 agent（Opus）照 `LANDMARKS.md` 一棟一棟做的，一棟大約十分鐘；主 agent 負責找參考圖、寫交辦、看圖、放進城市、檢查。**
   - 參考照片在 `/home/claude/refs/landmarks/`（維基共享資源的截圖、使用者自己傳的 Google 街景截圖；只當參考、不能當貼圖）。使用者的 Claude 桌面版開著時可以用內建瀏覽器再去看（commons.wikimedia.org 他已經允許）。**使用者會自己截街景傳過來指出哪裡不對、要加什麼（2026-12-27：McDonald's 那一棟和停車場、喜來登、貓柱）——他的截圖是最好的參考，收到就直接照著做。**
   - 單獨預覽：`python3 -I tools/lm_shot.py "<建築名稱>" [視角…] [--col]`，圖在 `shots/lm_*.jpg`。
 - `js/temple.js`：大伯公廟。模型是使用者給的（原檔 `assets/temple/Kuching_Temple_v2.glb`，ChatGPT 生成：13 個部件、6.2 萬面、頂點色 + 5 張貼圖），用 `tools/bake_static.py` 轉成 `js/data/temple*`（位置和 UV 壓成 16 位元、沒有法線所以用 flatShading）。開場後在背景載入（`world.templeReady`），不擋開場。
@@ -80,12 +81,12 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 24 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 25 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
 ## 怎麼測
 ```
-python3 -I tools/build.py 24         # 測試時不要改版號、不要加 --docs
+python3 -I tools/build.py 25         # 測試時不要改版號、不要加 --docs
 python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS], ...]，檔名空字串就不截圖
 ```
 頁面裡可用：`sim(假輸入, 秒)`、`look(相機位置xyz, 看向xyz)`、`eye(x, z, 看向x, 看向z, 眼睛離地幾公尺 = 1.7, 目標離地幾公尺 = 1.2)`（站在那一點的地面上看過去；**第 22 版起地面有高低，測試鏡頭的高度不要寫死，用這個**）、`tp(x, z, yaw)`、`__kr.world / player / vehicles / char`。
@@ -283,11 +284,21 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - `EXTRA_BUILDINGS` 裡有 `f` 的（婆羅洲文化博物館、露天市場、總督府、聖瑪麗風雨操場）：等 `js/lm/<f>.js` 做好才會放進地圖。OSM 標成總督府的 7280～7285 其實是苗圃，拿掉了。
 - 檢查：入口都走過；用 flood fill 看過牆沒有洞（Merdeka Palace 角塔旁邊原本有一道縫，補了）；閃爍掃六個點，紅點只有飄動的旗子和遠處的通用大樓；破洞種子 24 是 0；起點視角 113.4 萬面／723 次繪製／64 種著色器。
 
+## 第 25 版做了什麼（2026-12-28）
+繼續「自己找缺漏自己補」：
+- **二十四棟新建築**（都是照街景／空拍對過相機的）：The Hills＋Pullman、Lagenda、Abell Hotel、Centrepoint、City Inn、Yayasan Sarawak、#81997（老虎窗老樓）、Wisma Empire、Electra House、Saujana、露天市場白塔、婆羅洲文化博物館、總督府（含碼頭亭、草坡上的 ASTANA 字，`PROPS` 的 `astana-landing`）、The Marian、聖瑪麗小學＋操場棚、Songket Gallery、Masjid Hidayatul Rahman、砂拉越輪船公司倉庫、河濱管理處、Go Down 圓形劇場、廣場帳篷和連廊、布洛克紀念碑（舊的簡單模型拿掉了）。
+- **沿街抄的店名**（`tools/shops_street.json`，194 家，海唇街、亞答街、友海街、China、Wayang、Bishopgate、Temple）：除了名字還有招牌底色字色（`bg` `fg`）、樓上牆色（`wall`）、這一間幾層（`lv`）。`build_shops.py` 會用它取代地圖檔同名的店。來源是 `/home/claude/refs/shops/streets_*.json`（`c` 可信度 0.5 以下的不放）。**只放看得到的字，看不清楚就留空，不要猜中文名。**
+  - 遊戲裡：`shophouse.js` 的 `plan(b)` 決定整棟蓋幾層（抄到四間以上就照最矮的那種蓋），`extra()` 把比較高的那幾間往上加；店照順序排進開間（動態規劃，隔壁還是隔壁），牆刷成抄到的顏色。
+- **圍籬外面有城市了**（`js/backdrop.js`）。博物館前面那一段圍籬換成矮樹籬、總督府草坡上那一段拿掉（`world.js`「地圖邊界」的 `LOW`），一樣走不過去。
+- 載入畫面重拍（河對岸多了總督府）。
+- 檢查：flood fill 看過八個區域，新建築的牆沒有洞（工具會在「牆線剛好落在兩個取樣點正中間」時誤判成洞，用走的確認過）；紀念碑平台、圓形劇場、帳篷、管理處走廊、Wisma Empire 騎樓、操場棚、Songket 庭院走得進去；閃爍六個點只有主角的影子；破洞種子 25 是 0。
+- 街景指出、還沒改的：Wayang 前面的紅磚人行道、Temple 店屋前的服務道路和草地、友海街南側西段是火燒後的空殼、壁畫（別人的作品，不照畫）。
+
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0. **載入畫面用哪一張**：等使用者從三張裡選（或再指定角度）。
 0.5. 坡度的後續：使用者看過之後哪裡的坡不對，在 `tools/build_terrain.py` 調（哪一條路要更陡／更平、哪一塊要整平）；Hilton 靠山那一側的擋土牆；斜坡店屋門口的樓梯。
-1. 地標（第 25 版正在做）：砂拉越輪船公司倉庫、河濱管理處、圓形劇場、布洛克紀念碑、The Hills＋Pullman、Lagenda、婆羅洲文化博物館、總督府、Yayasan Sarawak、Wisma Empire、Electra House、Saujana、露天市場、Abell Hotel、Centrepoint、City Inn、The Marian、聖瑪麗小學、Songket Gallery、Masjid Hidayatul Rahman。之後：舊砂拉越博物館（-677,-524）、Block G 那一排拱廊店屋、北岸的樹和甘榜、遠山。
-1.5. 店名：有真名的只有地圖檔裡的兩百家，其餘一千四百多個店面還是十六個虛構店名輪流用。使用者給店名（或街景截圖）就補；補法是在 `build_shops.py` 加一份手動清單。
+1. 地標之後要補的：舊砂拉越博物館（-677,-524）和天橋、Block G 那一排拱廊店屋、藍屋頂消防局（-650,-150）、Jalan McDougall 天橋、(100,-385) 的老宅大門、河濱綠色公廁、北岸的甘榜。
+1.5. 店名第二批（正在抄）：Gambier、India、Khoo Hun Yeang、Jawa、Green Hill、Borneo、浮羅岸、Abell 一帶 → `streets_B.json`，合併到 `tools/shops_street.json`。
 2. 車子拉到新街道的水準；使用者想要 Myvi、Axia、Hilux 這類常見車（不放廠牌標誌）。
 3. 現代大樓、古蹟建築的立面深度和材質。
 4. 路人：先把一個做好再鋪開（使用者要求）。現在有現成的路：請使用者照新主角（第二版）的格式再生成幾個角色（華人、馬來人、印度人、原住民），用 `bake_player.py` 轉檔、照造型 B 的做法帶動；遠處要減面版。路人要會處理路緣石（主角是要跳才過得去；路人至少要走缺口、或自動抬腳跨過去，不能穿過去）。第二版的格式已經驗證過可以直接用（骨架名稱、比例、貼圖都對），給 ChatGPT 的提示詞照它寫，只換長相和衣服。

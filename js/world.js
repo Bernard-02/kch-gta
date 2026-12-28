@@ -444,6 +444,21 @@ export async function createWorld(scene) {
     } else for (const p of D.parking) lots.flat(unflat(p), 0.012, 6);
     add(green, layer(grassTex, 1));
     add(lots, layer(asphaltTex, 1, 0xf2f0ea, { sunk: !!D.lotSurf, solid: !!D.lotSurf }));
+    if (D.courts) { // 球場：綠底白線
+      const fill = new Batch(), ln = new Batch(), W2 = COL('#eceae2');
+      for (const { p, t } of D.courts) {
+        const q = p.map(([x, y]) => [x, y]); fill.flat(area2(q) < 0 ? q.slice().reverse() : q, 0.014, 5, COL('#466f63'));
+        const w = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]), l = Math.hypot(p[3][0] - p[0][0], p[3][1] - p[0][1]);
+        const at = (a, b) => { const u = a / w, v = b / l; return [(p[0][0] * (1 - u) + p[1][0] * u) * (1 - v) + (p[3][0] * (1 - u) + p[2][0] * u) * v, (p[0][1] * (1 - u) + p[1][1] * u) * (1 - v) + (p[3][1] * (1 - u) + p[2][1] * u) * v]; };
+        const seg = (a, b, c, d) => { const A = at(a, b), B = at(c, d), L = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = -(B[1] - A[1]) / L * 0.04, ny = (B[0] - A[0]) / L * 0.04; ln.quad([A[0] - nx, 0.02, -(A[1] - ny)], [B[0] - nx, 0.02, -(B[1] - ny)], [B[0] + nx, 0.02, -(B[1] + ny)], [A[0] + nx, 0.02, -(A[1] + ny)], null, W2, [0, 1, 0]); };
+        const box = (x0, y0, x1, y1) => { seg(x0, y0, x1, y0); seg(x1, y0, x1, y1); seg(x1, y1, x0, y1); seg(x0, y1, x0, y0); };
+        const arc = (cx, cy, r, a0, a1) => { for (let k = 0; k < 16; k++) { const f = (m) => a0 + (a1 - a0) * m / 16; seg(cx + Math.cos(f(k)) * r, cy + Math.sin(f(k)) * r, cx + Math.cos(f(k + 1)) * r, cy + Math.sin(f(k + 1)) * r); } };
+        box(0.7, 0.7, w - 0.7, l - 0.7); seg(0.7, l / 2, w - 0.7, l / 2);
+        if (t === 'basket') { arc(w / 2, l / 2, 1.8, 0, Math.PI * 2); arc(w / 2, 1.9, 5.2, 0, Math.PI); arc(w / 2, l - 1.9, 5.2, -Math.PI, 0); box(w / 2 - 1.8, 0.7, w / 2 + 1.8, 6.4); box(w / 2 - 1.8, l - 6.4, w / 2 + 1.8, l - 0.7); }
+        else { for (const v of [0.3, 0.7]) seg(0.7, l * v, w - 0.7, l * v); seg(w / 2, 0.7, w / 2, l * 0.3); seg(w / 2, l * 0.7, w / 2, l - 0.7); }
+      }
+      for (const [bt, k, w] of [[fill, 1.4, 'ground'], [ln, 2, 'paint']]) add(bt, groundState(MT.weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), w), k));
+    }
   }
 
   // ------------------------------------------------------------ 道路

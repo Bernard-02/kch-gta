@@ -930,7 +930,7 @@ export async function createWorld(scene) {
       let D = 40, half = false;
       for (const x of [q.x0 + 0.4, (q.x0 + q.x1) / 2, q.x1 - 0.4]) {
         const p = W(x, 0.05); let best = 1e9, hit = -1;
-        for (let k = 0; k < n; k++) { if (k === q.i) continue; const g = E[k], den = e.n[0] * g.n[0] + e.n[1] * g.n[1]; if (den > -1e-6) continue; const t = -((p[0] - g.a[0]) * g.n[0] + (p[1] - g.a[1]) * g.n[1]) / den; const s = (p[0] + e.n[0] * t - g.a[0]) * g.u[0] + (p[1] + e.n[1] * t - g.a[1]) * g.u[1]; if (t > 0.3 && s > -0.01 && s < g.L + 0.01 && t < best) { best = t; hit = k; } }
+        for (let k = 0; k < n; k++) { if (k === q.i || k === (q.i + 1) % n || k === (q.i + n - 1) % n) continue; const g = E[k], den = e.n[0] * g.n[0] + e.n[1] * g.n[1]; if (den > -1e-6) continue; const t = -((p[0] - g.a[0]) * g.n[0] + (p[1] - g.a[1]) * g.n[1]) / den; const s = (p[0] + e.n[0] * t - g.a[0]) * g.u[0] + (p[1] + e.n[1] * t - g.a[1]) * g.u[1]; if (t > 0.3 && s > -0.01 && s < g.L + 0.01 && t < best) { best = t; hit = k; } }
         const h = hit >= 0 && street[hit] && E[hit].n[0] * e.n[0] + E[hit].n[1] * e.n[1] < -0.5, t = h ? best / 2 : best; if (t < D) { D = t; half = h; }
       }
       if (D < 1.5) continue;
@@ -940,11 +940,14 @@ export async function createWorld(scene) {
       const pv = E[(q.i + n - 1) % n], nx = E[(q.i + 1) % n], sp = street[(q.i + n - 1) % n], sn = street[(q.i + 1) % n];
       const cx = (p, r) => p.u[0] * r.u[1] - p.u[1] * r.u[0] > 0.03;       // 凹進去的角（街道往外彎）不用切
       const lim = [[pv, sp, cx(pv, e)], [nx, sn, cx(e, nx)]].filter((g) => g[2]).map(([g, st]) => (P) => { const w = W(P[0], P[1]), dd = (w[0] - g.a[0]) * g.n[0] + (w[1] - g.a[1]) * g.n[1]; return st ? dd - Math.max(0, P[1]) + (P[1] < 0 ? 0.6 : 0) : dd + 0.02; }); // 轉角：兩條街的屋頂在角平分線接起來
+      // 最邊上那一間：側牆是斜的話，屋頂跟著側牆斜過去（xa、xb＝離街 d 公尺的地方，左右兩側的牆在哪裡）
+      const slant = (g, ok) => { const dn = g.u[0] * e.n[0] + g.u[1] * e.n[1], k = Math.abs(dn) < 0.35 ? 0 : (g.u[0] * e.u[0] + g.u[1] * e.u[1]) / dn; return ok && Math.abs(k) < 1.3 ? k : 0; };
+      const ka = slant(pv, q.x0 < 0.01 && !sp && cx(pv, e)), kb = slant(nx, q.x1 > e.L - 0.01 && !sn && cx(e, nx)), xa = (d) => q.x0 + ka * d, xb = (d) => q.x1 + kb * d;
       const own = b.ur?.[q.i]?.[q.j], rf = own >= 0 ? own : ROOF_PICK[(q.h >>> 6) % ROOF_PICK.length], k0 = 0.9 + ((q.h >>> 12) & 7) * 0.025;
       const kn = [parapet ? 0 : -0.55, ...Z.slice(1).map((z) => z[0])];
       for (let k = 0; k < kn.length - 1; k++) {
         if (q.tall && kn[k] < q.dp - 3) continue;                 // 這一間比較高：前面那段是 extra() 加蓋的樓層，屋頂在下面另外畫
-        let P = [[q.x0, kn[k]], [q.x1, kn[k]], [q.x1, kn[k + 1]], [q.x0, kn[k + 1]]];
+        let P = [[xa(kn[k]), kn[k]], [xb(kn[k]), kn[k]], [xb(kn[k + 1]), kn[k + 1]], [xa(kn[k + 1]), kn[k + 1]]];
         for (const f of lim) if (P.length > 2) P = clip(P, f);
         if (P.length < 3) continue;
         const gm = k >> 1, [col, tile] = ROOFS[gm && (q.h >>> (gm + 2)) & 1 ? ROOF_PICK[(q.h >>> (6 + gm * 3)) % ROOF_PICK.length] : rf], RB = tile ? tileB : roofB;
@@ -975,20 +978,20 @@ export async function createWorld(scene) {
       }
       // 防火牆：每一間的左緣一道，最後一間（或右邊那間比較高）再加右緣
       const last = !units.some((r) => r.i === q.i && r.j === q.j + 1 && !r.tall);
-      for (const x of last ? [q.x0, q.x1] : [q.x0]) {
-        let d1 = D; for (const f of lim) { if (f([x, D]) < 0) { let lo = 0, hi = D; for (let m = 0; m < 14; m++) { const md = (lo + hi) / 2; if (f([x, md]) < 0) hi = md; else lo = md; } d1 = Math.min(d1, lo); } }
+      for (const xs of last ? [xa, xb] : [xa]) {
+        let d1 = D; for (const f of lim) { if (f([xs(D), D]) < 0) { let lo = 0, hi = D; for (let m = 0; m < 14; m++) { const md = (lo + hi) / 2; if (f([xs(md), md]) < 0) hi = md; else lo = md; } d1 = Math.min(d1, lo); } }
         if (d1 < 0.8) continue;
         const ks = [parapet ? 0.02 : -0.3, ...Z.map((z) => z[0]).filter((d) => d > 0.05 && d < d1 - 0.05), d1], tw = 0.12, up = 0.3;
         for (let k = 0; k < ks.length - 1; k++) {
           if (q.tall && ks[k] < q.dp - 3) continue;
-          const da = ks[k], dc = ks[k + 1], za = H + zAt(da) + up, zc = H + zAt(dc) + up, pt = (o, d, y) => { const w = W(x + o, d); return [w[0], y, -w[1]]; }, y0 = H - 0.12;
+          const da = ks[k], dc = ks[k + 1], za = H + zAt(da) + up, zc = H + zAt(dc) + up, pt = (o, d, y) => { const w = W(xs(d) + o, d); return [w[0], y, -w[1]]; }, y0 = H - 0.12;
           roofB.quad(pt(-tw, dc, y0), pt(-tw, da, y0), pt(-tw, da, za), pt(-tw, dc, zc), null, fire); roofB.quad(pt(tw, da, y0), pt(tw, dc, y0), pt(tw, dc, zc), pt(tw, da, za), null, fire);
           if (da < 12) roofB.quad(pt(-tw, da, za), pt(tw, da, za), pt(tw, dc, zc), pt(-tw, dc, zc), null, fire);
           if (k === 0) roofB.quad(pt(-tw, da, y0), pt(tw, da, y0), pt(tw, da, za), pt(-tw, da, za), null, fire);
           if (k === ks.length - 2) roofB.quad(pt(tw, dc, y0), pt(-tw, dc, y0), pt(-tw, dc, zc), pt(tw, dc, zc), null, fire);
         }
       }
-      if (!half) { const a = W(q.x0, D), c = W(q.x1, D), y = H + zAt(D); if (y > H + 0.1) roofB.quad([c[0], H - 0.1, -c[1]], [a[0], H - 0.1, -a[1]], [a[0], y, -a[1]], [c[0], y, -c[1]], null, COL('#a9a396')); }
+      if (!half) { const a = W(xa(D), D), c = W(xb(D), D), y = H + zAt(D); if (y > H + 0.1) roofB.quad([c[0], H - 0.1, -c[1]], [a[0], H - 0.1, -a[1]], [a[0], y, -a[1]], [c[0], y, -c[1]], null, COL('#a9a396')); }
     }
   }
   world.addWalls = addWalls;

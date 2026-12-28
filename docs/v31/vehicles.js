@@ -1,7 +1,7 @@
 // 車輛：物理和把車身組成可以開的車（摩托車在 scooter.js，汽車車身在 cars.js）。模型朝 +Z；右駕（駕駛在模型的 -X 側）
-import { clamp, damp, mat, rod, plateTexture } from './util.js';
+import { clamp, damp, mat, rod } from './util.js';
 import { SIT_HIP } from './character.js';
-import { CAR_TYPES, parkedCarGeometry, buildCar, addWheel, Shell, PART_COLORS } from './cars.js';
+import { CAR_TYPES, parkedCarGeometry, carGeometry, carMaterials, PLATES } from './cars.js';
 const GRAVITY = 16;
 const THREE = window.THREE;
 
@@ -197,15 +197,8 @@ export { createScooter, parkedScooterGeometry, SCOOTER_COLORS } from './scooter.
 // ============================================================
 export { CAR_TYPES, parkedCarGeometry };
 
-const PLATE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXY';
-function randomPlate() {
-  const L = () => PLATE_LETTERS[Math.floor(Math.random() * PLATE_LETTERS.length)];
-  return `Q${Math.random() < 0.6 ? 'A' : 'K'}${L()} ${1000 + Math.floor(Math.random() * 8999)}${Math.random() < 0.5 ? ' ' + L() : ''}`;
-}
-
-export function createCar(color = 0x2460c8, type = 'hatch') {
-  const { T, S, wheels } = buildCar(type, 2);
-  const hw = T.W / 2 + 0.75, zc = (T.zF + T.zR) / 2;
+export function createCar(color = 0x2460c8, type = 'hatch', plate = Math.floor(Math.random() * PLATES)) {
+  const T = CAR_TYPES[type], hw = T.W / 2 + 0.75, zc = T.hip[2]; // 從駕駛座旁邊下車
   const v = new Vehicle('car', {
     label: T.label, mass: T.mass, wheelbase: T.wheelbase, wheelR: T.R,
     maxSpeed: T.maxSpeed, accel: T.accel, brake: 17, maxReverse: 9, reverseAccel: 6,
@@ -217,70 +210,43 @@ export function createCar(color = 0x2460c8, type = 'hatch') {
     reach: T.L / 2 + 1.1, camDist: T.cam[0], camHeight: T.cam[1],
   });
   v.type = type;
-  const C = PART_COLORS;
-  const decal = (c, o = {}) => mat(c, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, ...o });
-  const paint = mat(color, { roughness: 0.28, metalness: 0.35 });
-  const mats = {
-    paint, handle: mat(C.handle, { roughness: 0.4, metalness: 0.5 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x0e1820, roughness: 0.06, metalness: 0.5, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide }),
-    trim: mat(C.trim, { roughness: 0.8 }), trim2: decal(C.trim2, { roughness: 0.5, metalness: 0.4 }), seam: decal(C.seam), grille: decal(C.grille, { roughness: 0.6 }),
-    head: decal(0xfdfbf0, { emissive: 0x8f8a78, roughness: 0.15, metalness: 0.3 }), tail: decal(0xd9231c, { emissive: 0x6a0c08, roughness: 0.25 }),
-    amber: decal(C.amber, { emissive: 0x6a3a00, roughness: 0.3 }), white: decal(C.white, { roughness: 0.3 }),
-    chrome: decal(0xd5dade, { roughness: 0.18, metalness: 0.9 }), plate: decal(C.plate), mirror: mat(C.mirror, { roughness: 0.1, metalness: 0.8 }),
-    cabin: mat(C.cabin, { roughness: 0.9 }), seat: mat(C.seat, { roughness: 0.9 }),
-    tire: tireMat(), rim: mat(0xc9ced3, { roughness: 0.3, metalness: 0.75 }), rimDark: mat(C.rimDark, { roughness: 0.6, metalness: 0.4 }),
-  };
-  for (const k of Object.keys(S.g)) {
-    const geo = S.geometry(k);
-    if (!geo) continue;
-    const m = new THREE.Mesh(geo, mats[k]);
-    m.castShadow = k === 'paint';
-    m.receiveShadow = k === 'paint' || k === 'cabin';
-    if (k === 'glass') m.renderOrder = 2;
-    v.body.add(m);
-  }
-  // 真的有字的車牌
-  const plateM = mat(0xffffff, { map: plateTexture([randomPlate()]), roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
-  const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.11), plateM);
-  pf.position.set(0, T.plateF, T.zF + 0.024);
-  const pr = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.11), plateM);
-  pr.position.set(0, T.plateR, T.zR - 0.024);
-  pr.rotation.y = Math.PI;
-  v.body.add(pf, pr);
-  // 方向盤，以及手腳要放的位置（左手、右手、左腳、右腳）
-  const [sx, hy, sz] = T.hip, fy = T.bot(0) + 0.16;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.017, 6, 18), mats.trim);
-  ring.position.set(sx, hy + 0.3, sz + 0.43);
-  ring.rotation.x = -0.42;
-  ring.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.03), mats.trim));
-  const column = rod([sx, hy + 0.3, sz + 0.43], [sx, hy + 0.16, sz + 0.75], 0.03, mats.trim, 6);
-  column.castShadow = false;
-  v.body.add(ring, column);
-  v.steerRing = ring;
+  return assemble(v, T, color, plate);
+}
+
+// 手腳要放的位置（左手、右手、左腳、右腳）：手在方向盤上，跟著轉。人物坐姿是照這幾個點算的，換車身不要動
+function setAnchors(v, T, ring, fy) {
+  const [sx, , sz] = T.hip;
   const spot = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
   v.anchors = {
     handL: spot(ring, 0.16, 0.06, -0.02), handR: spot(ring, -0.16, 0.06, -0.02),
     footL: spot(v.body, sx + 0.12, fy + 0.1, sz + 0.68), footR: spot(v.body, sx - 0.1, fy + 0.1, sz + 0.72),
   };
-  // 輪子（不跟著車身側傾）
-  for (const w of wheels) {
-    const out = Math.sign(w.x), tw = T.R > 0.36 ? 0.25 : 0.2;
-    const WS = new Shell();
-    addWheel(WS, { R: T.R }, (out * tw) / 2, 0, 2);
-    const piv = new THREE.Group();
-    piv.position.set(w.x - (out * tw) / 2, T.R, w.z);
-    const g = new THREE.Group();
-    for (const k of Object.keys(WS.g)) {
-      const geo = WS.geometry(k);
-      geo.translate(0, -T.R, 0);
-      const m = new THREE.Mesh(geo, mats[k]);
-      m.castShadow = k === 'tire';
-      g.add(m);
-    }
+}
+
+// 車漆、其他、玻璃各一個網格，加四個輪子和方向盤
+function assemble(v, T, color, plate) {
+  const G = carGeometry(v.type), M = carMaterials(color, plate);
+  const part = (geo, m, parent, cast) => { const o = new THREE.Mesh(geo, m); o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o; };
+  part(G.paint, M.paint, v.body, true);
+  part(G.rest, M.rest, v.body, true);
+  part(G.glass, M.glass, v.body, false).renderOrder = 2;
+  const [sx, hy, sz] = T.hip;
+  const ring = part(G.steer, M.rest, v.body, false);
+  ring.position.set(sx, hy + 0.3, sz + 0.43);
+  ring.rotation.x = -0.42;
+  const column = rod([sx, hy + 0.29, sz + 0.44], [sx, hy + 0.16, sz + 0.75], 0.035, mat(0x1b1c1f, { roughness: 0.9 }), 8);
+  column.castShadow = false;
+  v.body.add(column);
+  v.steerRing = ring;
+  setAnchors(v, T, ring, T.floor + 0.04);
+  for (const [z, steer] of [[T.axF, true], [T.axR, false]]) for (const s of [1, -1]) {
+    const piv = new THREE.Group(), g = new THREE.Group();
+    piv.position.set(s * (T.track - T.tireW / 2), T.R, z);
+    if (s < 0) part(G.wheel, M.rest, g, true).rotation.y = Math.PI; else part(G.wheel, M.rest, g, true);
     piv.add(g);
-    v.slope.add(piv);
+    v.slope.add(piv); // 輪子不跟著車身側傾
     v.spinners.push(g);
-    if (w.steer) v.steerPivots.push(piv);
+    if (steer) v.steerPivots.push(piv);
   }
   v.seat.position.set(...v.P.seatPos);
   return v;

@@ -125,9 +125,9 @@ function createLookB(root, h, buf, url, bones, B, pre = {}) {
   const nv = h.verts, geo = new THREE.BufferGeometry();
   const pos = new Float32Array(nv * 3), nor = new Int8Array(buf, h.nor, nv * 3), ji = new Uint8Array(nv * 4), jw = new Uint8Array(nv * 4);
   {
-    const P = new Uint16Array(buf, h.pos, nv * 3), J = new Uint8Array(buf, h.ji, nv * 2), W = new Uint8Array(buf, h.jw, nv * 2);
+    const nw = h.nw || 2, P = new Uint16Array(buf, h.pos, nv * 3), J = new Uint8Array(buf, h.ji, nv * nw), W = new Uint8Array(buf, h.jw, nv * nw);
     for (let i = 0; i < nv * 3; i++) pos[i] = h.lo[i % 3] + (P[i] / 65535) * h.size[i % 3];
-    for (let i = 0; i < nv; i++) for (const k of [0, 1]) { ji[i * 4 + k] = J[i * 2 + k]; jw[i * 4 + k] = W[i * 2 + k]; }
+    for (let i = 0; i < nv; i++) for (let k = 0; k < nw; k++) { ji[i * 4 + k] = J[i * nw + k]; jw[i * 4 + k] = W[i * nw + k]; }
   }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(nor, (v) => v / 127), 3));

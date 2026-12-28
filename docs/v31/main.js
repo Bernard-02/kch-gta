@@ -61,7 +61,7 @@ async function start(saved) {
   const char = createCharacter(heroData);
   scene.add(char.root);
   // 主角的兩種造型（A = 原本的人物，B = 使用者的模型），記住上次選的；瀏覽器不給存就每次從 B 開始
-  const LOOK_KEY = 'kr-look-2'; // 換成第二版模型時改過名字：之前留在 A 的選擇不算，第一次打開一律先看到新角色
+  const LOOK_KEY = 'kr-look-3'; // 換成第二版、第四版模型時改過名字：之前留在 A 的選擇不算，第一次打開一律先看到新角色
   let savedLook = null;
   try { savedLook = localStorage.getItem(LOOK_KEY); } catch (e) { /* 不能存也沒關係 */ }
   char.setLook(savedLook === 'A' ? 'A' : 'B');
@@ -195,7 +195,7 @@ async function start(saved) {
       for (const p of world.parked) {
         if (p.taken) continue;
         const d = Math.hypot(p.x - player.x, p.z - player.z);
-        if (d < (p.kind === 'scooter' ? 2.1 : 3) && d < bd) { best = { kind: p.kind || 'car', parked: p }; bd = d; }
+        if (d < (p.kind === 'scooter' ? 2.1 : p.reach || 3) && d < bd) { best = { kind: p.kind || 'car', parked: p }; bd = d; }
       }
     }
     return best;
@@ -348,7 +348,7 @@ async function start(saved) {
         let n = nearestVehicle();
         if (n && n.parked) {
           const p = n.parked;
-          n = p.kind === 'scooter' ? createScooter(p.color) : createCar(p.color, p.type);
+          n = p.kind === 'scooter' ? createScooter(p.color) : createCar(p.color, p.type, p.plate);
           n.home = { x: p.x, z: p.z, h: p.h };
           n.place(p.x, p.z, p.h, world.groundAt(p.x, p.z, world.hAt(p.x, p.z)));
           if (p.kind === 'scooter') n.roll = -0.19; // 從側柱上扶正

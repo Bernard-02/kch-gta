@@ -75,7 +75,7 @@
 - `js/scooter.js`：摩托車（kapcai）車身，七種配色，另有路邊停放用的簡化版 `parkedScooterGeometry`。
 - `js/trees.js`：樹（2 種雨樹、3 種行道樹、2 種椰子樹；葉片、風、影子、近／中／遠三段細緻度，最遠是面向鏡頭的貼片）。模型由 `tools/bake_trees.mjs` + `tools/bake_trees.py` 離線生成（用 ez-tree，MIT），資料在 `js/data/tree*`。
 - `js/cloth.js`：會飄的布（大旗、燈桿旗），飄動在頂點著色器裡算；`WIND` 這個 uniform 可以接給別的東西（燈籠、遮雨棚還沒接）。
-- `js/cars.js`：汽車車身（橫切面疊出來的殼 + 表面貼片），六種車款，lod 2/1/0。`js/vehicles.js`：車輛物理、摩托車、把車身組成可開的車。
+- `js/cars.js`：汽車（第 31 版起是 Blender 流程做的十三款，見「第 31 版做了什麼」；三段細緻度、共用車內和輪子），`SPEC` 是手感、`PARK_MIX`／`PARK_COLORS` 是路邊停什麼車什麼顏色、`PARK_FIXED` 是公車和小貨車停的地方。`js/vehicles.js`：車輛物理、摩托車、把車身組成可開的車。
 - `js/character.js`：主角。走、跑、衝刺、站、坐的動作和坐車時的手腳 IK 都算在一副「動作骨架」（Rocketbox，`Bip01_*`）上；主角有兩種造型，`char.setLook('A'|'B')`，按 C 或說明面板「換角色」切換（記在 localStorage `kr-look-3`，預設 B；主角模型大改版時把這個名字換掉，使用者才不會打開還停在舊造型）。
   - A = Rocketbox 人物（動作骨架自己的網格）。B = 使用者的模型（第 31 版起是 `assets/hero/Kuching_Player_v4.glb`，2026-12-28 給的第四版：身體、頭、手改用微軟 Rocketbox 的人物（MIT 授權，作者資訊寫在檔案裡），接縫不見了、有耳朵和鞋帶、衣服有領子；骨架跟第二版完全一樣——45 根骨頭含手指、1.7 萬面、一張 2048 貼圖；關節用到三四根骨頭，`bake_player.py` 每個頂點留四根。第一、二版留著備查），用 `tools/bake_player.py` 轉成 `js/data/hero2*`；B 每格從動作骨架轉姿勢過來（`retarget`），所以不用另外做動作。**之後的新角色、路人只要骨架是同一套（Hips / Spine / Head / UpperArm / Forearm / Hand / Thigh / Shin / Foot ＋手指）就能照 B 的做法直接用。**
   - B 坐車另算：手掌握在桿子上（`HOLD`、`GRIP`），錨點是 A 的手腕位置，不要為了 B 去移錨點。腳踝放多高、上身要不要多往前傾，是照模型自己的腳踝高度和手臂長度算的（`FEET.sole`、`ARM_REF`），換模型不用重調。戴安全帽時 B 用 drawRange 不畫鴨舌帽。模型自帶的出拳動作在 `char.lookB.clips`，還沒接進遊戲。
@@ -88,7 +88,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 30 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 31 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
 ## 怎麼測
@@ -348,12 +348,21 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 檢查：畫面剔除 20＋24 個視角 0 差異；破洞種子 30 是 0；搶深度 12 個視角只剩遠處零星；七條老街開車從頭到尾都通；起點 580 次／103 萬面（跟第 29 版一樣）。
 - 車子正在另一個資料夾重做（`/home/claude/kr-cars`，分支 `cars`），下一版換。
 
+## 第 31 版做了什麼（2026-12-28）
+- **車子全部重做**（使用者：「你可以去找車子的ref，然後自己建模嗎」「主要是一些常見的款式，比如 myvi、Toyota、hilux、Camry、kancil 這些」）：十三款——hatch 國民掀背、kecil 小掀背、mini 九〇年代迷你車、sedan 小房車、besar 中大型房車、lama 八〇年代方房車、mpv、suv、pickup 雙廂皮卡、van 送貨／vanp 載客廂型車、lorry 小貨車、bus 公車。**每一款是「那一類車」、外型是自己設計的，沒有照抄任何真車、沒有廠徽車名**（使用者點名的車款都用這個方式回應，已經跟他說過）；砂拉越 Q 字頭車牌。
+  - 流程：`tools/cars/`（`build_cars.py` 主程式、`models/<車款>.py` 每一款的曲線和線條、`surf.py` 曲面、`shell.py` 切窗戶車燈門縫、`parts.py` 零件、`bake.py` 陰影）→ `js/data/cars.json`（1.7 MB）、`cars_atlas.jpg`。看圖：`tools/cars_shot.py`；坐姿、碰撞檢查：`tools/cars/fit_check.py`。參考照在 `/home/claude/refs/cars/`（不進 repo）。
+  - 近／中／遠大約 9,000／1,900／450 面；停著的車 18 公尺內用近的、50 公尺內用中的。
+- **主角第四版**（使用者給的 `Kuching_Player_v4.glb`）：見上面 `character.js` 那一段。
+- **老爺宮口**（亞答街上帝廟對面、潮州公會的小吃中心）：`js/lm/lau_ya_keng.js`，建築 #3025（從 #90735 切出來，`build_bays.py` 的 `CUT`／`EXTRA`）。走得進去：叻沙攤、果汁攤、廚房、戲台「陽春臺」。攤位的位置和戲台後半是推測的。
+- 地標字圖集加到 4096×3072，用到 2943。
+- 檢查：十三款都坐得進去、開得動；七條老街開車到底；剔除 12 個視角 0 差異；閃爍三個點都是 0；起點 492 次／102 萬面（第 30 版 580 次）。
+
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0. **載入畫面用哪一張**：等使用者從三張裡選（或再指定角度）。
 0.5. 坡度的後續：使用者看過之後哪裡的坡不對，在 `tools/build_terrain.py` 調（哪一條路要更陡／更平、哪一塊要整平）；Hilton 靠山那一側的擋土牆；斜坡店屋門口的樓梯。
 1. 地標之後要補的：舊砂拉越博物館（-677,-524）和天橋、Block G 那一排拱廊店屋、藍屋頂消防局（-650,-150）、Jalan McDougall 天橋、(100,-385) 的老宅大門、北岸的甘榜。
 1.5. 店名第二批（正在抄）：Gambier、India、Khoo Hun Yeang、Jawa、Green Hill、Borneo、浮羅岸、Abell 一帶 → `streets_B.json`，合併到 `tools/shops_street.json`。
-2. 車子拉到新街道的水準；使用者想要 Myvi、Axia、Hilux 這類常見車（不放廠牌標誌）。
+2. （第 31 版做完）車子。
 3. 現代大樓、古蹟建築的立面深度和材質。
 4. 路人：先把一個做好再鋪開（使用者要求）。現在有現成的路：請使用者照新主角（第二版）的格式再生成幾個角色（華人、馬來人、印度人、原住民），用 `bake_player.py` 轉檔、照造型 B 的做法帶動；遠處要減面版。路人要會處理路緣石（主角是要跳才過得去；路人至少要走缺口、或自動抬腳跨過去，不能穿過去）。第二版的格式已經驗證過可以直接用（骨架名稱、比例、貼圖都對），給 ChatGPT 的提示詞照它寫，只換長相和衣服。
 5. 人物動作：上下車（開門、坐進去）、出拳（B 自帶的動作還沒接）、受傷倒地。

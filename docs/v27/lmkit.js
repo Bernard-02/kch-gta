@@ -21,12 +21,13 @@ import { canvasTexture } from './util.js';
 const THREE = window.THREE;
 
 export { Frame, PARTS, partUV };
-export const C = (h) => new THREE.Color(h);
+// 顏色一律照 sRGB 換算。模組最外層的常數是在 main.js 打開色彩管理之前就算好的，用 new THREE.Color 會少換算一次、在城市裡變淡變粉（預覽頁看不出來）
+export const C = (h) => { const m = THREE.ColorManagement, l = m && m.legacyMode; if (m) m.legacyMode = false; const c = new THREE.Color(h); if (m) m.legacyMode = l; return c; };
 export const shade = (c, k) => ({ r: c.r * k, g: c.g * k, b: c.b * k });
 export const WHITE = { r: 1, g: 1, b: 1 };
 // 粉刷得很白的牆：灰泥貼圖本身偏灰，頂點色要超過 1 才會在太陽下白得起來。其他顏色的牆也可以用 paint('#f3d9d2') 這樣提亮
 export const paint = (hex, k = 1.55) => shade(C(hex), k);
-export const LIME = paint('#fbfaf4');
+export const LIME = shade({ r: 0.984, g: 0.98, b: 0.957 }, 1.55);
 const TAU = Math.PI * 2;
 
 // ---------------------------------------------------------------- 基本面
@@ -354,7 +355,7 @@ export class Site {
 // ---------------------------------------------------------------- 工具箱本體
 export function createKit(world, env) {
   const cells = []; // 地標自己的字和圖：先排位置，最後一次畫成一張圖集
-  const AW = 2048, AH = 3072, shelves = []; let top = 0, full = false; // 一層一層的架子：每一格放進「高度最接近、右邊還有空位」的那一層，沒有才開新的一層
+  const AW = 2048, AH = 3584, shelves = []; let top = 0, full = false; // 一層一層的架子：每一格放進「高度最接近、右邊還有空位」的那一層，沒有才開新的一層
   // 要一塊 w × h 像素的格子，draw(g, w, h) 到時候會被呼叫來畫。回傳貼圖座標 [u0, v0, u1, v1]
   function art(w, h, draw) {
     w = Math.ceil(w); h = Math.ceil(h);

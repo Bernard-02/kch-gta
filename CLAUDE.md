@@ -88,7 +88,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 34 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 35 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -393,6 +393,15 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 坡底：島上沿路緣石一條八角磚人行道、竹子換成紅柄椰子（`PARTS.FROND` = 15，零件圖集滿了）、路墩加寬。
 - 檢查：停車場開車進出都通；破洞 0／48；剔除 5 個視角 0 差異；閃爍只剩零星；起點 510 次／107 萬面；字圖集用到 3233／3584。
 - 北岸那座山的高度已經開始量（還沒套用）：(95,239) +14、(67,240) +15、(52,254) +16、(34,292) +16、(-3,355) +16、(-14,414) +16、(-31,234) +15、(-73,137) +6。
+
+## 第 35 版做了什麼（2026-12-29）
+使用者（附三張圖）：「路其實都有分割島的，現在都沒有，且分隔島上幫我放花盆，以及路燈，還有紅路燈，以及黃色的減速帶。它旁邊的店家，可以用Google map一個個幫我看過並還原。然後靠近舊法庭這邊，也不對喔…那個紀念碑的四周應該是空的才對。」；接著（00:35，附兩張）：「這個根本沒有parking lot才對，但是會有車在停，你幫我加上黃色的減速帶」（浮羅岸 Siam 門口）。
+- **海唇街的路**：中間 1.7 公尺寬的分隔島，只在 China Street 口斷一次。`build_map.py` 的 `BAZ_W`、`BAZ_E`（兩段島的中心線），兩邊車道從它往外算（河邊往東、店家往西、店家那側含 2.1 公尺停車格 `r.pk`，停得比較滿）。`r.nl`＝這條路不要自動立路燈。標線在 `build_marks.py`：`HUMPS`（三組黃色減速帶）、`Y_ZEBRA`（黃色斑馬線）、`LANE_MARK`（AWAS／SLOW／箭頭）、`SIGNAL_AT`、`TRI`（西口的導流三角）。
+- **島上的東西**：`js/lm/bazaar_median.js`（花盆 `POTS`、T 字雙臂路燈 `LAMPS`、電線、布旗、路名牌、靠左走圓牌）。店家那一側沒有紅磚人行道、沒有護柱，只有一條素水泥邊（`build_paving.py` 的 `SB`、`build_map.py` 的 `GREY_KERB`）；整條街的護柱、導盲磚、路邊花槽都拿掉了（街景沒有）。
+- **店屋 66 間**，一間一間照 2024-09 街景：`js/lm/bazaar_w1.js`（#3030）、`bazaar_w2.js`（#3031）、`bazaar_e1.js`（#3032）、`bazaar_e2.js`（#3033），共用零件 **`js/lm/bazaar_kit.js`**（一間＝一筆 spec＋一個小函數；以後別條街的店屋也可以用）。外框是 `build_bays.py` 的 `PART` 從原本的街區切出來的，後半截還是一般店屋。普查筆記 `/home/claude/refs/v35/NOTES_MB.md`（每一間的位置、寬度、樓高、顏色、招牌）。
+- **舊法庭這一頭**：轉角白樓（#3029，`bazaar_white.js`）、Openg 街灰樓（#90738，`openg_grey.js`）；前庭整片石板、紀念碑四周清空、跟馬路齊平（`D.flush`：那一段路緣石改成緩坡）、馬路上的波浪石磚；`js/lm/court_yard.js`：石墩、樹籬（新材質 `hedge`）、金箍綠燈柱、「SARAWAK MAJU MAKMUR」立體字（**旁邊的州徽不做**）、i 牌、蒲公英燈、草地小路、往印度街的車道旁邊的亂石牆花台（`build_roads.py` 的 `STONE_ISLE`）。轉角刷白的路緣石＝`WHITE_KERB`。
+- **浮羅岸 Siam／Makan Sama 門口**：不是停車場。改成一條便道：車子順著路停在兩邊（`lotRows` 的 `par`：沒有格線）、31 道黃色減速帶（`SIAM`）、中間只有一條窄的黑白路墩（`CEMENT_ISLES`）、墨綠石板人行道（`SIAM_WALK`）。第 29 版照舊衛星圖做成斜的停車格是錯的——衛星圖比街景舊，**以最新的街景為準**。
+- 截圖要排隊：`/home/claude/mainscr/row_shot.sh <資料夾> 步驟.json 輸出.jpg 名稱…`（有鎖，好幾個 agent 一起用也不會把記憶體塞爆）；街景並排 `pair.py`。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0. **載入畫面用哪一張**：等使用者從三張裡選（或再指定角度）。

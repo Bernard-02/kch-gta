@@ -93,6 +93,19 @@ for e in list(root.iter('node')) + list(root.iter('way')):
     sub = extra.upper() if 0 < len(extra) <= 24 else SUB_BY.get(raw, SUB[t])
     places.append({'n': main, 'z': zh, 't': t, 'sub': sub, 'x': round(p[0], 1), 'y': round(p[1], 1), 'raw': raw})
 
+# 沿街抄回來的店名（tools/shops_street.json：2026-12-28 看著 Google 街景一間一間抄的，只有文字和顏色，沒有圖）。
+# 多幾欄：bg fg 招牌的底色和字色、wall 樓上的牆色、lv 這一間幾層。同名的以這裡為準，把地圖檔的那一筆拿掉。
+import os, unicodedata
+STREET = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shops_street.json')
+street = json.load(open(STREET)) if os.path.exists(STREET) else []
+norm = lambda s: re.sub(r'[^a-z0-9\u3400-\u9fff]', '', unicodedata.normalize('NFKD', s.lower()))  # noqa: E731
+taken = [(norm(s['n']), s['x'], s['y']) for s in street]
+same = lambda a, b: a == b or (min(len(a), len(b)) >= 6 and (a.startswith(b) or b.startswith(a)))  # noqa: E731
+n0 = len(places)
+places = [p for p in places if not any(same(norm(p['n']), k) and math.hypot(p['x'] - x, p['y'] - y) < 70 for k, x, y in taken)]
+print('street survey', len(street), 'replaces', n0 - len(places), 'from the map')
+places = [{'n': s['n'], 'z': s.get('z', ''), 't': s['t'], 'sub': s.get('sub', ''), 'x': s['x'], 'y': s['y'], 'raw': None, **{k: s[k] for k in ('bg', 'fg', 'wall', 'lv') if k in s}} for s in street] + places
+
 shops, others, seen = [], [], set()
 for pl in places:
     pt = Point(pl['x'], pl['y'])

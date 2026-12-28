@@ -155,7 +155,7 @@ export async function createWorld(scene) {
   // 地圖上有名字的店（tools/build_shops.py）。載不到就當作沒有，店名全部用內建的那十六種
   const realList = await fetch(new URL('data/shops.json', import.meta.url)).then((r) => (r.ok ? r.json() : { shops: [] })).catch(() => ({ shops: [] }));
   const realBy = new Map();
-  addRealShops(realList.shops).forEach((i, k) => { const p = realList.shops[k]; if (!realBy.has(p.b)) realBy.set(p.b, []); realBy.get(p.b).push({ x: p.x, y: p.y, i, upper: p.t === 'lodging' || p.t === 'office' }); });
+  addRealShops(realList.shops).forEach((i, k) => { const p = realList.shops[k]; if (!realBy.has(p.b)) realBy.set(p.b, []); realBy.get(p.b).push({ x: p.x, y: p.y, i, upper: p.t === 'lodging' || p.t === 'office', st: p.wall ? 1 : 0, wall: p.wall, lv: p.lv }); });
   // 招牌的英文字用介面那套窄體字；先等它載進來再畫（載不到就用系統字）
   if (document.fonts?.load) await Promise.race([Promise.all([document.fonts.load('700 28px "Barlow Condensed"'), document.fonts.load('500 12px "Barlow Condensed"')]).catch(() => 0), new Promise((r) => setTimeout(r, 2500))]);
   const HX = D.hx, HZ = D.hy;
@@ -922,8 +922,9 @@ export async function createWorld(scene) {
     const y0 = overWater ? -1.4 : 0;
     let H = 0;
     if (b.k === 'shophouse') {
-      H = GH + (b.lv - 1) * FH;
-      const parapet = hash(id) % 5 < 2;
+      const plan = shops.plan(b); // 沿街抄過樓層的：整棟照最矮的那幾間蓋，高的間另外往上加
+      H = GH + (plan.lv - 1) * FH;
+      const parapet = plan.tall || hash(id) % 5 < 2;
       const inner = shops.building(poly, b, { y0, parapet, cellUV, wallB: () => WB });
       // 屋頂：照平地蓋，蓋完抬到這一棟的基準高度（斜坡上是最高那一間的地板）
       lift.begin(); lift.touch(roofB); lift.touch(tileB);

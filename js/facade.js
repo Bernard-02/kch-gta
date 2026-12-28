@@ -30,7 +30,7 @@ export const SHOPS = [
 ];
 
 // ---------- 真實的店（tools/build_shops.py → data/shops.json）----------
-// 使用者 2026-12-27 決定招牌用真店名、外觀六成像就好：名字是真的，底色和字是照店的類型配的，不是照實際的招牌；
+// 使用者 2026-12-27 決定招牌用真店名、外觀六成像就好：名字是真的。沿街抄過的（tools/shops_street.json，2026-12-28）底色和字色照實際的招牌（p.bg、p.fg），其他的照店的類型配；
 // 連鎖店也只有字、沒有標誌。真實的店接在上面十六種後面（SHOPS[REAL0 + k]），多兩欄：[5] 店內借用哪一種、[6] 中文名。
 export const REAL0 = 16;
 const REAL_STYLE = { food: 'kopitiam', cafe: 'kopitiam', bar: 'kopitiam', lodging: 'drawers', mart: 'shelves', gold: 'gold', bakery: 'bakery', hair: 'barber', pharma: 'drawers', hardware: 'hardware', cloth: 'cloth', gift: 'craft', books: 'shelves' };
@@ -44,11 +44,19 @@ const REAL_PAL = { // [底色, 字色]，同一類輪著用
   bank: [['#f4efe2', '#2a5f9e'], ['#22304d', '#f4efe2'], ['#8a1c1c', '#f4efe2']],
   other: [['#2a5f9e', '#f4efe2'], ['#f4efe2', '#2a5f9e'], ['#3a3f45', '#f4efe2'], ['#6b4a2b', '#f4e6c8'], ['#f4efe2', '#b3261e'], ['#1f7a6a', '#f4efe2']],
 };
+// 抄回來的招牌顏色是從街景量的，有些底色和字色太接近（反光、褪色）：把字往深或往淺推，看得清楚為止
+function readable(bg, fg) {
+  const v = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), lum = (c) => (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255, b = v(bg), lb = lum(b);
+  let f = v(fg || (lb > 0.5 ? '#231f1c' : '#f4efe2'));
+  const to = lum(f) >= lb && lb < 0.72 ? 255 : 0;
+  for (let k = 0; k < 8 && Math.abs(lum(f) - lb) < 0.34; k++) f = f.map((x) => x + (to - x) * 0.22);
+  return [bg, '#' + f.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')];
+}
 // 把整理好的清單接到 SHOPS 後面；回傳每一筆在 SHOPS 裡的位置。最多放得下 RCAP 家
 export function addRealShops(list) {
   const base = (style) => Math.max(0, SHOPS.findIndex((sh, i) => i < REAL0 && sh[4] === style));
   return list.slice(0, RCAP).map((p, k) => {
-    const pal = REAL_PAL[p.t] || REAL_PAL.other, [bg, fg] = pal[mix(k * 7919 + p.n.length * 131) % pal.length], style = REAL_STYLE[p.t] || 'shelves';
+    const pal = REAL_PAL[p.t] || REAL_PAL.other, [bg, fg] = p.bg ? readable(p.bg, p.fg) : pal[mix(k * 7919 + p.n.length * 131) % pal.length], style = REAL_STYLE[p.t] || 'shelves';
     SHOPS.push([p.n, p.sub || '', bg, fg, style, base(style), p.z || '']);
     return SHOPS.length - 1;
   });
@@ -208,14 +216,14 @@ export const signUV = (i, vertical) => {
   const x = vertical ? i * VW : (i % 3) * HW, y = vertical ? SH - VH : Math.floor(i / 3) * HH, w = vertical ? VW : HW, h = vertical ? VH : HH;
   return [(x + 1.5) / SW, 1 - (y + h - 1.5) / SH, (x + w - 1.5) / SW, 1 - (y + 1.5) / SH];
 };
-// 真實店名的招牌圖集：2048 見方，每塊 341×52（跟上面的橫匾同樣的長寬比），6 欄 39 列
-const RS = 2048, RW = 341, RH = 52, RCOLS = 6, RCAP = RCOLS * Math.floor(RS / RH);
-export const realSignUV = (k) => { const x = (k % RCOLS) * RW, y = Math.floor(k / RCOLS) * RH; return [(x + 1.5) / RS, 1 - (y + RH - 1.5) / RS, (x + RW - 1.5) / RS, 1 - (y + 1.5) / RS]; };
+// 真實店名的招牌圖集：2048×4096，每塊 341×52（跟上面的橫匾同樣的長寬比），6 欄 78 列＝468 家
+const RS = 2048, RSH = 4096, RW = 341, RH = 52, RCOLS = 6, RCAP = RCOLS * Math.floor(RSH / RH);
+export const realSignUV = (k) => { const x = (k % RCOLS) * RW, y = Math.floor(k / RCOLS) * RH; return [(x + 1.5) / RS, 1 - (y + RH - 1.5) / RSH, (x + RW - 1.5) / RS, 1 - (y + 1.5) / RSH]; };
 export function makeRealSignAtlas() {
   const latin = '"Barlow Condensed", "Arial Narrow", "Roboto Condensed", "Noto Sans TC", "PingFang TC", sans-serif';
   const serif = '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif CJK TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif';
   const cjk = /[\u3400-\u9fff]/;
-  return canvasTexture(RS, RS, (g) => {
+  return canvasTexture(RS, RSH, (g) => {
     g.textAlign = 'center'; g.textBaseline = 'middle';
     // 一行字：從 px 開始縮到塞得進 maxW 為止
     const line = (text, y, px, min, maxW, font, weight = 700) => {

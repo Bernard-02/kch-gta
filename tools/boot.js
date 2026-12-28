@@ -25,7 +25,7 @@
       else parts.push(await r.arrayBuffer());
     } catch (e) {
       got -= n;
-      if (again) throw e;
+      if (again) { got += size; paint(); throw e; } // 真的拿不到：進度照走（字型這種沒有也能玩；地圖拿不到的話 main.js 會顯示錯誤）
       await new Promise(function (ok) { setTimeout(ok, 700); }); // 網路閃一下就再試一次
       return pull(f, true);
     }

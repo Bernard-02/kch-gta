@@ -103,6 +103,7 @@ import hotlinkCorner from './lm/hotlink_corner.js';
 import goodHope from './lm/good_hope.js';
 import templeShell from './lm/temple_st_shell.js';
 import bukitMata from './lm/bukit_mata.js';
+import hokkienRow from './lm/hokkien_row.js';
 import chungHing from './lm/chung_hing.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
@@ -120,6 +121,7 @@ export const LANDMARKS = {
   '#3027': { build: hotlinkCorner, face: { to: [602.5, -400] } },   // Boonia 隔壁、小巷口的那一間：樓下 Hotlink、樓上刺青店
   '#3028': { build: goodHope, face: { to: [-90, -267], exact: true }, keep: [-10.6, 5, 4.4, 7.9] },          // Corner of Good Hope：壽山亭下來、大伯公廟對面的三層樓；keep：左邊的鐵皮棚、門口兩棵灌木
   '#91126': { build: templeShell, face: { to: [-90.8, -291.5], exact: true }, keep: [-8.2, 6, 10.4, 13.6] },          // Corner of Good Hope 左邊整修中的空樓：外面一圈紅色鋼架、綠色防塵網（2026-02 的街景）；看得穿，不登記 SOLID；keep：圍籬和木條護欄中間的碎石地
+  '#90369': { build: hokkienRow, face: { to: [-4.19, -330.46], exact: true }, at: [-46, -365], keep: [-16, 26, 12, 18.2] },   // 福建公會、John's Place、Yung Hong、Mr. Clean 那一排：壽山亭停車場對面
   '#13913': { build: hinAnn, face: { to: [556, -360] } },           // 興安會館、XPAX、CPH Travel、My Place、海園燕窩、Bo-ni
   '#73998': { build: haiyenRow, face: { to: [520, -345] } },        // 人間茶坊、福海點心、源福肉乾…西側山牆是漁夫壁畫
   '#97952': { build: atmosferah, face: { to: [535, -262] } },       // 萊姆綠的 Atmosferah 餐廳那一長排（西端是玻璃銀行）
@@ -198,7 +200,7 @@ const SOLID = {
   'Harbour View Hotel': [30, 9], 'Hilton Kuching': [9, 8], 'Wisma Bukit Mata Kuching': [14, 6], 'Wisma Hasil': [20, 6], 'Merdeka Palace Hotel & Suites': [14, 8], 'Plaza Merdeka': [12, 8],
   'Riverside Shopping Complex': [11, 11], 'Riverbank Suites': [10, 8], 'Sarawak Plaza': [11, 8], 'Tun Jugah Mall': [12, 8], 'Abell Hotel': [18, 5], 'City Inn': [14, 5], 'Centrepoint Shopping Centre': [10, 5],
   'The Hills': [10, 8], 'Lagenda': [16, 8], '#37280': [16, 6], '#85008': [7, 3], 'Yayasan Sarawak Building': [16, 7], '#39823': [9, 4.5], 'Plaza Aurora': [10, 6],
-  '#13545': [9.9, 3], '#76339': [11, 4.5], '#97917': [9, 4.5], '#97918': [7, 5], '#3027': [0, 0, [[598.7, -362.3], [603.7, -362.9], [606.1, -342.0], [601.4, -341.4]], 5.6], '#13913': [4, 5], '#73998': [2.9, 5], '#13587': [3.4, 5], '#42039': [10.6, 4.6, [[611.4, -366.8], [621.3, -368.1], [624.4, -345.3], [614.5, -344]], 24.4], '#97952': [0, 0, [[493.4, -222.7], [543.7, -248.4], [548.1, -239.9], [497.8, -214.1]], 13.9], '#14181': [6.2, 5.2], '#3028': [9.4, 3.6],
+  '#13545': [9.9, 3], '#76339': [11, 4.5], '#97917': [9, 4.5], '#97918': [7, 5], '#3027': [0, 0, [[598.7, -362.3], [603.7, -362.9], [606.1, -342.0], [601.4, -341.4]], 5.6], '#13913': [4, 5], '#73998': [2.9, 5], '#13587': [3.4, 5], '#42039': [10.6, 4.6, [[611.4, -366.8], [621.3, -368.1], [624.4, -345.3], [614.5, -344]], 24.4], '#97952': [0, 0, [[493.4, -222.7], [543.7, -248.4], [548.1, -239.9], [497.8, -214.1]], 13.9], '#14181': [6.2, 5.2], '#3028': [9.4, 3.6], '#90369': [10.9, 3.6],
 };
 
 // 不是建築的地標（雕像、柱子）：擺在地圖上的一個點，場地是那個點周圍 size 公尺見方的一塊

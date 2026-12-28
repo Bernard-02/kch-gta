@@ -148,9 +148,9 @@ export default function build(site, kit) {
       if (c0) G.box(nw, -pr, q, y, y + h, 0, pr, white, 'frt' + fc, 0, k); if (c1) G.box(nw, w - q, w + pr, y, y + h, 0, pr, white, 'flt' + fc, 0, k);
     }
   };
-  let bay = 0;
+  let bay = 0;   // 迴廊裡面照不到太陽，牆壓暗一點，前面一根根白柱子才看得出來（使用者 2026-12-28 的街景）
   for (const { G, w, side, c0, c1, at } of segs(CORES)) {
-    const k = kOf(side), hs = w > 2.4 ? row(0, w, { bay: 3.4, margin: w > 6 ? 0.5 : 0, w: 1.3, y0: FL, y1: 2.8 }) : [];
+    const k = kOf(side) * 0.66, hs = w > 2.4 ? row(0, w, { bay: 3.4, margin: w > 6 ? 0.5 : 0, w: 1.3, y0: FL, y1: 2.8 }) : [];
     hs.forEach((h, i) => { h.t = (i + bay) % 4; if (h.t % 2) { h.y0 = 0.95; h.x0 += 0.1; h.x1 -= 0.1; } });
     bay += 2;
     wall(P, G, 0, w, FL, EY - 0.03, hs, white, { k, depth: 0.16 });

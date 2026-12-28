@@ -101,7 +101,7 @@ def main(path, debug=None):
     lots = clean(unary_union([Polygon(unflat(q)).buffer(0) for q in D.get('parking', [])]).difference(solid)) if D.get('parking') else Polygon()
     V = clean(unary_union([surface, lots])).simplify(0.05)          # 車走的地面（這個外框就是立面站的位置）
     surface = V.intersection(surface.buffer(0.03))                    # 路面和停車場都用 V 的邊界點，立面、路面、遮罩才會對得剛剛好
-    lot_only = V.difference(surface.buffer(0.03))
+    lot_only = V.difference(surface.buffer(-0.06))                    # 停車場往路面底下多伸 6 公分：兩塊中間不能留縫（會透出下面的地磚）
 
     # 切成三角形交給遊戲直接畫（不再一條一條路各畫各的，路口才不會有任何沒蓋到的縫）
     def mesh(g):

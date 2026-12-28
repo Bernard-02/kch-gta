@@ -44,6 +44,7 @@ async function start(saved) {
     console.error(e);
     return fatal('古晉的地圖資料沒有載入成功，請重新整理頁面再試一次。');
   }
+  world.cull.attach(scene, renderer); // 只畫看得到的東西
   const BX = world.bounds.hx, BZ = world.bounds.hz;
 
   // 車子照地圖資料停在各條街上；前兩台就在出生點旁邊
@@ -370,7 +371,7 @@ async function start(saved) {
     char.update(dt, { mode: v ? v.kind : 'foot', speed: player.speed, grounded: player.grounded, anchors: v ? v.anchors : null, lean: v ? v.lean || 0 : 0, y: player.y, groundAt: dbg.noFootIK ? null : footGround });
     stepCamera(dt, inp);
     paintHud(v ? null : nearestVehicle());
-    if (hud.tick % 12 === 0 || hud.parkedDirty) { world.updateParked(camera.position.x, camera.position.z); hud.parkedDirty = false; }
+    if (hud.parkedDirty) { world.cull.dirty = true; hud.parkedDirty = false; } // 停著的車、路燈…由 cull.js 在鏡頭動的時候重排
     if (hud.tick++ % 3 === 0) paintNav();
     if (hud.moved >= 0) {
       hud.moved += (v ? Math.abs(v.vf) : player.speed) * dt;

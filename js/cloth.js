@@ -99,9 +99,9 @@ export function hangLampBanners(scene, world) {
   world.updateParked = (cx, cz) => {
     prev(cx, cz);
     let a = 0, b = 0;
-    lamps.forEach(([x, z], i) => {
+    lamps.forEach(([x, z, , y], i) => {
       const d = Math.max(Math.abs(x - cx), Math.abs(z - cz));
-      if (d < 55) near.setMatrixAt(a++, ms[i]); else if (d < 300) far.setMatrixAt(b++, ms[i]);
+      if (d < 55) near.setMatrixAt(a++, ms[i]); else if (d < 300 && world.seen(x, z, 1.5, (y || 0) + 7, y || 0)) far.setMatrixAt(b++, ms[i]);
     });
     near.count = a; far.count = b;
     near.instanceMatrix.needsUpdate = far.instanceMatrix.needsUpdate = true;

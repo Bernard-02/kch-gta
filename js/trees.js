@@ -269,7 +269,7 @@ export async function buildTrees(scene, world, trees, { hash, addCircle, paved }
     const fa = far.instanceMatrix.array, pl = [];
     for (const it of order) {
       sph.center.set(it.x, it.gy + it.H / 2, it.z); sph.radius = it.rad + 0.6;
-      const vis = fr.intersectsSphere(sph), s = sets[it.v];
+      const vis = fr.intersectsSphere(sph) && !(it.d > 25 && world.cull && world.cull.enabled && world.cull.hidden(it.x - it.R, it.x + it.R, it.z - it.R, it.z + it.R, it.gy + it.H * 1.04)), s = sets[it.v];
       let cast = false;
       if (sun && it.d < 190) { const dx = it.x - sp.x, dy = it.gy + it.H / 2 - sp.y, dz = it.z - sp.z; cast = Math.abs(dx * ax.x + dy * ax.y + dz * ax.z) < sc.right + it.rad && Math.abs(dx * ay.x + dy * ay.y + dz * ay.z) < sc.top + it.rad; }
       if (vis && it.d < r0) s.N.push(it);

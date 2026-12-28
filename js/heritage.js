@@ -139,6 +139,13 @@ export const LANDMARKS = {
   'Riverside Majestic Hotel Astana Wing': { build: riversideMajestic, face: { to: [172.9, -111.2], exact: true } }, // Riverside Majestic 的 Astana Wing：弧形藍玻璃裙樓在西北角（Jalan Tunku Abdul Rahman／Jalan Borneo 路口），白色高樓。外框是對著衛星圖描的（build_map.py 的 EXTRA_BUILDINGS）
 };
 
+// 整棟是實心的大樓：[從地面到這個高度都擋得住視線（保守一點）, 外框往內縮幾公尺]
+const SOLID = {
+  'Harbour View Hotel': [30, 5], 'Hilton Kuching': [9, 8], 'Wisma Bukit Mata Kuching': [14, 6], 'Wisma Hasil': [20, 6], 'Merdeka Palace Hotel & Suites': [14, 8], 'Plaza Merdeka': [12, 8],
+  'Riverside Shopping Complex': [11, 11], 'Riverbank Suites': [10, 8], 'Sarawak Plaza': [11, 8], 'Tun Jugah Mall': [12, 8], 'Abell Hotel': [18, 5], 'City Inn': [14, 5], 'Centrepoint Shopping Centre': [10, 5],
+  'The Hills': [10, 8], 'Lagenda': [16, 8], '#37280': [16, 6], '#85008': [7, 3], 'Yayasan Sarawak Building': [16, 7], '#39823': [9, 4.5], 'Plaza Aurora': [10, 6],
+};
+
 // 不是建築的地標（雕像、柱子）：擺在地圖上的一個點，場地是那個點周圍 size 公尺見方的一塊
 export const PROPS = {
   'astana-landing': { build: astanaLanding, size: 10, face: { to: [-438.4, 246.6], exact: true }, keep: 7 },   // 總督府的碼頭亭、圍牆、草坡上的 ASTANA 字
@@ -160,6 +167,8 @@ export function createLandmarks(world, env) {
   return {
     kit,
     has: (b) => !!((b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id]),
+    // 擋得住視線的部分（給 cull.js）：[高度, 外框往內縮幾公尺]；沒有列的（開放的、形狀跟外框差很多的）不算
+    solid: (b) => SOLID[b.n] || SOLID['#' + b.id],
     // 蓋這一棟。回傳 true = 這棟由地標程式負責（碰撞也是），world.js 不用再照一般建築畫
     build(b, poly) {
       const L = (b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id];

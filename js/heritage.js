@@ -29,6 +29,12 @@ import utc from './lm/utc.js';
 import wismaBukitMata from './lm/wisma_bukit_mata.js';
 import wismaHasil from './lm/wisma_hasil.js';
 import riversideMain from './lm/riverside_main.js';
+import gateway from './lm/gateway.js';
+import huashang from './lm/huashang.js';
+import segi from './lm/segi.js';
+import plazaMerdeka from './lm/plaza_merdeka.js';
+import merdekaPalace from './lm/merdeka_palace.js';
+import plazaAurora from './lm/plaza_aurora.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
 import dun from './lm/dun.js';
@@ -42,6 +48,12 @@ export const LANDMARKS = {
   'Wisma Bukit Mata Kuching': { build: wismaBukitMata, face: { to: [370, -240] }, keep: [-38, 38, 13, 17] },
   'Wisma Hasil': { build: wismaHasil, face: { to: [328.4, -395.9], exact: true }, keep: [-9, 9, 15, 21], at: [298, -315] },
   'Riverside Shopping Complex': { build: riversideMain, face: { to: [254.5, -148.4], exact: true }, keep: [-38, -6, 24, 44] },   // 飯店主樓＋商場＋西邊的停車樓
+  '#3011': { build: gateway, face: { to: [355.25, 500], exact: true } },      // Gateway Kuching、華商大廈、SEGi：在玩家走得到的範圍南邊外面，是天際線
+  '#3012': { build: huashang, face: { to: [265, 500], exact: true } },
+  '#3013': { build: segi, face: { to: [298.5, 500], exact: true } },
+  'Plaza Merdeka': { build: plazaMerdeka, face: { to: [-668.2, -300.8], exact: true }, keep: [-19, 2, 32, 46.5] },   // 商場＋上面的 Waterfront Hotel
+  'Merdeka Palace Hotel & Suites': { build: merdekaPalace, face: { to: [-784, -267], exact: true } },
+  'Plaza Aurora': { build: plazaAurora, face: { to: [-458, -221], exact: true }, keep: [-17, 19, 41, 54.5] },
   // 使用者 2026-12-28 的三張街景：Riverbank Suites 往前的白色飯店、Sarawak Plaza（連後面的 SEDC 辦公樓）、對面棕色的 Tun Jugah
   'Grand Margherita Hotel': { build: grandMargherita, face: { to: [343, -212], exact: true }, keep: [-12, 7, 44, 61] },
   'Sarawak Plaza': { build: sarawakPlaza, face: { to: [396, -290], exact: true }, keep: [-43, 23, 18, 36.5] },

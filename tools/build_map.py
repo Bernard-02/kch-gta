@@ -601,8 +601,12 @@ EXTRA_BUILDINGS = [
      'p': [(155.5, -205.5), (184, -207), (189.5, -189), (194.5, -170), (188, -168), (177, -167.5), (167.5, -169), (161, -172.5), (157, -178), (155.5, -186)]},
     # 第 24 版：沿著街景走的時候發現的（位置是從街景、空拍三角測量的，誤差 4 公尺左右；都在玩家走得到的範圍南邊外面，是看得到的天際線）
     {'id': 3011, 'k': 'modern', 'lv': 22, 'n': 'Gateway Kuching', 'p': [(322, -460), (386, -455), (388, -440), (325, -438)]},
-    {'id': 3012, 'k': 'modern', 'lv': 9, 'n': '華商大廈', 'p': [(254, -457), (276, -457), (276, -431), (254, -431)]},
+    {'id': 3012, 'k': 'modern', 'lv': 9, 'n': '華商大廈', 'p': [(250, -457), (276, -457), (276, -431), (250, -431)]},
     {'id': 3013, 'k': 'modern', 'lv': 6, 'n': 'SEGi College Sarawak', 'p': [(279, -457), (318, -458), (318, -438), (279, -438)]},
+    {'id': 3014, 'k': 'modern', 'lv': 8, 'n': 'Borneo Cultures Museum', 'p': [(-747, -437), (-783, -425), (-813, -402), (-833, -447), (-855, -481), (-822, -504), (-789, -516), (-771, -482)]},
+    {'id': 3015, 'k': 'modern', 'lv': 1, 'n': 'Open Air Market', 'p': [(-789, -61), (-773, -61), (-773, -45), (-789, -45)]},
+    {'id': 3016, 'k': 'modern', 'lv': 2, 'n': 'The Astana', 'p': [(-482, 430), (-394, 430), (-394, 466), (-482, 466)]},   # 砂拉越總督府：真正的位置在地圖北界外面，當背景
+    {'id': 3017, 'k': 'modern', 'lv': 1, 'n': "St Mary's Hall", 'p': [(-250, -378), (-215, -361), (-221, -349), (-256, -366)]},        # 聖瑪麗小學的風雨操場（開放的棚子）
 ]
 for eb in EXTRA_BUILDINGS:
     q = eb['p']
@@ -614,9 +618,13 @@ for eb in EXTRA_BUILDINGS:
 # Riverbank Suites + Imperial Riverbank Hotel Kuching：同一棟粉橘色的大樓，入口雨遮就在兩塊外框的交界上（js/lm/riverbank.js）
 # Riverside Majestic 主樓（77301）整個落在商場的外框裡、西邊那塊停車樓也連在一起：三塊當成一個地標（js/lm/riverside_main.js，第 24 版）
 MERGE = {4728: [62235], 68586: [97322]}
-buildings[:] = [b for b in buildings if b.get('id') not in (42747, 77301)]   # SEDC 辦公樓由 Sarawak Plaza 那個檔一起蓋；商場的外框一個點都不要動（模型照頂點順序對位）
+buildings[:] = [b for b in buildings if b.get('id') not in (42747, 77301, 7280, 7281, 7282, 7283, 7284, 7285)]   # 728x：OSM 標成總督府的古蹟，其實是苗圃的黑網棚（街景看到的）   # SEDC 辦公樓由 Sarawak Plaza 那個檔一起蓋；商場的外框一個點都不要動（模型照頂點順序對位）
 for b in buildings:                      # OSM 把這家飯店畫成兩塊，建築那一塊沒有名字（js/lm/grand_margherita.js，同一天）
     if b.get('id') == 88972: b['n'] = 'Grand Margherita Hotel'
+    if b.get('id') == 88667: b['n'] = 'Sarawak Steamship'
+    if b.get('id') == 99003: b['n'], b['lv'] = 'The Marian', 2      # 以前照面積猜成八層樓，其實是兩層的黑白木構洋房
+    if b.get('id') == 28839: b['lv'] = 6
+    if b.get('id') == 30758: b['n'] = 'Masjid Hidayatul Rahman'
 # Plaza Aurora（37204）：衛星圖上的白屋頂比 OSM 的外框往東北、東南多出幾公尺，而且沒有那個缺口
 for b in buildings:
     if b.get('id') == 37204:
@@ -640,6 +648,8 @@ NAMED = {
     'UTC Kuching (Urban Transformation Centre)': ('UTC Sarawak', 'Topspot 美食中心', 65, (330.0, -345.0)),
     'Merdeka Palace Hotel & Suites': (None, '', 70, (-630.0, -365.0)), 'Plaza Aurora': (None, '', 40), 'Harbour View Hotel': (None, '', 50), 'PELITA Car Park Complex': ('Pelita Car Park', '', 45),
     'Yayasan Sarawak Building': ('Yayasan Sarawak', '', 45), 'Wisma Empire': (None, '', 35), 'Electra House': (None, '', 55), 'Saujana Car Park Complex': ('Bangunan Saujana', '', 45), 'Abell Hotel': (None, '', 40),
+    'Sarawak Steamship': (None, '砂拉越輪船公司', 32), 'The Marian': (None, '', 35), 'Centrepoint Shopping Centre': ('Centrepoint', '中心点', 32), 'City Inn': (None, '古城大酒店', 30), 'Masjid Hidayatul Rahman': (None, '', 35),
+    'The Hills': ('The Hills · Pullman', '', 70, (184.0, -400.0)), 'Lagenda': (None, '', 50, (53.0, -400.0)), 'Borneo Cultures Museum': (None, '婆羅洲文化博物館', 80, (-770.0, -430.0)),
 }
 for b in buildings:
     if b.get('n') in NAMED:

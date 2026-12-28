@@ -59,7 +59,10 @@ PADS = {
     'Wisma Hasil': (3.2, 8.0, 22.0),                  # 第 24 版：HASIL 蓋在高出東邊路面三公尺多的平台上（街景裡看得到擋土牆）
 }
 # 只整平門口那一塊（後面照舊埋進坡裡）：（多邊形, （高度, 外擴, 接回去的距離））
+PADS['Merdeka Palace Hotel & Suites'] = PADS['Plaza Aurora'] = PADS['Plaza Merdeka'] = (0.0, PADM, 20.0)
+PADS['#3014'] = (4.5, 10.0, 26.0)     # 婆羅洲文化博物館蓋在五公尺高的草坡平台上
 PAD_POLYS = [
+    ([(-482, 430), (-394, 430), (-394, 466), (-482, 466)], (7.0, 12.0, 45.0)),       # 總督府在北岸的草坡上
     ([(332, -223), (321, -229), (355, -298), (367, -292)], (0.0, 14.0, 26.0)),        # Wisma Bukit Mata 朝大路的騎樓
     ([(302, -182), (234, -167), (228, -194.5), (296, -209.5)], (0.0, 14.0, 26.0)),    # Riverside Majestic 的門廳
 ]
@@ -70,7 +73,7 @@ TALL = {'Sheraton Kuching Hotel': 97, 'Hilton Kuching': 61, 'Riverside Majestic 
         'Wisma Hasil': 70, 'Wisma Bukit Mata Kuching': 36, 'Riverside Shopping Complex': 34, 'UTC Kuching (Urban Transformation Centre)': 14,
         'Merdeka Palace Hotel & Suites': 45, 'Plaza Merdeka': 30, 'Plaza Aurora': 17, 'Harbour View Hotel': 48, 'PELITA Car Park Complex': 33, 'Abell Hotel': 24,
         'The Hills': 40, 'Lagenda': 25, 'Gateway Kuching': 60, '華商大廈': 40, 'SEGi College Sarawak': 24, 'Electra House': 20, 'Saujana Car Park Complex': 17,
-        'Yayasan Sarawak Building': 18, 'Wisma Empire': 18, 'Sarawak Plaza': 28, 'Tun Jugah Mall': 32, 'Grand Margherita Hotel': 20}
+        'Yayasan Sarawak Building': 18, 'Wisma Empire': 18, 'Sarawak Plaza': 28, 'Tun Jugah Mall': 32, 'Grand Margherita Hotel': 20, 'Borneo Cultures Museum': 30, 'The Marian': 9, 'City Inn': 14, 'Centrepoint Shopping Centre': 16, 'Sarawak Steamship': 8}
 
 
 def unflat(f):

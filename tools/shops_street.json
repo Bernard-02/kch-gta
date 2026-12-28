@@ -294,7 +294,7 @@
 {"n": "Bismillah Café", "t": "cafe", "bg": "#dfe3dc", "fg": "#2f7a4c", "x": -756.7, "y": -120.3, "wall": "#dcdcd8", "lv": 2},
 {"n": "Soon-Air Travel Corporation Sdn. Bhd.", "z": "中美旅遊機構有限公司", "t": "service", "sub": "SDN. BHD.", "bg": "#b4b4c0", "fg": "#23285a", "x": -142.2, "y": -395.5, "wall": "#a82c34", "lv": 1},
 {"n": "Connect", "t": "bar", "bg": "#2a2028", "fg": "#c86ab0", "x": -136.9, "y": -407.2, "wall": "#3a2c44", "lv": 1},
-{"n": "555 Mini Market", "t": "mart", "sub": "MINI MARKET", "bg": "#3a2f6c", "fg": "#e8d83a", "x": -114.9, "y": -411.1, "wall": "#c86a72", "lv": 4},
+{"n": "555 Mini Market", "t": "mart", "sub": "MINI MARKET", "bg": "#3a2f6c", "fg": "#e8d83a", "x": -108.6, "y": -424.4, "wall": "#c86a72", "lv": 4},
 {"n": "D'Green Hotel", "t": "lodging", "sub": "HOTEL", "bg": "#3a3a3c", "fg": "#4ad0b8", "x": -117.0, "y": -406.6, "wall": "#c9a8b0", "lv": 4},
 {"n": "Kopistro", "t": "cafe", "sub": "COFFEE & BISTRO", "bg": "#ececee", "fg": "#5a3a2a", "x": -101.8, "y": -393.1, "wall": "#e4e6ec", "lv": 4},
 {"n": "Borneo Wellness & Spa", "t": "service", "sub": "WELLNESS & SPA", "bg": "#2a2a2c", "fg": "#f0f0f0", "x": -75.9, "y": -389.4, "wall": "#3f3234", "lv": 4},
@@ -476,5 +476,10 @@
 {"n": "Thee White Barouk", "t": "bar", "bg": "#ececec", "fg": "#d83a2e", "x": 225.3, "y": -136.5, "wall": "#e8e8e4", "lv": 3},
 {"n": "McDonald's", "t": "food", "bg": "#4a4642", "fg": "#f0f0f0", "x": 389.9, "y": -240.6, "wall": "#8a8c90", "lv": 4},
 {"n": "Teo Hoe Hin Enterprise", "z": "張和興企業公司", "t": "shop", "sub": "ENTERPRISE", "bg": "#e0dcd4", "fg": "#1f6a4a", "x": 427.7, "y": -193.3, "wall": "#d8d6d0", "lv": 4},
-{"n": "Water.Front", "t": "cafe", "sub": "KAFE", "bg": "#d8d8e0", "fg": "#2a2a32", "x": -103.5, "y": -234.4, "wall": "#d8d8d8", "lv": 2}
+{"n": "Water.Front", "t": "cafe", "sub": "KAFE", "bg": "#d8d8e0", "fg": "#2a2a32", "x": -104.1, "y": -233.6, "wall": "#d8d8d8", "lv": 2},
+{"n": "Jemilah Kek Lapis", "t": "bakery", "sub": "KEK LAPIS", "bg": "#4a3a9c", "fg": "#f0f0f0", "x": -106.9, "y": -229.6, "wall": "#5a2a7c", "lv": 2},
+{"n": "Asma Cake House", "t": "bakery", "sub": "KEK LAPIS BASAH SARAWAK", "bg": "#c8323a", "fg": "#f0f0f0", "x": -114.8, "y": -218.3, "wall": "#e4e4e4", "lv": 3},
+{"n": "Syarikat Peng Guan Perdagangan Sdn. Bhd.", "z": "炳源", "t": "shop", "sub": "PERDAGANGAN SDN. BHD.", "bg": "#e8dcb8", "fg": "#a83a30", "x": -112.2, "y": -222.1, "wall": "#e8dcb8", "lv": 2},
+{"n": "Sin Hwa Yuen Cafe", "z": "新華園茶室", "t": "cafe", "sub": "CAFE", "bg": "#e8e8ec", "fg": "#d83a4a", "x": -118.1, "y": -213.7, "wall": "#e4e4e0", "lv": 3},
+{"n": "Mandarin Hotel", "z": "文華酒店", "t": "lodging", "sub": "HOTEL", "bg": "#c8323a", "fg": "#f0f0f0", "x": -82.2, "y": -407.4, "wall": "#ececea", "lv": 4}
 ]

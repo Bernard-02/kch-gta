@@ -2,6 +2,7 @@
 // 參考照片在 /home/claude/refs/landmarks/（維基共享資源的截圖，只當參考、不當貼圖）。
 // 每個地標一個檔案放在 js/lm/，輸出 default function build(site, kit)。零件和座標的規矩見 js/lmkit.js 開頭，做法見 LANDMARKS.md。
 // 先在獨立的預覽頁看過（tools/lm_shot.py "<建築名稱>"）再放進城市。
+import abellStreet from './lm/abell_street.js';
 import wfJetty from './lm/wf_jetty.js';
 import wfTower from './lm/wf_river_tower.js';
 import wfRound from './lm/wf_round_pavilion.js';
@@ -180,6 +181,7 @@ export const PROPS = {
   'wf-tent-satay': { build: (s, k) => wfSatay(s, k), size: 6 }, 'wf-tent-gula': { build: (s, k) => wfGula(s, k), size: 6 }, 'wf-tent-souvenir': { build: (s, k) => wfSouvenir(s, k), size: 6 },
   'astana-landing': { build: astanaLanding, size: 10, face: { to: [-438.4, 246.6], exact: true }, keep: 7 },   // 總督府的碼頭亭、圍牆、草坡上的 ASTANA 字
   memorial: { build: brookeMemorial, size: 10, face: { to: [-464.3, 68], exact: true }, keep: 4 },              // 舊法院前的布洛克紀念碑
+  'abell-street': { build: abellStreet, size: 4 },   // 貓柱安全島的綠籬、石板路、路口的欄杆（座標寫在檔案裡）
   'cat-column': { build: catColumn, size: 8, face: { to: [500, -351], exact: true } },   // 貓柱（浮羅岸路口）：正面朝西邊的浮羅岸路
   'cat-family': { build: catFamily, size: 9, face: { to: [380, -205], exact: true } },   // 貓家族雕像（McDonald's 前面的安全島）：大白貓朝西
   dun: { build: dun, size: 160, face: { to: [-251.7, 177.4], exact: true }, keep: 84 },  // 砂拉越州議會大廈（北岸）：金色傘形屋頂、九角星平面，蓋在河邊的草丘上，正面朝西南對著河（world.js 會照地圖資料的 special.dun.f 給正確的方向）。keep：這個半徑裡不放路燈護柱

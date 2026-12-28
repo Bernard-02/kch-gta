@@ -655,6 +655,8 @@ export async function createWorld(scene) {
 
     // 路緣石（黑白相間）、路邊黃線、紅磚人行道：讓車道跟旁邊的地面分開
     const KH = 0.15, KW = 0.3, WALK = 2.3, LW = 0.14, KTOP = 0.03; // KTOP：路緣石頂的高度（比紅磚 0.028 高一點點，等於齊平）；LW：水泥邊的壓頂寬
+    const isles = D.parks.filter((p) => p.i).map((p) => unflat(p.p));
+    world.addKeepOut((x, z) => isles.some((p) => inPoly(p, x, -z)));
     D.roads.forEach((r, ri) => {
       if (r.w < 5.4 || r.t === 'service' || r.t === 'track') return;
       const line = unflat(r.p);
@@ -672,6 +674,7 @@ export async function createWorld(scene) {
             if (Math.abs(m[0]) > HX + 30 || Math.abs(m[2]) > HZ + 30) continue;
             const clearOf = world.roadDist(m[0], m[2], ri);
             // 人行道（被別條路蓋住的部分反正看不到）
+            { const q = at((t0 + t1) / 2, r.w / 2 + KW + 0.7, 0); if (isles.some((p) => inPoly(p, q[0], -q[2]))) continue; }
             ped.quad(at(t0, r.w / 2 + KW, 0.028), at(t1, r.w / 2 + KW, 0.028), at(t1, r.w / 2 + KW + WALK, 0.028), at(t0, r.w / 2 + KW + WALK, 0.028),
               [d0 / 3.2, 0, d1 / 3.2, WALK / 3.2], null, [0, 1, 0]);
             if (D.kerbs || clearOf < 0.45) continue; // 有整理過的路緣石線就用那個（見下面）；舊做法：路口不放路緣和黃線
@@ -899,6 +902,7 @@ export async function createWorld(scene) {
   for (const pz of D.plazas || []) lmk.cover(pz);
   for (const p of D.pois) if (p.k === 'cat' || p.k === 'memorial') lmk.prop(p.k === 'memorial' ? 'memorial' : p.col ? 'cat-column' : 'cat-family', p.x, p.y);
   lmk.prop('astana-landing', -424.5, 345.6);
+  lmk.prop('abell-street', 549.7, -365.1, { to: [549.7, -300], exact: true });
   for (const q of river.props) lmk.prop(q.k, q.x, q.y, { to: q.to, exact: true }); // 河濱的檔口、碼頭亭、白塔…（位置在 js/riverside.js）
   if (D.special.dun) { const d = D.special.dun; world.dunBuilt = lmk.prop('dun', d.x, d.y, d.f && { to: [d.x + d.f[0] * 100, d.y + d.f[1] * 100], exact: true }); } // 州議會：第 22 版起是地標等級的模型（js/lm/dun.js），landmarks.js 裡舊的那一個不蓋了 // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡
   // 河邊的涼亭：瓦頂、木天花板、樑和方柱

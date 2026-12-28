@@ -53,7 +53,7 @@ def main(path, debug=None):
         line = LineString([(p[i], p[i + 1]) for i in range(0, len(p), 2)])
         s = line.buffer(r['w'] / 2, cap_style='round', join_style='round', quad_segs=6)
         strips.append(s)
-        (kerbed if r['w'] >= KERB_MIN_W and r['t'] not in ('service', 'track') else plain).append(s)
+        (kerbed if (r.get('k') or r['w'] >= KERB_MIN_W) and r['t'] not in ('service', 'track') else plain).append(s)
     R = unary_union(strips)
     # 2. 細縫
     R1 = R.buffer(SLIVER, join_style='round', quad_segs=6).buffer(-SLIVER, join_style='round', quad_segs=6)

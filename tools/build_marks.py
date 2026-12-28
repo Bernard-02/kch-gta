@@ -31,7 +31,8 @@ ZEBRA = [
     ('Main Bazaar／Bishopsgate', (-257, -108), 0),
 ]
 # 黃色網格路口：四個角（畫外框和對角線）
-BOX = [('Bukit Mata 號誌', [(219, -341), (236, -338.5), (237.5, -351), (220.5, -354)]), ('Wawasan／Pearl', [(-552.4, -189.2), (-541.4, -193.9), (-545.6, -201.8), (-556.4, -197.0)])]
+BOX = [('Bukit Mata 號誌', [(219, -341), (236, -338.5), (237.5, -351), (220.5, -354)]), ('Wawasan／Pearl', [(-552.4, -189.2), (-541.4, -193.9), (-545.6, -201.8), (-556.4, -197.0)]),
+       ('Abell／Chan Chin Ann', [(551.4, -300.2), (562.2, -303.6), (561.2, -313.2), (550.8, -312.4)])]
 # 號誌：路口中心、每一個進路口的方向（燈桿位置附近的一點、車子開進來的方向 [東, 北]、第幾組同時綠）；arm：橫臂伸到路上幾公尺
 SIGNALS = [
     ('Bukit Mata', [((213, -338.5), (1, 0.12), 0, 5.0), ((243, -351.5), (-1, -0.12), 0, 5.0), ((224.5, -369), (0.02, 1), 1, 3.6)]),
@@ -39,6 +40,10 @@ SIGNALS = [
     ('大伯公廟／Lebuh Temple', [((-71, -256.5), (-0.62, -0.78), 0, 3.6), ((-91.5, -267), (0.66, 0.75), 1, 3.6)]),
     ('Lebuh Wayang', [((-179.5, -275), (0.08, 1), 0, 3.0), ((-188, -249), (0.95, -0.3), 1, 3.6)]),
 ]
+# 停止線：起點、終點、寬
+LINES = [((561.0, -296.6), (565.2, -302.0), 0.32), ((540.2, -358.8), (542.6, -364.4), 0.32)]
+# 槽化線（白色斜條）：外側的邊線、裡側（安全島）的邊、幾條
+HATCH = [([(546.4, -278.6), (551.6, -284.4), (554.4, -290.2), (556.2, -297.4)], [(549.6, -279.8), (555.6, -284.8), (556.5, -289.6), (558.6, -296)], 13)]
 # 路面上的字：（字, 路上的一點, 行車方向, 每一線道各寫一個：幾線道、路寬）。開車的人看過去是正的
 WORDS = [('SLOW', (408.5, -208.3), (0.93, -0.37), 3, 13.2)]
 # 字的筆畫（寬 1、高 1 的格子，左下角是原點）
@@ -107,6 +112,19 @@ def main(path, debug=None):
                 white.append(quad(p, t, -Z_LEN / 2 - 1.5, -Z_LEN / 2 - 1.1, c + 0.1, s[1] - INSET)); white.append(quad(p, t, Z_LEN / 2 + 1.1, Z_LEN / 2 + 1.5, s[0] + INSET, c - 0.1))
         report.append(f'zebra {name}: {r.get("n", "")} 寬 {w:.1f}、{m} 條' + (' ＋停止線' if st else ''))
 
+    for a, b, w in LINES:                        # 一條一條的白線（停止線）
+        l = math.dist(a, b); u = ((b[0] - a[0]) / l, (b[1] - a[1]) / l); n = (-u[1] * w / 2, u[0] * w / 2)
+        white.append([round(v, 2) for q in ((a[0] - n[0], a[1] - n[1]), (b[0] - n[0], b[1] - n[1]), (b[0] + n[0], b[1] + n[1]), (a[0] + n[0], a[1] + n[1])) for v in q])
+    for A, B, m in HATCH:                        # 槽化線：兩條邊線中間一條一條斜的白條
+        PA, PB = LineString(A), LineString(B)
+        for L in (PA,):
+            c = list(L.coords)
+            for a, b in zip(c, c[1:]):
+                l = math.dist(a, b); u = ((b[0] - a[0]) / l, (b[1] - a[1]) / l); n = (-u[1] * 0.07, u[0] * 0.07)
+                white.append([round(v, 2) for q in ((a[0] - n[0], a[1] - n[1]), (b[0] - n[0], b[1] - n[1]), (b[0] + n[0], b[1] + n[1]), (a[0] + n[0], a[1] + n[1])) for v in q])
+        for k in range(m):
+            t = (k + 0.7) / m; a, a2 = PA.interpolate(t, True), PA.interpolate(min(1, t + 0.35 / PA.length), True); b, b2 = PB.interpolate(min(1, t + 0.08), True), PB.interpolate(min(1, t + 0.08 + 0.35 / PB.length), True)
+            white.append([round(v, 2) for q in ((a.x, a.y), (a2.x, a2.y), (b2.x, b2.y), (b.x, b.y)) for v in q])
     for word, p, d, lanes, wide in WORDS:        # 一筆一筆畫成長條；字高 2.6 公尺（順著路拉長）、每個字寬 0.62
         l = math.hypot(*d); t = (d[0] / l, d[1] / l); rt = (t[1], -t[0]); n = 0
         q = min((LineString(un(r['p'])) for r in D['roads'] if r.get('l') == lanes), key=lambda g: g.distance(Point(p)), default=None)   # 對準那條路的中線（路口會變寬，用鋪面的中間會偏，字會壓到車道線）

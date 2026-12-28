@@ -1011,9 +1011,9 @@ export async function createWorld(scene) {
   for (const q of river.props) lmk.prop(q.k, q.x, q.y, { to: q.to, exact: true }); // 河濱的檔口、碼頭亭、白塔…（位置在 js/riverside.js）
   if (D.special.dun) { const d = D.special.dun; world.dunBuilt = lmk.prop('dun', d.x, d.y, d.f && { to: [d.x + d.f[0] * 100, d.y + d.f[1] * 100], exact: true }); } // 州議會：第 22 版起是地標等級的模型（js/lm/dun.js），landmarks.js 裡舊的那一個不蓋了 // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡
   // 河邊的涼亭：瓦頂、木天花板、樑和方柱
-  function shelter(poly, H) {
+  function shelter(poly, H, rf) {
     const cen = centroid(poly), B = shops.core.get(cen[0], -cen[1], 'trim'), cream = COL('#d9d0bd'), wood = COL('#8a6246'), n = poly.length;
-    addRoof(poly, H + 0.1, { inset: 2.4, rise: 1.5, overhang: 0.7, tile: true, fascia: COL('#e6dfcf'), color: COL('#a8543a') });
+    addRoof(poly, H + 0.1, { inset: 2.4, rise: rf ? 0.7 : 1.5, overhang: 0.7, tile: !rf, fascia: COL('#e6dfcf'), color: rf ? ROOFS[rf][0] : COL('#a8543a') });
     const O = offsetPoly(poly, -0.66), q = (p, y) => [p[0], y, -p[1]];
     if (n === 4) B.quad(q(O[0], H), q(O[3], H), q(O[2], H), q(O[1], H), [0, 0, 4, 4], wood, [0.5, 0.5, 0.5, 0.5]);
     const bar = (a, b, y0, y1, hw, col) => {
@@ -1106,7 +1106,7 @@ shopRoofs(b, poly, H, inner, parapet);
     } else if (b.k === 'roof') {
       // 開放式的棚子：只有柱子和屋頂
       H = 4.4;
-      shelter(poly, H);
+      shelter(poly, H, b.rf);
     } else {
       H = 3.3;
       addWalls(poly, { seed: id, bayW: 6, floors: [{ h: H, cell: () => CELL.PLAIN }], y0, tint: () => COL('#e6dfd0') });

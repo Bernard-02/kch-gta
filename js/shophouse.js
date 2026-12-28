@@ -530,7 +530,7 @@ export function createShophouses(world, api) {
       for (let i = 0; i < n; i++) {
         if (!street[i] || !d[i]) continue;
         const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]), u = R.dir[i], X = cuts(b, i, L);
-        for (let j = 0; j < X.length - 1; j++) { const m = (X[j] + X[j + 1]) / 2; slots.push({ k: i * 256 + j, x: a[0] + u[0] * m, y: a[1] + u[1] * m, u, w: X[j + 1] - X[j] }); }
+        for (let j = 0; j < X.length - 1; j++) { const m = (X[j] + X[j + 1]) / 2; slots.push({ k: i * 256 + j, x: a[0] + u[0] * m, y: a[1] + u[1] * m, u, w: X[j + 1] - X[j], wall: attr(b, 'uc', i, j) }); }
       }
       // 沿街抄過的店：照順序排進去（隔壁還是隔壁），整條街一起算、讓大家離自己的位置最近。排不下的留給後面兩輪
       const sv = places.filter((p) => p.st && slots.length).map((p) => {
@@ -544,7 +544,8 @@ export function createShophouses(world, api) {
         for (let i = 1; i <= N; i++) { D[i][0] = D[i - 1][0] + SKIP; T[i][0] = 1; }
         for (let j = 1; j <= M; j++) T[0][j] = 2;
         for (let i = 1; i <= N; i++) for (let j = 1; j <= M; j++) {
-          const m = D[i - 1][j - 1] + Math.abs(sv[i - 1].s - (j - 1)) + (sv[i - 1].p.upper ? 0.8 : 0), a = D[i - 1][j] + SKIP - (sv[i - 1].p.upper ? 1 : 0), e = D[i][j - 1];
+          const pw = sv[i - 1].p.wall, qw = slots[j - 1].wall, hue = pw && qw ? (pw === qw ? -0.8 : 0.4) : 0; // 牆色抄到一樣的就是那一間
+          const m = D[i - 1][j - 1] + Math.abs(sv[i - 1].s - (j - 1)) + hue + (sv[i - 1].p.upper ? 0.8 : 0), a = D[i - 1][j] + SKIP - (sv[i - 1].p.upper ? 1 : 0), e = D[i][j - 1];
           if (m <= a && m <= e) { D[i][j] = m; T[i][j] = 0; } else if (e <= a) { D[i][j] = e; T[i][j] = 2; } else { D[i][j] = a; T[i][j] = 1; }
         }
         for (let i = N, j = M; i > 0;) {

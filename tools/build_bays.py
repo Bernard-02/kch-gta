@@ -33,7 +33,7 @@ MINUS = [(95302, 34056)]
 # 一個外框其實是好幾棟：Jalan Abell 南邊，西邊四層樓、中間洗車棚、東邊紅鐵皮
 SPLIT = {97929: [
     {'k': 'shophouse', 'lv': 4, 'p': [(662.4, -341.9), (674.0, -343.7), (677.1, -318.7), (666.2, -317.3)]},
-    {'k': 'roof', 'lv': 1, 'p': [(684.5, -340.0), (694.2, -341.3), (697.4, -321.1), (687.5, -319.9)]},
+    {'k': 'roof', 'lv': 1, 'rf': 5, 'p': [(684.5, -340.0), (694.2, -341.3), (697.4, -321.1), (687.5, -319.9)]},
     {'k': 'shophouse', 'lv': 3, 'p': [(698.6, -347.5), (705.7, -348.6), (709.5, -322.7), (697.9, -321.2)]}]}
 # 外框太短、後面還有好幾間的：新的外框＋（邊: 每一間多寬, 屋頂）
 LONG = {
@@ -76,7 +76,7 @@ out = []
 for b in D['buildings']:
     if b['id'] in GONE: continue
     if b['id'] in SPLIT:
-        for m, q in enumerate(SPLIT[b['id']]): out.append({'p': fl(orient(Polygon(q['p']), 1).exterior.coords[:-1]), 'k': q['k'], 'lv': q['lv'], 'id': b['id'] if m == 0 else b['id'] * 10 + m})
+        for m, q in enumerate(SPLIT[b['id']]): out.append({'p': fl(orient(Polygon(q['p']), 1).exterior.coords[:-1]), **{k: q[k] for k in ('k', 'lv', 'rf') if k in q}, 'id': b['id'] if m == 0 else b['id'] * 10 + m})
         continue
     out.append(b)
 D['buildings'] = out

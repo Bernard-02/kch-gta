@@ -1523,7 +1523,7 @@ shopRoofs(b, poly, H, inner, parapet);
     for (const r of D.roads) {
       if (!LANTERN_STREETS.includes(r.n)) continue;
       const line = unflat(r.p), span = r.w / 2 + 2.4;
-      let carry = 6;
+      let carry = r.n === 'Jalan China' ? 24 : 6;   // Jalan China 靠海唇街那一頭沒有掛（街景 2024-09），兩邊是照街景蓋的店
       for (let i = 0; i < line.length - 1; i++) {
         const a = line[i], b = line[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (L < 1e-6) continue;

@@ -1,7 +1,7 @@
 // 車輛：物理和把車身組成可以開的車（摩托車在 scooter.js，汽車車身在 cars.js）。模型朝 +Z；右駕（駕駛在模型的 -X 側）
 import { clamp, damp, mat, rod, plateTexture } from './util.js';
 import { SIT_HIP } from './character.js';
-import { CAR_TYPES, parkedCarGeometry, buildCar, addWheel, Shell, PART_COLORS } from './cars.js';
+import { CAR_TYPES, parkedCarGeometry, buildCar, addWheel, Shell, PART_COLORS, carModel, carGeometry, carMaterials, PLATES } from './cars.js';
 const GRAVITY = 16;
 const THREE = window.THREE;
 
@@ -203,8 +203,8 @@ function randomPlate() {
   return `Q${Math.random() < 0.6 ? 'A' : 'K'}${L()} ${1000 + Math.floor(Math.random() * 8999)}${Math.random() < 0.5 ? ' ' + L() : ''}`;
 }
 
-export function createCar(color = 0x2460c8, type = 'hatch') {
-  const { T, S, wheels } = buildCar(type, 2);
+export function createCar(color = 0x2460c8, type = 'hatch', plate = Math.floor(Math.random() * PLATES)) {
+  const made = carModel(type), { T, S, wheels } = made ? { T: CAR_TYPES[type] } : buildCar(type, 2);
   const hw = T.W / 2 + 0.75, zc = (T.zF + T.zR) / 2;
   const v = new Vehicle('car', {
     label: T.label, mass: T.mass, wheelbase: T.wheelbase, wheelR: T.R,
@@ -217,6 +217,7 @@ export function createCar(color = 0x2460c8, type = 'hatch') {
     reach: T.L / 2 + 1.1, camDist: T.cam[0], camHeight: T.cam[1],
   });
   v.type = type;
+  if (made) return assemble(v, T, color, plate);
   const C = PART_COLORS;
   const decal = (c, o = {}) => mat(c, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, ...o });
   const paint = mat(color, { roughness: 0.28, metalness: 0.35 });
@@ -257,11 +258,7 @@ export function createCar(color = 0x2460c8, type = 'hatch') {
   column.castShadow = false;
   v.body.add(ring, column);
   v.steerRing = ring;
-  const spot = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
-  v.anchors = {
-    handL: spot(ring, 0.16, 0.06, -0.02), handR: spot(ring, -0.16, 0.06, -0.02),
-    footL: spot(v.body, sx + 0.12, fy + 0.1, sz + 0.68), footR: spot(v.body, sx - 0.1, fy + 0.1, sz + 0.72),
-  };
+  setAnchors(v, T, ring, fy);
   // 輪子（不跟著車身側傾）
   for (const w of wheels) {
     const out = Math.sign(w.x), tw = T.R > 0.36 ? 0.25 : 0.2;
@@ -281,6 +278,45 @@ export function createCar(color = 0x2460c8, type = 'hatch') {
     v.slope.add(piv);
     v.spinners.push(g);
     if (w.steer) v.steerPivots.push(piv);
+  }
+  v.seat.position.set(...v.P.seatPos);
+  return v;
+}
+
+// 手腳要放的位置（左手、右手、左腳、右腳）：手在方向盤上，跟著轉。人物坐姿是照這幾個點算的，換車身不要動
+function setAnchors(v, T, ring, fy) {
+  const [sx, , sz] = T.hip;
+  const spot = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; };
+  v.anchors = {
+    handL: spot(ring, 0.16, 0.06, -0.02), handR: spot(ring, -0.16, 0.06, -0.02),
+    footL: spot(v.body, sx + 0.12, fy + 0.1, sz + 0.68), footR: spot(v.body, sx - 0.1, fy + 0.1, sz + 0.72),
+  };
+}
+
+// 用 Blender 工具做好的車款：車漆、其他、玻璃各一個網格，加四個輪子和方向盤
+function assemble(v, T, color, plate) {
+  const G = carGeometry(v.type), M = carMaterials(color, plate);
+  const part = (geo, m, parent, cast) => { const o = new THREE.Mesh(geo, m); o.castShadow = cast; o.receiveShadow = true; parent.add(o); return o; };
+  part(G.paint, M.paint, v.body, true);
+  part(G.rest, M.rest, v.body, true);
+  part(G.glass, M.glass, v.body, false).renderOrder = 2;
+  const [sx, hy, sz] = T.hip;
+  const ring = part(G.steer, M.rest, v.body, false);
+  ring.position.set(sx, hy + 0.3, sz + 0.43);
+  ring.rotation.x = -0.42;
+  const column = rod([sx, hy + 0.29, sz + 0.44], [sx, hy + 0.16, sz + 0.75], 0.035, mat(0x1b1c1f, { roughness: 0.9 }), 8);
+  column.castShadow = false;
+  v.body.add(column);
+  v.steerRing = ring;
+  setAnchors(v, T, ring, T.floor + 0.04);
+  for (const [z, steer] of [[T.axF, true], [T.axR, false]]) for (const s of [1, -1]) {
+    const piv = new THREE.Group(), g = new THREE.Group();
+    piv.position.set(s * (T.track - T.tireW / 2), T.R, z);
+    if (s < 0) part(G.wheel, M.rest, g, true).rotation.y = Math.PI; else part(G.wheel, M.rest, g, true);
+    piv.add(g);
+    v.slope.add(piv); // 輪子不跟著車身側傾
+    v.spinners.push(g);
+    if (steer) v.steerPivots.push(piv);
   }
   v.seat.position.set(...v.P.seatPos);
   return v;

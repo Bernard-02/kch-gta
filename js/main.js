@@ -348,7 +348,7 @@ async function start(saved) {
         let n = nearestVehicle();
         if (n && n.parked) {
           const p = n.parked;
-          n = p.kind === 'scooter' ? createScooter(p.color) : createCar(p.color, p.type);
+          n = p.kind === 'scooter' ? createScooter(p.color) : createCar(p.color, p.type, p.plate);
           n.home = { x: p.x, z: p.z, h: p.h };
           n.place(p.x, p.z, p.h, world.groundAt(p.x, p.z, world.hAt(p.x, p.z)));
           if (p.kind === 'scooter') n.roll = -0.19; // 從側柱上扶正

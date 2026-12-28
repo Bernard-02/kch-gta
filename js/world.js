@@ -3,6 +3,7 @@
 import { buildTrees } from './trees.js';
 import { clamp, seeded, mat, canvasTexture, mergeColored } from './util.js';
 import { parkedCarGeometry } from './vehicles.js';
+import { loadCars, carMaterials, carModel, PLATES, CAR_TYPES, parkType, parkColor } from './cars.js';
 import { makeFacadeAtlas, makeShopAtlas, makeSignAtlas, makeRealSignAtlas, addRealShops, makeUpperAtlas, CELL, cellUV, FH } from './facade.js';
 import * as MT from './materials.js';
 import { LIGHT, skyMaterial } from './env.js';
@@ -151,6 +152,7 @@ const PAL = {
 };
 
 export async function createWorld(scene) {
+  const carsReady = loadCars(); // 車子的模型跟地圖同時下載
   const res = await fetch(new URL('data/kuching.json', import.meta.url));
   if (!res.ok) throw new Error('地圖資料載入失敗');
   const D = await res.json();
@@ -166,6 +168,7 @@ export async function createWorld(scene) {
   const world = { data: D, bounds: { hx: HX, hz: HZ }, vehicles: [], anim: [], time: 0 };
   // 地勢（js/terrain.js）：載不到就當成全部是平地
   const TR = createTerrain(await fetch(new URL('data/terrain.json', import.meta.url)).then((r) => (r.ok ? r.json() : null)).catch(() => null) || { x0: 0, y0: 0, step: 10, nx: 2, ny: 2, h: [0, 0, 0, 0] });
+  await carsReady;
   world.terrain = TR;
   world.hAt = TR.h; // 這一點的地面（人行道那一層）有多高
   // 擺在地上的東西的矩陣：位置 (x, y, z)、車頭朝 h、「上」是那一點的地面法線（斜坡上車身、影子跟著地面斜）。平地上等於只繞 y 軸轉 h
@@ -1411,8 +1414,6 @@ export async function createWorld(scene) {
   const cuts = (D.marks && D.marks.cut) || [], sigs = D.signals || [], quiet = D.noPark || []; // quiet：整段不停車的地方（大伯公廟前面那個路口）
   world.noPark = (x, z, m = 0) => quiet.some((c) => Math.hypot(x - c[0], z + c[1]) < c[2]) || cuts.some((c) => Math.hypot(x - c[0], z + c[1]) < c[2] + m) || sigs.some((c) => Math.hypot(x - c.x, z + c.y) < 5 + m);
   {
-    const TYPES = ['hatch', 'hatch', 'sedan', 'sedan', 'hatch', 'mpv', 'pickup', 'sedan', 'suv', 'mini', 'hatch', 'suv', 'mini', 'pickup', 'sedan', 'hatch'];
-    const COLORS = [0xf2f1ec, 0xf2f1ec, 0xc9ccd0, 0x9aa0a6, 0x2b2e33, 0x2b2e33, 0xb3261e, 0x2460c8, 0x1f5d3a, 0xe0a11b, 0x7a1f1f, 0xd9d6cf, 0x6b7f8f];
     D.roads.forEach((r, ri) => {
       if (!['residential', 'tertiary', 'unclassified', 'secondary', 'primary'].includes(r.t) || r.w < 6.2 || parked.length > 330) return;
       const line = unflat(r.p);
@@ -1442,11 +1443,11 @@ export async function createWorld(scene) {
               return Math.hypot(dx, dz) < 7 || (f > 0 && f < 36 && l < 2.8);
             })) continue;
             const facing = r.o || side > 0 ? 1 : -1;
-            const type = TYPES[(hk >>> 8) % TYPES.length];
+            const type = parkType(hk);
             const h = Math.atan2(ux * facing, -uy * facing);
-            const reach = type === 'pickup' ? 1.5 : 1.15;
+            const reach = CAR_TYPES[type].L / 2 - 1;
             const ids = [addCircle(x + Math.sin(h) * reach, z + Math.cos(h) * reach, 0.95), addCircle(x - Math.sin(h) * reach, z - Math.cos(h) * reach, 0.95)];
-            parked.push({ type, x, z, h, color: COLORS[(hk >>> 16) % COLORS.length], ids, taken: false });
+            parked.push({ type, x, z, h, color: parkColor(hk), ids, taken: false });
             // 停車格：車頭車尾各一條白線
             for (const t of [-3.0, 3.0]) {
               const cx = x + ux * t, cz = z - uy * t, px = -uy * side, pz = -ux * side;
@@ -1475,9 +1476,9 @@ export async function createWorld(scene) {
         prev = true;
         const hk = hash(ri * 9973 + k * 131 + 77);
         if (hk % 100 >= 72 || world.resolveCircle(x, z, 1.05, null).hit) continue;
-        const type = TYPES[(hk >>> 8) % TYPES.length], reach = type === 'pickup' ? 1.5 : 1.15;
+        const type = parkType(hk), reach = CAR_TYPES[type].L / 2 - 1;
         const ids = [addCircle(x + dx * reach, z + dz * reach, 0.95), addCircle(x - dx * reach, z - dz * reach, 0.95)];
-        parked.push({ type, x, z, h, color: COLORS[(hk >>> 16) % COLORS.length], ids, taken: false });
+        parked.push({ type, x, z, h, color: parkColor(hk), ids, taken: false });
       }
       // 停車場裡不要長路燈、護柱、花槽
       const x0 = Math.min(ax, bx) - 4, x1 = Math.max(ax, bx) + 4, z0 = Math.min(az, bz) - 4, z1 = Math.max(az, bz) + 4;
@@ -1487,43 +1488,56 @@ export async function createWorld(scene) {
     const dummy = new THREE.Object3D();
     const paintMat = MT.weather(new THREE.MeshStandardMaterial({ roughness: 0.26, metalness: 0.2 }), 'car', 0);
     const restMat = MT.weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'car', 1);
+    const newMats = carMaterials();
     const sets = [];
-    for (const type of ['mini', 'hatch', 'sedan', 'mpv', 'suv', 'pickup']) {
+    for (const type of Object.keys(CAR_TYPES)) {
       const list = parked.filter((p) => p.type === type);
       if (!list.length) continue;
-      for (const p of list) {
+      list.forEach((p, i) => {
         p.y = world.lvl(p.x, p.z); // 停在馬路、停車場上的車比人行道低一階；斜坡上車身跟著地面斜
         p.matrix = world.groundMatrix(new THREE.Matrix4(), p.x, p.y, p.z, p.h);
         p.col = new THREE.Color(p.color);
-      }
+        p.plate = (i * 7 + 3) % PLATES; // 車牌號碼（圖集裡第幾塊）
+      });
+      const made = !!carModel(type);
       const make = (lod, n) => {
-        const geo = parkedCarGeometry(type, lod);
-        const paint = new THREE.InstancedMesh(geo.paint, paintMat, n), rest = new THREE.InstancedMesh(geo.rest, restMat, n);
-        paint.setColorAt(0, list[0].col);
-        paint.castShadow = lod === 1; paint.receiveShadow = true;
-        paint.frustumCulled = rest.frustumCulled = false;
-        paint.count = rest.count = 0;
-        scene.add(paint, rest);
-        return [paint, rest];
+        const geo = parkedCarGeometry(type, lod), M = geo.model ? newMats : { paint: paintMat, rest: restMat };
+        const o = { paint: new THREE.InstancedMesh(geo.paint, M.paint, n), rest: new THREE.InstancedMesh(geo.rest, M.rest, n) };
+        if (geo.glass) { o.glass = new THREE.InstancedMesh(geo.glass, M.glass, n); o.glass.renderOrder = 2; }
+        o.paint.setColorAt(0, list[0].col);
+        o.paint.castShadow = lod >= 1; o.paint.receiveShadow = true;
+        if (geo.model) {
+          o.plate = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+          o.rest.geometry.setAttribute('aPlate', o.plate);
+          o.rest.castShadow = lod >= 1; o.rest.receiveShadow = true;
+        }
+        o.all = [o.paint, o.rest, ...(o.glass ? [o.glass] : [])];
+        for (const m of o.all) { m.frustumCulled = false; m.count = 0; scene.add(m); }
+        return { ...o, cap: n, n: 0 };
       };
-      sets.push({ list, near: make(1, Math.min(list.length, 48)), far: make(0, list.length) });
+      // 由近到遠：[多遠以內, 網格]。新的車款三段（最近那一段看得到車內），舊的兩段
+      sets.push({ list, tiers: made
+        ? [[18 * 18, make(2, Math.min(list.length, 8))], [50 * 50, make(1, Math.min(list.length, 40))], [520 * 520, make(0, list.length)]]
+        : [[95 * 95, make(1, Math.min(list.length, 48))], [520 * 520, make(0, list.length)]] });
     }
-    const NEAR2 = 95 * 95, FAR2 = 520 * 520;
+    const FAR2 = 520 * 520;
     world.updateParked = (cx, cz) => {
       for (const s of sets) {
-        let n = 0, f = 0;
-        const cap = s.near[0].instanceMatrix.count;
+        for (const [, t] of s.tiers) t.n = 0;
         for (const p of s.list) {
           if (p.taken) continue;
           const d2 = (p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz);
           if (d2 > FAR2 || !world.seen(p.x, p.z, 2.8, p.y + 2, p.y)) continue;
-          if (d2 < NEAR2 && n < cap) { s.near[0].setMatrixAt(n, p.matrix); s.near[1].setMatrixAt(n, p.matrix); s.near[0].setColorAt(n++, p.col); }
-          else { s.far[0].setMatrixAt(f, p.matrix); s.far[1].setMatrixAt(f, p.matrix); s.far[0].setColorAt(f++, p.col); }
+          const t = s.tiers.find(([r, q]) => d2 < r && q.n < q.cap)[1];
+          for (const m of t.all) m.setMatrixAt(t.n, p.matrix);
+          t.paint.setColorAt(t.n, p.col);
+          if (t.plate) t.plate.setX(t.n, p.plate);
+          t.n++;
         }
-        for (const [m, c] of [[s.near, n], [s.far, f]]) {
-          m[0].count = m[1].count = c;
-          m[0].instanceMatrix.needsUpdate = m[1].instanceMatrix.needsUpdate = true;
-          if (m[0].instanceColor) m[0].instanceColor.needsUpdate = true;
+        for (const [, t] of s.tiers) {
+          for (const m of t.all) { m.count = t.n; m.instanceMatrix.needsUpdate = true; }
+          if (t.paint.instanceColor) t.paint.instanceColor.needsUpdate = true;
+          if (t.plate) t.plate.needsUpdate = true;
         }
       }
     };

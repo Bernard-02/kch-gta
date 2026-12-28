@@ -488,19 +488,20 @@ export async function createWorld(scene) {
         for (let j = 0; j < N; j++) B.i.push(k, k + 1 + j, k + 1 + ((j + 1) % N));
       }
     }
-    function dashes(line, y, len, gap, w) {
-      let carry = gap / 2;
-      for (let i = 0; i < line.length - 1; i++) {
-        const a = line[i], b = line[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (L < 1e-6) continue;
-        const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
-        let d = carry;
-        while (d + len < L) {
-          const x0 = a[0] + ux * d, y0 = a[1] + uy * d, x1 = x0 + ux * len, y1 = y0 + uy * len, hx = -uy * w / 2, hy = ux * w / 2;
-          marks.quad([x0 - hx, y, -(y0 - hy)], [x1 - hx, y, -(y1 - hy)], [x1 + hx, y, -(y1 + hy)], [x0 + hx, y, -(y0 + hy)], null, null, up);
-          d += len + gap;
-        }
-        carry = Math.max(0, d - L);
+    // 車道線：n 線道畫 n − 1 條（雙向道只畫中線）。沿著整條路量距離，轉彎的地方也接得起來；跟別條路交叉的地方不畫。
+    // r.dbl = [第幾條, 從幾公尺, 到幾公尺]：那一段是雙白實線
+    function laneLines(r, ri) {
+      const line = unflat(r.p), n = r.o ? r.l || 2 : 2, lw = (r.w - 0.8) / n, S = [0];
+      for (let i = 1; i < line.length; i++) S.push(S[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+      const total = S[S.length - 1];
+      if (total < 6) return;
+      const at = (s, off) => { let i = 1; while (i < line.length - 1 && S[i] < s) i++; const a = line[i - 1], b = line[i], L = S[i] - S[i - 1] || 1, t = (s - S[i - 1]) / L, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L; return [a[0] + (b[0] - a[0]) * t + uy * off, a[1] + (b[1] - a[1]) * t - ux * off, ux, uy]; };   // off：往右（順著行車方向）
+      const crossed = (p) => { const k = roadGrid.get(key(Math.floor(p[0] / SG), Math.floor(-p[1] / SG))); return !!k && k.some((id) => { const q = roadSegs[id]; if (q[5] === ri || q[4] < 5) return false; const dx = q[2] - q[0], dz = q[3] - q[1], L2 = dx * dx + dz * dz || 1, t = clamp(((p[0] - q[0]) * dx + (-p[1] - q[1]) * dz) / L2, 0, 1); return Math.hypot(p[0] - q[0] - dx * t, -p[1] - q[1] - dz * t) < q[4] / 2 - 0.6 && Math.abs(dx * p[3] + dz * p[2]) / Math.sqrt(L2) > 0.34; }); };
+      const bar = (s0, s1, off, w) => { const p = at(s0, off), q = at(s1, off); if (crossed(p) || crossed(q)) return; const c = (o, d) => [o[0] + o[3] * d, MARK_Y, -(o[1] - o[2] * d)]; marks.quad(c(p, w / 2), c(q, w / 2), c(q, -w / 2), c(p, -w / 2), null, null, up); };
+      for (let k = 1; k < n; k++) {
+        const off = (k - n / 2) * lw, D2 = r.dbl && r.dbl[0] === k ? r.dbl : null;
+        for (let s = 3; s + 3 < total; s += 9) if (!D2 || s + 3 < D2[1] || s > D2[2]) bar(s, s + 3, off, 0.16);
+        if (D2) for (let s = D2[1]; s < D2[2] - 0.5; s += 3) for (const e of [-0.13, 0.13]) bar(s, Math.min(D2[2], s + 3), off + e, 0.12);
       }
     }
     function indexStreet(r, line) {
@@ -523,7 +524,6 @@ export async function createWorld(scene) {
     for (const r of D.roads) {
       const line = unflat(r.p);
       if (!D.surf) strip(road, line, r.w, 0.036, 6);
-      if (r.w >= 6 && r.t !== 'service') dashes(line, MARK_Y, 3, 6, 0.16);
       indexStreet(r, line);
       for (let i = 0; i < line.length - 1; i++) {
         const a = line[i], b = line[i + 1], id = roadSegs.length;
@@ -538,6 +538,7 @@ export async function createWorld(scene) {
         }
       }
     }
+    D.roads.forEach((r, ri) => { if (r.w >= 6 && r.t !== 'service') laneLines(r, ri); });
     // 徒步街（印度街那種整條都是人走的街、Lorong Kai Joo）：店屋面對它的那一面也要開店面
     const malls = [];
     world.mallDist = (x, z) => {

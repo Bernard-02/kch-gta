@@ -121,6 +121,9 @@ WIDTH = {'primary': 11, 'primary_link': 6, 'secondary': 9, 'secondary_link': 5.5
 CAR = {'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'residential', 'unclassified', 'service', 'track'}
 STREET_ZH = {'Jalan Carpenter': '亞答街', 'Jalan Main Bazaar': '海唇街', 'Jalan India': '印度街', 'Jalan Padungan': '浮羅岸',
              'Jalan Ewe Hai': '友海街', 'Lebuh Wayang': '花香街', 'Jalan Gambier': '甘蜜街', 'Jalan China': '大井巷'}
+# 地圖檔沒寫（或寫錯）車道數、對著衛星圖改的：way 編號 →（路寬, 幾線道）
+# Tun Jugah／Sarawak Plaza 中間到 Abell Hotel 前面：實際是三線道、13 公尺寬（使用者 2026-12-28：「我記得tun jugah這裏是三個lane的車道，目前游戲裏面是2個」）
+REAL_LANES = {k: (13.2, 3) for k in ('68023794', '1245135103', '1245135102')}
 roads, peds = [], []
 for wid, (tg, nds) in WAYS.items():
     h = tg.get('highway')
@@ -138,6 +141,8 @@ for wid, (tg, nds) in WAYS.items():
             w = 7.6
         elif h == 'service':
             w = {'alley': 3.4, 'parking_aisle': 4.8, 'driveway': 3.6}.get(tg.get('service'), 4.2)
+    lanes = int(tg['lanes']) if h in CAR and tg.get('lanes') else (max(1, round((w - 0.8) / 3.3)) if one else 2)
+    if wid in REAL_LANES: w, lanes = REAL_LANES[wid]
     # 範圍外太遠的部分切掉
     run = []
     for p in pts + [None]:
@@ -152,6 +157,10 @@ for wid, (tg, nds) in WAYS.items():
                         rec['z'] = STREET_ZH.get(tg['name']) or tg['name:zh-Hant']
                 if one:
                     rec['o'] = 1
+                if h in CAR and lanes != 2:
+                    rec['l'] = lanes
+                if wid == '68023794':
+                    rec['dbl'] = [2, 27, 77]      # 第 2、3 線道中間這一段是雙白線（不能變換車道）
                 (roads if h in CAR else peds).append(rec)
             run = []
 print('roads', len(roads), 'pedestrian ways', len(peds))

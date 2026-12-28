@@ -1,6 +1,6 @@
 import cv2, numpy as np, json, sys
 sys.path.insert(0,'/home/claude/kr-lead/tools/ref')
-P=dict(a=(420,-235),b=(345,-300),d=(225,-335),g=(-130,-245),j=(-480,-80),k=(-545,-195),m=(-320,-75),n=(-190,-145))
+P=dict(p=(545,-275),q=(700,-320),r=(319.4,-163.6),a=(420,-235),b=(345,-300),d=(225,-335),g=(-130,-245),j=(-480,-80),k=(-545,-195),m=(-320,-75),n=(-190,-145))
 PX=0.14923*1500/1224
 D=json.load(open('/home/claude/kr-lead/js/data/kuching.json'))
 def view(key,x0,x1,y0,y1,out,k=5,step=10,extra=None):

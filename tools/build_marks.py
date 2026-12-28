@@ -39,6 +39,11 @@ SIGNALS = [
     ('大伯公廟／Lebuh Temple', [((-71, -256.5), (-0.62, -0.78), 0, 3.6), ((-91.5, -267), (0.66, 0.75), 1, 3.6)]),
     ('Lebuh Wayang', [((-179.5, -275), (0.08, 1), 0, 3.0), ((-188, -249), (0.95, -0.3), 1, 3.6)]),
 ]
+# 路面上的字：（字, 路上的一點, 行車方向, 每一線道各寫一個：幾線道、路寬）。開車的人看過去是正的
+WORDS = [('SLOW', (408.5, -208.3), (0.93, -0.37), 3, 13.2)]
+# 字的筆畫（寬 1、高 1 的格子，左下角是原點）
+_arc = lambda cx, cy, rx, ry, a0, a1, m: [(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * i / m)), cy + ry * math.sin(math.radians(a0 + (a1 - a0) * i / m))) for i in range(m + 1)]
+GLYPH = {'S': [_arc(.5, .74, .4, .24, 40, 270, 6) + _arc(.5, .26, .4, .24, 90, -140, 6)], 'L': [[(.12, 1), (.12, .05), (.9, .05)]], 'O': [_arc(.5, .5, .42, .48, 0, 360, 12)], 'W': [[(0, 1), (.27, .02), (.5, .7), (.73, .02), (1, 1)]]}
 BAR_W, BAR_STEP, INSET = 0.38, 2.6, 0.45
 Z_LEN, Z_W, Z_GAP = 3.0, 0.5, 0.55
 
@@ -101,6 +106,23 @@ def main(path, debug=None):
             else:
                 white.append(quad(p, t, -Z_LEN / 2 - 1.5, -Z_LEN / 2 - 1.1, c + 0.1, s[1] - INSET)); white.append(quad(p, t, Z_LEN / 2 + 1.1, Z_LEN / 2 + 1.5, s[0] + INSET, c - 0.1))
         report.append(f'zebra {name}: {r.get("n", "")} 寬 {w:.1f}、{m} 條' + (' ＋停止線' if st else ''))
+
+    for word, p, d, lanes, wide in WORDS:        # 一筆一筆畫成長條；字高 2.6 公尺（順著路拉長）、每個字寬 0.62
+        l = math.hypot(*d); t = (d[0] / l, d[1] / l); rt = (t[1], -t[0]); n = 0
+        s = across(p, t); mid = (s[0] + s[1]) / 2 if s else 0; p = (p[0] - rt[0] * mid, p[1] - rt[1] * mid)       # 對準遊戲的路中間
+        lw = (wide - 0.8) / lanes; gw, gap, gh, sw = 0.6, 0.17, 2.6, 0.13
+        for k in range(lanes):
+            x0 = (k - (lanes - 1) / 2) * lw - (len(word) * gw + (len(word) - 1) * gap) / 2
+            for ch in word:
+                for st in GLYPH[ch]:
+                    q = [(x0 + a * gw, b * gh) for a, b in st]
+                    for (ax, ay), (bx, by) in zip(q, q[1:]):
+                        L = math.hypot(bx - ax, by - ay) or 1; ux, uy = (bx - ax) / L, (by - ay) / L; wx = sw / 2 * (0.75 + 0.9 * abs(ux)); e = sw * 0.3   # 橫的筆畫粗一點（路面上的字是拉長的）
+                        f = lambda x, y: (p[0] + rt[0] * x + t[0] * y, p[1] + rt[1] * x + t[1] * y)   # noqa: E731
+                        c = [f(ax - ux * e + uy * wx, ay - uy * e - ux * wx), f(bx + ux * e + uy * wx, by + uy * e - ux * wx), f(bx + ux * e - uy * wx, by + uy * e + ux * wx), f(ax - ux * e - uy * wx, ay - uy * e + ux * wx)]
+                        white.append([round(v, 2) for xy in c for v in xy]); n += 1
+                x0 += gw + gap
+        report.append(f'字 {word}：{lanes} 線道、{n} 筆')
 
     def line(a, b, w):
         L = math.dist(a, b); t = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); g = LineString([a, b]).intersection(surf.buffer(-0.3))

@@ -99,6 +99,8 @@ import haiyenRow from './lm/haiyen_row.js';
 import greenArchRow from './lm/green_arch_row.js';
 import atmosferah from './lm/atmosferah.js';
 import meritinHotel from './lm/meritin_hotel.js';
+import hotlinkCorner from './lm/hotlink_corner.js';
+import goodHope from './lm/good_hope.js';
 import chungHing from './lm/chung_hing.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
@@ -113,6 +115,8 @@ export const LANDMARKS = {
   '#76339': { build: bemBuilding, face: { to: [560, -292] } },      // 路口西南角的粉紅鋸齒樓（BEM Grace、Feast & Furious）
   '#97917': { build: busasiaRow, face: { to: [598, -270] } },       // 幼蘋樓（BusAsia、東馬一條龍）、RJ Cafe、Wisma Ho Ho Lim
   '#97918': { build: kapitRow, face: { to: [578, -400] } },         // 加帛旅社和往東七間
+  '#3027': { build: hotlinkCorner, face: { to: [602.5, -400] } },   // Boonia 隔壁、小巷口的那一間：樓下 Hotlink、樓上刺青店
+  '#3028': { build: goodHope, face: { to: [-90, -267], exact: true } },          // Corner of Good Hope：壽山亭下來、大伯公廟對面的三層樓
   '#13913': { build: hinAnn, face: { to: [556, -360] } },           // 興安會館、XPAX、CPH Travel、My Place、海園燕窩、Bo-ni
   '#73998': { build: haiyenRow, face: { to: [520, -345] } },        // 人間茶坊、福海點心、源福肉乾…西側山牆是漁夫壁畫
   '#97952': { build: atmosferah, face: { to: [535, -262] } },       // 萊姆綠的 Atmosferah 餐廳那一長排（西端是玻璃銀行）

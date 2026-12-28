@@ -37,6 +37,11 @@ ISLAND_MIN_AREA = 45.0  # 補完後比這個小的殘餘小島整個填掉
 KERB_MIN_W = 5.4
 
 
+# 路邊停車的地方：路面一直鋪到騎樓外面 side 公尺（人行道只剩那一條）。(路名, 範圍 x0 y0 x1 y1, 人行道寬, 往左邊最多補多遠)——只補行車方向的左邊（路邊），右邊是分隔島
+# 使用者 2026-12-28 晚上：「（浮羅岸）人行道也沒有那麽寬，這邊是有停車位的」
+WIDEN = [('Jalan Padungan', (566, -400, 604.5, -360), 1.9, 9.0), ('Jalan Padungan', (654, -400, 699, -372), 1.9, 9.0)]
+
+
 # 地圖資料把一條雙向的馬路畫成兩條單行道，中間多出一條假的分隔島：把它填成路面（中間的雙白線在 build_marks.py 的 DOUBLE）
 JOIN = [
     # Jalan Wawasan 爬坡那一段（2024-09 街景）：往東到 Lebuh Wayang 路口前才有分隔島
@@ -63,6 +68,12 @@ def main(path, debug=None):
         (kerbed if (r.get('k') or r['w'] >= KERB_MIN_W) and r['t'] not in ('service', 'track') else plain).append(s)
     for q in JOIN:
         g = Polygon(q).buffer(0.6, join_style='mitre'); strips.append(g); kerbed.append(g)
+    from shapely.geometry import box as _box
+    bld = [Polygon([(b['p'][i], b['p'][i + 1]) for i in range(0, len(b['p']), 2)]).buffer(0) for b in D['buildings']]
+    for name, bx, side, far in WIDEN:
+        z = _box(*bx); off = unary_union([b.buffer(side, join_style='mitre') for b in bld if b.distance(z) < 3])
+        g = unary_union([LineString([(r['p'][i], r['p'][i + 1]) for i in range(0, len(r['p']), 2)]).buffer(far, single_sided=True) for r in D['roads'] if r.get('n') == name and r['w'] < 6]).intersection(z).difference(off)
+        g = g.buffer(-0.7).buffer(0.7).buffer(0.05); strips.append(g); kerbed.append(g)
     R = unary_union(strips)
     # 2. 細縫
     R1 = R.buffer(SLIVER, join_style='round', quad_segs=6).buffer(-SLIVER, join_style='round', quad_segs=6)

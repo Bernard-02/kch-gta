@@ -652,7 +652,7 @@ export async function createWorld(scene) {
     world.lvl = (x, z) => TR.h(x, z) + (world.sunk(x, z) ? RY : 0); // 這一點的地面實際高度（不算騎樓、橋、地標的平台）：擺東西用這個
 
     // 離最近車道邊緣的距離（負的代表在路面上）；skipRoad 可以排除自己那條路
-    world.roadDist = (x, z, skipRoad = -1) => {
+    world.roadDist = (x, z, skipRoad = -1, lanes = false) => { // lanes = true：只看車道本身，不管路邊多鋪出去的柏油（路邊的斜停車格）
       let best = 1e9, all = 1e9;
       const cx0 = Math.floor(x / SG), cz0 = Math.floor(z / SG);
       for (let cx = cx0 - 1; cx <= cx0 + 1; cx++) for (let cz = cz0 - 1; cz <= cz0 + 1; cz++) {
@@ -667,7 +667,7 @@ export async function createWorld(scene) {
           if (q[5] !== skipRoad) best = Math.min(best, d);
         }
       }
-      if (best > -0.4 && all > 0.12 && inSurf(x, z)) best = -0.4; // 不在任何一條路的帶狀範圍裡、卻在柏油上：路口補上的部分
+      if (!lanes && best > -0.4 && all > 0.12 && inSurf(x, z)) best = -0.4; // 不在任何一條路的帶狀範圍裡、卻在柏油上：路口補上的部分
       return best;
     };
 
@@ -721,6 +721,8 @@ export async function createWorld(scene) {
     const kerbSegs = [], kerbGrid = new Map(), lipSegs = [], lipGrid = new Map();
     const kerbTop = new Batch(), lip = new Batch(), lipTop = new Batch();
     const CONC = COL('#a19d92');
+    const bayRows = (D.lotRows || []).filter((r) => r.st); // 路邊的斜停車格（st）：那一段路緣石旁邊不畫黃線
+    const byBay = (x, y) => bayRows.some(({ a, b }) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy); return t > -0.02 && t < 1.02 && Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) < 3; });
     const edgeLine = (flat, stone) => {
       const P = unflat(flat), n = P.length;
       if (n < 2) return;
@@ -748,7 +750,7 @@ export async function createWorld(scene) {
         const u = [dist / 2, 0, (dist + L) / 2, 1];
         face.quad(at(i + 1, 0, RY), at(i, 0, RY), at(i, 0, KTOP), at(i + 1, 0, KTOP), [u[2], 0, u[0], 1], col);               // 立面：朝著馬路
         top.quad(at(i + 1, 0, KTOP), at(i, 0, KTOP), at(i, w, KTOP), at(i + 1, w, KTOP), [u[2], 0, u[0], 1], col, [0, 1, 0]); // 壓頂：跟人行道齊平
-        if (stone) marks.quad(at(i + 1, -0.34, MARK_Y), at(i, -0.34, MARK_Y), at(i, -0.22, MARK_Y), at(i + 1, -0.22, MARK_Y), null, YELLOW, [0, 1, 0]);
+        if (stone && !byBay((P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2)) marks.quad(at(i + 1, -0.34, MARK_Y), at(i, -0.34, MARK_Y), at(i, -0.22, MARK_Y), at(i + 1, -0.22, MARK_Y), null, YELLOW, [0, 1, 0]);
         dist += L;
         // 立面的位置放進格子：車子壓過去、人被擋住時查
         const a = at(i, 0, 0), b = at(i + 1, 0, 0), id = segs.push([a[0], a[2], b[0], b[2]]) - 1;
@@ -1610,7 +1612,7 @@ shopRoofs(b, poly, H, inner, parapet);
       for (let k = 0; k < n; k++) {
         const x = ax + ux * (m0 + (k + 0.5) * row.pitch), z = az + uz * (m0 + (k + 0.5) * row.pitch);
         let clear = true;
-        for (const t of [-0.96, -0.5, 0, 0.5, 0.96].map((v) => v * hl)) if (world.roadDist(x + dx * t, z + dz * t) < 0.25) clear = false;
+        for (const t of [-0.96, -0.5, 0, 0.5, 0.96].map((v) => v * hl)) if (world.roadDist(x + dx * t, z + dz * t, -1, row.st) < 0.25) clear = false;
         if (!clear) { prev = false; continue; }
         if (!prev) line(x - ux * row.pitch / 2, z - uz * row.pitch / 2);
         line(x + ux * row.pitch / 2, z + uz * row.pitch / 2);

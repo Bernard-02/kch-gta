@@ -634,7 +634,7 @@ for b in buildings:                      # OSM 把這家飯店畫成兩塊，建
     if b.get('id') == 28839: b['lv'] = 6
     if b.get('id') == 30758: b['n'] = 'Masjid Hidayatul Rahman'
 # 第 27 版：街景看到的樓層和樣子跟猜的差很多的（refs/shops/NOTES_B.md）
-SURVEYED = {17818: ('shophouse', 2), 17817: ('modern', 3), 98032: ('shophouse', 5), 81997: ('shophouse', 2), 25966: ('modern', 7), 40643: ('shophouse', 4), 40688: ('shophouse', 4), 13581: ('shophouse', 1), 79082: ('shophouse', 1)}
+SURVEYED = {39777: ('shophouse', 4), 17818: ('shophouse', 2), 17817: ('modern', 3), 98032: ('shophouse', 5), 81997: ('shophouse', 2), 25966: ('modern', 7), 40643: ('shophouse', 4), 40688: ('shophouse', 4), 13581: ('shophouse', 1), 79082: ('shophouse', 1)}
 buildings[:] = [b for b in buildings if b.get('id') != 90370]   # 不是樓，是停車場和小木屋旁邊的草坡
 for b in buildings:
     if b.get('id') in SURVEYED: b['k'], b['lv'] = SURVEYED[b['id']]
@@ -669,11 +669,13 @@ NAMED = {
     'Merdeka Palace Hotel & Suites': (None, '', 70, (-630.0, -365.0)), 'Plaza Aurora': (None, '', 40), 'Harbour View Hotel': (None, '', 50), 'PELITA Car Park Complex': ('Pelita Car Park', '', 45),
     'Yayasan Sarawak Building': ('Yayasan Sarawak', '', 45), 'Wisma Empire': (None, '', 35), 'Electra House': (None, '', 55), 'Saujana Car Park Complex': ('Bangunan Saujana', '', 45), 'Abell Hotel': (None, '', 40),
     'Sarawak Steamship': (None, '砂拉越輪船公司', 32), 'The Marian': (None, '', 35), 'Centrepoint Shopping Centre': ('Centrepoint', '中心点', 32), 'City Inn': (None, '古城大酒店', 30), 'Masjid Hidayatul Rahman': (None, '', 35),
+    85008: ('Balai Polis Sentral', '中央警局', 34), 89505: ('James Brooke Bistro & Cafe', '', 28), 37280: ('Tune Hotel', '', 34, (144.0, -245.0)),   # 第 27 版
     'The Hills': ('The Hills · Pullman', '', 70, (184.0, -400.0)), 'Lagenda': (None, '', 50, (53.0, -400.0)), 'Borneo Cultures Museum': (None, '婆羅洲文化博物館', 80, (-770.0, -430.0)),
 }
 for b in buildings:
-    if b.get('n') in NAMED:
-        v = NAMED[b['n']]
+    key = b.get('n') if b.get('n') in NAMED else b.get('id')
+    if key in NAMED:
+        v = NAMED[key]
         c = v[3] if len(v) > 3 else centroid(unflat(b['p']))
         rec = {'k': 'place', 'x': round(c[0], 1), 'y': round(c[1], 1), 'n': v[0] or b['n'], 'r': v[2]}
         if v[1]:

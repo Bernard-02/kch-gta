@@ -1186,7 +1186,7 @@ shopRoofs(b, poly, H, inner, parapet);
           const mx = (p[0] + q[0]) / 2, mz = -(p[1] + q[1]) / 2;
           if (side === 1 && river.covers(mx, -mz)) continue; // 河濱步道這一段有自己的欄杆和岸壁
           // 平台接上岸的地方也要開口。這一小段有任何一點在平台上，就再切成 50 公分一格，只留不在平台上的
-          const wet = (pt) => !onDeck(pt[0] - nx * 0.25, pt[1] - ny * 0.25); // 往水那一側探 25 公分：是水就要有牆
+          const wet = (pt) => !onDeck(pt[0] - nx * 0.25, pt[1] - ny * 0.25) && !bridge.landIn(pt[0] - nx * 0.25, -(pt[1] - ny * 0.25)); // 往水那一側探 25 公分：是水就要有牆（橋的落地平台也不要有）
           const fine = wet(p) && wet(q) && wet([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]) ? 1 : Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.5));
           for (let f = 0; f < fine; f++) {
             const p2 = [p[0] + ((q[0] - p[0]) * f) / fine, p[1] + ((q[1] - p[1]) * f) / fine], q2 = [p[0] + ((q[0] - p[0]) * (f + 1)) / fine, p[1] + ((q[1] - p[1]) * (f + 1)) / fine];

@@ -1,12 +1,13 @@
 // 達魯哈納橋（Jambatan Darul Hana）：S 形人行橋。中心線、高度、觀景台和塔的位置在 D.bridge（tools/build_bridge.py 對著衛星圖量的）。
 // 外觀照使用者 2026-12-28 給的四張照片：桁架橋面、兩座往外倒的 A 字塔（頂上是犀鳥頭）、兩座橢圓觀景台和金色拱頂、
-// 迴圈底下九根斜柱、南岸的落地平台和樓梯。createBridge 算「踩得到的地面」，buildBridge 蓋外觀和碰撞。
+// 迴圈底下九根斜柱、南岸的落地平台。兩頭都是坡道、沒有樓梯（使用者 2026-12-28 晚上：「不應該是有樓梯的，應該是一個完整的坡道」；街景 2023-03 也是）：
+// 橋面從河濱步道一路緩緩升上去，落地平台只比步道高三十公分，靠陸地那一側是一片扇形的水泥斜面，跟步道接平。createBridge 算「踩得到的地面」，buildBridge 蓋外觀和碰撞。
 import { canvasTexture, clamp, lerp } from './util.js';
 const THREE = window.THREE;
 
 const RAIL = 1.2;                       // 欄杆高
 const EA = 15, EB = 5.3, CONN = 6.5;    // 觀景台橢圓的半長軸、半短軸；接到橋面那一塊的半寬
-const LAND = { a1: 7.2, r0: -2.4, r1: 3.2, steps: 12, run: 0.28, s0: 0.5, s1: 6.7 }; // 南岸落地平台（a 沿著橋往岸上、r 往陸地那一側）
+const LAND = { a1: 7.2, r0: -2.4, r1: 3.2, run: 2.7, s0: 0.5, s1: 6.7 }; // 南岸落地平台（a 沿著橋往岸上、r 往陸地那一側）；s0–s1 是開口，外面 run 公尺的扇形斜面降到步道
 
 export function createBridge(D, TR) {
   const B = D.bridge, n = B.h.length - 1, W = B.w, H = W / 2;
@@ -49,8 +50,10 @@ export function createBridge(D, TR) {
   const o = S[0], L = { x: o.x, z: o.z, y: o.y, ax: -o.tx, az: -o.tz, rx: 0, rz: 0 };
   { let rx = o.nx, rz = o.nz; const c = [B.land[0] - o.x, -B.land[1] - o.z]; if (c[0] * rx + c[1] * rz < 0) { rx = -rx; rz = -rz; } L.rx = rx; L.rz = rz; }
   L.p = (a, y, r) => [L.x + L.ax * a + L.rx * r, y, L.z + L.az * a + L.rz * r];
-  L.rEnd = LAND.r1 + LAND.steps * LAND.run;
+  L.rEnd = LAND.r1 + LAND.run;
+  L.apron = (a, r) => (r <= LAND.r1 ? 9 : Math.hypot(Math.max(0, LAND.s0 - a, a - LAND.s1), r - LAND.r1) / LAND.run); // 扇形斜面上的位置：0 = 平台邊、1 = 步道
   bridge.land = L;
+  bridge.landIn = (x, z) => { const a = (x - L.x) * L.ax + (z - L.z) * L.az, r = (x - L.x) * L.rx + (z - L.z) * L.rz; return a > (Math.abs(r) < H + 0.15 ? -4 : -0.3) && a < LAND.a1 + 0.05 && r > LAND.r0 - 0.1 && r < LAND.r1 + 0.05; }; // 在落地平台上（河岸的矮牆在這裡開口）
 
   bridge.near = (x, z, lim) => { // 橋在南端繞一圈、上下交叉，同一個位置可能有兩層：回傳所有在 lim 公尺內的 [距離, 高度]
     const out = [];
@@ -64,8 +67,8 @@ export function createBridge(D, TR) {
     }
     return out;
   };
-  // 踩得到的那一層（頭頂上的不算）；steps = true：樓梯回傳一階一階的高度
-  bridge.ground = (x, z, y, steps) => {
+  // 踩得到的那一層（頭頂上的不算）
+  bridge.ground = (x, z, y) => {
     let h = -1e9;
     if (x < x0 - 30 || x > x1 + 30 || z < z0 - 30 || z > z1 + 30) return h;
     for (const c of bridge.near(x, z, H + 0.3)) if (c[1] <= y + 1.3 && c[1] > h) h = c[1];
@@ -76,15 +79,12 @@ export function createBridge(D, TR) {
     }
     const a = (x - L.x) * L.ax + (z - L.z) * L.az, r = (x - L.x) * L.rx + (z - L.z) * L.rz;
     if (a > -0.3 && a < LAND.a1 + 0.1 && r > LAND.r0 - 0.1 && r <= LAND.r1) { if (L.y <= y + 1.3) h = Math.max(h, L.y); }
-    else if (a > LAND.s0 && a < LAND.s1 && r > LAND.r1 && r < L.rEnd) {
-      const q = (r - LAND.r1) / LAND.run, e = L.y * (1 - (steps ? Math.floor(q) + 1 : q) / LAND.steps);
-      if (e <= y + 1.3) h = Math.max(h, e);
-    }
+    else if (r > LAND.r1 && r < L.rEnd && a > LAND.s0 - LAND.run && a < LAND.s1 + LAND.run) { const q = L.apron(a, r); if (q < 1 && y < 3) h = Math.max(h, L.y * (1 - q)); }
     return h;
   };
   bridge.keepOut = (x, z, m = 0) => {
     const a = (x - L.x) * L.ax + (z - L.z) * L.az, r = (x - L.x) * L.rx + (z - L.z) * L.rz;
-    if (a > -1.5 - m && a < LAND.a1 + 1 + m && r > LAND.r0 - 1 - m && r < L.rEnd + 3 + m) return true;
+    if (a > -2.5 - m && a < LAND.a1 + 2.5 + m && r > LAND.r0 - 1 - m && r < L.rEnd + 2 + m) return true;
     if (Math.hypot(x - B.ring[0], z + B.ring[1]) < 8 + m) return true;
     return bridge.near(x, z, H + 0.8 + m).some((c) => c[1] < TR.h(x, z) + 5);
   };
@@ -351,16 +351,24 @@ export function buildBridge(scene, world, bridge, concrete) {
     }
   }
 
-  // ---------- 南岸的落地平台：一塊比人行道高的混凝土平台，朝陸地那一側是十二階樓梯
+  // ---------- 南岸的落地平台：比步道高三十公分的混凝土平台，朝陸地那一側是一片扇形的水泥斜面（沒有樓梯），開口立一排不鏽鋼短柱（汽車上不去）
   {
-    const l = bridge.land, Y = l.y, { a1, r0, r1, steps, run, s0, s1 } = LAND, xz = (a, r) => { const p = l.p(a, 0, r); return [p[0], p[2]]; };
+    const l = bridge.land, Y = l.y, { a1, r0, r1, run, s0, s1 } = LAND, xz = (a, r) => { const p = l.p(a, 0, r); return [p[0], p[2]]; };
     K.block(ccw([xz(-0.25, r0), xz(a1, r0), xz(a1, r1), xz(-0.25, r1)]), -4, Y - 0.004, conc, plates[0], concD, -1.1);
-    for (let k = 0; k < steps; k++) { const y = Y * (1 - (k + 1) / steps); if (y > 0.02) K.block(ccw([xz(s0, r1 + k * run), xz(s1, r1 + k * run), xz(s1, r1 + (k + 1) * run), xz(s0, r1 + (k + 1) * run)]), -0.2, y, conc, plates[k % 2 ? 1 : 2]); }
-    const pt = (a, r, y = Y) => l.p(a, y, r), end = l.rEnd;
+    // 扇形：平台邊 → 兩個轉角各四分之一圓 → 外緣稍微埋進步道裡
+    const inner = [], outer = [], N = 7, E = 1.04;
+    for (let k = 0; k <= N; k++) { const t = Math.PI - (k / N) * Math.PI / 2; inner.push([s0, r1]); outer.push([s0 + Math.cos(t) * run * E, r1 + Math.sin(t) * run * E]); }
+    for (let k = 1; k < 6; k++) { const a = lerp(s0, s1, k / 6); inner.push([a, r1]); outer.push([a, r1 + run * E]); }
+    for (let k = 0; k <= N; k++) { const t = Math.PI / 2 - (k / N) * Math.PI / 2; inner.push([s1, r1]); outer.push([s1 + Math.cos(t) * run * E, r1 + Math.sin(t) * run * E]); }
+    const up = l.ax * l.rz - l.az * l.rx < 0, P3 = ([a, r], y) => l.p(a, y, r), face = (a, b, c, col) => (up ? K.tri(a, b, c, col) : K.tri(a, c, b, col));
+    for (let k = 0; k < outer.length - 1; k++) {
+      const a = P3(inner[k], Y - 0.004), b = P3(inner[k + 1], Y - 0.004), c = P3(outer[k + 1], Y * (1 - E)), d = P3(outer[k], Y * (1 - E)), col = plates[k > N && k < N + 6 ? 2 : 0];
+      face(a, c, d, col); if (inner[k][0] !== inner[k + 1][0]) face(a, b, c, col);
+    }
+    const pt = (a, r, y = Y) => l.p(a, y, r);
     rail([pt(-0.1, -H - 0.04), pt(0, r0 + 0.1), pt(a1 - 0.1, r0 + 0.1), pt(a1 - 0.1, r1), pt(s1, r1)], { step: 1.6 });
     rail([pt(-0.1, H + 0.04), pt(-0.1, r1), pt(s0, r1)], { step: 1.2 });
-    for (const a of [s0, s1]) { rail([pt(a, r1), pt(a, end, 0.05)], { step: 1.1, seg: false }); const p = pt(a, r1), q = pt(a, end); world.addSeg(p[0], p[2], q[0], q[2], false, -2, Y + 1.7); }
-    for (const [u, v] of [[[-0.25, r1], [s0, r1]], [[s1, r1], [a1, r1]], [[a1, r1], [a1, r0]], [[-0.25, r1], [-0.25, H]]]) { const p = pt(...u), q = pt(...v); world.addSeg(p[0], p[2], q[0], q[2], false, -2, Y - 0.5); } // 站在平地上的人走不進平台裡
+    for (let k = 1; k < 5; k++) { const p = pt(lerp(s0, s1, k / 5), r1 - 0.12); A.tube([[p[0], Y - 0.05, p[2]], [p[0], Y + 0.86, p[2]]], 0.075, 10, postC, [1, 0, 0]); A.tube([[p[0], Y + 0.86, p[2]], [p[0], Y + 0.9, p[2]]], 0.075, 10, railC, [1, 0, 0], false, 0.01); world.addCircle && world.addCircle(p[0], p[2], 0.08); }
   }
 
   // ---------- 給船看的標誌（紅、紅白、綠），掛在河中央那一段的兩側

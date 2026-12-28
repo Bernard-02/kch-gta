@@ -41,25 +41,10 @@ const BLOCK = {   // 「i ♥ KCH」的粗方體
 };
 const HEART = (() => { const P = []; for (let i = 0; i < 28; i++) { const t = -TAU * i / 28; P.push([0.5 + Math.sin(t) ** 3 * 0.5, 0.52 + (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 33]); } return P; })();
 
-export default function build(site, kit) {
-  const { w, lv, V, K, N, at } = ground(kit), su = partUV(PARTS.SHRUB);
-
-  // ================================================================ 麻石矮墩（每 1.6 公尺一根）
-  {
-    const gr = C('#a9a69c'), grD = shade(gr, 0.72), S = [0]; for (let i = 1; i < KERB.length; i++) S.push(S[i - 1] + Math.hypot(KERB[i][0] - KERB[i - 1][0], KERB[i][1] - KERB[i - 1][1]));
-    const L = S[S.length - 1], m = Math.round(L / 1.6), pt = (s) => { let i = 0; while (i < KERB.length - 2 && S[i + 1] < s) i++; const t = (s - S[i]) / (S[i + 1] - S[i]); return [KERB[i][0] + (KERB[i + 1][0] - KERB[i][0]) * t, KERB[i][1] + (KERB[i + 1][1] - KERB[i][1]) * t]; };
-    for (let j = 0; j <= m; j++) {
-      const s = L * j / m, a = pt(Math.max(0, s - 1)), b = pt(Math.min(L, s + 1)), l = Math.hypot(b[0] - a[0], b[1] - a[1]), c = pt(s), x = c[0] + (b[1] - a[1]) / l * 0.5, y = c[1] - (b[0] - a[0]) / l * 0.5, g = lv(x, y);
-      if (Math.hypot(x + 449, y - 9) < 0.5) continue;
-      lathe(N(x, y, 'prop'), at(x, y), 0, 0, [[0.16, g - 0.1], [0.16, g + 0.2], [0.145, g + 0.215], [0.145, g + 0.235], [0.16, g + 0.25], [0.16, g + 0.54], [0.145, g + 0.555], [0.145, g + 0.575], [0.16, g + 0.59], [0.155, g + 0.68], [0.11, g + 0.74], [0.001, g + 0.765]], gr, { seg: 10, k: (i) => (i === 2 || i === 3 || i === 6 || i === 7 ? 0.62 : i === 0 ? 0.75 : 0.92 + 0.12 * rnd(j, i)) });
-      box(K(x, y, 'prop'), new Frame(x, -y, 1, 0, 0, 1), -0.1, 0.1, g, g + 0.6, -0.1, 0.1, grD, 'fblr', 0);
-      w.addCircle(x, -y, 0.18);
-    }
-  }
-
-  // ================================================================ 修平的樹籬：小葉片鋪滿的方塊，頂面比較亮
-  const hg = C('#5b8a2c'), hgT = C('#79a83a'), grass = [C('#6f9a3c'), C('#86ad4b'), C('#5d8733')];
-  const hedge = ([[a, b], W, H], id, soft) => {   // soft：圓圓的、偏黃的矮樹（沒有修成方的）
+// 修平的樹籬：小葉子貼圖鋪滿的方塊，表面再貼一層小葉片，看近的時候不是一塊平板。hedge([[起點, 終點], 寬, 高], 編號, soft)（海唇街河邊那一排也用，在 bazaar_median.js）
+export function hedger(kit) {
+  const { w, V, K, N } = ground(kit), hg = C('#5b8a2c'), hgT = C('#79a83a');
+  return ([[a, b], W, H], id, soft) => {   // soft：圓圓的、偏黃的矮樹（沒有修成方的）
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, P = (s, o, h) => V(a[0] + ux * s - uy * o, a[1] + uy * s + ux * o, h), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
     const m = Math.max(2, Math.round(L / 0.3)), prof = soft ? [[-0.46, 0], [-0.5, 0.4], [-0.48, 0.68], [-0.36, 0.9], [-0.13, 1], [0.13, 1], [0.36, 0.9], [0.48, 0.68], [0.5, 0.4], [0.46, 0]] : [[-0.5, 0], [-0.5, 0.33], [-0.5, 0.66], [-0.47, 0.97], [-0.16, 1], [0.16, 1], [0.47, 0.97], [0.5, 0.66], [0.5, 0.33], [0.5, 0]], amp = soft ? 0.11 : 0.035, TN = soft ? { r: 1.35, g: 1.22, b: 0.9 } : WHITE;
     const G = []; for (let i = 0; i <= m; i++) G.push(prof.map(([o, h], j) => { const n = amp * (rnd(id * 31 + i, j) - 0.5) * 2; return P(L * i / m, o * W + (Math.abs(o) > 0.4 ? n : 0), h * H + (h > 0.9 ? n * 0.8 : 0)); }));
@@ -76,6 +61,25 @@ export default function build(site, kit) {
     }
     const pa = P(0, 0, 0), pb = P(L, 0, 0); for (const o of [-W / 2, W / 2]) { const u = P(0, o, 0), v = P(L, o, 0); w.addSeg(u[0], u[2], v[0], v[2], false, pa[1] - 1, pa[1] + 1.2); } void pb;
   };
+}
+
+export default function build(site, kit) {
+  const { w, lv, V, K, N, at } = ground(kit), su = partUV(PARTS.SHRUB);
+
+  // ================================================================ 麻石矮墩（每 1.6 公尺一根）
+  {
+    const gr = C('#a9a69c'), grD = shade(gr, 0.72), S = [0]; for (let i = 1; i < KERB.length; i++) S.push(S[i - 1] + Math.hypot(KERB[i][0] - KERB[i - 1][0], KERB[i][1] - KERB[i - 1][1]));
+    const L = S[S.length - 1], m = Math.round(L / 1.6), pt = (s) => { let i = 0; while (i < KERB.length - 2 && S[i + 1] < s) i++; const t = (s - S[i]) / (S[i + 1] - S[i]); return [KERB[i][0] + (KERB[i + 1][0] - KERB[i][0]) * t, KERB[i][1] + (KERB[i + 1][1] - KERB[i][1]) * t]; };
+    for (let j = 0; j <= m; j++) {
+      const s = L * j / m, a = pt(Math.max(0, s - 1)), b = pt(Math.min(L, s + 1)), l = Math.hypot(b[0] - a[0], b[1] - a[1]), c = pt(s), x = c[0] + (b[1] - a[1]) / l * 0.5, y = c[1] - (b[0] - a[0]) / l * 0.5, g = lv(x, y);
+      if (Math.hypot(x + 449, y - 9) < 0.5) continue;
+      lathe(N(x, y, 'prop'), at(x, y), 0, 0, [[0.16, g - 0.1], [0.16, g + 0.2], [0.145, g + 0.215], [0.145, g + 0.235], [0.16, g + 0.25], [0.16, g + 0.54], [0.145, g + 0.555], [0.145, g + 0.575], [0.16, g + 0.59], [0.155, g + 0.68], [0.11, g + 0.74], [0.001, g + 0.765]], gr, { seg: 10, k: (i) => (i === 2 || i === 3 || i === 6 || i === 7 ? 0.62 : i === 0 ? 0.75 : 0.92 + 0.12 * rnd(j, i)) });
+      box(K(x, y, 'prop'), new Frame(x, -y, 1, 0, 0, 1), -0.1, 0.1, g, g + 0.6, -0.1, 0.1, grD, 'fblr', 0);
+      w.addCircle(x, -y, 0.18);
+    }
+  }
+
+  const grass = [C('#6f9a3c'), C('#86ad4b'), C('#5d8733')], hedge = hedger(kit);
   HEDGES.forEach(hedge);
   // 樹籬後面矮矮的條葉草（靠馬路那一段）、Openg 街那段是一叢叢大葉子
   const strappy = (a, b, off, r, up, n, seed) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L; for (let i = 0; i < L / r; i++) { const s = r * (i + 0.5), o = off + 0.25 * (rnd(i, seed) - 0.5), x = a[0] + ux * s - uy * o, y = a[1] + uy * s + ux * o, B = N(x, y, 'awn'), p = V(x, y, 0.02), F = K(x, y, 'partsA'); for (let j = 0; j < n; j++) leaf(B, [p[0] + 0.12 * (rnd(j, i) - 0.5), p[1], p[2] + 0.12 * (rnd(j, i + 9) - 0.5)], j * 2.4 + i, 0.5 + 0.9 * rnd(i * 7 + j, seed + 1), up * (0.7 + 0.5 * rnd(i + j, seed + 2)), 0.022 + up * 0.012, grass[(i + j) % 3], 0.7 + 0.5 * rnd(i, j + 3)); const t = rnd(i, seed + 5) * 3, c = Math.cos(t) * r * 0.7, d = Math.sin(t) * r * 0.7; F.quad([p[0] - c, p[1] - 0.05, p[2] - d], [p[0] + c, p[1] - 0.05, p[2] + d], [p[0] + c, p[1] + up * 0.7, p[2] + d], [p[0] - c, p[1] + up * 0.7, p[2] - d], su, WHITE, [0.6, 0.6, 1.05, 1.05], [0, 1, 0]); } };

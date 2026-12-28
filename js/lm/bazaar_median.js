@@ -4,6 +4,7 @@
 // 位置、尺寸照 Google 街景 2024-09／2026-01 量的（/home/claude/refs/v35/NOTES_MB.md 的 B2～B4）。座標是資料座標 [東, 北]，會先拉回分隔島的中心線上。
 import { C, Frame, rod, fan, shade, WHITE, PARTS, partUV, cyl, box, lathe, panel } from '../lmkit.js';
 import { ball } from './cat_column.js';
+import { hedger } from './court_yard.js';
 
 const TAU = Math.PI * 2, rnd = (i, j = 0) => { const v = Math.sin(i * 127.1 + j * 311.7 + 8.7) * 43758.5453; return v - Math.floor(v); };
 // 花盆 [東, 北, 種什麼]：f 琴葉榕、a 黃蟬（黃花）、c 變葉木（紅褐）、g 龍舌蘭、p 吊蘭、y 小柏樹、b 蓬鬆的灌木
@@ -121,5 +122,13 @@ export default function build(site, kit) {
     face([[-0.035, -0.17], [0.035, -0.17], [0.035, 0.05], [-0.035, 0.05]].map(rot), 0.055, WHITE); face([[-0.12, 0.03], [0.12, 0.03], [0, 0.2]].map(rot), 0.055, WHITE);
     w.addCircle(kx, -ky, 0.12); w.addCircle(x, -y, 0.12);
   }
-  void base;
+  // ================================================================ 河邊那側的人行道（路口以東）：修平的綠籬、外面一道綠色扶手（街景 2024-09）
+  {
+    const hedge = hedger(kit), gr = C('#2f7d4f'), RUN = [[[-224.2, -109.6], [-213.9, -115.5]], [[-213.6, -115.7], [-206.0, -119.2]], [[-202.2, -121.0], [-188.4, -127.2]], [[-188.1, -127.4], [-176.6, -133.0]], [[-172.6, -135.0], [-163.4, -139.2]], [[-163.1, -139.4], [-149.2, -145.0]]];
+    RUN.forEach(([a, b], i) => { hedge([[a, b], 0.9, 0.85], 80 + i);
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, m = Math.round(L / 2), P = (s, h) => V(a[0] + ux * s + uy * 0.75, a[1] + uy * s - ux * 0.75, h);   // 扶手在綠籬靠馬路那一側
+      for (let j = 0; j <= m; j++) rod(N(a[0], a[1], 'prop'), P(L * j / m, 0), P(L * j / m, 0.92), 0.025, 0.025, gr, { seg: 4 }); for (const h of [0.5, 0.92]) rod(K(a[0], a[1], 'prop'), P(0, h), P(L, h), 0.028, 0.028, gr, { seg: 4 });
+      const u = P(0, 0), v = P(L, 0); w.addSeg(u[0], u[2], v[0], v[2], false, u[1] - 1, u[1] + 1.2); });
+    w.addKeepOut((x, z) => { const y = -z; for (const P of lines) for (let i = 0; i < P.length - 1; i++) { const [ax, ay] = P[i], dx = P[i + 1][0] - ax, dy = P[i + 1][1] - ay, L = Math.hypot(dx, dy), s = ((x - ax) * dx + (y - ay) * dy) / L, d = Math.abs((x - ax) * dy - (y - ay) * dx) / L; if (s > -2 && s < L + 2 && d < 1.6) return true; } return false; });   // 島上不要自動長別的東西
+  }
 }

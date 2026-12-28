@@ -446,6 +446,9 @@ export function createShophouses(world, api) {
     if ((k >>> 25) % 100 < 60) { G.box(B, 0.06, 0.28, 1.5, 1.85, 0, 0.1, C('#8f938c'), 'flrtd', 0, 0.7); }
   }
 
+  // 五腳基的地磚：同一批蓋的（連著二到四間）同一種。紅缸磚最多，再來是水泥、米白
+  const FLOORS = ['#c8755a', '#bd6a52', '#c27b63', '#a9a69e', '#9c9a92', '#cfc3a8'].map(C);
+
   // ---------- 整棟幾層 ----------
   // 沿街抄過的店有每一間實際的樓層（p.lv）和牆色（p.wall）。一整排在地圖上是同一塊外框、同一個樓層數，但實際上高高低低：
   // 整棟照抄到的樓層裡矮的那一種蓋，比它高的間由 extra() 往上加。抄到的不到四間就照地圖。
@@ -616,13 +619,13 @@ export function createShophouses(world, api) {
       let run = 0, look = null, F = null;
       for (let j = 0; j < nb; j++) {
         const bid = bay++, h = mixh(id * 101 + bid);
-        if (!run) { run = 2 + (h >>> 5) % 3; look = { style: [0, 1, 2, 2, 0, 1, 2][(h >>> 9) % 7], trim: TRIM[(h >>> 13) % TRIM.length], par: (h >>> 17) % 3, dado: DADO[(h >>> 21) % DADO.length] }; }
+        if (!run) { run = 2 + (h >>> 5) % 3; look = { style: [0, 1, 2, 2, 0, 1, 2][(h >>> 9) % 7], trim: TRIM[(h >>> 13) % TRIM.length], par: (h >>> 17) % 3, dado: DADO[(h >>> 21) % DADO.length], floor: FLOORS[(h >>> 25) % FLOORS.length] }; }
         run--;
         const cw = mixh(id * 7 + (h % 3 ? bid : bid + 1)); let wall = WALLS[cw % WALLS.length];
         const s2 = (h >>> 3) % 7 === 0 ? 3 : look.style; // 偶爾一間改建成鋁窗
         const rs = realAt.get(i * 256 + j), upTo = (jj) => { const r = jj < 0 || jj >= nb ? null : realAt.get(i * 256 + jj); return PLN.tall ? Math.max(lv, Math.min(5, r?.lv ?? PLN.un)) : lv; }, my = upTo(j);
         if (rs?.wall) wall = C(rs.wall);
-        const U = { ...look, style: s2, lv: my, wall, pil: (cw >>> 5) & 1 ? look.trim : scale(wall, 0.97), shut: SHUT[(cw >>> 8) % SHUT.length], back: WALLS[(cw >>> 12) % 7], roll: ROLL[(cw >>> 16) % ROLL.length], awn: AWN[(cw >>> 20) % AWN.length], tin: C(['#8d6a55', '#6f8a86', '#a8a79e'][(cw >>> 4) % 3]), floor: [WHITE, C('#e8dcc8'), C('#cfd6cf'), C('#d9c0a8')][(id + (bid >> 1)) & 3] };
+        const U = { ...look, style: s2, lv: my, wall, pil: (cw >>> 5) & 1 ? look.trim : scale(wall, 0.97), shut: SHUT[(cw >>> 8) % SHUT.length], back: WALLS[(cw >>> 12) % 7], roll: ROLL[(cw >>> 16) % ROLL.length], awn: AWN[(cw >>> 20) % AWN.length], tin: C(['#8d6a55', '#6f8a86', '#a8a79e'][(cw >>> 4) % 3]), floor: look.floor };
         const fp = [a[0] + u[0] * w * j, a[1] + u[1] * w * j], gp = [e.s[0] + u[0] * gw * j, e.s[1] + u[1] * gw * j];
         F = F0(fp); const G = F0(gp);
         stats.bays++;

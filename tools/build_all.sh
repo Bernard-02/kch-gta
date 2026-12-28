@@ -6,5 +6,6 @@ python3 -I tools/build_map.py "$1" $K | tail -6
 python3 -I tools/build_roads.py $K | tail -1
 python3 -I tools/build_marks.py $K | tail -1
 python3 -I tools/build_decks.py $K | tail -1
+python3 -I tools/build_paving.py $K | tail -1
 python3 -I tools/build_shops.py "$1" $K js/data/shops.json | tail -1
 python3 -I tools/build_terrain.py $K

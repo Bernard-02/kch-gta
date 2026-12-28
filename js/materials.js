@@ -101,6 +101,19 @@ export const paver = () => {
     o[3] = flat * (3 + r * 0.8) + sp * 0.5 * flat + (fx * (r - 0.5) + fy * (r2 - 0.5)) * 0.008;
   }, { normal: 0.5 });
 };
+// 後院、停車空地：舊水泥地。一張 8 公尺，每 4 公尺一道伸縮縫；油漬、補過的痕跡、細裂縫
+export const yard = () => {
+  const n = noise(), S = 1024;
+  return bake(S, S, (x, y, o) => {
+    const a = at(n.a, x * 0.25, y * 0.25), b = at(n.b, x * 0.5 + 90, y * 0.5 + 20), c = n.c[((y & NM) * N) + (x & NM)], d = at(n.c, x * 0.5, y * 0.5);
+    const fx = x & 511, fy = y & 511, e = Math.min(fx, fy, 511 - fx, 511 - fy) + (d - 0.5) * 2, slab = h2(x >> 9, y >> 9);
+    let v = 97 + (slab - 0.5) * 10 + (c - 0.5) * 24 + (h2(x, y) - 0.5) * 20 - smooth(0.45, 0.9, a) * 30 + smooth(0.55, 0.85, b) * 12;
+    if (at(n.b, x + 300, y + 210) > 0.86) v -= 26;                               // 油漬
+    const crack = Math.abs(at(n.a, x * 0.5 + 40, y * 0.5 + 120) - 0.5); if (crack < 0.003 && b > 0.45) v -= 34;
+    if (e < 2.4) v *= 0.62;
+    o[0] = v + 2; o[1] = v - 1; o[2] = v - 8; o[3] = c * 0.8 + (e < 2.4 ? 0 : 1.6);
+  }, { normal: 0.35 });
+};
 // 紅磚人行道：一張 3.2 公尺，磚 20×10 公分
 export const brick = () => {
   const n = noise(), S = 1024;
@@ -170,18 +183,15 @@ export const grass = () => {
     o[0] = (84 + dry * 62) * k; o[1] = (122 + dry * 6) * k; o[2] = (50 + dry * 20) * k; o[3] = 0;
   });
 };
-// 五腳基地磚：一張 2.4 公尺，八塊 30 公分，紅米相間
+// 五腳基地磚：一張 2.4 公尺，八塊 30 公分，整片同一種（顏色由頂點色乘上去：紅缸磚、水泥灰、米白…）。
+// 以前是紅、米白一塊隔一塊的棋盤，跟外面的紅磚人行道排在一起很亂（使用者 2026-12-28：「有的時候紅磚跟白磚會mix在一起，但不是這樣的」）
 export const floorTile = () => {
   const n = noise(), S = 512;
   return bake(S, S, (x, y, o) => {
     const i = x >> 6, j = y >> 6, fx = (x & 63) - 31.5, fy = (y & 63) - 31.5, e = 31.5 - Math.max(Math.abs(fx), Math.abs(fy));
     const r = h2(i, j), a = at(n.a, x * 0.5, y * 0.5), b = at(n.c, x, y);
-    const dia = Math.abs(fx) + Math.abs(fy), odd = (i + j) & 1;
-    let R = 142, G = 82, B = 64;
-    if (odd) { R = 172; G = 156; B = 130; }
-    if (Math.abs(dia - 21) < 2.2 || dia < 5) { const s = odd ? 0.8 : 1.16; R *= s; G *= s; B *= s; }
-    const k = 0.8 + r * 0.2 + (b - 0.5) * 0.24 + (h2(x, y) - 0.5) * 0.1 - smooth(0.35, 0.85, a) * 0.36, g = e < 1.4 ? 0.45 : 1;
-    o[0] = R * k * g; o[1] = G * k * g; o[2] = B * k * g; o[3] = 0;
+    const k = (0.88 + r * 0.14 + (b - 0.5) * 0.16 + (h2(x, y) - 0.5) * 0.08 - smooth(0.4, 0.9, a) * 0.26) * (e < 1.4 ? 0.6 : e < 2.6 ? 0.92 : 1);
+    o[0] = 184 * k; o[1] = 178 * k; o[2] = 168 * k; o[3] = 0;
   });
 };
 

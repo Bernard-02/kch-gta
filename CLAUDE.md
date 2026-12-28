@@ -34,7 +34,7 @@
     - 外框那一圈是真的立體的：一道 18 公分高的立面（一般的網格、照深度畫）加一條跟人行道齊平的壓頂（圖層）。**外框一定要整圈都有立面**（`kerbs` + `lips`），少一段就會從那裡看到底下的空白。檢查方法：把天空換成洋紅色再拍（`/tmp/s_edge.json` 那種做法，見「踩過的坑」）。
     - `world.sunk(x, z)`：在不在車走的地面上。`world.flatLvl(x, z)`：相對於人行道那一層的高度（−0.15 或 0）——**畫地面圖層的幾何用這個**（地勢由 `add()` 自動加上去，見下面「地勢」）。`world.lvl(x, z)`：這一點地面的實際高度（地勢＋那一階；不算騎樓和平台）——**要擺在地上的東西（停著的車、路燈、樹、小物）一律問 `world.lvl`**；`street.js` 的 `lay()` 會自己照位置分到人行道或馬路那一包。`world.groundAt` 也已經包含地勢和這一階。
     - `world.rideAt(x, z, y)`：給車子用的地面高度，把那一階當成 45 公分長的小斜坡（車身才不會瞬間跳 15 公分）；`world.edgeDist(x, z, reach)`：離那一階多遠。
-  - **地勢**（第 22 版起；使用者 2026-12-27：「注意這個坡度，我也想要還原」）：地面有高低起伏，資料是 `js/data/terrain.json`（20 公尺一格的格子點高度），程式在 `js/terrain.js`（`world.terrain`）。遊戲裡的地面「就是」這個格子切成的一片片斜面（每格沿對角線切成兩個三角形），所以「這一點多高」和「畫出來的地面」永遠一致。**格子點是 0 的地方就是平地**（老城區、浮羅岸、河邊都是），那裡的東西跟以前完全一樣。
+  - **地勢**（第 22 版起；使用者 2026-12-27：「注意這個坡度，我也想要還原」）：地面有高低起伏，資料是 `js/data/terrain.json`（**第 32 版起南岸照沿路量到的真實高度、鳳山寺後面有斷崖，見第 32 版那一節**；20 公尺一格的格子點高度），程式在 `js/terrain.js`（`world.terrain`）。遊戲裡的地面「就是」這個格子切成的一片片斜面（每格沿對角線切成兩個三角形），所以「這一點多高」和「畫出來的地面」永遠一致。**格子點是 0 的地方就是平地**（老城區、浮羅岸、河邊都是），那裡的東西跟以前完全一樣。
     - `world.hAt(x, z)`：這一點的地面（人行道那一層）多高。`world.groundMatrix(out, x, y, z, h, sx, sy, sz)`：擺在地上的東西的矩陣，「上」是那一點的地面法線（停著的車、車底陰影、樹穴跟著坡面斜）。
     - **地面的圖層**：照平地畫（y 只寫「離地多高」），放進場景時 `add()` 會呼叫 `terrain.drape()`——跨過格線的三角形沿著格線切開、每個頂點加上地面高度。所以每一層跟底層是同一片斜面，不會浮起來或陷下去。自己另外建網格的地面貼片要自己呼叫 `world.terrain.drape(batch)`。底層地面另外有省面數的做法（整格都在岸裡的格子直接用格子鋪）和一片墊在底下的平面（接縫漏一個像素時漏出來的是它）。
     - **立體的東西**：照「地面在 y = 0」蓋，蓋完整批抬高——`shophouse.js` 的 `lift`：`lift.begin()` 之後從 `Chunks` 拿過的容器會被記下來，`lift.end(dy, feet)` 把這段時間新加的頂點全部抬高 dy（`feet` > 0：原本貼地的頂點另外往下伸，柱腳牆腳才不會懸空）。不是從 `Chunks` 拿的容器（`wallB`、`roofB`…）用 `lift.touch()` 登記。**容器要在 `begin()` 之後才拿**。
@@ -88,7 +88,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 31 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 32 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
 ## 怎麼測
@@ -356,6 +356,18 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - **老爺宮口**（亞答街上帝廟對面、潮州公會的小吃中心）：`js/lm/lau_ya_keng.js`，建築 #3025（從 #90735 切出來，`build_bays.py` 的 `CUT`／`EXTRA`）。走得進去：叻沙攤、果汁攤、廚房、戲台「陽春臺」。攤位的位置和戲台後半是推測的。
 - 地標字圖集加到 4096×3072，用到 2943。
 - 檢查：十三款都坐得進去、開得動；七條老街開車到底；剔除 12 個視角 0 差異；閃爍三個點都是 0；起點 492 次／102 萬面（第 30 版 580 次）。
+
+## 第 32 版做了什麼（2026-12-28）
+使用者：「坡度是不是還要再調整，我記得鳳山寺後面那邊的坡度沒有很低，是偏高的，幫我調整一下吧」。他是對的：舊版的門檻＋七五折把真的山坡壓掉一半。
+- **真實高度**：沿著南岸的路讀了九十幾個點的海拔（`tools/data/alt_kuching.json`，只有數字；整數公尺，老城區平地 = 0）。`build_terrain.py` 南岸改成以這些點為準（`south_field()`：克利金，SRTM 只當點和點之間的形狀；路以外的地方照街景估的在 `CTRL`、`CTRL2`；鳳山寺北邊的店屋街另外算 `CTRLN`）。北岸照舊（SRTM 那一套）。改完用 `altcmp.py` 那種比法：路上的誤差大多在 ±1 公尺內。
+  - Jalan Wawasan：從 Lebuh Wayang 路口的 0 爬到坡頂 +5（東 −280 一帶），再往西降到 +1。Jalan Bukit Mata／Jalan Borneo 的山頂 +17（舊版 7.5）。Lebuh Temple、Lebuh Wayang 南段、Green Hill 其實是平的（舊版多了兩公尺）。
+  - `CAPS`：挖進山坡裡的建築，地面最高只到這裡（希爾頓的裙樓屋頂、正面門廳）。酒店那一排（Jalan Tunku Abdul Rahman 東段）真的是 +1～+2，遊戲裡維持 0（`FLAT`、`PADS`），免得動到一整排酒店。
+- **斷崖**（`terrain.json` 的 `win`，`js/terrain.js` 的 `sheetAt()`、`cliff()`）：一張格子在同一點沒辦法有兩個高度，所以鳳山寺後面那一塊（東 −420～−200、北 −340～−180）用三張比較細的格子（路 0、後巷 1、山 2），由兩條線 `win.W`（南邊的擋土牆）、`win.F`（北邊人行道外的牆）隔開。`hd()`、`normalD()`、`drape()` 都認得，其他程式不用改。要在別的地方做斷崖：照 `window()` 再加一塊（現在只支援一塊）。
+- **`js/lm/wawasan.js`**：把地面斷開的地方補上立面——爬滿藤蔓的擋土牆（The Marian 底下高六、七公尺）、牆頂的水泥柱鐵欄杆、牆腳的蜘蛛蘭、牆後的綠籬、自己畫的犀鳥剪影、有頂的斜坡走廊（走得上去）、北邊人行道外的水泥牆和灰欄杆。兩道牆的線是照 `LIP_S`、`LIP_N`（路緣石的位置）推的，**Jalan Wawasan 的路形再改的話要重新量**。
+- The Marian 拿掉自己墊高的五公尺平台，直接坐在山頂上（`heritage.js` 的 `at`）；碰撞改成照房子本身，院子走得進去。
+- Jalan Wawasan：黑白路緣石、紅磚人行道、兩邊草帶和行道樹（`build_map.py` 的 `WAW_*`）；爬坡段中間那條假的分隔島填成路面（`build_roads.py` 的 `JOIN`），畫雙白線（`build_marks.py` 的 `DOUBLE`）。
+- 檢查：車子開過 Wawasan 兩個方向、後巷、Borneo、Bukit Mata、主教府的車道、Lebuh Temple 都沒卡住、沒有跳階；人從院子走上走廊、走到主教府；兩道牆兩側、用跳的都過不去；破洞 0／56、剔除 0／24 有差、近處沒有重疊閃爍；起點 502 次繪製／102.5 萬面。
+- 還沒做：北岸（州議會到瑪格麗塔堡那片山）也比真的低——東 9、北 327 那條路真的是 +16，遊戲裡 8.6。希爾頓、HASIL 旁邊真的有擋土牆的地方現在是斜坡。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0. **載入畫面用哪一張**：等使用者從三張裡選（或再指定角度）。

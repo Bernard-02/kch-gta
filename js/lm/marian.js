@@ -1,10 +1,10 @@
 // The Marian Boutique Lodging House（Jalan Wawasan 旁的小丘上）：兩層的黑白木構老洋房（白牆＋黑色木骨架，像英國都鐸式），深灰浪板大屋頂。
-// 整棟蓋在 5 公尺高的擋土牆平台上：前面（朝東北的馬路）中間一座尖山牆的門樓、頂上一支十字架；右邊轉角兩層的陽台；左邊（南）一長條架高的廊屋，
-// 廊屋前面是鋪石的平台和藍色泳池；沿著擋土牆外面一條有頂的長斜坡走廊，從馬路邊爬上來到門樓底下。
+// 前面（朝東北的馬路）中間一座尖山牆的門樓、頂上一支十字架；右邊轉角兩層的陽台；左邊（南）一長條架高的廊屋，廊屋前面是鋪石的平台和藍色泳池。
+// 第 32 版起小丘是真的地勢（以前這裡是平地，靠模型自己的五公尺高平台墊起來）：馬路邊的擋土牆和有頂的斜坡走廊搬到 js/lm/wawasan.js，這裡只剩貼在山頂上的一塊鋪面。
 // 參考：/home/claude/refs/landmarks/green_hill_8f_sv3.jpg（驗收：空拍）、sv2（驗收：從馬路上看擋土牆）、sv4（細節）、sat。
 //
 // 平面座標（全檔都用這個，不是場地的局部座標）：x 往右（站在馬路上看，右 = 西北）、z 往外（東北，朝馬路），原點在外框頂點 7 那條邊的線上、主屋的東南牆角。
-// 主屋 x 0～16、廊屋 x −18～−2.7、泳池 x −11～−5.6。高度：y = 0 是外框上最低的地面，平台頂 PL = 5。
+// 主屋 x 0～16、廊屋 x −18～−2.7、泳池 x −11～−5.6。高度：y = 0 是山頂的地面（heritage.js 的 at），鋪面 PL = 0.15。
 import { C, WHITE, paint, shade, panel, fan, rod, cyl, Frame } from '../lmkit.js';
 const THREE = window.THREE;
 
@@ -18,7 +18,7 @@ export default function build(site, kit) {
 
   // ---- 座標：資料座標 = O + z·U − x·V
   const U = [0.83395, 0.55183], O = [-266.64, -276.81], F = new Frame(O[0], -O[1], -U[1], -U[0], U[0], -U[1]);
-  const PL = 5, LO = -1.5;
+  const PL = 0.15, LO = -1.4;
 
   // ---- 小工具
   const p3 = (x, y, z) => F.p(x, y, z);
@@ -46,16 +46,9 @@ export default function build(site, kit) {
   const D1 = [20.4, 32.2], D2 = [12.6, 37.9], RX = 35.9; // 前面沿著馬路的斜邊
   const plat = [[-18, 0], [-18, 32.6], [4.6, 32.6], [4.6, RX], [12.6, RX], D2, D1, [20.4, 0]]; // 從外面看左 → 右
   const N = plat.length;
-  plat.forEach((a, i) => { const b = plat[(i + 1) % N], e = E(a, b); if (i === 4) return; face(OLD, e.G, 0, e.w, LO, PL, oldWall, 0, i === 5 || i === 6 || i === 0 ? 1 : 0.9); e.G.box(P, -0.05, e.w + 0.05, PL - 0.05, PL + 0.22, -0.35, 0.1, conc, 'fbt', 3, 0.85); site.seg(a[0], a[1], b[0], b[1], undefined, undefined, F); });
-  // 爬在牆上的藤蔓：貼在牆面上的不規則綠塊，上緣垂下來
-  const t2 = (a, b, t) => a + (b - a) * t;
-  const vine = (G, w, i, y0, y1, deep = 4) => { // 沿著牆頂 0～w 連成一片，下緣高高低低（y0、y1：左右兩端的牆頂高度）
-    const m = Math.max(3, Math.round(w / 0.9)), pt = Array.from({ length: m + 1 }, (_, j) => { const x = w * j / m, t = y0 + (y1 - y0) * j / m, big = Math.max(0, Math.sin(j * 0.55 + i * 1.7)) ** 1.5; return [x, t, Math.min(t - 0.1, 0.35 + 0.7 * rnd(i, j) + (deep - 0.9) * big * (0.75 + 0.25 * rnd(j, i)))]; });
-    for (let j = 0; j < m; j++) { const [a, ta, da] = pt[j], [b, tb, db] = pt[j + 1], c = moss[Math.floor(rnd(j, i + 7) * 4)]; fan(A, [G.p(a, ta - da, 0.09), G.p(b, tb - db, 0.09), G.p(b, tb + 0.28, 0.13), G.p(a, ta + 0.28, 0.13)], c, [0.55, 0.55, 1.05, 1.05]); for (let q = 0; q < 2; q++) { const x = a + (b - a) * rnd(j * 3 + q, i), y = t2(ta - da, tb - db, (x - a) / (b - a)) + 0.25 * rnd(q, j) - 0.1, z = 0.15 + 0.022 * ((j * 2 + q) % 5), h = 0.22 + 0.2 * rnd(j, q + 5); fan(na, [G.p(x, y - h * 1.3, z + 0.06 + 0.12 * rnd(j, q)), G.p(x + h, y, z), G.p(x, y + h, z), G.p(x - h, y, z)], moss[(((j + q * 2 + i) % 4) + 4) % 4], 0.6 + 0.5 * rnd(q + 2, j)); } }
-  };
-  for (const i of [6, 5, 2, 1, 0, 7]) { const e = E(plat[i], plat[(i + 1) % N]); vine(e.G, e.w, i, PL, PL, i === 0 || i === 7 ? 3 : 4.4); }
+  plat.forEach((a, i) => { const b = plat[(i + 1) % N], e = E(a, b); if (i === 4) return; face(OLD, e.G, 0, e.w, LO, PL, oldWall, 0, i === 5 || i === 6 || i === 0 ? 1 : 0.9); e.G.box(P, -0.05, e.w + 0.05, PL - 0.05, PL + 0.22, -0.35, 0.1, conc, 'fbt', 3, 0.85); if (i < 2 || i === N - 1) site.seg(a[0], a[1], b[0], b[1], undefined, undefined, F); });
   // 牆頂的鐵欄杆：水泥柱＋黑直條；牆後一排灌木
-  for (const i of [5, 6, 0]) { const e = E(plat[i], plat[(i + 1) % N]), m = Math.round(e.w / 4.2); for (let j = 0; j <= m; j++) { const x = Math.min(e.w - 0.15, Math.max(0.15, e.w * j / m)); e.G.box(np, x - 0.13, x + 0.13, PL + 0.2, PL + 1.7, -0.28, -0.02, conc, 'fblrt', 3, 0.95); } for (const y of [0.45, 1.4]) panel(na, e.G, 0, e.w, PL + y, PL + y + 0.07, -0.15, null, black); for (let j = 0, k = Math.round(e.w / 0.5); j < k; j++) panel(na, e.G, e.w * (j + 0.5) / k - 0.02, e.w * (j + 0.5) / k + 0.02, PL + 0.2, PL + 1.55, -0.16, null, black); }
+  for (const i of [0, 1]) { const e = E(plat[i], plat[(i + 1) % N]), m = Math.round(e.w / 4.2); for (let j = 0; j <= m; j++) { const x = Math.min(e.w - 0.15, Math.max(0.15, e.w * j / m)); e.G.box(np, x - 0.13, x + 0.13, PL + 0.2, PL + 1.7, -0.28, -0.02, conc, 'fblrt', 3, 0.95); } for (const y of [0.45, 1.4]) panel(na, e.G, 0, e.w, PL + y, PL + y + 0.07, -0.15, null, black); for (let j = 0, k = Math.round(e.w / 0.5); j < k; j++) panel(na, e.G, e.w * (j + 0.5) / k - 0.02, e.w * (j + 0.5) / k + 0.02, PL + 0.2, PL + 1.55, -0.16, null, black); }
   for (let j = 0; j < 11; j++) bush(19.3 - 0.5 * rnd(j, 2), PL - 0.1, 2 + j * 2.75, 0.8 + 0.45 * rnd(j, 5), j);
   for (let j = 0; j < 4; j++) bush(18.9 - j * 1.9, PL - 0.1, 31.8 + j * 1.35, 0.7 + 0.3 * rnd(j, 9), j + 3);
   for (let j = 0; j < 9; j++) bush(-1.4 - j * 1.9, PL - 0.1, 31.8, 0.7 + 0.4 * rnd(j, 7), j + 1);
@@ -145,22 +138,10 @@ export default function build(site, kit) {
     const bk = E([R, zb], [L, zb]); face(P, bk.G, 0, bk.w, PL, Y(re), white, 0, 0.95); for (let i = 0; i < 4; i++) win(bk.G, 1.6 + i * 3.7, 2.9 + i * 3.7, Y(3.1), Y(4.4)); beam(bk.G, 0, bk.w, Y(fl - 0.1), Y(fl + 0.1));
   }
 
-  // ================================================================ 有頂的長斜坡走廊：前段（門樓底下）是平的、褐色浪板，後面三段深灰、一段一段往下降
-  {
-    const zi = 36.0, zo = 38.5, seg = [[14.2, 4.4, PL, PL, brownR], [4.4, -2.6, PL, 3.7, roofD], [-2.6, -9.6, 3.7, 2.35, roofD], [-9.6, -16.6, 2.35, 1, roofD]];
-    for (const [xa, xb, ya, yb, col] of seg) {
-      const out = E([xb, zo], [xa, zo]), inn = E([xa, zi], [xb, zi]), w = xa - xb, top = (ya + yb) / 2 + 2.6, drop = (ya - yb) * 0.42, Yt = (x) => top + drop * ((x - xb) / w * 2 - 1);
-      const clip = xa > 12.6; // 靠馬路那一角：平台的斜邊從這裡過去，牆由平台畫
-      fan(OLD, [out.G.p(0, LO, 0), out.G.p(w, LO, 0), out.G.p(w, ya, 0), out.G.p(0, yb, 0)], oldWall, 0.95, [[0, 0], [w / 3, 0], [w / 3, ya / 3], [0, yb / 3]]); if (!clip) fan(OLD, [inn.G.p(0, LO, 0), inn.G.p(w, LO, 0), inn.G.p(w, yb, 0), inn.G.p(0, ya, 0)], oldWall, 0.85, [[0, 0], [w / 3, 0], [w / 3, yb / 3], [0, ya / 3]]);
-      fan(P, [p3(xb, yb + 0.02, zo), p3(xa, ya + 0.02, zo), p3(xa, ya + 0.02, zi), p3(xb, yb + 0.02, zi)], stone, 0.9);
-      slope([xb - 0.15, Yt(xb), zo + 0.45], [xa + 0.05, Yt(xa), zo + 0.45], [xa + 0.05, Yt(xa) + 0.5, zi - 0.35], [xb - 0.15, Yt(xb) + 0.5, zi - 0.35], col, 0.5); board([xb - 0.15, Yt(xb), zo + 0.45], [xa + 0.05, Yt(xa), zo + 0.45], 0.16, slate); board([xb - 0.15, Yt(xb) + 0.5, zi - 0.35], [xb - 0.15, Yt(xb), zo + 0.45], 0.16, slate);
-      for (let i = 0; i < 3; i++) { const x = xb + w * (i + 0.5) / 3, y = yb + (ya - yb) * (x - xb) / w; F.box(np, x - 0.12, x + 0.12, y - 0.6, Yt(x), zo - 0.26, zo + 0.02, white, 'fblr', 3, 0.9); F.box(n, x - 0.06, x + 0.06, y, Yt(x) + 0.4, zi, zi + 0.12, black, 'fblr', 0); }
-      for (const h of [0.5, 1]) fan(na, [p3(xb, yb + h, zo - 0.12), p3(xa, ya + h, zo - 0.12), p3(xa, ya + h + 0.07, zo - 0.12), p3(xb, yb + h + 0.07, zo - 0.12)], black);
-      vine(out.G, w, Math.round(xa), yb - 0.1, ya - 0.1, 3.4);
-    }
-    const end = E([-16.6, zi], [-16.6, zo]); face(OLD, end.G, 0, end.w, LO, 1, oldWall); face(OLD, E([14.2, zo], [14.2, zi]).G, 0, 2.5, LO, PL, oldWall);
-    site.seg(-16.6, zi, -16.6, zo, undefined, undefined, F); site.seg(-16.6, zo, 14.2, zo, undefined, undefined, F); site.seg(-16.6, zi, 4.6, zi, undefined, undefined, F); site.seg(14.2, zo, 14.2, zi, undefined, undefined, F);
-  }
+  // ================================================================ 碰撞：主屋、門樓的柱子、廊屋、泳池
+  const box = (xa, xb, za, zb) => { for (const [a, b, c, d] of [[xa, za, xb, za], [xb, za, xb, zb], [xb, zb, xa, zb], [xa, zb, xa, za]]) site.seg(a, b, c, d, undefined, undefined, F); };
+  box(0.4, WX, 4.5, WZ - 2.2); box(-17.6, -2.7, 2.6, 14.6); box(-2.7, 0.4, 4.5, 14.6); box(X0, X1, Z0, Z1);
+  for (const [x, z] of [[0.75, WZ - 0.3], [gx0 + 0.3, WZ - 0.3], [gx1 - 0.3, WZ - 0.3], [WX - 0.35, WZ - 0.3], [gx0 + 0.3, GZ - 0.3], [gx1 - 0.3, GZ - 0.3], [18.5, 27.6], [18.5, 32.4]]) { const p = F.p(x, 0, z); kit.world.addCircle(p[0], p[2], 0.35); }
 
   [P, np].forEach((B, i) => { for (let j = u0[i]; j < B.u.length; j++) B.u[j] *= 0.0008; });
 }

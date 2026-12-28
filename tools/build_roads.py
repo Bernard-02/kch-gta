@@ -37,6 +37,13 @@ ISLAND_MIN_AREA = 45.0  # 補完後比這個小的殘餘小島整個填掉
 KERB_MIN_W = 5.4
 
 
+# 地圖資料把一條雙向的馬路畫成兩條單行道，中間多出一條假的分隔島：把它填成路面（中間的雙白線在 build_marks.py 的 DOUBLE）
+JOIN = [
+    # Jalan Wawasan 爬坡那一段（2024-09 街景）：往東到 Lebuh Wayang 路口前才有分隔島
+    [(-222.0, -241.2), (-239.6, -235.6), (-251.4, -232.2), (-338.4, -215.0), (-356.8, -211.8), (-372.0, -212.4), (-372.0, -214.2), (-366.1, -213.9), (-353.5, -216.0), (-251.5, -234.8), (-226.0, -243.0)],
+]
+
+
 def polys(g):
     if g.is_empty:
         return []
@@ -54,6 +61,8 @@ def main(path, debug=None):
         s = line.buffer(r['w'] / 2, cap_style='round', join_style='round', quad_segs=6)
         strips.append(s)
         (kerbed if (r.get('k') or r['w'] >= KERB_MIN_W) and r['t'] not in ('service', 'track') else plain).append(s)
+    for q in JOIN:
+        g = Polygon(q).buffer(0.6, join_style='mitre'); strips.append(g); kerbed.append(g)
     R = unary_union(strips)
     # 2. 細縫
     R1 = R.buffer(SLIVER, join_style='round', quad_segs=6).buffer(-SLIVER, join_style='round', quad_segs=6)

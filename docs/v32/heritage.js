@@ -3,6 +3,7 @@
 // 每個地標一個檔案放在 js/lm/，輸出 default function build(site, kit)。零件和座標的規矩見 js/lmkit.js 開頭，做法見 LANDMARKS.md。
 // 先在獨立的預覽頁看過（tools/lm_shot.py "<建築名稱>"）再放進城市。
 import abellStreet from './lm/abell_street.js';
+import wawasan from './lm/wawasan.js';
 import lauYaKeng from './lm/lau_ya_keng.js';
 import wfJetty from './lm/wf_jetty.js';
 import wfTower from './lm/wf_river_tower.js';
@@ -137,7 +138,7 @@ export const LANDMARKS = {
   'Wisma Empire': { build: wismaEmpire, face: { to: [-762.8, -207.8], exact: true } },
   '#3014': { build: borneoMuseum, face: { to: [-756, -372], exact: true }, at: [-770, -430] },   // 婆羅洲文化博物館：蓋在草坡平台上，在玩家走得到的範圍西南角外面
   '#3016': { build: astana, face: { to: [-458, 344], exact: true }, at: [-438, 436] },             // 對岸的總督府
-  'The Marian': { build: marian, face: { to: [-182.4, -215.8], exact: true }, keep: [-19.5, 19.3, 0.8, 19.7] },
+  'The Marian': { build: marian, face: { to: [-182.4, -215.8], exact: true }, keep: [-19.5, 19.3, 0.8, 19.7], at: [-262, -262] },   // at：坐在山丘上的平台（擋土牆在 js/lm/wawasan.js）
   'SK St. Mary (M)': { build: stMary, face: { to: [-189.6, -467.5], exact: true }, keep: [-27.2, 30.1, 2.4, 36.3] },
   '#3017': { build: stMaryHall, face: { to: [-270.7, -291.7], exact: true } },
   'Songket and Keringkam Gallery': { build: songketGallery, face: { to: [-686.3, -346.9], exact: true }, keep: [-10.2, 17.9, 1.6, 21.7] },
@@ -205,6 +206,7 @@ export const PROPS = {
   'wf-tent-satay': { build: (s, k) => wfSatay(s, k), size: 6 }, 'wf-tent-gula': { build: (s, k) => wfGula(s, k), size: 6 }, 'wf-tent-souvenir': { build: (s, k) => wfSouvenir(s, k), size: 6 },
   'astana-landing': { build: astanaLanding, size: 10, face: { to: [-438.4, 246.6], exact: true }, keep: 7 },   // 總督府的碼頭亭、圍牆、草坡上的 ASTANA 字
   memorial: { build: brookeMemorial, size: 10, face: { to: [-464.3, 68], exact: true }, keep: 4 },              // 舊法院前的布洛克紀念碑
+  wawasan: { build: wawasan, size: 4 },   // Jalan Wawasan 爬坡段的擋土牆、欄杆、有頂的斜坡走廊（位置和高度照 terrain.json 的 win）
   'abell-street': { build: abellStreet, size: 4 },   // 貓柱安全島的綠籬、石板路、路口的欄杆（座標寫在檔案裡）
   'cat-column': { build: catColumn, size: 8, face: { to: [503, -347.8], exact: true } },   // 貓柱（浮羅岸路口）：正面朝西邊的浮羅岸路
   'cat-family': { build: catFamily, size: 9, face: { to: [380, -205], exact: true } },   // 貓家族雕像（McDonald's 前面的安全島）：大白貓朝西

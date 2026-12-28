@@ -12,8 +12,14 @@
      整體再打七五折，確定是平的地方（FLAT）壓平。
   4. 河岸 12 公尺內壓平（河水的高度是固定的，碼頭、河濱步道都在平地上），往內 45 公尺慢慢回到原本的高度。
   5. 地圖範圍外 40～140 公尺慢慢收回平地（外面的遠景是一大片平的）。
-  6. 重新取樣成 10 公尺一格（遊戲的地面就是照這個格子切成一片一片的斜面，每一格沿著對角線切成兩個三角形）。
-輸出：js/data/terrain.json = { x0, y0, step, nx, ny, h: [公分的整數, 一列一列（北往上：第 j 列是 y0 + j·step）] }
+  6. 重新取樣成 20 公尺一格（遊戲的地面就是照這個格子切成一片一片的斜面，每一格沿著對角線切成兩個三角形）。
+  7. 南岸（第 32 版起；使用者 2026-12-28：「我記得鳳山寺後面那邊的坡度沒有很低，是偏高的」）：第 3 步的門檻和七五折把真的山坡也壓掉一半
+     （Jalan Bukit Mata 的頂上實際高 17 公尺，舊版只有 7.5）。改成以「沿路量到的真實高度」（tools/data/alt_kuching.json，一百多點）為準，
+     SRTM 只當作量測點之間的形狀：south_field()。北岸照舊。
+  8. 鳳山寺後面的山丘（WIN 這個範圍）另外用細的格子，而且地面可以有「斷崖」：Jalan Wawasan 是一條往上爬的馬路，南邊貼著八公尺高的擋土牆（牆上面是 The Marian 的平台），
+     北邊的人行道外面掉下去三、四公尺是店屋的後巷。一張格子沒辦法在同一點有兩個高度，所以 WIN 裡面分成三張（路、南邊的山、北邊的後巷），
+     用兩條線（W = 擋土牆、F = 後巷的牆）隔開：window()。立面（牆）由 js/lm/wawasan.js 照兩邊的高度差蓋。
+輸出：js/data/terrain.json = { x0, y0, step, nx, ny, h: [公分的整數, 一列一列（北往上：第 j 列是 y0 + j·step）], win: {…見 window()} }
       座標是資料座標（東, 北）。格子點高度是 0 的地方就是平地。
 
 用法：python3 -I tools/build_terrain.py js/data/kuching.json [除錯圖.png]
@@ -37,7 +43,7 @@ EDGE0, EDGE1 = 40.0, 140.0                    # 地圖外多遠開始收、多�
 # 河邊那一排酒店到 Jalan Tunku Abdul Rahman：使用者的兩張街景（Riverbank Suites 門口、Astana Wing 路口）裡這條路是平的，
 # SRTM 在這裡被 Riverside Majestic、Riverbank Suites 那幾棟高樓頂高了五到八公尺。
 FLAT = [
-    ([(140, -95), (140, -178), (172, -160), (203, -161), (230, -152), (283, -166), (318, -192), (345, -230), (372, -250), (410, -232), (385, -150), (335, -95)], 75.0),
+    ([(140, -95), (140, -178), (172, -160), (203, -161), (230, -152), (283, -166), (318, -192), (345, -230), (372, -250), (410, -232), (385, -150), (335, -95)], 45.0),
 ]
 # 州議會（北岸）：蓋在河邊一座草丘上，草坡一路斜到水邊（使用者 2026-12-27 給的正面照）。SRTM 在這裡量到 +6（2000 年量的，州議會 2009 年才蓋好），
 # 照片裡丘頂比水面高十公尺上下。丘頂整平在 8 公尺、半徑 90 公尺（模型的平台、字牆、樓梯都在這個範圍裡），再往外 30 公尺斜下去接回原本的高度
@@ -48,7 +54,7 @@ DUN_PAD = (8.0, 90.0, 30.0)
 PADM = STEP * 1.45
 PADS = {
     'Fort Margherita': (6.2, PADM, 25.0),             # 瑪格麗塔堡在小山頭上
-    "St. Thomas' Cathedral": (0.0, PADM, 30.0),       # 以下幾個在坡腳，原本就差不到一公尺半：整平成平地
+    "St. Thomas' Cathedral": (2.5, PADM, 25.0),       # 主教座堂的院子比老城區高兩、三公尺（McDougall 路口 +3、Wawasan 西口 +2）
     'Sheraton Kuching Hotel': (0.0, PADM, 30.0),
     'Tua Pek Kong Temple': (0.0, PADM, 20.0),
     'Pejabat Pos Besar Kuching': (0.0, PADM, 20.0),
@@ -56,17 +62,22 @@ PADS = {
     'Grand Margherita Hotel': (0.0, PADM, 20.0),
     'Sarawak Plaza': (0.0, PADM, 20.0),
     'Tun Jugah Mall': (0.0, PADM, 20.0),
-    'Wisma Hasil': (3.2, 8.0, 22.0),                  # 第 24 版：HASIL 蓋在高出東邊路面三公尺多的平台上（街景裡看得到擋土牆）
+    'Wisma Hasil': (5.2, 8.0, 22.0),                  # 第 24 版：HASIL 蓋在高出東邊路面三公尺多的平台上（街景裡看得到擋土牆）
 }
 # 只整平門口那一塊（後面照舊埋進坡裡）：（多邊形, （高度, 外擴, 接回去的距離））
 PADS['Merdeka Palace Hotel & Suites'] = PADS['Plaza Aurora'] = PADS['Plaza Merdeka'] = (0.0, PADM, 20.0)
 PADS['Yayasan Sarawak Building'] = (0.0, PADM, 20.0)
-PADS['SK St. Mary (M)'] = PADS['#3017'] = (2.0, PADM, 20.0)   # 聖瑪麗小學：操場地板和北面一樓要在地面上
+PADS['SK St. Mary (M)'] = PADS['#3017'] = (1.0, PADM, 12.0)   # 聖瑪麗小學：操場地板和北面一樓要在地面上
 PADS['#3014'] = (4.5, 10.0, 26.0)     # 婆羅洲文化博物館蓋在五公尺高的草坡平台上
 PAD_POLYS = [
     ([(-482, 430), (-394, 430), (-394, 466), (-482, 466)], (7.0, 12.0, 45.0)),       # 總督府在北岸的草坡上
     ([(332, -223), (321, -229), (355, -298), (367, -292)], (0.0, 14.0, 26.0)),        # Wisma Bukit Mata 朝大路的騎樓
-    ([(302, -182), (234, -167), (228, -194.5), (296, -209.5)], (0.0, 14.0, 26.0)),    # Riverside Majestic 的門廳
+    ([(302, -182), (234, -167), (228, -194.5), (296, -209.5)], (0.0, 14.0, 14.0)),    # Riverside Majestic 的門廳
+]
+# 挖進山坡裡的建築：地面最高只到這裡（多邊形, 最高, 外擴, 接回去的距離）——希爾頓的裙樓屋頂（10 公尺高，有泳池、球場）不能被後面的山埋掉，正面的門廳（1.7）要露出來
+CAPS = [
+    ([(59.6, -303.9), (62.8, -342.4), (103.7, -342.7), (113.0, -295.6), (103.4, -284.3), (70.6, -287.6)], 8.4, 2.0, 14.0),
+    ([(62.5, -242.2), (73.3, -244.6), (101.3, -225.6), (103.4, -214.3), (124, -201), (118, -238), (104, -262), (76, -264)], 1.5, 5.0, 15.0),
 ]
 BRIDGE_PAD = (0.0, PADM, 25.0)                # 橋的南端落在平地上
 RING_PAD = (5.0, 20.0, 16.0)                  # 橋的北端：落在州議會草丘旁邊一個高起來的圓環（照片裡橋是跨過河邊步道、落在坡上的）
@@ -85,6 +96,151 @@ def unflat(f):
 def smoothstep(t):
     t = np.clip(t, 0, 1)
     return t * t * (3 - 2 * t)
+
+
+# ---------------------------------------------------------------- 南岸：照沿路量到的真實高度（第 32 版）
+GP_L, GP_S, GP_N = 48.0, 3.0, 0.4             # 量測點之間的影響範圍（公尺）、起伏的大小、量測的誤差（整數公尺，± 0.5）
+SOFT = 0.9                                    # 低於 0.35 公尺當平地，到這個高度以上才完全照量到的
+# 路以外的地方：照街景、空拍估的（(東, 北), 高度）
+CTRL = [
+    # 鳳山寺後面的山丘：The Marian 的平台（擋土牆頂量到 +8.5）、主教府（在 The Marian 後面更高）、樹林、學校的球場、停車場、教堂墓地
+    ((-266, -262), 8.5), ((-250, -270), 8.5), ((-245, -285), 8.0), ((-262, -288), 8.6), ((-285, -268), 8.0), ((-290, -290), 9.0), ((-305, -305), 9.6), ((-310, -322), 9.6), ((-330, -300), 8.4),
+    ((-300, -262), 7.0), ((-320, -270), 6.6), ((-318, -238), 5.0), ((-335, -236), 4.4), ((-356, -234), 3.8), ((-345, -262), 5.2), ((-372, -250), 3.8), ((-385, -236), 3.3), ((-396, -262), 3.4),
+    ((-365, -290), 5.2), ((-395, -300), 3.8), ((-420, -300), 3.0), ((-362, -322), 6.2), ((-342, -344), 7.6), ((-314, -344), 7.8), ((-290, -350), 6.0), ((-375, -350), 5.6), ((-296, -376), 5.0), ((-330, -392), 5.0),
+    ((-236, -324), 1.0), ((-236, -300), 4.2), ((-254, -340), 1.0), ((-236, -364), 1.0), ((-236, -400), 1.0), ((-205, -330), 0.6), ((-212, -280), 0.0), ((-210, -262), 0.0), ((-268, -320), 5.6), ((-270, -345), 3.6),
+]
+CTRL2 = [
+    # Jalan Bukit Mata、Jalan Borneo 那座小山：路跟路之間的樹林（大伯公廟後面、希爾頓後面）
+    ((-10, -330), 4.0), ((15, -335), 6.5), ((30, -320), 6.0), ((60, -340), 10.0), ((85, -340), 12.0), ((-30, -300), 0.5), ((0, -300), 1.6), ((30, -285), 1.8),
+]
+# 馬路北邊的店屋街（Jalan Ewe Hai、Upper China Street）是平的：跟山丘隔著斷崖，分開來算
+CTRLN = [((-217, -206), 0.0), ((-245, -194), 0.0), ((-262, -205), 0.2), ((-290, -180), 0.0), ((-300, -200), 0.3), ((-340, -185), 0.2), ((-345, -200), 0.4), ((-380, -182), 0.2), ((-400, -195), 0.6), ((-420, -185), 0.4)]
+WIN = (-420.0, -340.0, -200.0, -180.0)        # 斷崖的範圍（東西南北都要在 STEP 的格線上）
+PRIOR = lambda f: np.maximum(0.0, (f - 4.0) * 1.6)  # noqa: E731  SRTM（扣掉建築之後）→ 地面：量測點上比對過，山頂被抹平了、坡腳被抬高了
+XWAW = lambda x, y: -400 < x < -205 and -250 < y < -205    # noqa: E731  Jalan Wawasan 上的量測點：路跟旁邊的地面有斷崖，不能拿來推旁邊的地面
+
+
+def gp_fit(pts, prior):
+    """高斯過程（克利金）：pts = [(東, 北, 高度)]，prior(x, y) = SRTM 給的底。回傳 f(X, Y)（陣列）"""
+    P = np.array([p[:2] for p in pts], float)
+    r = np.array([p[2] for p in pts], float) - prior(P[:, 0], P[:, 1])
+    k = lambda A, B_: GP_S ** 2 * np.exp(-((A[:, None, 0] - B_[None, :, 0]) ** 2 + (A[:, None, 1] - B_[None, :, 1]) ** 2) / (2 * GP_L ** 2)) * 0.5 \
+        + GP_S ** 2 * 0.5 * np.exp(-np.hypot(A[:, None, 0] - B_[None, :, 0], A[:, None, 1] - B_[None, :, 1]) / GP_L)  # noqa: E731
+    w = np.linalg.solve(k(P, P) + GP_N ** 2 * np.eye(len(P)), r)
+
+    def f(X, Y):
+        X, Y = np.broadcast_arrays(np.asarray(X, float), np.asarray(Y, float))
+        A = np.stack([X.ravel(), Y.ravel()], 1)
+        return (prior(A[:, 0], A[:, 1]) + k(A, P) @ w).reshape(X.shape)
+    return f
+
+
+def soft(h):
+    """小於 0.35 公尺當平地（老城區要完全平），平滑地接到原本的高度"""
+    return np.where(h <= 0.35, 0.0, np.where(h >= SOFT, h, (h - 0.35) * (SOFT / (SOFT - 0.35)) * (np.maximum(h - 0.35, 0) / (SOFT - 0.35)) ** 0.35))
+
+
+def south_field(fine, TX, TY):
+    from scipy.interpolate import RegularGridInterpolator
+    A = json.load(open(os.path.join(HERE, 'data', 'alt_kuching.json')))['p']
+    srtm = RegularGridInterpolator((TY, TX), fine, bounds_error=False, fill_value=0.0)
+    prior = lambda X, Y: PRIOR(srtm(np.stack([Y, X], -1)))  # noqa: E731
+    flats = [Polygon(q) for q, _ in FLAT]
+    pts = [(x, y, 0.0 if any(g.contains(Point(x, y)) for g in flats) else max(0.0, z)) for x, y, z in A if y < 100 and not XWAW(x, y)]
+    P = lambda L: [(x, y, z) for (x, y), z in L]  # noqa: E731
+    hill, north = gp_fit(pts + P(CTRL) + P(CTRL2), prior), gp_fit(pts + P(CTRLN) + P(CTRL2), lambda X, Y: np.where((Y > -215) & (X < -205), 0, prior(X, Y)))
+
+    def f(X, Y):
+        X, Y = np.broadcast_arrays(np.asarray(X, float), np.asarray(Y, float))
+        w = np.where(X < -190, smoothstep((Y + 236) / 32), 0)      # 店屋街那一側用北邊的
+        return soft(hill(X, Y) * (1 - w) + north(X, Y) * w)
+    return f, pts + P(CTRL) + P(CTRL2), prior
+
+
+# ---------------------------------------------------------------- 鳳山寺後面的山丘：有斷崖的那一塊
+# 路面（Jalan Wawasan）沿著東西向的高度、後巷的高度、擋土牆頂的地面高度：(東, 高度)
+R_ROAD = [(-420, 1.35), (-410, 1.2), (-400, 1.15), (-390, 1.3), (-380, 1.6), (-370, 2.05), (-360, 2.55), (-350, 3.0), (-340, 3.4), (-330, 3.8), (-320, 4.2), (-310, 4.55), (-300, 4.85), (-290, 5.05), (-280, 5.05), (-270, 4.8), (-260, 4.25), (-250, 3.5), (-240, 2.75), (-230, 1.95), (-220, 1.2), (-210, 0.55), (-200, 0.0)]
+R_LANE = [(-350, 3.0), (-340, 2.5), (-330, 2.05), (-320, 1.65), (-310, 1.3), (-300, 1.05), (-290, 0.95), (-280, 0.95), (-270, 1.0), (-260, 1.15), (-250, 1.5), (-240, 1.8), (-230, 1.95)]
+R_WALL = [(-228, 8.4), (-236, 8.45), (-246, 8.45), (-256, 8.45), (-262, 8.2), (-268, 7.3), (-274, 6.6), (-280, 6.1), (-286, 5.75), (-295, 5.35), (-310, 4.95), (-325, 4.5), (-340, 4.05), (-354, 3.65), (-366, 3.45), (-380, 3.35), (-390, 3.3), (-398, 2.9), (-406, 2.0), (-412, 1.55)]
+WRAMP = [(-203.0, 0.0), (-228.0, 8.45), (-242.5, 8.45)]       # 沿著擋土牆內側往上爬的有頂走廊（從 The Granary 前面的院子到 The Marian 的門樓）
+MARIAN = [(-256.7, -291.8), (-229.5, -273.8), (-240, -256), (-237.5, -252.5), (-240, -245.0), (-251, -241.5), (-279.0, -259.8)]
+GRANARY = [(-222.0, -296.5), (-222.0, -260.5), (-200, -259.0), (-200, -296.5)]
+COURTS = [(-256, -308), (-217, -308), (-217, -340), (-256, -340)]
+# 路緣石的位置（照 build_roads.py 算出來的量的；路形再改的話要重新對）：往西的車道的南緣、北邊人行道外緣（後巷的南緣）
+LIP_S = [(-438.3, -239.2), (-424.3, -239.4), (-423.6, -239.3), (-408.2, -234.5), (-407.7, -234.2), (-392.7, -224.1), (-392.0, -223.7), (-376.7, -218.4), (-375.9, -218.2), (-366.5, -217.7), (-354.2, -219.7), (-252.6, -238.5), (-214.5, -250.6), (-187.4, -256.2), (-179.7, -258.7)]
+LIP_N = [(-342.0, -206.64), (-330.0, -209.0), (-320.0, -210.99), (-310.0, -212.98), (-298.6, -215.25), (-290.0, -217.21), (-280.0, -219.48), (-266.5, -222.56), (-256.0, -224.71), (-246.2, -226.71), (-238.0, -230.39)]
+W_OFF = 2.8                                   # 擋土牆離路緣石多遠
+
+
+def window(D, base, field_pts, prior):
+    """斷崖那一塊。base(X, Y) = 外面那張格子的高度（四邊要跟它一樣高）。回傳 terrain.json 的 win"""
+    x0, y0, x1, y1 = WIN
+    south = LIP_S
+    W = [(round(a, 2), round(b, 2)) for a, b in LineString(sorted(south)).parallel_offset(W_OFF, 'right', join_style=2).coords]
+    W = sorted(W)
+    F = [(-350.0, -208.7)] + [(x, round(y - 0.28, 2)) for x, y in LIP_N] + [(-230.0, -233.8)]
+    yat = lambda L, x: float(np.interp(x, [q[0] for q in L], [q[1] for q in L]))  # noqa: E731
+    lin = lambda T, X: np.interp(X, [q[0] for q in sorted(T)], [q[1] for q in sorted(T)])  # noqa: E731
+
+    def sheet(sx0, sy0, sx1, sy1, st):
+        X = sx0 + st * np.arange(int(round((sx1 - sx0) / st)) + 1)
+        Y = sy0 + st * np.arange(int(round((sy1 - sy0) / st)) + 1)
+        return X, Y, np.meshgrid(X, Y)
+    out = []
+    # 路：東西向照 R_ROAD，南北向同高；安全島往北 18 公尺內接回外面的地面
+    X, Y, (GX, GY) = sheet(x0, -270.0, x1, y1, 10.0)
+    A = base(GX, GY)
+    fy = np.array([yat(F, x) if -350 <= x <= -230 else yat(W, x) + 17.0 for x in X])
+    w = smoothstep((GY - fy[None, :] - 2) / 20)
+    R = lin(R_ROAD, GX) * (1 - w) + A * w
+    edge = (GX == x0) | (GX == x1) | (GY == y1)
+    R[edge] = A[edge]
+    out.append((X, Y, R))
+    # 後巷：巷子（安全島往北 6 公尺）同高，再往北接回去；兩頭跟路那一張一樣
+    X2, Y2, (GX2, GY2) = sheet(-350.0, -250.0, -230.0, y1, 10.0)
+    A2 = base(GX2, GY2)
+    fy2 = np.array([yat(F, x) for x in X2])
+    w2 = smoothstep((GY2 - fy2[None, :] - 5) / 20)
+    N = lin(R_LANE, GX2) * (1 - w2) + A2 * w2
+    for i, x in enumerate(X2):
+        if x in (-350.0, -230.0):
+            i1 = int(round((x - x0) / 10))
+            for j, y in enumerate(Y2):
+                N[j, i] = R[int(round((y + 270) / 10)), i1]
+    N[GY2 == y1] = A2[GY2 == y1]
+    # 山：5 公尺一格
+    X3, Y3, (GX3, GY3) = sheet(x0, y0, x1, -210.0, 5.0)
+    g = gp_fit(field_pts + [(x, yat(W, x), z) for x, z in R_WALL], prior)
+    Hh = soft(g(GX3, GY3))
+    # 牆邊 14 公尺內照 R_WALL
+    wy = np.array([yat(W, x) for x in X3])
+    near = 1 - smoothstep((np.abs(GY3 - wy[None, :]) - 4) / 12)
+    near = np.where(GX3 > -226, 0, near)
+    Hh = Hh * (1 - near) + lin(R_WALL, GX3) * near
+    for poly, lv, mg, bl in ((MARIAN, 8.45, 1.5, 9.0), (COURTS, 1.0, 1.0, 11.0), (GRANARY, 0.0, 0.6, 9.0)):
+        G = Polygon(poly)
+        d = np.array([[G.distance(Point(x, y)) for x in X3] for y in Y3])
+        k = 1 - smoothstep((d - mg) / bl)
+        Hh = Hh * (1 - k) + lv * k
+    Hh[Hh < 0.03] = 0
+    A3 = base(GX3, GY3)
+    e = np.minimum(np.minimum(GX3 - x0, x1 - GX3), GY3 - y0)
+    k = 1 - smoothstep(e / 14)
+    Hh = Hh * (1 - k) + A3 * k
+    sheets = [out[0], (X2, Y2, N), (X3, Y3, Hh)]
+    # 一條一條的直條（東西向的分段點 = 兩條線的每一個轉折），由南往北
+    bx = sorted({x0, x1, -350.0, -230.0} | {q[0] for q in W if x0 < q[0] < x1} | {q[0] for q in F})
+    bx = [b for i, b in enumerate(bx) if i == 0 or b - bx[i - 1] > 0.05]
+    slabs = []
+    for a, b in zip(bx, bx[1:]):
+        w_ = [round(yat(W, a), 3), round(yat(W, b), 3)]
+        if -350 <= a and b <= -230:
+            slabs.append([a, b, [[y0, y0], w_, [round(yat(F, a), 3), round(yat(F, b), 3)], [y1, y1]], [2, 0, 1]])
+        else:
+            slabs.append([a, b, [[y0, y0], w_, [y1, y1]], [2, 0]])
+    clipL = lambda L, a, b: [(a, round(yat(L, a), 3))] + [q for q in L if a < q[0] < b] + [(b, round(yat(L, b), 3))]  # noqa: E731
+    return {'box': [x0, y0, x1, y1], 'slabs': slabs, 'W': clipL(W, x0, x1), 'F': F, 'ramp': WRAMP,
+            'sheets': [{'x0': float(X_[0]), 'y0': float(Y_[0]), 'step': float(X_[1] - X_[0]), 'nx': len(X_), 'ny': len(Y_), 'h': [int(round(c * 100)) for row in Z for c in row]} for X_, Y_, Z in sheets]}
 
 
 def main(path, debug=None):
@@ -135,6 +291,9 @@ def main(path, debug=None):
     fine = ndi.map_coordinates(sm, [gym, gxm], order=3, mode='nearest')
     t = fine - DEAD
     h = np.where(t <= 0, 0.0, np.where(t < RAMP, t * t / (2 * RAMP), t - RAMP / 2)) * SCALE
+    field, fpts, prior = south_field(fine, TX, TY)
+    sel = TY < 100
+    h[sel] = field(TX[None, :], TY[sel][:, None])
     # 確定是平的地方
     flats = [(Polygon(poly), bl) for poly, bl in FLAT]
     dun = D.get('special', {}).get('dun')
@@ -166,6 +325,14 @@ def main(path, debug=None):
     pads += [(Point(bl_[0]), BRIDGE_PAD), (LineString([D['bridge']['ring'], (-281.0, 248.0)]), RING_PAD)]   # 圓環到旁邊的涼亭
     assert len(pads) == len(PADS) + 2 + (1 if dun else 0), '有整平的場地在地圖資料裡找不到'
     pads += [(Polygon(q), v) for q, v in PAD_POLYS]
+    for q, lv, mg, bl in CAPS:
+        g = Polygon(q)
+        near = prep(g.buffer(mg + bl + 1))
+        for j, y in enumerate(TY):
+            for i, x in enumerate(TX):
+                if h[j, i] > lv and near.contains(Point(x, y)):
+                    w = 1 - smoothstep((g.distance(Point(x, y)) - mg) / bl)
+                    h[j, i] = h[j, i] * (1 - w) + lv * w
     for g, (lv, mg, bl) in pads:
         near = prep(g.buffer(mg + bl + 1))
         for j, y in enumerate(TY):
@@ -191,6 +358,15 @@ def main(path, debug=None):
     h[zero] = 0
     out = {'x0': tx0, 'y0': ty0, 'step': STEP, 'nx': tnx, 'ny': tny, 'h': [int(round(c * 100)) for row in h for c in row],
            'src': 'SRTM GL1 v3 (NASA, public domain) via api.opentopodata.org; processed by tools/build_terrain.py'}
+    H0 = np.array(out['h'], float).reshape(tny, tnx) / 100
+
+    def base(X, Y):                           # 外面那張格子的高度（跟遊戲一樣：每一格沿對角線切成兩個三角形）
+        fx, fy = (np.asarray(X, float) - tx0) / STEP, (np.asarray(Y, float) - ty0) / STEP
+        i, j = np.floor(fx).astype(int), np.floor(fy).astype(int)
+        u, v = fx - i, fy - j
+        a, b, c, d = H0[j, i], H0[j, i + 1], H0[j + 1, i], H0[j + 1, i + 1]
+        return np.where(u >= v, a + (b - a) * u + (d - b) * v, a + (d - c) * u + (c - a) * v)
+    out['win'] = window(D, base, fpts, prior)
     dst = os.path.join(os.path.dirname(os.path.abspath(path)), 'terrain.json')
     json.dump(out, open(dst, 'w'), separators=(',', ':'))
     nz = int((h > 0).sum())

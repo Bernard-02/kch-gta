@@ -187,7 +187,7 @@ for wid, (tg, nds) in real_paths():
                         rec['z'] = STREET_ZH.get(tg['name']) or tg['name:zh-Hant']
                 if one:
                     rec['o'] = 1
-                if tg.get('_w') and w < 6.4: rec['k'] = 1      # 窄但是有路緣石的（貓柱東邊那一段）
+                if (tg.get('_w') and w < 6.4) or tg.get('name') == 'Jalan Wawasan': rec['k'] = 1      # 窄但是有路緣石的（貓柱東邊那一段、鳳山寺後面的 Jalan Wawasan）
                 if h in CAR and lanes != 2:
                     rec['l'] = lanes
                 if wid == '68023794':
@@ -965,6 +965,31 @@ ABELL_LAWNS = [
 for q in ABELL_LAWNS: parks.append({'p': flat(q), 'n': '', 'w': 0, 'h': [], 'g': 1, 'i': 1})   # i：安全島上的草地，路邊那一條紅磚人行道不要鋪上來、護柱路燈不要長上來
 ABELL_TREES = [(563.6, -373.2, 1, 1.2), (573.4, -375.4, 1, 1.25), (583.4, -376.9, 1, 1.15), (589.7, -377.7, 1, 1.2), (558.2, -270.2, 2, 0.7)]   # 分隔島上只有四棵大雨樹（街景），再往東到 x 635 沒有
 for x, y, k, z in ABELL_TREES: trees.append([x, y, k, z])
+
+# Jalan Wawasan 爬坡那一段（鳳山寺後面，2024-09 街景）：兩邊路緣石和人行道中間各一條草帶，草帶上每隔十公尺左右一棵行道樹；
+# 南邊的擋土牆、有頂的斜坡走廊（js/lm/wawasan.js）佔掉的地方不要長樹。座標是照 build_roads.py 算出來的路緣石量的，路形再改的話要重新對
+WAW_S = [(-187.4, -256.2), (-214.5, -250.6), (-252.6, -238.5), (-354.2, -219.7), (-366.5, -217.7), (-376.0, -218.2), (-392.3, -223.9), (-407.0, -233.9)]     # 往西的車道的南緣
+WAW_N = [(-236.0, -233.0), (-250.5, -228.4), (-300.0, -218.7), (-337.6, -211.3), (-347.0, -209.6)]                                                             # 往東的車道的北緣
+for _l, _in, _out, _w in ((WAW_S, 'right', 'left', 1.25), (WAW_N, 'left', 'right', 1.15)):        # 兩條線都是由東往西畫：左手邊是南
+    _q = SLine(_l)
+    _o = [_q.parallel_offset(0.3, _in, join_style=2), _q.parallel_offset(_w, _out, join_style=2)]
+    _c = [list(g.coords) for g in _o]
+    if (_c[0][0][0] < _c[0][-1][0]) == (_c[1][0][0] < _c[1][-1][0]): _c[1] = _c[1][::-1]
+    parks.append({'p': flat([(round(x, 2), round(y, 2)) for x, y in _c[0] + _c[1]]), 'n': '', 'w': 0, 'h': [], 'g': 1, 'i': 1})
+WAW_WALL = SLine(WAW_S).parallel_offset(2.8, 'left', join_style=2)
+_n0 = len(trees)
+_marian = SPoly([(-256.7, -291.8), (-229.5, -273.8), (-238, -256), (-236, -251), (-251, -241.5), (-279.0, -259.8)]).buffer(1.0)
+trees[:] = [t for t in trees if not (-411 < t[0] < -198 and -300 < t[1] < -200 and (WAW_WALL.distance(SPoint(t[0], t[1])) < (4.2 if -232 < t[0] < -202 else 1.6) or SLine(WAW_S).distance(SPoint(t[0], t[1])) < 3 or _marian.contains(SPoint(t[0], t[1]))))]
+_v = 0
+for _l, _side, _step, _s0 in ((WAW_S, 'left', 10.5, 6.0), (WAW_N, 'right', 11.5, 5.0)):
+    _g = SLine(_l).parallel_offset(0.75, _side, join_style=2)
+    _s = _s0
+    while _s < _g.length - 2:
+        _p = _g.interpolate(_s)
+        trees.append([round(_p.x, 1), round(_p.y, 1), 2, round(1.0 + 0.25 * ((_v * 7) % 5) / 4, 2)])
+        _v += 1
+        _s += _step * (0.85 + 0.3 * ((_v * 3) % 4) / 3)
+print(f'Jalan Wawasan：拿掉 {_n0 + _v - len(trees)} 棵、種 {_v} 棵')
 
 # CIMB 那一排前面的停車場（使用者的街景、衛星圖）：靠店面一排直的、靠馬路一排斜的，中間是車道
 ABELL_LOT = [(566.5, -267.5), (571.3, -264.6), (631.2, -272.6), (640, -274), (647, -282), (642, -290.6), (600, -285.6), (566, -280.6)]

@@ -3,6 +3,7 @@
 set -e
 K=js/data/kuching.json
 python3 -I tools/build_map.py "$1" $K | tail -6
+python3 -I tools/build_bays.py $K | tail -1
 python3 -I tools/build_roads.py $K | tail -1
 python3 -I tools/build_marks.py $K | tail -1
 python3 -I tools/build_decks.py $K | tail -1

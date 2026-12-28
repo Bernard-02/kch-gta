@@ -485,7 +485,7 @@ export function createShophouses(world, api) {
   // ---------- 切成幾間 ----------
   // 第 30 版起照實際：b.u[i] = 第 i 條邊上每一間的寬度（公尺，從外面看由左到右；tools/data/bays.json 對著衛星圖的屋頂分界和街景抄的），
   // b.ul[i] = 每一間蓋幾層、b.uc[i] = 樓上牆的顏色（沒有就 0）。沒有抄到的邊照 BAYW 平分。回傳每一間的左緣 [0, …, L]
-  const BAYW = 5.6;
+  const BAYW = 4.9;
   function cuts(b, i, L) {
     const u = b.u && b.u[i];
     if (u && u.length) { const t = u.reduce((x, y) => x + y, 0), X = [0]; for (const w of u) X.push(X[X.length - 1] + w / t * L); X[X.length - 1] = L; return X; }

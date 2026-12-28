@@ -757,6 +757,14 @@ GM_POLY = SPoly([_at(_a, GM_LOT['near']), _at(_b, GM_LOT['near']), _at(_b, GM_LO
 parking.append(flat([(round(x, 1), round(y, 1)) for x, y in list(orient(GM_POLY, 1.0).exterior.coords)[:-1]]))
 lot_rows.append({'a': rnd(_at(_a, GM_LOT['bay'])), 'b': rnd(_at(_b, GM_LOT['bay'])), 'd': [_n[0], _n[1]], 'pitch': 2.6, 'len': 5.0})
 
+# 貓柱西邊、貓城大廈對面那一條：兩條車道中間不是草地，是一長排停車格，靠大馬路那一側有一條窄路墩（衛星圖）。
+_a, _b = (438.0, -310.5), (529.0, -356.0); _l = math.dist(_a, _b); _u = ((_b[0] - _a[0]) / _l, (_b[1] - _a[1]) / _l); _n = (-_u[1], _u[0])
+_at = lambda s_, d: (_a[0] + _u[0] * s_ + _n[0] * d, _a[1] + _u[1] * s_ + _n[1] * d)   # noqa: E731
+ST_POLY = SPoly([_at(-3, -2.3), _at(45, -2.3), _at(66, -3.5), _at(_l + 1, -3.6), _at(_l + 1, 4.5), _at(-3, 5)])
+parking.append(flat([(round(x, 1), round(y, 1)) for x, y in list(orient(ST_POLY, 1.0).exterior.coords)[:-1]]))
+for s0, s1, o_ in ((-1.0, 47.0, 0.35), (67.0, _l, -1.0)):
+    lot_rows.append({'a': rnd(_at(s0, o_)), 'b': rnd(_at(s1, o_)), 'd': [round(-_n[0], 4), round(-_n[1], 4)], 'pitch': 2.7, 'len': 4.6})
+
 # ------------------------------------------------------------ 後處理：南岸的樹和草地（照實際的樹蔭分布）
 # 使用者 2026-12-27：「樹你沒有種好，現在很多地方都禿禿的」。OSM 檔裡整個老城區只有 19 棵樹、幾塊綠地的資料，以前南岸的樹是沿河岸和
 # 隨便撒的，博物館、河濱、聖多馬座堂後面的山坡、大伯公廟後面那幾片樹林都是空的地磚。

@@ -101,6 +101,7 @@ import atmosferah from './lm/atmosferah.js';
 import meritinHotel from './lm/meritin_hotel.js';
 import hotlinkCorner from './lm/hotlink_corner.js';
 import goodHope from './lm/good_hope.js';
+import templeShell from './lm/temple_st_shell.js';
 import bukitMata from './lm/bukit_mata.js';
 import chungHing from './lm/chung_hing.js';
 import riversideMajestic from './lm/riverside_majestic.js';
@@ -118,6 +119,7 @@ export const LANDMARKS = {
   '#97918': { build: kapitRow, face: { to: [578, -400] } },         // 加帛旅社和往東七間
   '#3027': { build: hotlinkCorner, face: { to: [602.5, -400] } },   // Boonia 隔壁、小巷口的那一間：樓下 Hotlink、樓上刺青店
   '#3028': { build: goodHope, face: { to: [-90, -267], exact: true }, keep: [-10.6, 5, 4.4, 7.9] },          // Corner of Good Hope：壽山亭下來、大伯公廟對面的三層樓；keep：左邊的鐵皮棚、門口兩棵灌木
+  '#91126': { build: templeShell, face: { to: [-90.8, -291.5], exact: true }, keep: [-8.2, 6, 10.4, 13.6] },          // Corner of Good Hope 左邊整修中的空樓：外面一圈紅色鋼架、綠色防塵網（2026-02 的街景）；看得穿，不登記 SOLID；keep：圍籬和木條護欄中間的碎石地
   '#13913': { build: hinAnn, face: { to: [556, -360] } },           // 興安會館、XPAX、CPH Travel、My Place、海園燕窩、Bo-ni
   '#73998': { build: haiyenRow, face: { to: [520, -345] } },        // 人間茶坊、福海點心、源福肉乾…西側山牆是漁夫壁畫
   '#97952': { build: atmosferah, face: { to: [535, -262] } },       // 萊姆綠的 Atmosferah 餐廳那一長排（西端是玻璃銀行）

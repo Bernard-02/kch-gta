@@ -8,7 +8,7 @@ import { C, paint, shade, wall, panel, cyl, fan, rod } from '../lmkit.js';
 import { tools } from './atmosferah.js';
 import { STROKES } from './busasia_row.js';
 
-const LOOK = 'white';   // 'white' = 2015 年的白牆；'yellow' = 2024 年的黃牆＋左上角紅、黑斜色塊
+const LOOK = 'yellow';   // 'white' = 2015 年的白牆；'yellow' = 2024 年的黃牆＋左上角紅、黑斜色塊
 
 // 補上 STROKES 沒有的字母（同一種格子：高 10、y 向上）
 const GLYPH = { ...STROKES,

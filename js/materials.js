@@ -129,6 +129,42 @@ export const brick = () => {
     o[3] = flat * (2.4 + r) + sp * 0.5 * flat;
   }, { normal: 0.55 });
 };
+// 浮羅岸的人行道（使用者 2026-12-28：「那一區的地磚應該是有點墨綠色的，也比較大」）：墨綠灰的石板，一排 40 公分寬、一塊 50～70 公分長、一排一排錯開；
+// 每塊深淺不同，有的偏黑綠、有的偏褐。一張 4.8 公尺（12 排，每排 8 塊）。貼圖的 x 沿著路
+export const slate = () => {
+  const n = noise(), S = 1024, m = S / 4.8;                                          // m：一公尺幾個像素
+  const rows = Array.from({ length: 12 }, (_, j) => { const o = h2(j, 5) * 0.6, c = Array.from({ length: 8 }, (_, i) => (o + i * 0.6 + (h2(i, j + 20) - 0.5) * 0.2) * m); return c; });
+  const pal = [[98, 110, 94], [86, 100, 84], [110, 118, 99], [72, 88, 75], [59, 74, 64], [104, 105, 88], [92, 93, 78], [116, 123, 104]];
+  return bake(S, S, (x, y, o) => {
+    const wob = (at(n.c, x * 0.25, y * 0.25) - 0.5) * 5, wx = x + (at(n.c, y * 0.25 + 77, x * 0.25) - 0.5) * 5, yy = (y + wob + S) % S, j = Math.min(11, Math.floor(yy / S * 12)), fy = yy - j * S / 12, R = rows[j];
+    let i = 7, a = R[7] - S, b = R[0]; for (let k = 0; k < 8; k++) if (wx >= R[k]) { i = k; a = R[k]; b = k < 7 ? R[k + 1] : R[0] + S; }
+    const e = Math.min(wx - a, b - wx, fy, S / 12 - fy), r = h2(i, j + 3), r2 = h2(i + 31, j), p = pal[Math.floor(r * 7.99)], flat = smooth(0.8, 3.6, e);
+    const sp = n.c[((y & NM) * N) + (x & NM)], big = at(n.a, x * 0.25 + r * 90, y * 0.25), rip = at(n.b, x * 0.9 + r2 * 200, y * 0.4);   // 石板表面一層一層剝開的紋
+    const k = 0.86 + (r2 - 0.5) * 0.2 + (sp - 0.5) * 0.2 + (big - 0.5) * 0.34 + (rip - 0.5) * 0.22 + (h2(x, y) - 0.5) * 0.09, moss = smooth(0.62, 0.9, at(n.b, x * 0.25 + 40, y * 0.25 + 9)) * 0.35;
+    for (let q = 0; q < 3; q++) { const c = p[q] * k; o[q] = (c + ([84, 98, 74][q] - c) * moss) * flat + [52, 56, 48][q] * (1 - flat); }
+    o[3] = flat * (3 + r * 1.6) + (rip - 0.5) * 1.6 * flat + sp * 0.5;
+  }, { normal: 0.5 });
+};
+// 石板旁邊那一條粉紅地磚：30 公分方的，上面一格一格的菱形線。一張 1.2 公尺（4 塊）
+export const roseTile = () => {
+  const n = noise(), S = 256;
+  return bake(S, S, (x, y, o) => {
+    const fx = x & 63, fy = y & 63, r = h2(x >> 6, (y >> 6) + 3), e = Math.min(fx, fy, 63 - fx, 63 - fy), flat = smooth(0.2, 1.8, e), sp = n.c[((y & NM) * N) + (x & NM)];
+    const g = Math.min(Math.abs(((fx + fy) & 15) - 8), Math.abs(((fx - fy + 64) & 15) - 8)) < 1 ? 0.9 : 1, k = (0.92 + (r - 0.5) * 0.16 + (sp - 0.5) * 0.24 - smooth(0.5, 0.95, at(n.a, x, y)) * 0.18) * g;
+    o[0] = 198 * k * flat + 104 * (1 - flat); o[1] = 158 * k * flat + 92 * (1 - flat); o[2] = 142 * k * flat + 80 * (1 - flat); o[3] = 0;
+  });
+};
+// Jalan Bukit Mata 的人行道：紅色壓花的八角磚（35 公分）、四塊中間一個小方塊。一張 2.8 公尺（8 塊）
+export const octagon = () => {
+  const n = noise(), S = 1024;
+  return bake(S, S, (x, y, o) => {
+    const i = x >> 7, j = y >> 7, fx = (x & 127) - 63.5, fy = (y & 127) - 63.5, ax = Math.abs(fx), ay = Math.abs(fy), wob = (at(n.c, x * 0.5, y * 0.5) - 0.5) * 3;
+    const side = Math.min(64 - ax, 64 - ay), diag = (100 - ax - ay) * 0.707, inOct = diag > 0, e = (inOct ? Math.min(side, diag) : -diag) + wob;   // 斜邊切掉四個角；角落剩下的三角形跟隔壁三塊拼成小方塊
+    const r = inOct ? h2(i, j + 5) : h2((x + 64) >> 7, ((y + 64) >> 7) + 40), flat = smooth(0.8, 4.2, e), sp = n.c[((y & NM) * N) + (x & NM)], a = at(n.a, x * 0.25, y * 0.25);
+    const k = 0.92 + (r - 0.5) * 0.16 + (sp - 0.5) * 0.26 + (h2(x, y) - 0.5) * 0.1 - smooth(0.5, 0.95, a) * 0.26;
+    o[0] = 176 * k * flat + 92 * (1 - flat); o[1] = 92 * k * flat + 72 * (1 - flat); o[2] = 68 * k * flat + 54 * (1 - flat); o[3] = flat * 3.4 + sp * 0.8 * flat;
+  }, { normal: 0.55 });
+};
 // 碼頭的木板：一張 2 公尺。板寬 12.5 公分，板子順著貼圖的 y 方向，接頭每塊錯開
 export const planks = () => {
   const n = noise(), S = 512;
@@ -258,7 +294,7 @@ export const shutter = () => {
 };
 // 木百葉窗扇（白底可乘色）、有人住的暗窗、鐵窗花、伸縮鐵門、樹葉：畫在一張小圖集裡（上色靠頂點色）
 // 格子：0 百葉扇  1 窗玻璃（窗簾）  2 鋁窗  3 伸縮鐵門（透空）  4 樹叢（透空）  5 開花的樹叢（透空）  6 鐵窗花（透空）  7 通風磚  8 木箱  9 紙箱  10 木櫃台  11 塑膠籃  12 松樹的一團針葉（透空）  13 竹葉（透空，往下垂）  14 棕竹的扇形葉（透空，葉柄在下面中間）
-export const PARTS = { LOUVRE: 0, GLASS: 1, ALU: 2, GATE: 3, SHRUB: 4, FLOWER: 5, CAGE: 6, VENT: 7, CRATE: 8, CARTON: 9, PANEL: 10, BASKET: 11, PINE: 12, BAMBOO: 13, FAN: 14 };
+export const PARTS = { LOUVRE: 0, GLASS: 1, ALU: 2, GATE: 3, SHRUB: 4, FLOWER: 5, CAGE: 6, VENT: 7, CRATE: 8, CARTON: 9, PANEL: 10, BASKET: 11, PINE: 12, BAMBOO: 13, FAN: 14, FROND: 15 };
 export const partUV = (i) => { const x = i % 4, y = i >> 2, p = (i === 4 || i === 5 ? 9 : 1.5) / 256; return [(x + p) / 4, 1 - (y + 1 - p) / 4, (x + 1 - p) / 4, 1 - (y + p) / 4]; };
 export const parts = () => {
   const r = seeded(5), c = newCanvas(1024, 1024), g = c.getContext('2d');
@@ -360,6 +396,11 @@ export const parts = () => {
   cell(14, () => {
     g.strokeStyle = '#6f8a3c'; g.lineWidth = 6; g.beginPath(); g.moveTo(128, 256); g.lineTo(128, 150); g.stroke();
     for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.42, L = 138 - Math.abs(i - 4) * 7, s = 0.75 + 0.4 * q(); g.save(); g.translate(128, 152); g.rotate(a); g.fillStyle = `rgb(${70 * s | 0},${124 * s | 0},${44 * s | 0})`; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * 0.5, -17, L, -4); g.lineTo(L, 4); g.quadraticCurveTo(L * 0.5, 17, 0, 0); g.fill(); g.strokeStyle = 'rgba(200,220,140,0.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(8, 0); g.lineTo(L * 0.9, 0); g.stroke(); g.restore(); }
+  });
+  // 15 羽狀葉（紅柄椰子）：葉柄從下面中間往上，兩邊一排一排細長的小葉
+  cell(15, () => {
+    g.strokeStyle = '#8f9a44'; g.lineWidth = 5; g.beginPath(); g.moveTo(128, 256); g.lineTo(128, 14); g.stroke(); g.lineCap = 'round';
+    for (let i = 0; i < 21; i++) for (const s of [-1, 1]) { const y = 244 - i * 11, L = 112 * Math.sin(Math.PI * Math.min(1, 0.2 + i / 21 * 0.86)) + 8, k = 0.62 + 0.45 * r(); g.strokeStyle = `rgb(${88 * k | 0},${140 * k | 0},${50 * k | 0})`; g.lineWidth = 5; g.beginPath(); g.moveTo(128, y); g.quadraticCurveTo(128 + s * L * 0.55, y - 16, 128 + s * L, y - 4 + 12 * r()); g.stroke(); }
   });
   return toTexture(c, true, false);
 };

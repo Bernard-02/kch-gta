@@ -6,8 +6,10 @@
   brick  人行道：路緣石到房子之間整片紅磚（房子離路太遠就只鋪靠路的那一條，後面是水泥）
   green  安全島（寬 1.6 公尺以上）：草
   cement 窄的分隔島
+  slate  浮羅岸 Jalan Padungan 兩側（第 34 版，使用者：「那一區的地磚應該是有點墨綠色的，也比較大」）：墨綠灰的大石板，靠路緣石一條斷斷續續的粉紅地磚（rose）
+  octa   Jalan Bukit Mata 往下坡的右手邊、坡底那個島：紅色的八角形地磚，兩邊一圈收邊磚（edge，借紅磚的貼圖）
 剩下的地面＝底層（world.js 的 yard：舊水泥地）。磚的方向：每一塊跟著旁邊最長的那條路。
-輸出 D.pave = {brick: {v, i, a}, green: {v, i}, cement: {v, i}}（三角形；a = 每個頂點那一塊的磚的角度）。在 build_roads.py、build_decks.py 之後跑。"""
+輸出 D.pave = {brick: {v, i, a}, green: {v, i}, cement: {v, i}, slate/rose/octa/edge: {v, i, t}}（三角形；a = 每個頂點那一塊的磚的角度；t = 每個頂點沿著路 s 公尺、離中線 d 公尺，貼圖照它鋪，路彎磚也跟著彎）。在 build_roads.py、build_decks.py 之後跑。"""
 import json, math, sys
 from shapely.geometry import Polygon, LineString, MultiLineString, Point, box
 from shapely.ops import unary_union
@@ -91,7 +93,62 @@ def tri(gs, ang=False):
                 k.append(ids[key])
             if len(set(k)) == 3: idx += k
     return {'v': v, 'i': idx, **({'a': a} if ang else {})}
-D['pave'] = {'brick': tri(out['brick'], True), 'green': tri(out['green']), 'cement': tri(out['cement'])}
+# ---- 跟著路彎的鋪面：沿中線每三公尺切一段，兩段共用同一條分界線（折角的角平分線），每個頂點給 (沿路幾公尺, 離中線幾公尺)
+def stations(line, step=3.0):
+    n = max(2, round(line.length / step)); S = [line.length * i / n for i in range(n + 1)]; P = [line.interpolate(q) for q in S]; P = [(q.x, q.y) for q in P]; N = []
+    for i in range(n + 1):
+        a, b = P[max(0, i - 1)], P[min(n, i + 1)]; l = math.dist(a, b); N.append((-(b[1] - a[1]) / l, (b[0] - a[0]) / l))
+    return S, P, N
+def along(gs, line, W=16.0, step=3.0):
+    S, P, N = stations(line, step); v, idx, tt = [], [], []; g = unary_union(gs) if isinstance(gs, list) else gs
+    for i in range(len(S) - 1):
+        a, b, m, n = P[i], P[i + 1], N[i], N[i + 1]; cell = Polygon([(a[0] - m[0] * W, a[1] - m[1] * W), (b[0] - n[0] * W, b[1] - n[1] * W), (b[0] + n[0] * W, b[1] + n[1] * W), (a[0] + m[0] * W, a[1] + m[1] * W)])
+        if not cell.is_valid: cell = cell.buffer(0)
+        L = math.dist(a, b); u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+        for q in polys(g.intersection(cell)):
+            if q.area < 0.004: continue
+            ids = {}
+            for t in polys(constrained_delaunay_triangles(q)):
+                k = []
+                for x, y in list(t.exterior.coords)[:3]:
+                    key = (round(x, 2), round(y, 2))
+                    if key not in ids:
+                        d0 = abs((x - a[0]) * m[1] - (y - a[1]) * m[0]); d1 = abs((x - b[0]) * n[1] - (y - b[1]) * n[0]); f = d0 / (d0 + d1) if d0 + d1 else 0
+                        ids[key] = len(v) // 2; v.extend(key); tt.extend((round(S[i] + (S[i + 1] - S[i]) * f, 2), round(-(x - a[0]) * u[1] + (y - a[1]) * u[0], 2)))
+                    k.append(ids[key])
+                if len(set(k)) == 3: idx += k
+    return {'v': v, 'i': idx, 't': tt}
+def join(*q):
+    o = {'v': [], 'i': [], 't': []}
+    for g in q: n = len(o['v']) // 2; o['v'] += g['v']; o['t'] += g['t']; o['i'] += [k + n for k in g['i']]
+    return o
+def carve(kind, zone):                      # 從這一種鋪面切下 zone 裡的，回傳切下來的
+    got = unary_union([q.intersection(zone) for q in out[kind] if q.intersects(zone)]); rest = []
+    for q in out[kind]: rest += [r for r in polys(q.difference(zone)) if r.area > 0.05] if q.intersects(zone) else [q]
+    out[kind] = rest
+    return got
+# 浮羅岸：兩邊各一塊範圍（到房子的牆腳為止；轉進小巷、Chan Chin Ann 的還是紅磚），中線用那一側車道的中線
+PDG = [([(494.6, -354.4), (500, -354), (528, -366), (580, -384), (640, -390.5), (690, -399), (735, -418), (735, -440), (690, -409.5), (663, -401.5), (628.6, -397), (623, -397), (593.8, -393.4), (587.4, -393), (563, -390), (536.8, -378), (529.8, -374)], [(490, -345.5), (514, -357), (528, -364), (557, -377), (591, -386), (630, -389), (662, -394), (685, -399), (698, -403), (712, -414), (735, -447)]),
+       ([(559.3, -362.4), (603.1, -368.2), (608.2, -370.6), (640, -374.4), (661, -377), (699.5, -382.7), (706.4, -387.6), (704, -395), (660, -386), (640, -381), (606, -375.6), (585, -373), (566, -370), (555.6, -366.6)], [(552, -366), (563, -370), (570, -371.7), (597, -375), (632, -378.5), (660, -385), (687, -393), (706, -398)])]
+sl, ro = [], []
+for z, ln in PDG:
+    g = carve('brick', Polygon(z).buffer(0)); ln = LineString(ln); band = polys(KL.buffer(0.76, cap_style='flat').difference(KL.buffer(0.46)).intersection(g).buffer(-0.02).buffer(0.02))
+    S, P, N = stations(ln, 0.6); bad = [i for i in range(len(S)) if math.sin(i * 0.73) + math.sin(i * 0.31 + 2) > 1.12]       # 斷掉、補成石板的地方
+    gap = unary_union([LineString([(P[i][0] - N[i][0] * 16, P[i][1] - N[i][1] * 16), (P[i][0] + N[i][0] * 16, P[i][1] + N[i][1] * 16)]).buffer(0.31, cap_style='flat') for i in bad]) if bad else Polygon()
+    r = unary_union([q for b in band for q in polys(b.difference(gap)) if q.area > 0.2]); ro.append(along(r, ln)); sl.append(along(g.difference(r), ln))
+# Jalan Bukit Mata：停車場那一側的人行道，坡底松樹那個島沿著路緣石的一條
+bm = next(r for r in D['roads'] if r.get('n') == 'Jalan Bukit Mata' and len(r['p']) > 30); bl = LineString(un(bm['p']))
+zone = LineString([q for q in un(bm['p']) if q[0] < 63 and q[1] < -283]).buffer(-7.5, single_sided=True).difference(bl.buffer(1.6))
+wk = carve('brick', zone)
+isl = max(polys(Polygon([(-94, -292), (-91, -282), (-78, -282), (-67, -289), (-54.5, -313.6), (-58.6, -316.2), (-71.2, -302.8), (-78.4, -292.2), (-84.6, -289.4), (-92.5, -293.5)]).difference(unary_union([drive, bld]))), key=lambda t: t.area)
+for q in D['parks']:                                                         # 坡底松樹那個島：沿路緣石 1.7 公尺是人行道，裡面是草（到白色矮牆為止）
+    if q.get('i') and Polygon(un(q['p'])).contains(Point(-79.6, -287.6)):
+        path = max(polys(isl.intersection(KL.buffer(1.75, cap_style='flat')).buffer(-0.2).buffer(0.2)), key=lambda t: t.area); r = max(polys(isl.difference(path.buffer(0.01))), key=lambda t: t.area).simplify(0.03)
+        q['p'] = [round(c, 2) for p in list(r.exterior.coords)[:-1] for c in p]; isle = path
+        for k in ('brick', 'green', 'cement'): carve(k, unary_union([path, r]).buffer(0.02))
+carve('brick', Polygon([(-45, -332), (-58.5, -346.5), (-46, -347.5), (-24, -370), (-19, -376), (14, -377), (14, -371.6), (-8, -371), (-24, -361), (-33, -350)]))   # 福建公會、John's Place 前面不是紅磚，是水泥地（木柵平台、雨遮在 js/lm/hokkien_row.js）
+il = LineString([(-55, -317.5), (-57.4, -313.6), (-68, -295.2), (-71.5, -291), (-75.5, -288.2), (-80, -286.2), (-84, -285.5), (-88, -287.2), (-91, -291.5), (-92, -295)]); bmw = [(q.buffer(-0.23), q.difference(q.buffer(-0.229)), l, w) for q, l, w in ((wk, bl, 9), (isle, il, 4))]
+D['pave'] = {'slate': join(*sl), 'rose': join(*ro), 'octa': join(*[along(a, l, w, 1.5) for a, b, l, w in bmw]), 'edge': join(*[along(b, l, w, 1.5) for a, b, l, w in bmw]), 'brick': tri(out['brick'], True), 'green': tri(out['green']), 'cement': tri(out['cement'])}
 json.dump(D, open(K, 'w'), ensure_ascii=False, separators=(',', ':'))
 print('鋪面：' + '；'.join(stat) + '；三角形 ' + '、'.join(f'{k} {len(q["i"]) // 3}' for k, q in D['pave'].items()))
 if len(sys.argv) > 2:
@@ -107,4 +164,7 @@ if len(sys.argv) > 2:
     for g in out['brick']: dr(g, '#c4674a', 3)
     for g in out['green']: dr(g, '#5f9a3f', 3)
     for g in out['cement']: dr(g, '#eee', 3)
+    from matplotlib.collections import PolyCollection
+    for k, c in (('slate', '#4f6157'), ('rose', '#f2b6aa'), ('octa', '#e0793f'), ('edge', '#8a3f2a')):
+        q = D['pave'][k]; V = un(q['v']); ax.add_collection(PolyCollection([[V[j] for j in q['i'][n:n + 3]] for n in range(0, len(q['i']), 3)], fc=c, ec='none', zorder=4))
     ax.set_xlim(-785, 785); ax.set_ylim(-410, 410); ax.set_aspect('equal'); plt.tight_layout(); plt.savefig(sys.argv[2], dpi=75)

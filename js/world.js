@@ -336,10 +336,10 @@ export async function createWorld(scene) {
   const XW = Math.max(SOUTH[0][0], NORTH[0][0]), XE = Math.min(SOUTH[SOUTH.length - 1][0], NORTH[NORTH.length - 1][0]);
   const FAR = 950;
 
-  const T = MT.timed, pave = T('paver', MT.paver), yard = T('yard', MT.yard), brick = T('brick', MT.brick), plank = T('planks', MT.planks), asphaltT = T('asphalt', MT.asphalt).map, grassTex = T('grass', MT.grass).map, kerbTex = T('kerb', MT.kerbstone).map;
+  const T = MT.timed, pave = T('paver', MT.paver), yard = T('yard', MT.yard), brick = T('brick', MT.brick), slate = T('slate', MT.slate), octa = T('octa', MT.octagon), rose = T('rose', MT.roseTile), plank = T('planks', MT.planks), asphaltT = T('asphalt', MT.asphalt).map, grassTex = T('grass', MT.grass).map, kerbTex = T('kerb', MT.kerbstone).map;
   const plasterT = T('plaster', MT.plaster), roofT = T('roof', MT.roofTile), shutT = T('shutter', MT.shutter), floorT = T('floor', MT.floorTile), partsT = T('parts', MT.parts);
   const paveTex = pave.map, brickTex = brick.map, asphaltTex = asphaltT;
-  for (const t of [paveTex, brickTex, asphaltTex, yard.map, pave.normalMap, brick.normalMap, yard.normalMap]) t.anisotropy = 8;
+  for (const t of [paveTex, brickTex, asphaltTex, yard.map, pave.normalMap, brick.normalMap, yard.normalMap, slate.map, slate.normalMap, octa.map, octa.normalMap, rose.map]) t.anisotropy = 8;
   // 貼在地面上的圖層（綠地、停車場、人行道、車道、標線）幾乎在同一個高度，交給深度緩衝去分誰在上面，
   // 在真的顯示卡上遠一點就會互相搶、車道被旁邊的人行道或鋪面「吃掉」。所以改成：
   // 底層地面先畫，其他圖層照固定順序一層一層蓋上去（不比深度，但會寫入深度，後面的建築和車才擋得住）。
@@ -675,11 +675,14 @@ export async function createWorld(scene) {
     // 路緣石（黑白相間）、路邊黃線、紅磚人行道：讓車道跟旁邊的地面分開
     const KH = 0.15, KW = 0.3, WALK = 2.3, LW = 0.14, KTOP = 0.03; // KTOP：路緣石頂的高度（比紅磚 0.028 高一點點，等於齊平）；LW：水泥邊的壓頂寬
     // 鋪面：tools/build_paving.py 把地面切成一塊一塊，一塊只有一種（人行道紅磚、安全島草、窄分隔島水泥）；剩下的是底層的舊水泥地
-    const gIsle = new Batch(), cem = new Batch();
+    const gIsle = new Batch(), cem = new Batch(), gSlate = new Batch(), gRose = new Batch(), gOcta = new Batch();
     if (D.pave) {
       const B = D.pave.brick; tris(ped, B.v, B.i, 0.026, (x, y, k) => { const c = Math.cos(B.a[k]), s = Math.sin(B.a[k]); return [(x * c + y * s) / 3.2, (y * c - x * s) / 3.2]; });
       tris(gIsle, D.pave.green.v, D.pave.green.i, 0.02, (x, y) => [x / 9, y / 9]); tris(cem, D.pave.cement.v, D.pave.cement.i, 0.02, (x, y) => [x / 5, y / 5]);
       gIsle.c.fill(0.93);
+      // 跟著路彎的鋪面（t：沿路幾公尺、離中線幾公尺）：浮羅岸的墨綠石板和粉紅地磚、Bukit Mata 的八角磚（收邊那一圈借紅磚的貼圖，磚轉九十度）
+      const go = (b, P, f) => { if (P) tris(b, P.v, P.i, 0.026, (x, y, k) => f(P.t[k * 2], P.t[k * 2 + 1])); };
+      go(gSlate, D.pave.slate, (s, d) => [s / 4.8, d / 4.8]); go(gRose, D.pave.rose, (s, d) => [s / 1.2, d / 1.2]); go(gOcta, D.pave.octa, (s, d) => [s / 2.8, d / 2.8]); go(ped, D.pave.edge, (s, d) => [d / 3.2, s / 3.2]);
     }
     const isles = D.parks.filter((p) => p.i).map((p) => unflat(p.p));
     world.addKeepOut((x, z) => isles.some((p) => inPoly(p, x, -z)));
@@ -832,6 +835,7 @@ export async function createWorld(scene) {
     add(lip, MT.weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 'ground', 0.9));
     add(gIsle, layer(grassTex, 1.2)); add(cem, layer(yard.map, 1.2, 0xe9e6de, { normalMap: yard.normalMap, roughness: 0.9 }));
     add(ped, layer(brickTex, 2, 0xffffff, { normalMap: brick.normalMap, roughness: 0.86 }));
+    add(gSlate, layer(slate.map, 2, 0xffffff, { normalMap: slate.normalMap, roughness: 0.8 })); add(gRose, layer(rose.map, 2, 0xffffff, { roughness: 0.85 })); add(gOcta, layer(octa.map, 2, 0xffffff, { normalMap: octa.normalMap, roughness: 0.88 }));
     add(lipTop, layer(null, 2.4, 0xffffff, { vertexColors: true }, 0.75));
     add(kerbTop, layer(kerbTex, 2.5, 0xffffff, { roughness: 0.9 }, 0.6));
     add(road, layer(asphaltTex, 3, 0xffffff, { sunk: true, solid: true }, 0.9));

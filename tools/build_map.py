@@ -1047,7 +1047,7 @@ for r in list(roads):                                                     # 地�
         o = l.difference(_lp.buffer(-1.0)); o = max(getattr(o, 'geoms', [o]), key=lambda g: g.length) if not o.is_empty else o
         if o.is_empty or o.length < 2.5 or _bm.distance(o) > 3: roads.remove(r)
         else: roads.remove(r)
-roads.append(dict(p=flat([(-25.4, -351.7), (-23.5, -349.3), (-20.2, -345.4)]), w=9.8, t='service', n='', o=0))   # 出入口：有棚子、有收費亭，一進一出兩條道（使用者 2026-12-28 給的 2026-02 街景，棚子的柱子用兩張街景交叉量出來）
+roads.append(dict(p=flat([(-24.0, -349.9), (-23.2, -348.95), (-20.2, -345.4)]), w=9.2, t='service', n='', o=0))   # 出入口：有棚子、有收費亭，一進一出兩條道（使用者 2026-12-28 給的 2026-02 街景，棚子的柱子用兩張街景交叉量出來）
 _u = lambda a, b: (lambda l: ((b[0] - a[0]) / l, (b[1] - a[1]) / l))(math.dist(a, b))  # noqa: E731
 def _row(a, b, side, off=2.6, pitch=2.6, f=48):                           # 沿著 a→b 那條邊停一排：side = 1 車頭朝左手邊的那條線、車停在右邊
     ux, uy = _u(a, b); nx, ny = -uy * side, ux * side

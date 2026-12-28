@@ -51,6 +51,11 @@ JOIN = [
 ]
 
 
+# 補圓角的時候補過頭、要還給人行道的轉角：壽山亭停車場大門兩邊（照 2026-02 街景：左邊的轉角往馬路突出來，電線桿和牌子站在上面）
+CUT = [[(-33.2, -340.2), (-31.7, -342.6), (-30.6, -345.0), (-29.7, -347.2), (-28.8, -348.5), (-27.9, -348.0), (-27.7, -346.4), (-26.4, -344.8), (-24.9, -343.0), (-26.5, -341.4), (-30.5, -339.0)],
+       [(-22.0, -355.0), (-19.2, -352.2), (-17.2, -349.8), (-14.5, -349.9), (-14.5, -358.5), (-17.0, -358.9)]]
+
+
 def polys(g):
     if g.is_empty:
         return []
@@ -103,6 +108,8 @@ def main(path, debug=None):
             if (hp.area < ISLAND_MIN_AREA and length < MEDIAN_MIN_LEN) or width < 1.0:
                 fills.append(hp.buffer(0.05))
     surface = unary_union([surface] + fills).buffer(0.02).buffer(-0.02)
+    cut0 = Polygon(CUT[0]).buffer(-0.45).buffer(0.45)
+    surface = surface.difference(unary_union([cut0] + [Polygon(q).buffer(-0.45).buffer(0.45).difference(unary_union(kerbed)) for q in CUT[1:]]))
     full = surface
     # 5. 車走的地面比人行道低一階，不能伸到建築底下（不然牆腳會懸空 15 公分）：扣掉建築（外推 25 公分）和北岸的甘榜屋。
     def unflat(f):
@@ -144,7 +151,7 @@ def main(path, debug=None):
     extra = full.difference(R)
     npieces, farea = len([g for g in polys(extra) if g.area > 0.35]), extra.area
     # 4. 路緣石
-    K = unary_union(kerbed)
+    K = unary_union(kerbed).difference(cut0)
     Kf = unary_union([K.buffer(SLIVER).buffer(-SLIVER)] + [f for f in fills if f.distance(K) < 0.5])
     Kf = Kf.intersection(surface.buffer(0.01)).union(K)
     Kf = Kf.buffer(0.02).buffer(-0.02)

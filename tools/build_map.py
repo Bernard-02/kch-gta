@@ -1038,6 +1038,13 @@ for q in ([(13.5, -374.6), (30, -372.0), (45, -371.2), (45, -376.7), (13.5, -377
     parks.append({'p': flat(q), 'n': '', 'w': 0, 'h': [], 'g': 1, 'i': 1})
 _i = next(i for i, q in enumerate(parking) if SPoly(unflat(q)).buffer(0).contains(SPoint(0, -331)))
 parking[_i] = flat([(-32.6, -325.4), (-31.2, -335.5), (-27.2, -345.6), (-20.1, -353.0), (-14, -349.2), (14, -351.6), (33.8, -350.6), (40.7, -332.2), (-27.4, -308.9)])      # 南邊讓出一條草坡（原本一路鋪到馬路旁邊）
+_lp = SPoly(unflat(parking[_i])).buffer(0)
+for r in list(roads):                                                     # 地圖檔在停車場裡面畫的車道不要（會把停車格擠掉）：只留進出口接到馬路的那一小段
+    l = SLine(unflat(r['p']))
+    if r['t'] == 'service' and l.intersects(_lp):
+        o = l.difference(_lp.buffer(-1.0)); o = max(getattr(o, 'geoms', [o]), key=lambda g: g.length) if not o.is_empty else o
+        if o.is_empty or o.length < 2.5 or _bm.distance(o) > 3: roads.remove(r)
+        else: r['p'] = flat([(round(x, 1), round(y, 1)) for x, y in o.coords])
 _u = lambda a, b: (lambda l: ((b[0] - a[0]) / l, (b[1] - a[1]) / l))(math.dist(a, b))  # noqa: E731
 def _row(a, b, side, off=2.6, pitch=2.6, f=48):                           # 沿著 a→b 那條邊停一排：side = 1 車頭朝左手邊的那條線、車停在右邊
     ux, uy = _u(a, b); nx, ny = -uy * side, ux * side

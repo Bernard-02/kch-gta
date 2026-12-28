@@ -344,9 +344,9 @@ export const parts = () => {
   const q = seeded(77); // 另外一組亂數：前面那些格子畫出來的樣子才不會變
   cell(12, () => { // 一團長針葉：從中間往四面放射，上面多、下面少
     g.lineCap = 'round';
-    for (let i = 0; i < 420; i++) {
+    for (let i = 0; i < 560; i++) {
       const a = -Math.PI / 2 + (q() + q() + q() - 1.5) * 2.3, r0 = q() * 42, L = 48 + 62 * q(), s = 0.5 + 0.75 * q(), x = 128 + Math.cos(a + (q() - 0.5)) * r0, y = 150 + Math.sin(a + (q() - 0.5)) * r0 * 0.8, b = a + (q() - 0.5) * 0.5;
-      g.strokeStyle = `rgb(${54 * s + 14 | 0},${92 * s + 20 | 0},${36 * s + 10 | 0})`; g.lineWidth = 3 + q() * 2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(b) * L * 0.6, y + Math.sin(b) * L * 0.6, x + Math.cos(b) * L, y + Math.sin(b) * L + 7); g.stroke();
+      g.strokeStyle = `rgb(${78 * s + 20 | 0},${100 * s + 24 | 0},${48 * s + 14 | 0})`; g.lineWidth = 1.9 + q() * 1.5; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(b) * L * 0.6, y + Math.sin(b) * L * 0.6, x + Math.cos(b) * L, y + Math.sin(b) * L + 7); g.stroke();
     }
   });
   cell(13, () => {

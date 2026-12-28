@@ -31,7 +31,7 @@ export default function build(site, kit) {
   const block = (a, b, up = 1.6) => w.addSeg(a.x, -a.y, b.x, -b.y, false, Math.min(lv(a.x, a.y), lv(b.x, b.y)) + base - 1, Math.max(lv(a.x, a.y), lv(b.x, b.y)) + base + up);
 
   // ================================================================ 灰藍色鐵欄杆（下坡右手邊，路緣石裡面）
-  const st = C('#7f8d98'), stD = shade(st, 0.82);
+  const st = C('#9dabb5'), stD = shade(st, 0.82);
   const railing = (s0, s1, off) => {
     const m = Math.max(1, Math.round((s1 - s0) / 2.05)); let prev = null;
     for (let j = 0; j <= m; j++) {
@@ -51,10 +51,10 @@ export default function build(site, kit) {
   railing(9, sIn, 3.86); railing(sOut, sOut + 9, 3.86);
 
   // ================================================================ 陡坡上的灌木、蕨、爬藤：一叢三、四片交叉的葉子
-  const leaf = [0.62, 0.72, 0.84, 0.95];
+  const leaf = [0.72, 0.84, 0.95, 1.1], tint = [[1, 1, 1], [1.35, 1.2, 0.95], [1.1, 1.05, 1.3], [1.6, 1.32, 0.8], [0.9, 1, 1]].map(([r, g, b]) => ({ r, g, b }));
   const bush = (x, y, r, h, k, near = true) => {
     const B = (near ? N : K)(x, y, 'leaf'), a0 = rnd(k, 1) * TAU;
-    for (let i = 0; i < 3; i++) { const a = a0 + i * Math.PI / 3, c = Math.cos(a) * r, s = Math.sin(a) * r, t = leaf[(k + i) % 4]; B.quad(V(x - c, y - s, -0.12), V(x + c, y + s, -0.12), V(x + c * 1.05, y + s * 1.05, h), V(x - c * 1.05, y - s * 1.05, h), su, WHITE, [t * 0.55, t * 0.55, t, t], [0, 1, 0]); }
+    for (let i = 0; i < 3; i++) { const a = a0 + i * Math.PI / 3, c = Math.cos(a) * r, s = Math.sin(a) * r, t = leaf[(k + i) % 4], cl = tint[Math.floor(rnd(k, 6) * 5)]; B.quad(V(x - c, y - s, -0.12), V(x + c, y + s, -0.12), V(x + c * 1.05, y + s * 1.05, h), V(x - c * 1.05, y - s * 1.05, h), su, cl, [t * 0.55, t * 0.55, t, t], [0, 1, 0]); }
   };
   {
     let k = 0;
@@ -81,7 +81,7 @@ export default function build(site, kit) {
       rod(Q, [g[0], g[1] - 0.3, g[2]], [g[0], g[1] + 1.9, g[2]], 0.035, 0.035, wire, { seg: 5 }); for (const h of [0.05, 0.5, 0.95, 1.4, 1.85]) rod(h > 1.8 ? Q : n, at(0, h), at(1, h), 0.012, 0.012, wire, { seg: 3 }); for (let j = 1; j < 20; j++) rod(n, at(j / 20, 0.05), at(j / 20, 1.85), 0.005, 0.005, wire, { seg: 3 });
       block(c, d, 1.9);
     }
-    for (let i = 0; i < 17; i++) { const p = R.at(s0 + 1 + i * 2.5, 8.4 + 0.7 * rnd(i, 31)), n = N(p.x, p.y, 'leaf'), B = i % 2 ? n : K(p.x, p.y, 'leaf'); // 棕竹
+    for (let i = 0; i < 34; i++) { const p = R.at(s0 + 1 + i * 1.25, 8.3 + 0.7 * rnd(i, 31)), n = N(p.x, p.y, 'leaf'), B = i % 2 ? n : K(p.x, p.y, 'leaf'); // 棕竹
       for (let j = 0; j < 15; j++) { const a = j * 2.4 + i, r = 0.15 + 0.6 * rnd(j, i), h = 0.35 + 1.45 * rnd(i, j + 3), s = 0.42 + 0.16 * rnd(j, i + 5), c = Math.cos(a), e = Math.sin(a), x = p.x + c * r, y = p.y + e * r, t = 0.62 + 0.4 * rnd(i, j + 9), o = s * 0.8;
         B.quad(V(x + e * s, y - c * s, h - 0.1), V(x - e * s, y + c * s, h - 0.1), V(x - e * s + c * o, y + c * s + e * o, h + s * 1.25), V(x + e * s + c * o, y - c * s + e * o, h + s * 1.25), fu, WHITE, [t * 0.7, t * 0.7, t * 1.15, t * 1.15], [0, 1, 0]); } }
   }
@@ -157,7 +157,7 @@ export default function build(site, kit) {
 
   // ================================================================ 白色矮牆＋鐵欄杆，牆後面一排綠籬
   {
-    const L = path(WALL), m = Math.round(L.len / 2), white = paint('#e9e8e4', 1.45), c = C('#9aa1a5');
+    const L = path(WALL), m = Math.round(L.len / 2), white = paint('#f2f1ec', 1.85), c = C('#aab1b5');
     for (let j = 0; j < m; j++) { const a = L.at(L.len * j / m), b = L.at(L.len * (j + 1) / m), l = Math.hypot(b.x - a.x, b.y - a.y), F = new Frame(a.x, -a.y, (b.x - a.x) / l, -(b.y - a.y) / l, (b.y - a.y) / l, (b.x - a.x) / l), y0 = Math.min(lv(a.x, a.y), lv(b.x, b.y)), P = K(a.x, a.y, 'lwall'), Q = K(a.x, a.y, 'prop'), n = N(a.x, a.y, 'prop');
       F.box(P, 0, l, y0 - 0.3, y0 + 0.78, -0.09, 0.09, white, 'fb' + (j === 0 ? 'l' : '') + (j === m - 1 ? 'r' : ''), 3); F.box(P, -0.01, l + 0.01, y0 + 0.78, y0 + 0.86, -0.12, 0.12, white, 'fbtd', 3);
       F.box(Q, -0.03, 0.03, y0 + 0.86, y0 + 1.72, -0.03, 0.03, c, 'fblr', 0); for (const [h, r] of [[1.28, 0.018], [1.7, 0.028]]) rod(Q, F.p(0, y0 + h, 0), F.p(l, y0 + h, 0), r, r, c, { seg: 4 });
@@ -176,8 +176,8 @@ export default function build(site, kit) {
     for (let j = 0; j < M; j++) {
       const t = j / (M - 1), h = H * (0.2 + 0.79 * t), r = (2.7 * (1 - t) ** 0.7 + 0.3) * (0.75 + 0.5 * rnd(ti, j)), nb = t > 0.85 ? 3 : 5;
       for (let i = 0; i < nb; i++) {
-        if (rnd(i + ti * 5, j) < 0.1 && t < 0.8) continue;
-        const a = i * TAU / nb + j * 1.9 + rnd(j, i + ti) * 0.8, l = r * (0.65 + 0.6 * rnd(i, j + ti * 7)), up = 0.05 + 0.5 * t + 0.3 * rnd(i + 3, j), c = Math.cos(a), s = Math.sin(a), o = at(h), P = (q) => [o[0] + c * l * q * Math.cos(up), o[1] + l * q * Math.sin(up) + 0.12 * l * q * q, o[2] + s * l * q * Math.cos(up)], z = 0.42 + 0.16 * l, k = (0.62 + 0.45 * rnd(i, j)) * (0.8 + 0.3 * t);
+        if (rnd(i + ti * 5, j) < 0.2 && t < 0.8) continue;
+        const a = i * TAU / nb + j * 1.9 + rnd(j, i + ti) * 0.8, l = r * (0.65 + 0.6 * rnd(i, j + ti * 7)), up = 0.05 + 0.5 * t + 0.3 * rnd(i + 3, j), c = Math.cos(a), s = Math.sin(a), o = at(h), P = (q) => [o[0] + c * l * q * Math.cos(up), o[1] + l * q * Math.sin(up) + 0.12 * l * q * q, o[2] + s * l * q * Math.cos(up)], z = 0.36 + 0.13 * l, k = (0.72 + 0.45 * rnd(i, j)) * (0.8 + 0.3 * t);
         rod(n, o, P(0.95), 0.035, 0.015, bark, { seg: 3 });
         for (const q of l > 1.6 ? [0.45, 0.74, 1] : l > 0.8 ? [0.6, 1] : [0.9]) puff(B, P(q), z * (0.85 + 0.3 * rnd(i, q * 9 + j)), a + q * 3, k * (0.75 + 0.35 * q));
       }

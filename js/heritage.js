@@ -13,6 +13,16 @@ import wfMaroon from './lm/wf_kiosk_maroon.js';
 import wfGreen from './lm/wf_kiosk_green.js';
 import wfPergola, { long as wfPergolaLong } from './lm/wf_pergola.js';
 import wfTable from './lm/wf_table.js';
+import wfBags from './lm/wf_bags.js';
+import wfKebab from './lm/wf_kebab.js';
+import wfCorn from './lm/wf_corn.js';
+import wfCraft from './lm/wf_craft.js';
+import wfUmbrella from './lm/wf_umbrella_stall.js';
+import wfFoodTent from './lm/wf_food_tent.js';
+import wfChinese from './lm/wf_chinese_pavilion.js';
+import wfLetters from './lm/wf_letters.js';
+import wfBusstop from './lm/wf_busstop.js';
+import wfTicket from './lm/wf_ticket.js';
 import { satay as wfSatay, gula as wfGula, souvenir as wfSouvenir } from './lm/wf_tent.js';
 import { createKit } from './lmkit.js';
 import { lift } from './shophouse.js';
@@ -163,6 +173,9 @@ export const PROPS = {
   'wf-jetty': { build: wfJetty, size: 8 },   // 河濱的碼頭亭 ×3（位置在 js/riverside.js 的 props，下面的 wf-* 都是）
   'wf-tower': { build: wfTower, size: 8 }, 'wf-round': { build: wfRound, size: 8 }, 'wf-croc': { build: wfCroc, size: 2 }, 'wf-toilet': { build: wfToilet, size: 14 }, 'wf-court': { build: wfCourt, size: 26 },
   'wf-kiosk-drinks': { build: wfDrinks, size: 6 }, 'wf-kiosk-maroon': { build: wfMaroon, size: 6 }, 'wf-kiosk-green': { build: wfGreen, size: 6 }, 'wf-table': { build: wfTable, size: 3 },
+  'wf-bags': { build: wfBags, size: 4 }, 'wf-kebab': { build: wfKebab, size: 5 }, 'wf-corn': { build: wfCorn, size: 6 }, 'wf-craft': { build: wfCraft, size: 6 }, 'wf-umbrella': { build: wfUmbrella, size: 6 }, 'wf-food-tent': { build: wfFoodTent, size: 14 },
+  'wf-chinese-pavilion': { build: wfChinese, size: 7 }, 'wf-letters': { build: wfLetters, size: 7 }, 'wf-busstop': { build: wfBusstop, size: 15 }, 'wf-ticket': { build: wfTicket, size: 3 },
+  'wf-tent-satay-dark': { build: (s, k) => wfSatay(s, k, { cloth: '#4a4a50' }), size: 6 },
   'wf-pergola': { build: wfPergola, size: 14 }, 'wf-pergola-long': { build: wfPergolaLong, size: 18 },
   'wf-tent-satay': { build: (s, k) => wfSatay(s, k), size: 6 }, 'wf-tent-gula': { build: (s, k) => wfGula(s, k), size: 6 }, 'wf-tent-souvenir': { build: (s, k) => wfSouvenir(s, k), size: 6 },
   'astana-landing': { build: astanaLanding, size: 10, face: { to: [-438.4, 246.6], exact: true }, keep: 7 },   // 總督府的碼頭亭、圍牆、草坡上的 ASTANA 字

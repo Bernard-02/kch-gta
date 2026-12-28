@@ -63,6 +63,13 @@
   - 尺寸是從街景、平台環景、衛星圖交會量的：`/home/claude/refs/landmarks/NOTES_tpk.md`。對照工具 `/home/claude/scratch/tpkview.py`：用照片的相機位置拍模型、左右並排。
   - 使用者原本的模型還留在 `assets/temple/`（遊戲已經沒有用到；舊的 `js/temple.js` 和 `js/data/temple*` 在第 26 版以前的 git 紀錄裡，備份在 `/home/claude/old_temple/`）。
 - `js/terrain.js`：地勢（地面的高低起伏）。讀 `js/data/terrain.json`，提供「這一點多高」、地面法線、把一包平地上的三角形蓋到地勢上（`drape`）。說明見上面 `world.js` 的「地勢」。
+- `js/cull.js`：**只畫看得到的東西**（第 28 版）。`world.js` 用 `add()` 加進場景的大網格，載入最後會照位置切成小塊（`cull.add`，共用頂點、索引照位置重排），每一格把「在視野裡、又沒有整個被房子擋住」的塊接成幾段來畫；影子另外算（畫面外的房子還是會把影子投進來）。
+  - 擋得住視線的房子：`cull.block(外框, 牆頂高度)`；店屋由 `world.js` 的 `blockView` 自動登記（往內縮掉騎樓），地標登記在 `heritage.js` 的 `SOLID`（`[高度, 內縮]`，只登記真的不透明的那一段；底層挑空的內縮要大）。
+  - 「很多個一樣的」（路燈、護柱、燈籠、欄杆、花盆…）用 `world.nearInst(InstancedMesh, [[x, z, 矩陣], …], 多遠以內, 比這近的不畫)`：只放看得到的。第四個參數拿來分遠近兩種細緻度。自己寫的清單用 `world.seen(x, z, 半徑, 頂, 底)` 問。
+  - 會動的、自己搬位置的網格不要丟進 `add()`（切塊之後位置是固定的）。整個關掉：`world.cull.enabled = false`。**改了之後跑 `tools/cull_check.py`**（同一個畫面開、關各畫一次逐點比，要 0 差異）。
+- `js/riverside.js` + `js/riverrail.js`：**河濱步道**（第 28 版）。`planRiverside` 把南岸河岸線變成「沿岸走多遠 s、離岸幾公尺 off」的座標（`pt(s, off)`、`near(x, y)`），欄杆、地磚、燈柱、花盆、石階、碼頭亭、浮動碼頭、檔口（`props`）都用它擺。`riverrail.js` 是欄杆：花格鑄鐵（`runs`）和直條（`bars`），近的是真的鐵條、遠的是透明貼圖。步道以外的 Gambier、Riverbank 兩段在 `ZONES`。
+  - 檔口、亭子、白塔、鱷魚、座位區的模型在 `js/lm/wf_*.js`（共用零件 `wf_parts.js`、`wf_jetty.js`），登記在 `heritage.js` 的 `PROPS`，位置在 `riverside.js` 的 `props`。普查筆記和參考圖：`/home/claude/refs/waterfront/NOTES_WF.md`、`stalls.json`。
+  - 浮動碼頭和舷梯比岸低：`river.lowAt(x, z)` 給高度，`world.groundAt` 會先問它。
 - `js/env.js`：色調映射、光線、環境貼圖。`js/materials.js`：載入時用 canvas 生成的材質（舊灰泥、鐵捲門、木百葉、地磚、屋瓦…，部分有法線貼圖）和一層依世界座標的髒污。
 - `js/shophouse.js`：店屋的立體部分（真的凹進去的五腳基、店內、凹窗與百葉、簷口、盒狀招牌、遮雨棚、冷氣、水管電線）。`js/street.js`：街道小物（護柱、花槽、路邊裝飾用的摩托車、垃圾桶、標誌桿、水溝蓋、導盲磚、車底陰影）。
 - `js/scooter.js`：摩托車（kapcai）車身，七種配色，另有路邊停放用的簡化版 `parkedScooterGeometry`。
@@ -81,7 +88,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 27 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 28 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
 ## 怎麼測
@@ -307,10 +314,17 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 照沿街筆記補的：浮羅岸路尾南側一整排店屋、Green Hill 的文華酒店和粉紅樓（`EXTRA_BUILDINGS` 3018～3022，外框是照路邊推的）；`SURVEYED` 改掉樓層或種類猜錯的十棟；90370 不是樓，改成草坡。
 - **地圖邊界**：2.4 公尺的藍白圍籬降到 1.3 公尺，路通出去的地方改放紅白塑膠路障，看得到外面的街（以前浮羅岸路中間被一道高牆切開）。
 
+## 第 28 版做了什麼（2026-12-28）
+- **Tun Jugah 前面三線道**（使用者：「我記得tun jugah這裏是三個lane的車道，目前游戲裏面是2個」）：`build_map.py` 的 `REAL_LANES`（寬度、線道數）；全城的車道線改成照線道數畫（`world.js` 的 `laneLines`，`r.l` 線道數、`r.dbl` 雙白實線那幾段），路面字 `build_marks.py` 的 `WORDS`（SLOW）。
+- **只畫看得到的東西**（使用者：「render的時候也可以只render目前viewport看得到的東西」）：`js/cull.js`，說明在上面。同一個位置要畫的面平均少六成，畫幾次也少一半（數字：起點 666 次／127 萬面 → 574 次／99 萬面，而且這一版河邊還多了很多東西；廟口 461／121 萬 → 376／57 萬；Tun Jugah 213／86 萬 → 171／30 萬）。
+- **河濱整條重做**（使用者：「河濱的那些應該是有一些檔口的…現在感覺空空的，而且河濱的圍欄好像也不太正確」）：矮石牆和米白欄杆換成黑色鑄鐵花欄杆；渦紋地磚、圓盤燈柱和彩色燈泡串、方尖花盆、橘色垃圾桶、長椅；四座碼頭亭、浮動碼頭、舷梯；方塔前面的下水石階和鱷魚；白塔、圓亭、公廁；檔口照 2024-02 的夜景環景（最熱鬧的時候）。河水從藍綠改成土黃綠。
+  - **檔口的年代**：DBKU 2024-07-01 起不准在河濱擺攤，2024-09 街景是空的；2025-10 以後的評論又說有。使用者記得有攤子，所以照 2024-02 做。使用者如果說現在哪些攤還在、哪些不在，改 `riverside.js` 的 `props`。
+  - 飲料冰櫃、攤位看板都不放真的商標；字只有普查看得清楚的店名。
+
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0. **載入畫面用哪一張**：等使用者從三張裡選（或再指定角度）。
 0.5. 坡度的後續：使用者看過之後哪裡的坡不對，在 `tools/build_terrain.py` 調（哪一條路要更陡／更平、哪一塊要整平）；Hilton 靠山那一側的擋土牆；斜坡店屋門口的樓梯。
-1. 地標之後要補的：舊砂拉越博物館（-677,-524）和天橋、Block G 那一排拱廊店屋、藍屋頂消防局（-650,-150）、Jalan McDougall 天橋、(100,-385) 的老宅大門、河濱綠色公廁、北岸的甘榜。
+1. 地標之後要補的：舊砂拉越博物館（-677,-524）和天橋、Block G 那一排拱廊店屋、藍屋頂消防局（-650,-150）、Jalan McDougall 天橋、(100,-385) 的老宅大門、北岸的甘榜。
 1.5. 店名第二批（正在抄）：Gambier、India、Khoo Hun Yeang、Jawa、Green Hill、Borneo、浮羅岸、Abell 一帶 → `streets_B.json`，合併到 `tools/shops_street.json`。
 2. 車子拉到新街道的水準；使用者想要 Myvi、Axia、Hilux 這類常見車（不放廠牌標誌）。
 3. 現代大樓、古蹟建築的立面深度和材質。

@@ -13,7 +13,7 @@ const BAND = [0.9, 10.5];              // 渦紋地磚：從收邊到花圃
 const W0 = [-436.7, 118.9], TOWER = [-385, 74], EAST = [190, -121];
 const JET = [[-307, -13], [-242, -65], [-178, -105], [112, -150]], ROUND = [-103, -147];
 // 步道以外、一樣沿著南岸的兩段：Gambier 河邊也是花欄杆，Riverbank 前面是直條欄杆
-const ZONES = [[-745, -509, 'cast'], [198, 482, 'bars']];
+const ZONES = [[-745, -509, 'cast'], [189, 482, 'bars']];
 
 export function planRiverside(SOUTH) {
   const n = SOUTH.length, len = [0]; for (let i = 1; i < n; i++) len.push(len[i - 1] + Math.hypot(SOUTH[i][0] - SOUTH[i - 1][0], SOUTH[i][1] - SOUTH[i - 1][1]));
@@ -24,10 +24,13 @@ export function planRiverside(SOUTH) {
   const at = (s, w = 5) => { const p = raw(s), a = raw(s - w), b = raw(s + w), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L; return { x: p[0], y: p[1], tx, ty, nx: ty, ny: -tx }; };
   const pt = (s, off) => { const p = at(s); return [p.x + p.nx * off, p.y + p.ny * off]; };
   const sOf = (q) => near(q[0], q[1])[0];
-  const s0 = sOf(W0), sT = sOf(TOWER), s1 = sOf(EAST);
+  const s0 = sOf(W0), sT = sOf(TOWER), s1 = len[SOUTH.reduce((b, q, i) => (Math.hypot(q[0] - EAST[0], q[1] - EAST[1]) < Math.hypot(SOUTH[b][0] - EAST[0], SOUTH[b][1] - EAST[1]) ? i : b), 0)];   // 停在河岸線的頂點上，跟下一段欄杆剛好接起來
   const jet = JET.map((c) => { const s = sOf(c), p = at(s); return { s, p, c: [p.x - p.nx * 6.8, p.y - p.ny * 6.8], to: [p.x - p.nx * 60, p.y - p.ny * 60] }; });
   const tower = (() => { const p = at(sT, 9); return { s: sT, p, c: [p.x + p.nx * 2.9, p.y + p.ny * 2.9], to: [p.x - p.nx * 60, p.y - p.ny * 60] }; })();
-  const steps = [s0, sT - 3.6];                                   // 方塔前的石階
+  // 方塔前的石階：河岸在白塔那裡有一個缺角，最後 7 公尺改成照前面的方向直直過去，停在白塔的牆角前面
+  const sx = sT - 7, stepPt = (s, off) => { const p = at(Math.min(s, sx), 5), d = Math.max(0, s - sx); return [p.x + p.tx * d + p.nx * off, p.y + p.ty * d + p.ny * off]; };
+  const corner = [tower.c[0] - tower.p.tx * 2.7 - tower.p.nx * 2.7, tower.c[1] - tower.p.ty * 2.7 - tower.p.ny * 2.7], q0 = stepPt(sx, 0), qp = at(sx);
+  const steps = [s0, sx + (corner[0] - q0[0]) * qp.tx + (corner[1] - q0[1]) * qp.ty + 0.5];
   const round = (() => { const s = sOf(ROUND), p = at(s, 9); return { s, p, c: [p.x - p.nx * 3.75, p.y - p.ny * 3.75], to: [p.x - p.nx * 60, p.y - p.ny * 60] }; })();   // 圓亭：半圓的台子伸進河裡
   const gaps = [...jet.map((j) => [j.s - 2.4, j.s + 2.4]), [round.s - 3.3, round.s + 3.3]].sort((a, b) => a[0] - b[0]);              // 欄杆的開口：走進碼頭亭
   // 亭子之間：兩頭舷梯、中間浮動碼頭
@@ -35,7 +38,7 @@ export function planRiverside(SOUTH) {
     const A = jet[a], B = jet[b], O = 3.1, pa = [A.p.x + A.p.tx * 4 - A.p.nx * O, A.p.y + A.p.ty * 4 - A.p.ny * O], pb = [B.p.x - B.p.tx * 4 - B.p.nx * O, B.p.y - B.p.ty * 4 - B.p.ny * O];
     const L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]); return { pa, pb, L, ux: (pb[0] - pa[0]) / L, uy: (pb[1] - pa[1]) / L, g: 10 };
   });
-  const P = { raw, near, at, pt, sOf, s0, s1, sT, jet, round, tower, steps, gaps, floats, BAND, len };
+  const P = { raw, near, at, pt, stepPt, corner, sOf, s0, s1, sT, jet, round, tower, steps, gaps, floats, BAND, len };
   // ---------- 小建築和檔口擺在哪裡（js/lm/wf_*.js；heritage.js 的 PROPS 登記）：k 種類、s 沿岸的位置、off 離岸幾公尺、f 正面朝河(1)／朝馬路(-1)、r 樹和小東西要讓開的半徑
   // 檔口的年代以 2024-02 的夜景環景為準（最熱鬧的時候）。位置是普查點出來的；棚架和帳篷往馬路那邊挪一點，步道才走得過去
   const put = (k, s, off, r, f = 1) => { const p = at(s, 9), x = p.x + p.nx * off, y = p.y + p.ny * off; return { k, s, off, r, x, y, to: [x - p.nx * 60 * f, y - p.ny * 60 * f] }; };
@@ -47,6 +50,12 @@ export function planRiverside(SOUTH) {
     put('wf-kiosk-maroon', sp(-260.2, -70.9), 10.9, 4), put('wf-tent-gula', sp(-240, -80), 7.6, 4),
     put('wf-pergola-long', sp(-229, -94), 15.4, 9.5), put('wf-tent-satay', sp(-226, -88), 6.6, 4), put('wf-kiosk-green', sp(-215, -102), 14.6, 4.4),
     put('wf-tent-souvenir', sp(-203.6, -104.5), 6.6, 4), put('wf-pergola', sp(-202, -111.5), 15.4, 8), put('wf-kiosk-drinks', sp(-189.8, -112.5), 10.8, 3.4), put('wf-table', sp(-173.2, -119.3), 9.8, 1.8),
+    put('wf-bags', sp(-319, -32.2), 14.5, 3), put('wf-kebab', sp(-297.4, -39.4), 9.4, 3.2),
+    put('wf-chinese-pavilion', sp(-147, -132.5), 10.6, 3.8), put('wf-food-tent', sp(-137, -144) + 1, 16, 8),
+    put('wf-corn', sp(-94.2, -164.2), 10.6, 3.6), put('wf-craft', sp(-87, -168) + 0.6, 9.6, 3.4), put('wf-umbrella', sp(-80, -173.2) + 1.6, 10.8, 3.4),
+    ...[['gula', 8, -188], ['satay-dark', 34, -184], ['souvenir', 59, -179], ['satay', 83, -168]].map(([k, x, y]) => put('wf-tent-' + k, sp(x, y), 6.8, 4)),   // Hilton 前面那一排帳篷
+    put('wf-letters', sp(157, -140), 8.6, 3.8, -1), { k: 'wf-busstop', s: -1, off: 0, r: 7.5, x: -493, y: 87, to: [-493 - 36.1, 87 - 47.9] },   // 立體字正面朝步道和馬路
+    { k: 'wf-ticket', s: -1, off: 0, r: 0, x: jet[2].c[0] + 2.4, y: jet[2].c[1] + 1, to: [jet[2].c[0] + 2.4 - 58, jet[2].c[1] + 1 - 15.5] },
     put('wf-toilet', sp(-315, -45), 25.8, 8, -1), { k: 'wf-round', s: round.s, off: -3.75, r: 0, x: round.c[0], y: round.c[1], to: round.to }, { k: 'wf-court', s: -1, off: 0, r: 0, x: -376, y: 42, to: [-376 + 60 * 0.809, 42 + 60 * 0.588] },
     ...[0.24, 0.5, 0.78].map((t) => put('wf-croc', s0 + (sT - 3.6 - s0) * t, -1.6, 0)),
   ];
@@ -112,13 +121,18 @@ export function buildRiverside(scene, world, P, env) {
   // ---------- 石階：坐得下的矮牆＋六階下到水邊，最外面一條黃褐色的邊
   {
     const c = COL('#8493a0'), d = COL('#74828e'), t = COL('#a3a9ab'), y = COL('#a08a5c'), wal = COL('#9aa3a8');
+    const sp = P.stepPt;
     for (let s = steps[0]; s < steps[1] - 0.01; s += 2) {
-      const e = Math.min(steps[1], s + 2), Q = (o, h) => [V(pt(s, o), h), V(pt(e, o), h)], face = (o, h0, h1, col) => { const [a0, a1] = Q(o, h0), [b0, b1] = Q(o, h1); B.quad(a0, a1, b1, b0, null, col); }, top = (o0, o1, h, col) => { const [a0, a1] = Q(o0, h), [b0, b1] = Q(o1, h); B.quad(a0, a1, b1, b0, null, col, [0, 1, 0]); };
+      const e = Math.min(steps[1], s + 2), Q = (o, h) => [V(sp(s, o), h), V(sp(e, o), h)], face = (o, h0, h1, col) => { const [a0, a1] = Q(o, h0), [b0, b1] = Q(o, h1); B.quad(a0, a1, b1, b0, null, col); }, top = (o0, o1, h, col) => { const [a0, a1] = Q(o0, h), [b0, b1] = Q(o1, h); B.quad(b0, b1, a1, a0, null, col, [0, 1, 0]); };
       face(0.62, -0.02, 0.45, wal); top(0, 0.62, 0.45, t); face(0, -0.2, 0.45, wal);
       for (let k = 0; k < 6; k++) { const o = -0.62 * k, h = -0.2 - 0.185 * k; top(o - 0.62, o, h, k === 5 ? y : c); face(o - 0.62, h - 0.185, h, k === 5 ? y : d); }
     }
-    for (const s of steps) { const a = pt(s, 0.62), b = pt(s, 0); B.quad(V(a, 0), V(b, 0), V(b, 0.45), V(a, 0.45), null, wal); for (let k = 0; k < 6; k++) { const p = pt(s, -0.62 * k), q = pt(s, -0.62 * (k + 1)), h = -0.2 - 0.185 * k; B.quad(V(p, -2), V(q, -2), V(q, h), V(p, h), null, d); } }
-    for (let s = steps[0]; s < steps[1]; s += 4) seg(pt(s, 0.62), pt(Math.min(steps[1], s + 4), 0.62));
+    for (const s of steps) { const a = sp(s, 0.62), b = sp(s, 0); B.quad(V(a, 0), V(b, 0), V(b, 0.45), V(a, 0.45), null, wal); for (let k = 0; k < 6; k++) { const p = sp(s, -0.62 * k), q = sp(s, -0.62 * (k + 1)), h = -0.2 - 0.185 * k; B.quad(V(p, -2), V(q, -2), V(q, h), V(p, h), null, d); } }
+    for (let s = steps[0]; s < steps[1]; s += 4) seg(sp(s, 0.62), sp(Math.min(steps[1], s + 4), 0.62));
+    // 矮牆轉個彎接到白塔的牆角
+    { const a = sp(steps[1] - 0.31, 0.62), b = P.corner, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, R = (o, w) => [a[0] + ux * o - uy * w, a[1] + uy * o + ux * w], A = R(-0.3, -0.31), C1 = R(L, -0.31), D1 = R(L, 0.31), E = R(-0.3, 0.31);
+      B.quad(V(E, 0.452), V(D1, 0.452), V(C1, 0.452), V(A, 0.452), null, t, [0, 1, 0]); B.quad(V(A, -1.4), V(C1, -1.4), V(C1, 0.452), V(A, 0.452), null, wal); B.quad(V(D1, -1.4), V(E, -1.4), V(E, 0.452), V(D1, 0.452), null, wal);
+      seg(sp(steps[1] - 0.62, 0.62), b); seg([tower.c[0] + tower.p.tx * 2.7 - tower.p.nx * 2.7, tower.c[1] + tower.p.ty * 2.7 - tower.p.ny * 2.7], pt(tower.s + 3.2, 0.4)); }
   }
   // ---------- 浮動碼頭、鋁舷梯、藍燈圓樁
   const rails = [], alu = new Batch(), deck = new Batch(), piles = [];
@@ -153,10 +167,11 @@ export function buildRiverside(scene, world, P, env) {
     const L = (x, z) => [j.c[0] + j.p.tx * x - j.p.nx * z, j.c[1] + j.p.ty * x - j.p.ny * z], y = 0.02;  // x 往東、z 往河
     const K = (...q) => rails.push(q.map(([x, z]) => [...L(x, z), y]));
     const hasE = floats.some((f) => f.pa && Math.hypot(f.pa[0] - L(4, -3.7)[0], f.pa[1] - L(4, -3.7)[1]) < 2), hasW = floats.some((f) => Math.hypot(f.pb[0] - L(-4, -3.7)[0], f.pb[1] - L(-4, -3.7)[1]) < 2);
-    for (const [m, has] of [[1, hasE], [-1, hasW]]) { const X = 3.85 * m; if (has) { K([2.4 * m, -6.4], [X, -6.4], [X, -4.65]); K([X, -2.75], [X, 3.85], [1.1 * m, 3.85]); } else K([2.4 * m, -6.4], [X, -6.4], [X, 3.85], [1.1 * m, 3.85]); }
+    for (const [m, has] of [[1, hasE], [-1, hasW]]) { const X = 3.85 * m; if (has) { K([2.4 * m, -7.2], [X, -6.35], [X, -4.65]); K([X, -2.75], [X, 3.85], [1.1 * m, 3.85]); } else K([2.4 * m, -7.2], [X, -6.35], [X, 3.85], [1.1 * m, 3.85]); }
     seg(L(-1.1, 3.95), L(1.1, 3.95)); // 正面上船的開口：走不出去
   }
   for (const r of rails) for (let i = 0; i < r.length - 1; i++) seg(r[i], r[i + 1]);
+  seg(pt(s1, 0.4), pt(s1, -0.6));
   railing(scene, world, rails.concat(env.cast || []), env.bars || []);   // cast、bars：步道以外的兩段（world.js 河岸那一圈收集的）
   // ---------- 燈柱、燈泡串、花盆、垃圾桶、長椅（都是 nearInst：只畫附近看得到的）
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);

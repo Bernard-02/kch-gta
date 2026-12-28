@@ -217,3 +217,47 @@ function draw(g) {
   // 黑板菜單：只有小圖和一條一條的粉筆線
   cell(7, 3, 1, 1, () => { R('#23332c', 0, 0, 64, 64); R('#f2e6a8', 12, 6, 40, 4); [['#f0a33a', 18], ['#e2574a', 30], ['#8fd06a', 42], ['#8fd3f0', 54]].forEach(([c, y]) => { O(c, 11, y, 4.5); R('#e9efe8', 20, y - 2, 24, 2.2); R('#9fb0a6', 20, y + 1.5, 16, 1.6); R(c, 50, y - 2, 8, 4); }); });
 }
+
+// ---------------------------------------------------------------- 第二批用的（K3～K8、N1、D3、D4、F2）
+// 手推櫃的箱體：前緣上角是圓的（從側面看），o：{ seams 直的接縫幾條, wheel 輪子半徑, dark 接縫和踢腳的顏色 }
+export function cart(B, b, F, x0, x1, y0, h, z0, z1, col, o = {}) {
+  const pr = [[z1, y0], [z1, h - 0.17], [z1 - 0.045, h - 0.06], [z1 - 0.14, h], [z0, h]], P = (x, i) => F.p(x, pr[i][1], pr[i][0]), dk = o.dark || shade(col, 0.62);
+  for (let i = 0; i < 4; i++) fan(B, [P(x0, i), P(x1, i), P(x1, i + 1), P(x0, i + 1)], col, [1, 1.08, 1.14, 1.1][i]);
+  fan(B, [F.p(x1, y0, z0), F.p(x0, y0, z0), F.p(x0, h, z0), F.p(x1, h, z0)], col, 0.75);
+  fan(B, [F.p(x1, y0, z1), F.p(x1, y0, z0), P(x1, 4), P(x1, 3), P(x1, 2), P(x1, 1)], col, 0.9); fan(B, [F.p(x0, y0, z0), F.p(x0, y0, z1), P(x0, 1), P(x0, 2), P(x0, 3), P(x0, 4)], col, 0.9);
+  F.box(b, x0 - 0.01, x1 + 0.01, y0, y0 + 0.05, z0 - 0.01, z1 + 0.012, dk, 'fblr', 0); const n = o.seams ?? 2; for (let i = 1; i <= n; i++) { const x = x0 + (x1 - x0) * i / (n + 1); F.box(b, x - 0.008, x + 0.008, y0 + 0.05, h - 0.17, z1, z1 + 0.008, dk, 'flr', 0); }
+  const r = o.wheel ?? 0.08; if (r) for (const x of [x0 + 0.16, x1 - 0.16]) for (const z of [z0 + 0.12, z1 - 0.12]) wheel(b, F, x, r, z, r);
+}
+// 直立玻璃門冰櫃：frame 門框、side 側面的顏色；沒有商標和字。面朝 +z
+export function fridge(T, F, x0, x1, z0, z1, h, o = {}) {
+  const { A, a } = T, fr = o.frame || H('#1f2124'), sd = o.side || fr, ix0 = x0 + 0.06, ix1 = x1 - 0.06, y0 = 0.36, y1 = h - 0.26, zi = z1 - 0.36, inn = H('#eef6f8', 1.7), W = H('#f1f2ee');
+  F.box(A, x0, x1, 0.06, h, z0, z1, sd, 'blrt', 0); F.box(A, x0, x1, 0.06, y0, z1 - 0.02, z1, fr, 'f', 0); F.box(A, x0, x1, y1, h, z1 - 0.02, z1, fr, 'f', 0); F.box(A, x0, ix0, y0, y1, zi, z1, fr, 'f', 0); F.box(A, ix1, x1, y0, y1, zi, z1, fr, 'f', 0); F.box(A, x0, ix0, y0, y1, zi, z1, inn, 'r', 0); F.box(A, ix1, x1, y0, y1, zi, z1, inn, 'l', 0);
+  F.box(A, ix0, ix1, y0, y1, zi - 0.02, zi, inn, 'f', 0); F.box(A, ix0, ix1, y0 - 0.02, y0, zi, z1, inn, 't', 0); F.box(A, ix0, ix1, y1, y1 + 0.02, zi, z1, inn, 'd', 0, 1.6); F.box(A, x0 + 0.03, x1 - 0.03, 0, 0.06, z0 + 0.05, z1 - 0.05, INK, 'fblr', 0);
+  F.box(a, x0 + 0.05, x1 - 0.05, y1 + 0.05, h - 0.05, z1, z1 + 0.014, o.head || H('#3fae5a', 1.7), 'flrtd', 0); for (let i = 0; i < 4; i++) F.box(a, x0 + 0.1, x1 - 0.1, 0.12 + i * 0.045, 0.135 + i * 0.045, z1, z1 + 0.006, H('#5a5f62'), 'f', 0);
+  const cs = (o.drinks || ['#38a852', '#f29a1f', '#e2382c', '#f3d02c', '#2f6fd0', '#e2487f', '#7a3b22', '#dfe9ee']).map((c) => H(c, 1.6)), rows = o.rows || 5, st = (y1 - y0) / rows, n = Math.floor((ix1 - ix0) / 0.102);
+  for (let r = 0; r < rows; r++) { const y = y0 + r * st; if (r) F.box(a, ix0, ix1, y - 0.012, y, zi, z1 - 0.05, H('#cfd8dc'), 'ftd', 0); for (let i = 0; i < n; i++) { const x = ix0 + (ix1 - ix0) * (i + 0.5) / n, c = cs[(i + r * 3 + (i >> 1) + (o.seed || 0)) % cs.length]; if ((r + (o.seed || 0)) % 2) can(a, F, x, y, z1 - 0.12, 0.042, 0.14, c, undefined, 5); else bottle(a, F, x, y, z1 - 0.13, 0.042, Math.min(0.22, st - 0.03), c, r === 2 ? W : H('#d8362a')); } }
+  for (const [xa, xb] of [[ix0, ix0 + 0.028], [ix1 - 0.028, ix1]]) F.box(a, xa, xb, y0, y1, z1 - 0.02, z1 + 0.004, INK, 'flr', 0); for (const [ya, yb] of [[y0, y0 + 0.028], [y1 - 0.028, y1]]) F.box(a, ix0, ix1, ya, yb, z1 - 0.02, z1 + 0.004, INK, 'ftd', 0);
+  F.box(a, ix1 - 0.06, ix1 - 0.035, y0 + 0.45, y0 + 0.9, z1, z1 + 0.05, H('#d9dcdd'), 'flrtd', 0); F.box(a, ix0 + 0.035, ix0 + 0.05, y0 + 0.03, y1 - 0.03, z1 - 0.03, z1 - 0.018, LAMP, 'fr', 0);
+}
+// 摺椅（鐵管＋兩片板子）
+export function foldChair(B, b, F, x, z, ang, col, leg = H('#a9afb3'), y = 0) {
+  const G = turn(F, x, z, ang), w = 0.2, P = (u, v, d) => G.p(u, y + v, d); G.box(B, -w, w, y + 0.43, y + 0.46, -0.18, 0.2, col, 'fblrtd', 0);
+  const q = [P(-w, 0.6, -0.24), P(w, 0.6, -0.24), P(w, 0.86, -0.3), P(-w, 0.86, -0.3)]; fan(B, q, col, 1.1); fan(B, q.slice().reverse(), col, 0.75);
+  for (const s of [-1, 1]) { rod(b, P(s * w, 0, 0.24), P(s * w, 0.88, -0.31), 0.013, 0.013, leg, { seg: 3 }); rod(b, P(s * (w - 0.02), 0, -0.26), P(s * (w - 0.02), 0.45, 0.16), 0.013, 0.013, leg, { seg: 3 }); }
+}
+// 紅色塑膠凳（方的，四面往下張開）
+export function redStool(B, F, x, z, ang, col = H('#c8261f', 1.5), y = 0, h = 0.45) {
+  const G = turn(F, x, z, ang), a = 0.135, b = 0.18, up = [[-a, a], [a, a], [a, -a], [-a, -a]], lo = [[-b, b], [b, b], [b, -b], [-b, -b]];
+  fan(B, up.map(([u, v]) => G.p(u, y + h, v)), col, 1.1); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, m = (p, q, t) => p.map((c, k) => c + (q[k] - c) * t), U = G.p(up[i][0], y + h, up[i][1]), V = G.p(up[j][0], y + h, up[j][1]), L = G.p(lo[i][0], y, lo[i][1]), R = G.p(lo[j][0], y, lo[j][1]), top = 0.3; fan(B, [m(U, L, top), m(V, R, top), V, U], col, 0.95); fan(B, [L, m(L, R, 0.26), m(m(U, L, top), m(V, R, top), 0.2), m(U, L, top)], col, 0.85); fan(B, [m(L, R, 0.74), R, m(V, R, top), m(m(U, L, top), m(V, R, top), 0.8)], col, 0.85); }
+}
+export function hat(B, F, x, y, z, r, col, band) { // 草帽
+  lathe(B, F, x, z, [[r, y], [r * 0.52, y + 0.025], [r * 0.46, y + 0.1], [0.01, y + 0.135]], col, { seg: 8, k: (j) => [0.85, 0.9, 1.05, 1.12][j] }); cyl(B, F, x, z, r * 0.535, r * 0.5, y + 0.025, y + 0.055, band, { seg: 8, m: 0 });
+}
+// 掛著的包包：(x, y, z) 是掛鉤的位置，袋口離掛鉤 st；w 寬、h 高、d 厚。o：{ uv 正面貼的花紋, strap 背帶顏色, flap 蓋子顏色 }
+export function bag(B, s, G, x, y, z, w, h, d, col, o = {}) {
+  const st = o.st ?? 0.2, y1 = y - st, y0 = y1 - h, w1 = w * 0.42, w0 = w * 0.5, P = (u, v, e) => G.p(x + u, v, z + e), f = [P(-w0, y0, d / 2), P(w0, y0, d / 2), P(w1, y1, d * 0.3), P(-w1, y1, d * 0.3)], b = [P(w0, y0, -d / 2), P(-w0, y0, -d / 2), P(-w1, y1, -d * 0.3), P(w1, y1, -d * 0.3)];
+  fan(B, f, col); fan(B, b, col, 0.7); fan(B, [f[1], b[0], b[3], f[2]], col, 0.85); fan(B, [b[1], f[0], f[3], b[2]], col, 0.85); fan(B, [f[3], f[2], b[3], b[2]], col, 0.6);
+  const sc = o.strap || shade(col, 0.6); for (const q of [-1, 1]) rod(B, P(q * w1 * 0.8, y1, 0), P(0, y, 0), 0.012, 0.01, sc, { seg: 3 });
+  if (o.uv) { const e = 0.008, u = o.uv, q = [[-0.4, 0.1], [0.4, 0.1], [0.36, 0.86], [-0.36, 0.86]].map(([m, t]) => P(m * w, y0 + h * t, d / 2 - (d * 0.2) * t + e)); fan(s, q, WHITE, 1.3, [[u[0], u[1]], [u[2], u[1]], [u[2], u[3]], [u[0], u[3]]]); }
+  if (o.flap) { const e = 0.01, q = [[-0.44, 0.52], [0.44, 0.52], [0.42, 1.0], [-0.42, 1.0]].map(([m, t]) => P(m * w, y0 + h * t, d / 2 - d * 0.2 * t + e)); fan(B, q, o.flap); fan(B, [P(-0.03, y0 + h * 0.46, d * 0.42 + 0.02), P(0.03, y0 + h * 0.46, d * 0.42 + 0.02), P(0.03, y0 + h * 0.6, d * 0.4 + 0.02), P(-0.03, y0 + h * 0.6, d * 0.4 + 0.02)], H('#d9b36a')); }
+}

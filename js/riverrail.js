@@ -61,16 +61,25 @@ function span(near) { // 一段扶手＋花格（近的）
   return S.geo();
 }
 
-export function railing(scene, world, runs) {
-  const list = { span: [], ball: [], plain: [] }, m4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3();
+// 直條欄杆（Riverbank 前面的水泥平台）：扁的扶手、上下兩根橫桿、每 13 公分一根直條
+const barsLine = (bar) => { bar(0, 0.16, UNIT, 0.16, 0.035); bar(0, 0.9, UNIT, 0.9, 0.035); for (let x = 0.13; x < UNIT - 0.05; x += 0.13) bar(x, 0.16, x, 0.9, 0.02); };
+function barSpan(near) {
+  const S = new Soup(), bx = (x0, x1, y0, y1, w) => { S.quad([x0, y1, w], [x1, y1, w], [x1, y1, -w], [x0, y1, -w], [0, 1, 0]); S.quad([x0, y0, w], [x1, y0, w], [x1, y1, w], [x0, y1, w], [0, 0, 1]); S.quad([x1, y0, -w], [x0, y0, -w], [x0, y1, -w], [x1, y1, -w], [0, 0, -1]); S.quad([x1, y0, w], [x1, y0, -w], [x1, y1, -w], [x1, y1, w], [1, 0, 0]); S.quad([x0, y0, -w], [x0, y0, w], [x0, y1, w], [x0, y1, -w], [-1, 0, 0]); };
+  bx(0, UNIT, 1.04, 1.09, 0.045); bx(-0.03, 0.03, 0, 1.04, 0.03);
+  if (near) barsLine((x0, y0, x1, y1, w) => S.bar(x0, y0, x1, y1, w, 0.02));
+  return S.geo();
+}
+
+export function railing(scene, world, runs, bars = []) {
+  const list = { span: [], ball: [], plain: [], bar: [] }, m4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3();
   const put = (key, x, y, z, ux, uz, sx = 1, slope = 0) => { X.set(ux * sx, slope * sx, uz * sx); Z.set(-uz, 0, ux); m4.makeBasis(X, Y, Z).setPosition(x, y, z); list[key].push([x + ux * 0.8, z + uz * 0.8, m4.clone()]); };
-  for (const run of runs) {
+  for (const [set, B2] of [[runs, false], [bars, true]]) for (const run of set) {
     let k = 0; const last = run.length - 1;
     for (let i = 0; i < last; i++) {
       const a = run[i], b = run[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) continue;
       const n = Math.max(1, Math.round(L / UNIT)), s = L / n / UNIT, ux = (b[0] - a[0]) / L, uz = -(b[1] - a[1]) / L, dy = ((b[2] || 0) - (a[2] || 0)) / L;
-      for (let j = 0; j < n; j++) { const t = j / n, x = a[0] + (b[0] - a[0]) * t, z = -(a[1] + (b[1] - a[1]) * t), y = (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * t; put('span', x, y, z, ux, uz, s, dy); put(k % 2 ? 'plain' : 'ball', x, y, z, ux, uz); k++; }
-      if (i === last - 1) put(k % 2 ? 'plain' : 'ball', b[0], b[2] || 0, -b[1], ux, uz);
+      for (let j = 0; j < n; j++) { const t = j / n, x = a[0] + (b[0] - a[0]) * t, z = -(a[1] + (b[1] - a[1]) * t), y = (a[2] || 0) + ((b[2] || 0) - (a[2] || 0)) * t; if (B2) { put('bar', x, y, z, ux, uz, s, dy); continue; } put('span', x, y, z, ux, uz, s, dy); put(k % 2 ? 'plain' : 'ball', x, y, z, ux, uz); k++; }
+      if (i === last - 1 && !B2) put(k % 2 ? 'plain' : 'ball', b[0], b[2] || 0, -b[1], ux, uz);
     }
   }
   const iron = new THREE.MeshStandardMaterial({ color: IRON, roughness: 0.52, metalness: 0.3, side: THREE.DoubleSide });
@@ -79,6 +88,7 @@ export function railing(scene, world, runs) {
   inst(span(true), iron, list.span, NEAR, 0, { cast: true });
   inst(span(false), iron, list.span, 420, NEAR);
   for (const k of ['ball', 'plain']) { inst(post(k, 9), iron, list[k], NEAR, 0, { cast: true }); inst(post(k, 5), iron, list[k], 420, NEAR); }
+  inst(barSpan(true), iron, list.bar, NEAR, 0, { cast: true }); inst(barSpan(false), iron, list.bar, 420, NEAR);
   // 遠的花格：一張透明貼圖
   const W = 512, H = 256, X2 = (x) => (x - A + 0.02) / (B - A + 0.04) * W, Y2 = (y) => (1 - (y - Y0 + 0.02) / (Y1 - Y0 + 0.04)) * H, kx = W / (B - A + 0.04), ky = H / (Y1 - Y0 + 0.04);
   const tex = canvasTexture(W, H, (g) => {
@@ -89,5 +99,10 @@ export function railing(scene, world, runs) {
   tex.anisotropy = 8;
   const pg = new THREE.PlaneGeometry(B - A + 0.04, Y1 - Y0 + 0.04).translate((A + B) / 2, (Y0 + Y1) / 2, 0);
   inst(pg, new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.6 }), list.span, 420, NEAR, { order: 2 });
-  world.railStat = { span: list.span.length, ball: list.ball.length, plain: list.plain.length };
+  if (list.bar.length) {
+    const bt = canvasTexture(256, 128, (g) => { g.clearRect(0, 0, 256, 128); g.fillStyle = 'rgba(36,39,42,0.01)'; g.fillRect(0, 0, 256, 128); g.strokeStyle = '#2b2e31'; const X = (x) => x / UNIT * 256, Y = (y) => (1 - (y - 0.14) / 0.78) * 128; barsLine((x0, y0, x1, y1, w) => { g.lineWidth = Math.max(3, w * 164); g.beginPath(); g.moveTo(X(x0), Y(y0)); g.lineTo(X(x1), Y(y1)); g.stroke(); }); });
+    bt.anisotropy = 8;
+    inst(new THREE.PlaneGeometry(UNIT, 0.78).translate(UNIT / 2, 0.53, 0), new THREE.MeshStandardMaterial({ map: bt, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.6 }), list.bar, 420, NEAR, { order: 2 });
+  }
+  world.railStat = { span: list.span.length, ball: list.ball.length, plain: list.plain.length, bar: list.bar.length };
 }

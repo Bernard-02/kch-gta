@@ -899,6 +899,7 @@ export async function createWorld(scene) {
   for (const pz of D.plazas || []) lmk.cover(pz);
   for (const p of D.pois) if (p.k === 'cat' || p.k === 'memorial') lmk.prop(p.k === 'memorial' ? 'memorial' : p.col ? 'cat-column' : 'cat-family', p.x, p.y);
   lmk.prop('astana-landing', -424.5, 345.6);
+  for (const q of river.props) lmk.prop(q.k, q.x, q.y, { to: q.to, exact: true }); // 河濱的檔口、碼頭亭、白塔…（位置在 js/riverside.js）
   if (D.special.dun) { const d = D.special.dun; world.dunBuilt = lmk.prop('dun', d.x, d.y, d.f && { to: [d.x + d.f[0] * 100, d.y + d.f[1] * 100], exact: true }); } // 州議會：第 22 版起是地標等級的模型（js/lm/dun.js），landmarks.js 裡舊的那一個不蓋了 // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡
   // 河邊的涼亭：瓦頂、木天花板、樑和方柱
   function shelter(poly, H) {
@@ -1044,8 +1045,9 @@ export async function createWorld(scene) {
   world.bridge = bridge;
   world.addKeepOut(bridge.keepOut);
 
+  const railRuns = { cast: [], bars: [] }; // 步道以外要換成真欄杆的岸邊和平台邊：一條一條的折線（riverside.js 畫）
   {
-    const kerb = new Batch(), stone = COL('#bdb6a6'), dark = COL('#8f897c');
+    const kerb = new Batch(), stone = COL('#bdb6a6'), dark = COL('#8f897c'), curb = COL('#a5a098');
     // 河岸切成小段；橋下那一段留缺口
     for (const [bank, side] of [[SOUTH, 1], [NORTH, -1]]) {
       for (let i = 0; i < bank.length - 1; i++) {
@@ -1065,6 +1067,14 @@ export async function createWorld(scene) {
           for (let f = 0; f < fine; f++) {
             const p2 = [p[0] + ((q[0] - p[0]) * f) / fine, p[1] + ((q[1] - p[1]) * f) / fine], q2 = [p[0] + ((q[0] - p[0]) * (f + 1)) / fine, p[1] + ((q[1] - p[1]) * (f + 1)) / fine];
             if (fine > 1 && !wet([(p2[0] + q2[0]) / 2, (p2[1] + q2[1]) / 2])) continue;
+            const kind = side === 1 && river.zone(mx, -mz);
+            if (kind) { // 真的欄杆：離邊 35 公分，底下一條平的水泥收邊
+              const a2 = [p2[0] + nx * 0.35, p2[1] + ny * 0.35, 0], b2 = [q2[0] + nx * 0.35, q2[1] + ny * 0.35, 0], R0 = railRuns[kind], r = R0[R0.length - 1], e = r && r[r.length - 1], W = (pt, o, yy) => [pt[0] + nx * o, yy, -(pt[1] + ny * o)];
+              addSeg(a2[0], -a2[1], b2[0], -b2[1], false, -9, 1.6);
+              if (e && Math.hypot(e[0] - a2[0], e[1] - a2[1]) < 0.4) { const f = r[r.length - 2]; if (f && Math.abs((e[0] - f[0]) * (b2[1] - e[1]) - (e[1] - f[1]) * (b2[0] - e[0])) < 0.02 * Math.hypot(e[0] - f[0], e[1] - f[1]) * Math.hypot(b2[0] - e[0], b2[1] - e[1]) || Math.hypot(b2[0] - e[0], b2[1] - e[1]) < 0.6) r[r.length - 1] = b2; else r.push(b2); } else R0.push([a2, b2]);
+              kerb.quad(W(p2, 0, 0.03), W(q2, 0, 0.03), W(q2, 0.8, 0.03), W(p2, 0.8, 0.03), null, curb, [0, 1, 0]); kerb.quad(W(p2, 0.8, -0.1), W(q2, 0.8, -0.1), W(q2, 0.8, 0.03), W(p2, 0.8, 0.03), null, curb); kerb.quad(W(q2, 0, -1.6), W(p2, 0, -1.6), W(p2, 0, 0.03), W(q2, 0, 0.03), null, dark);
+              continue;
+            }
             addSeg(p2[0], -p2[1], q2[0], -q2[1], false, -9, 1.6); // 河岸只擋地面上的人，橋上的人不受影響
             const lp = [p2[0] + nx * 0.5, p2[1] + ny * 0.5], lq = [q2[0] + nx * 0.5, q2[1] + ny * 0.5];
             const V = (pt, yy) => [pt[0], yy, -pt[1]];
@@ -1078,7 +1088,7 @@ export async function createWorld(scene) {
     const m = add(kerb, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
     if (m) m.castShadow = false;
   }
-  world.addKeepOut((x, z, r = 0) => river.inside(x, -z, r)); // 之後才放的路燈、護柱、街道小物不要長在步道上
+  world.addKeepOut((x, z, r = 0) => river.inside(x, -z, r) || river.clash(x, -z, r)); // 之後才放的路燈、護柱、街道小物不要長在步道上
   // 平台臨水的邊：一圈橫樑、底下的樁、欄杆；人和車走不出去
   if (D.deckEdges && D.deckEdges.length) {
     const B = new Batch(), beam = COL('#5b4634'), pile = COL('#4a3d31'), railC = COL('#e9e5d8'), postC = COL('#d5d0c2');
@@ -1092,6 +1102,7 @@ export async function createWorld(scene) {
     for (const e of D.deckEdges) {
       const line = unflat(e);
       let run = 0, nextPost = 0, nextPile = 1.5;
+      const real = river.zone(line[0][0], line[0][1]), rr = []; // 真的欄杆那兩段的平台：同一款欄杆
       for (let i = 0; i < line.length - 1; i++) {
         const a = line[i], b = line[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (L < 0.02) continue;
@@ -1103,19 +1114,23 @@ export async function createWorld(scene) {
         // 橫樑：平台面往下 40 公分
         B.quad([a[0], -0.38, -a[1]], [b[0], -0.38, -b[1]], [b[0], TOP, -b[1]], [a[0], TOP, -a[1]], null, beam, out);
         // 欄杆：上面一根扁的扶手，中間一根細的
+        if (real) { if (!rr.length) rr.push([a[0] + nx * 0.12, a[1] + ny * 0.12, TOP]); rr.push([b[0] + nx * 0.12, b[1] + ny * 0.12, TOP]); }
         const ra = [a[0] + nx * INSET, a[1] + ny * INSET], rb = [b[0] + nx * INSET, b[1] + ny * INSET];
         const ia = [ra[0] + nx * 0.07, ra[1] + ny * 0.07], ib = [rb[0] + nx * 0.07, rb[1] + ny * 0.07];
+        if (!real) {
         B.quad([ra[0], RAIL, -ra[1]], [rb[0], RAIL, -rb[1]], [ib[0], RAIL, -ib[1]], [ia[0], RAIL, -ia[1]], null, railC, [0, 1, 0]);
         B.quad([ra[0], RAIL - 0.07, -ra[1]], [rb[0], RAIL - 0.07, -rb[1]], [rb[0], RAIL, -rb[1]], [ra[0], RAIL, -ra[1]], null, railC, out);
         B.quad([ia[0], RAIL - 0.07, -ia[1]], [ib[0], RAIL - 0.07, -ib[1]], [ib[0], RAIL, -ib[1]], [ia[0], RAIL, -ia[1]], null, railC, [nx, 0, -ny]);
         B.quad([ra[0] + nx * 0.035, 0.5, -(ra[1] + ny * 0.035)], [rb[0] + nx * 0.035, 0.5, -(rb[1] + ny * 0.035)], [rb[0] + nx * 0.035, 0.55, -(rb[1] + ny * 0.035)], [ra[0] + nx * 0.035, 0.55, -(ra[1] + ny * 0.035)], null, railC, out);
+        }
         // 立柱每 2.4 公尺一根、樁每 5 公尺一根（沿著整條邊量，轉角不會擠在一起）
-        while (nextPost <= run + L) { const t = nextPost - run; column(a[0] + tx * t + nx * (INSET + 0.035), a[1] + ty * t + ny * (INSET + 0.035), 0.04, TOP, RAIL - 0.01, postC); nextPost += 2.4; }
+        while (!real && nextPost <= run + L) { const t = nextPost - run; column(a[0] + tx * t + nx * (INSET + 0.035), a[1] + ty * t + ny * (INSET + 0.035), 0.04, TOP, RAIL - 0.01, postC); nextPost += 2.4; }
         while (nextPile <= run + L) { const t = nextPile - run; column(a[0] + tx * t + nx * 0.3, a[1] + ty * t + ny * 0.3, 0.16, -2.2, -0.38, pile); nextPile += 5; }
         run += L;
       }
       const z = line[line.length - 1], y = line[line.length - 2]; // 尾端補一根立柱
-      if (z && y) { const L = Math.hypot(z[0] - y[0], z[1] - y[1]) || 1; let nx = -(z[1] - y[1]) / L, ny = (z[0] - y[0]) / L; if (!onDeck((z[0] + y[0]) / 2 + nx * 0.3, (z[1] + y[1]) / 2 + ny * 0.3)) { nx = -nx; ny = -ny; } column(z[0] + nx * (INSET + 0.035), z[1] + ny * (INSET + 0.035), 0.04, TOP, RAIL - 0.01, postC); }
+      if (real) railRuns[real].push(rr);
+      else if (z && y) { const L = Math.hypot(z[0] - y[0], z[1] - y[1]) || 1; let nx = -(z[1] - y[1]) / L, ny = (z[0] - y[0]) / L; if (!onDeck((z[0] + y[0]) / 2 + nx * 0.3, (z[1] + y[1]) / 2 + ny * 0.3)) { nx = -nx; ny = -ny; } column(z[0] + nx * (INSET + 0.035), z[1] + ny * (INSET + 0.035), 0.04, TOP, RAIL - 0.01, postC); }
     }
     const m = add(B, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide }));
     if (m) m.castShadow = false;
@@ -1172,7 +1187,7 @@ export async function createWorld(scene) {
   {
     const parks = D.parks.map((p) => unflat(p.p));
     const paved = (x, z) => world.roadDist(x, z, -1) > 0.9 && inPoly(SOUTH.concat([[SOUTH[SOUTH.length - 1][0], -FAR], [SOUTH[0][0], -FAR]]), x, -z) && !parks.some((p) => inPoly(p, x, -z));
-    await buildTrees(scene, world, D.trees.filter((t) => !river.inside(t[0], t[1], 0, 8.4)).concat(bd.trees), { hash, addCircle, paved });
+    await buildTrees(scene, world, D.trees.filter((t) => !river.inside(t[0], t[1], 0, 8.4) && !river.clash(t[0], t[1], 0.4)).concat(bd.trees), { hash, addCircle, paved });
   }
 
   // ------------------------------------------------------------ 查詢
@@ -1247,7 +1262,7 @@ export async function createWorld(scene) {
     return R;
   };
   world.isFree = (x, z, r, y = 0) => Math.abs(x) < HX - r && Math.abs(z) < HZ - r && !world.resolveCircle(x, z, r, null, y).hit;
-  buildRiverside(scene, world, river, { Batch, COL, add, layer, brick, plank, weather: MT.weather, cover: (x, z) => world.resolveCircle(x, z, 0.8, null).hit });
+  buildRiverside(scene, world, river, { cast: railRuns.cast, bars: railRuns.bars, Batch, COL, add, layer, brick, plank, weather: MT.weather, cover: (x, z) => world.resolveCircle(x, z, 0.8, null).hit });
 
   // 鏡頭從 (tx,tz) 往 (cx,cz) 拉，回傳被高牆擋住前能走的比例（0~1）
   world.cameraClip = (tx, tz, cx, cz, cy = 0) => {
@@ -1629,6 +1644,7 @@ export async function createWorld(scene) {
     path(NORTH.concat([[NORTH[NORTH.length - 1][0], FAR], [NORTH[0][0], FAR]]), true); g.fillStyle = '#d4e4c4'; g.fill();
     path(waterPoly, true); g.fillStyle = '#86b8cf'; g.fill();
     for (const d of DECKS) { path(d.p, true); g.fillStyle = '#c8b08a'; g.fill(); for (const h of d.h) { path(h, true); g.fillStyle = '#86b8cf'; g.fill(); } }
+    { const box = (a, b, w) => { path([a, b]); g.lineCap = 'butt'; g.strokeStyle = '#c8b08a'; g.lineWidth = w; g.stroke(); }; for (const f of river.floats) box(f.pa, f.pb, 3.5); for (const j of river.jet) box([j.p.x, j.p.y], [j.c[0] + (j.c[0] - j.p.x) * 0.55, j.c[1] + (j.c[1] - j.p.y) * 0.55], 8); } // 河濱的浮動碼頭、碼頭亭
     g.fillStyle = '#bcd9a8';
     for (const p of D.parks) { path(unflat(p.p), true); g.fill(); }
     g.lineCap = g.lineJoin = 'round';

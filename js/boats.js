@@ -74,12 +74,12 @@ function express(stripe) {
 
 // 停著的船：[種類, 東, 北, 船頭朝向（度，0 = 北、90 = 東）]。位置對著衛星圖點的
 const MOORED = [
-  ['cruise', 255, -81, 84], ['cruise', -194, -80, 118],
+  ['cruise', 255, -81, 84], ['cruise', -205, -81.3, 119],
   ['express0', 581, -91.5, 4], ['express1', 586.5, -92, 3], ['express2', 592, -92.5, 5], ['express1', 619, -91.6, 94], ['express0', 637, -87.6, 94], ['express2', 688, -100.5, 98], ['express1', 768, -109.5, 90],
-  ['tambang0', 206, -104, 82], ['tambang1', 322, 26, 100], ['tambang2', 309, -85, 72], ['tambang0', 482, 28, 60], ['tambang1', -362, 70, 130], ['tambang2', -158, 42, 140], ['tambang0', -613, 140, 5], ['tambang1', 216, -101, 84], ['tambang2', -230, -66, 128],
+  ['tambang0', 206, -104, 82], ['tambang1', 322, 26, 100], ['tambang2', 309, -85, 72], ['tambang0', 482, 28, 60], ['tambang1', -362, 70, 130], ['tambang2', -158, 42, 140], ['tambang0', -613, 140, 5], ['tambang1', 216, -101, 84], ['tambang2', -280.3, -33.9, 127.6], ['tambang1', -266.4, -44.6, 127.6],
 ];
 // 來回的渡船：[東, 北] 從南岸碼頭到北岸碼頭
-const ROUTES = [[[298, -82], [316, 25]], [[356, -93], [478, 26]], [[-216, -72], [-142, 14]], [[-366, 78], [-398, 150]]];
+const ROUTES = [[[298, -82], [316, 25]], [[356, -93], [478, 26]], [[-236, -54], [-142, 14]], [[-366, 78], [-398, 150]]];
 
 export function buildBoats(scene, world) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, envMapIntensity: 1.3, side: THREE.FrontSide });

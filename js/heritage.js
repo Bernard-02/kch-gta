@@ -2,6 +2,18 @@
 // 參考照片在 /home/claude/refs/landmarks/（維基共享資源的截圖，只當參考、不當貼圖）。
 // 每個地標一個檔案放在 js/lm/，輸出 default function build(site, kit)。零件和座標的規矩見 js/lmkit.js 開頭，做法見 LANDMARKS.md。
 // 先在獨立的預覽頁看過（tools/lm_shot.py "<建築名稱>"）再放進城市。
+import wfJetty from './lm/wf_jetty.js';
+import wfTower from './lm/wf_river_tower.js';
+import wfRound from './lm/wf_round_pavilion.js';
+import wfCroc from './lm/wf_croc.js';
+import wfToilet from './lm/wf_toilet.js';
+import wfCourt from './lm/wf_court_place.js';
+import wfDrinks from './lm/wf_kiosk_drinks.js';
+import wfMaroon from './lm/wf_kiosk_maroon.js';
+import wfGreen from './lm/wf_kiosk_green.js';
+import wfPergola, { long as wfPergolaLong } from './lm/wf_pergola.js';
+import wfTable from './lm/wf_table.js';
+import { satay as wfSatay, gula as wfGula, souvenir as wfSouvenir } from './lm/wf_tent.js';
 import { createKit } from './lmkit.js';
 import { lift } from './shophouse.js';
 import squareTower from './lm/square_tower.js';
@@ -148,6 +160,11 @@ const SOLID = {
 
 // 不是建築的地標（雕像、柱子）：擺在地圖上的一個點，場地是那個點周圍 size 公尺見方的一塊
 export const PROPS = {
+  'wf-jetty': { build: wfJetty, size: 8 },   // 河濱的碼頭亭 ×3（位置在 js/riverside.js 的 props，下面的 wf-* 都是）
+  'wf-tower': { build: wfTower, size: 8 }, 'wf-round': { build: wfRound, size: 8 }, 'wf-croc': { build: wfCroc, size: 2 }, 'wf-toilet': { build: wfToilet, size: 14 }, 'wf-court': { build: wfCourt, size: 26 },
+  'wf-kiosk-drinks': { build: wfDrinks, size: 6 }, 'wf-kiosk-maroon': { build: wfMaroon, size: 6 }, 'wf-kiosk-green': { build: wfGreen, size: 6 }, 'wf-table': { build: wfTable, size: 3 },
+  'wf-pergola': { build: wfPergola, size: 14 }, 'wf-pergola-long': { build: wfPergolaLong, size: 18 },
+  'wf-tent-satay': { build: (s, k) => wfSatay(s, k), size: 6 }, 'wf-tent-gula': { build: (s, k) => wfGula(s, k), size: 6 }, 'wf-tent-souvenir': { build: (s, k) => wfSouvenir(s, k), size: 6 },
   'astana-landing': { build: astanaLanding, size: 10, face: { to: [-438.4, 246.6], exact: true }, keep: 7 },   // 總督府的碼頭亭、圍牆、草坡上的 ASTANA 字
   memorial: { build: brookeMemorial, size: 10, face: { to: [-464.3, 68], exact: true }, keep: 4 },              // 舊法院前的布洛克紀念碑
   'cat-column': { build: catColumn, size: 8, face: { to: [500, -351], exact: true } },   // 貓柱（浮羅岸路口）：正面朝西邊的浮羅岸路

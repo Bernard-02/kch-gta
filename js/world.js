@@ -1107,7 +1107,7 @@ export async function createWorld(scene) {
       g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, h - 8, w, 8);
     });
     hoard.wrapS = THREE.RepeatWrapping;
-    const B = new Batch(), Hh = 2.4, low = new Batch();
+    const B = new Batch(), Hh = 1.3, low = new Batch(); // 圍籬外面有背景城市了（第 25 版），高圍籬改矮，看得到外面
     // 這幾段不擋視線：博物館前面（西南角）換成矮樹籬，總督府的草坡（北岸）什麼都不放，一樣走不過去
     const LOW = [[-HX - 1, -HX + 95, HZ - 70, HZ + 1], [-515, -385, -HZ - 1, -HZ + 1]], lc = COL('#b4d08c'), lt = COL('#c4dc9c'), hedge = (p, q) => {
       const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / L * 0.38, nz = (q[0] - p[0]) / L * 0.38, m = Math.max(1, Math.ceil(L / 4));
@@ -1116,6 +1116,13 @@ export async function createWorld(scene) {
         for (const s of [1, -1]) low.quad([a[0] + nx * s, ya - 0.1, a[1] + nz * s], [b[0] + nx * s, yb - 0.1, b[1] + nz * s], [b[0] + nx * s, yb + h, b[1] + nz * s], [a[0] + nx * s, ya + h, a[1] + nz * s], [k * 2, 0, k * 2 + 2, 0.45], lc);
         low.quad([a[0] - nx, ya + h, a[1] - nz], [b[0] - nx, yb + h, b[1] - nz], [b[0] + nx, yb + h, b[1] + nz], [a[0] + nx, ya + h, a[1] + nz], [k * 2, 0, k * 2 + 2, 0.4], lt);
       }
+    };
+    const plast = new Batch(), PC = [COL('#d64a24'), COL('#eceae2')], barrier = (p, q, odd) => { // 灌水的塑膠路障：下寬上窄、中間一道凹線
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tx = (q[0] - p[0]) / L, tz = (q[1] - p[1]) / L, y = world.lvl((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), c = PC[odd ? 1 : 0], S = [[0.27, 0], [0.27, 0.22], [0.15, 0.42], [0.11, 0.98]];
+      const at = (e, i, sd) => { const o = e ? L - 0.04 : 0.04; return [p[0] + tx * o - tz * S[i][0] * sd, y + S[i][1], p[1] + tz * o + tx * S[i][0] * sd]; };
+      for (const sd of [1, -1]) for (let i = 0; i < 3; i++) plast.quad(at(0, i, sd), at(1, i, sd), at(1, i + 1, sd), at(0, i + 1, sd), null, c, [0.8, 0.8, 1, 1]);
+      plast.quad(at(0, 3, 1), at(1, 3, 1), at(1, 3, -1), at(0, 3, -1), null, c);
+      for (const e of [0, 1]) for (let i = 0; i < 3; i++) plast.quad(at(e, i, 1), at(e, i, -1), at(e, i + 1, -1), at(e, i + 1, 1), null, c, [0.7, 0.7, 0.8, 0.8]);
     };
     const corners = [[-HX, -HZ], [HX, -HZ], [HX, HZ], [-HX, HZ]];
     for (let i = 0; i < 4; i++) {
@@ -1126,11 +1133,17 @@ export async function createWorld(scene) {
         const p = [a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n], q = [a[0] + ((b[0] - a[0]) * (j + 1)) / n, a[1] + ((b[1] - a[1]) * (j + 1)) / n];
         if (inWater((p[0] + q[0]) / 2, -(p[1] + q[1]) / 2)) continue;
         if (LOW.some((r) => (p[0] + q[0]) / 2 > r[0] && (p[0] + q[0]) / 2 < r[1] && (p[1] + q[1]) / 2 > r[2] && (p[1] + q[1]) / 2 < r[3])) { if (p[1] > 0) hedge(p, q); continue; }
-        B.quad([q[0], 0, q[1]], [p[0], 0, p[1]], [p[0], Hh, p[1]], [q[0], Hh, q[1]], [0, 0, 4, 1]);
+        // 兩公尺一格：路通出去的地方改放一排矮的紅白塑膠路障（看得到外面的街），其他的才是工地圍籬
+        for (let k = 0; k < 4; k++) {
+          const u = [p[0] + (q[0] - p[0]) * k / 4, p[1] + (q[1] - p[1]) * k / 4], v = [p[0] + (q[0] - p[0]) * (k + 1) / 4, p[1] + (q[1] - p[1]) * (k + 1) / 4];
+          if (world.roadDist((u[0] + v[0]) / 2, (u[1] + v[1]) / 2, -1) < 2.2) barrier(u, v, (j * 4 + k) & 1);
+          else { const yu = TR.h(u[0], u[1]), yv = TR.h(v[0], v[1]); B.quad([v[0], yv - 0.1, v[1]], [u[0], yu - 0.1, u[1]], [u[0], yu + Hh, u[1]], [v[0], yv + Hh, v[1]], [k, 0, k + 1, 1]); }
+        }
       }
       addSeg(a[0], a[1], b[0], b[1], false);
     }
     add(low, new THREE.MeshStandardMaterial({ map: grassTex, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), true);
+    add(plast, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }), true);
     const m = add(B, new THREE.MeshStandardMaterial({ map: hoard, roughness: 0.8, side: THREE.DoubleSide }));
     if (m) m.castShadow = false;
   }

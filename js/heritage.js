@@ -90,6 +90,10 @@ import brookeCafe from './lm/brooke_cafe.js';
 import tuneHotel from './lm/tune_hotel.js';
 import policeCentral from './lm/police_central.js';
 import brookeMemorial from './lm/brooke_memorial.js';
+import bazaarW2 from './lm/bazaar_w2.js';
+import bazaarE1 from './lm/bazaar_e1.js';
+import bazaarE2 from './lm/bazaar_e2.js';
+import bazaarW1 from './lm/bazaar_w1.js';
 import bazaarMedian from './lm/bazaar_median.js';
 import courtYard from './lm/court_yard.js';
 import cimbRow from './lm/cimb_row.js';
@@ -119,6 +123,10 @@ import indiaStreet from './lm/india_street.js';
 export const LANDMARKS = {
   // 第 35 版：海唇街（使用者 2026-12-28：「靠近舊法庭這邊，也不對喔，這邊的建築也幫我調整」）
   '#3029': { build: bazaarWhite, face: { to: [-436, 26], exact: true } },           // 舊法庭對面的轉角白樓（Main Bazaar 2～6 號）：圓轉角、直鰭片
+  '#3030': { build: bazaarW1, face: { to: [-360, 0], exact: true } },               // 海唇街店屋第一排（1-02～1-16，白樓到 Bishopgate 街口）
+  '#3031': { build: bazaarW2, face: { to: [-285, -45], exact: true } },               // 第二排（2-01～2-19，Bishopgate 到 China Street）
+  '#3032': { build: bazaarE1, face: { to: [-205, -95], exact: true } },               // 第三排西半（3-01～3-20）
+  '#3033': { build: bazaarE2, face: { to: [-140, -130], exact: true } },               // 第三排東半（3-21～3-32，到 Wayang 街口）
   '#90738': { build: opengGrey, face: { to: [-459.7, -13.9], exact: true } },       // 白樓南邊隔一條空巷的灰樓（以前是銀行）：凹進去的花崗石板子、直鰭片
   // 第 29 版：Tunku Abdul Rahman／Abell 路口到貓柱（使用者 2026-12-28：「這些店屋在游戲裏都不正確」）
   '#13545': { build: cimbRow, face: { to: [602, -300] } },          // CIMB 那一排：路口東北角的停車場後面

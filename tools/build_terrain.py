@@ -60,6 +60,7 @@ PADS = {
 }
 # 只整平門口那一塊（後面照舊埋進坡裡）：（多邊形, （高度, 外擴, 接回去的距離））
 PADS['Merdeka Palace Hotel & Suites'] = PADS['Plaza Aurora'] = PADS['Plaza Merdeka'] = (0.0, PADM, 20.0)
+PADS['Yayasan Sarawak Building'] = (0.0, PADM, 20.0)
 PADS['#3014'] = (4.5, 10.0, 26.0)     # 婆羅洲文化博物館蓋在五公尺高的草坡平台上
 PAD_POLYS = [
     ([(-482, 430), (-394, 430), (-394, 466), (-482, 466)], (7.0, 12.0, 45.0)),       # 總督府在北岸的草坡上

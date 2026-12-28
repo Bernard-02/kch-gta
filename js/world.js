@@ -15,6 +15,7 @@ import { setupTemple, loadTemple, templeOutline } from './temple.js';
 import { createTerrain } from './terrain.js';
 import { createBridge, buildBridge } from './bridge.js';
 import { paintMarks, buildSignals } from './signals.js';
+import { planBackdrop, buildBackdrop } from './backdrop.js';
 import { buildBoats } from './boats.js';
 const THREE = window.THREE;
 
@@ -984,6 +985,16 @@ export async function createWorld(scene) {
     if (b.k !== 'roof' && !overWater) wallPoly(poly);
   }
 
+  // 圍籬外面的背景（js/backdrop.js）
+  const outline = (P, y) => { const o = P.concat([[P[P.length - 1][0], y], [P[0][0], y]]); if (area2(o) < 0) o.reverse(); return o; };
+  const bd = planBackdrop({ HX, HY: HZ, south: outline(SOUTH, -FAR), north: outline(NORTH, FAR), boxes, inPoly });
+  {
+    const r = buildBackdrop(bd, { Batch, COL, addWalls, addRoof, roofB, tileB, TR, lift, south: outline(SOUTH, -FAR), HX, HY: HZ, siteOf: (p) => siteOf(p, false), setSite: (v) => { SITE = v; }, wallCols: PAL.shop, roofCols: PAL.shopRoof, modernCols: PAL.modern });
+    add(r.green, new THREE.MeshStandardMaterial({ map: grassTex, vertexColors: true, roughness: 0.95 }));
+    add(r.street, new THREE.MeshStandardMaterial({ map: asphaltTex, vertexColors: true, roughness: 0.95 }));
+    world.backdrop = { blocks: bd.blocks.length, houses: r.count, trees: bd.trees.length };
+  }
+
   // 甘榜屋（北岸）：高腳屋、鋅板屋頂。坡上的屋子：地板在腳下最高的那一點，牆腳各自落地
   for (const [x, y, rot, w, d, ci] of D.houses) {
     const c = Math.cos(rot), s = Math.sin(rot);
@@ -1119,7 +1130,7 @@ export async function createWorld(scene) {
   {
     const parks = D.parks.map((p) => unflat(p.p));
     const paved = (x, z) => world.roadDist(x, z, -1) > 0.9 && inPoly(SOUTH.concat([[SOUTH[SOUTH.length - 1][0], -FAR], [SOUTH[0][0], -FAR]]), x, -z) && !parks.some((p) => inPoly(p, x, -z));
-    await buildTrees(scene, world, D.trees, { hash, addCircle, paved });
+    await buildTrees(scene, world, D.trees.concat(bd.trees), { hash, addCircle, paved });
   }
 
   // ------------------------------------------------------------ 查詢

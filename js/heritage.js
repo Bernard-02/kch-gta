@@ -37,6 +37,17 @@ import merdekaPalace from './lm/merdeka_palace.js';
 import plazaAurora from './lm/plaza_aurora.js';
 import harbourView from './lm/harbour_view.js';
 import pelitaCarpark from './lm/pelita_carpark.js';
+import electraHouse from './lm/electra_house.js';
+import saujana from './lm/saujana.js';
+import openMarket from './lm/open_market.js';
+import theHills from './lm/the_hills.js';
+import lagenda from './lm/lagenda.js';
+import abellHotel from './lm/abell_hotel.js';
+import centrepoint from './lm/centrepoint.js';
+import cityInn from './lm/city_inn.js';
+import yayasanSarawak from './lm/yayasan_sarawak.js';
+import barrackBlock from './lm/barrack_block.js';
+import wismaEmpire from './lm/wisma_empire.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
 import dun from './lm/dun.js';
@@ -45,6 +56,18 @@ import indiaStreet from './lm/india_street.js';
 // 名稱要跟 kuching.json 裡 buildings[].n 一樣；地圖上沒有名字的建築用「#編號」（buildings[].id）。face：正面朝哪——{ to: [東, 北] } 朝著那個點（資料座標）
 // keep：[x0, x1, z0, z1]（地標的局部座標）外框以外另外要空出來的一塊（雨遮底下、前院）：路燈、護柱、花槽不要長在這裡
 export const LANDMARKS = {
+  // 第 25 版：同一次街景普查的第二批
+  'Electra House': { build: electraHouse, face: { to: [-768, -113], exact: true } },
+  'Saujana Car Park Complex': { build: saujana, face: { to: [-820, -238], exact: true } },
+  '#3015': { build: openMarket, face: { to: [-762, -93], exact: true } },      // 露天市場的白塔和紅瓦亭
+  'The Hills': { build: theHills, face: { to: [190, -300], exact: true }, at: [172, -372.6], keep: [11, 21, 73, 82] },   // 上面是 Pullman；at：模型的高度照這一點的地面算
+  'Lagenda': { build: lagenda, face: { to: [52, -300], exact: true }, at: [61, -378.4], keep: [15, 27, 62, 68] },
+  'Abell Hotel': { build: abellHotel, face: { to: [535, -244.6], exact: true } },
+  'Centrepoint Shopping Centre': { build: centrepoint, face: { to: [466.5, -192.3], exact: true } },
+  'City Inn': { build: cityInn, face: { to: [643.4, -314.5], exact: true } },
+  'Yayasan Sarawak Building': { build: yayasanSarawak, face: { to: [-764.2, -291.5], exact: true }, keep: [-9, 4, 16, 21] },
+  '#81997': { build: barrackBlock, face: { to: [-597.8, -244.9], exact: true }, keep: [-28, -18, -3, 4] },   // 有老虎窗的老樓；keep 是小巷上的藍色拱棚
+  'Wisma Empire': { build: wismaEmpire, face: { to: [-762.8, -207.8], exact: true } },
   // 第 24 版：自己沿著 Google 街景找出來的（使用者 2026-12-28：「你不能自己找哪裏缺了補上去嗎」）
   'UTC Kuching (Urban Transformation Centre)': { build: utc, face: { to: [325.5, -300], exact: true }, keep: [-46, -34, 48, 56] },
   'Wisma Bukit Mata Kuching': { build: wismaBukitMata, face: { to: [370, -240] }, keep: [-38, 38, 13, 17] },

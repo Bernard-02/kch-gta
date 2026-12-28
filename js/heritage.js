@@ -3,6 +3,7 @@
 // 每個地標一個檔案放在 js/lm/，輸出 default function build(site, kit)。零件和座標的規矩見 js/lmkit.js 開頭，做法見 LANDMARKS.md。
 // 先在獨立的預覽頁看過（tools/lm_shot.py "<建築名稱>"）再放進城市。
 import abellStreet from './lm/abell_street.js';
+import lauYaKeng from './lm/lau_ya_keng.js';
 import wfJetty from './lm/wf_jetty.js';
 import wfTower from './lm/wf_river_tower.js';
 import wfRound from './lm/wf_round_pavilion.js';
@@ -171,6 +172,7 @@ export const LANDMARKS = {
   'Pejabat Pos Besar Kuching': { build: postOffice, face: { to: [-545, -135] } },      // 郵政總局：柱廊朝西邊的大路
   'The Pavilion': { build: pavilion, face: { to: [-490, -108] } },                     // The Pavilion（紡織博物館）：朝東邊的大路
   'Hong San Si Temple': { build: hongSanSi, face: { to: [-160, -233] } },              // 鳳山寺：朝花香街
+  '#3025': { build: lauYaKeng, face: { to: [-433.7, -126.9] }, keep: [-7.9, 7.9, 14.3, 16.4] },   // 老爺宮口：上帝廟對面、古晉潮州公會的小吃中心（外框是 tools/build_bays.py 從 #90735 切出來的）；keep：門口不放護柱花槽
   'Hiang Thian Siang Ti Temple': { build: siangTi, face: { to: [-425, -120] } },       // 上帝廟：朝亞答街
   'Chinese History Museum': { build: chineseMuseum, face: { to: [-106, -229] } },     // 華族歷史文物館：正面（兩個弧形雨披的門）朝西南的馬路；背面朝河邊的草地
   "St. Thomas' Cathedral": { build: stThomas, face: { to: [-545, -262] } },            // 聖多馬座堂：門廊朝西北

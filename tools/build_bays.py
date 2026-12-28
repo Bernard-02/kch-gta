@@ -27,7 +27,10 @@ HALL = {
 }
 # 切掉：(編號, 第幾條邊, 從幾公尺, 到幾公尺, 往裡多深)
 CUT = [(73019, 1, -1, 14.9, 40), (95776, 16, 31.3, 40, 6), (72967, 1, -1, 8.4, 9), (72967, 1, 93.0, 104, 14.6), (98032, 4, -1, 3.5, 4),
-       (90711, 0, 2.6, 18.3, 12), (90711, 0, 36.7, 44.8, 5), (89520, 2, 57.9, 66, 7), (89519, 1, 47.5, 56, 24), (97498, 1, -1, 60, 7), (97498, 2, -1, 16.2, 12)]
+       (90711, 0, 2.6, 18.3, 12), (90711, 0, 36.7, 44.8, 5), (89520, 2, 57.9, 66, 7), (89519, 1, 47.5, 56, 24), (97498, 1, -1, 60, 7), (97498, 2, -1, 16.2, 12),
+       (90735, 0, 38.6, 54.5, 40)]   # 最後一筆：亞答街的老爺宮口（古晉潮州公會的小吃中心），整個街區切穿，那一塊是下面 EXTRA 的 3025（js/lm/lau_ya_keng.js）
+# 切完斷成兩塊、兩塊都要留的：{編號: (小的那塊的新編號, 樓層)}；沒有列的只留大的那塊。小的那塊的間數照原本那條邊對（FROM）
+PIECES = {90735: (3026, 3)}
 # 34056（海南公會）整個疊在 95302 裡面：從 95302 扣掉
 MINUS = [(95302, 34056)]
 # 一個外框其實是好幾棟：Jalan Abell 南邊，西邊四層樓、中間洗車棚、東邊紅鐵皮
@@ -43,7 +46,8 @@ LONG = {
     95096: ([(-430.6, -160.0), (-463.8, -207.5), (-449.8, -216.1), (-419.0, -166.5)], None)}
 # 衛星圖上有、地圖檔沒有的
 EXTRA = [{'id': 3023, 'k': 'hall', 'lv': 1, 'rf': 10, 'wall': '#d9d5ca', 'n': '', 'p': [703.2, -237.1, 727.5, -238.6, 728.2, -231.1, 703.6, -228.7]},
-         {'id': 3024, 'k': 'hall', 'lv': 2, 'rf': 3, 'wall': '#ece4d2', 'n': '', 'p': [-259.5, -350.5, -247.6, -347.8, -246.6, -330.0, -260.4, -333.2]}]   # 學校
+         {'id': 3024, 'k': 'hall', 'lv': 2, 'rf': 3, 'wall': '#ece4d2', 'n': '', 'p': [-259.5, -350.5, -247.6, -347.8, -246.6, -330.0, -260.4, -333.2]},   # 學校
+         {'id': 3025, 'k': 'shophouse', 'lv': 1, 'n': '', 'p': [-437.1, -117.5, -423.7, -126.2, -408.0, -101.9, -421.5, -93.4]}]   # 老爺宮口小吃中心（heritage.js 登記成地標）
 # 學校的兩個球場（衛星圖；以前這裡是一棟店屋）
 D['courts'] = [{'t': 'basket', 'p': [[-252.0, -311.6], [-238.9, -308.6], [-232.5, -337.4], [-245.6, -340.4]]}, {'t': 'badminton', 'p': [[-232.9, -316.4], [-221.8, -313.9], [-217.9, -335.4], [-229.3, -337.5]]}]
 LV = {95096: 2, 95234: 2, 90368: 4, 40712: 4, 95948: 4, 13581: 3}
@@ -68,9 +72,14 @@ for i, e, a, c, dp in CUT:
     new[i] = new.get(i, Polygon(p).buffer(0)).difference(Polygon([at(a, -1), at(c, -1), at(c, dp), at(a, dp)]))
 for i, j in MINUS:
     if i in by and j in by: new[i] = new.get(i, Polygon(orig[i]).buffer(0)).difference(Polygon(orig[j]).buffer(0.05, join_style=2))
+FROM = {}
+ring = lambda g: [tuple(v) for v in orient(Polygon(g.exterior).simplify(0.08), 1).exterior.coords[:-1]]   # noqa: E731
 for i, g in new.items():
-    if g.geom_type != 'Polygon': g = max(g.geoms, key=lambda q: q.area)
-    q = [tuple(v) for v in orient(Polygon(g.exterior).simplify(0.08), 1).exterior.coords[:-1]]
+    if g.geom_type != 'Polygon':
+        g, *rest = sorted(g.geoms, key=lambda q: -q.area)
+        if i in PIECES and rest:
+            j, lv = PIECES[i]; FROM[j] = i; D['buildings'].append({**by[i], 'id': j, 'lv': lv, 'p': fl(ring(rest[0]))}); log.append(f'{i} 切出 {j}（{rest[0].area:.0f} m²）')
+    q = ring(g)
     log.append(f'{i} 外框 {Polygon(orig[i]).area:.0f}→{Polygon(q).area:.0f} m²'); by[i]['p'] = fl(q)
 out = []
 for b in D['buildings']:
@@ -90,9 +99,10 @@ for b in out:
         for k, t in (('u', 0), ('ur', 1)): b[k] = [pick[i][t] if i in pick else 0 for i in range(n)]
         b['us'] = [0 if i in pick else 1 for i in range(n)]; nb += 1; nu += sum(len(v[0]) for v in pick.values()); W += [w for v in pick.values() for w in v[0]]
         continue
-    s = S.get(str(b['id'])) or S.get(str(b['id'] // 10)) if b['id'] > 900000 else S.get(str(b['id']))
+    i0 = FROM.get(b['id'], b['id'])                              # 切出來的那一塊用原本那棟的資料
+    s = S.get(str(i0)) or S.get(str(b['id'] // 10)) if b['id'] > 900000 else S.get(str(i0))
     if not s or b['k'] != 'shophouse': continue
-    o = orig.get(b['id']) or orig[b['id'] // 10]; p = un(b['p']); n = len(p); R = {k: [0] * n for k in ('u', 'ur', 'ul', 'uc', 'us')}
+    o = orig.get(i0) or orig[b['id'] // 10]; p = un(b['p']); n = len(p); R = {k: [0] * n for k in ('u', 'ur', 'ul', 'uc', 'us')}
     for i in range(n):
         A, B = p[i], p[(i + 1) % n]; L = math.dist(A, B)
         if L < 3: continue

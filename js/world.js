@@ -896,8 +896,8 @@ export async function createWorld(scene) {
   }
   // 店屋的屋頂（第 30 版）：一間一間各自的——前面一座山形屋頂，兩間中間一道高出屋面的防火牆，再後面是低一點的後屋。
   // 以前整個街區蓋一頂大屋頂，從高的地方看像一塊大餅，看不出是一間一間的店。lift 由呼叫的人開關
-  const ROOFS = [['#a8543a', 1], ['#8f4131', 1], ['#b8694a', 1], ['#74443a', 1], ['#77383a', 0], ['#6d7170', 0], ['#878a87', 0], ['#a0926f', 0], ['#4a6355', 0], ['#74503d', 0], ['#46586f', 0], ['#3f3d3c', 1], ['#b4b4ae', 0], ['#7f7c74', 0]].map(([c, t]) => [COL(c), t]); // 編號跟 tools/data/bays.json 的 roof 一樣；13 = 平屋頂
-  const ROOF_PICK = [0, 1, 2, 3, 0, 1, 4, 5, 5, 6, 9, 7, 1, 8, 0, 3];
+  const ROOFS = [['#a8543a', 1], ['#8f4131', 1], ['#b8694a', 1], ['#74443a', 1], ['#77383a', 0], ['#6d7170', 0], ['#7d807d', 0], ['#a0926f', 0], ['#4a6355', 0], ['#74503d', 0], ['#46586f', 0], ['#3f3d3c', 1], ['#a9a9a3', 0], ['#7f7c74', 0]].map(([c, t]) => [COL(c), t]); // 編號跟 tools/data/bays.json 的 roof 一樣；13 = 平屋頂
+  const ROOF_PICK = [0, 1, 2, 2, 3, 3, 3, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7, 7, 11, 12];
   function shopRoofs(b, poly, H, inner, parapet) {
     const n = poly.length, E = [];
     for (let i = 0; i < n; i++) { const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1e-6; E.push({ a, L, u: [(c[0] - a[0]) / L, (c[1] - a[1]) / L], n: [-(c[1] - a[1]) / L, (c[0] - a[0]) / L] }); }
@@ -932,7 +932,7 @@ export async function createWorld(scene) {
         let P = [[q.x0, kn[k]], [q.x1, kn[k]], [q.x1, kn[k + 1]], [q.x0, kn[k + 1]]];
         for (const f of lim) if (P.length > 2) P = clip(P, f);
         if (P.length < 3) continue;
-        const gm = k >> 1, [col, tile] = ROOFS[gm ? ROOF_PICK[(q.h >>> (6 + gm * 3)) % ROOF_PICK.length] : rf], RB = tile ? tileB : roofB;
+        const gm = k >> 1, [col, tile] = ROOFS[gm && (q.h >>> (gm + 2)) & 1 ? ROOF_PICK[(q.h >>> (6 + gm * 3)) % ROOF_PICK.length] : rf], RB = tile ? tileB : roofB;
         const back = k & 1 && Z.length > 2, s0 = RB.count, zs = P.map((p) => zAt(p[1])), A = P.map((p, m) => { const w = W(p[0], p[1]); return [w[0], H + zs[m], -w[1]]; });
         const v1 = [A[1][0] - A[0][0], A[1][1] - A[0][1], A[1][2] - A[0][2]], v2 = [A[2][0] - A[0][0], A[2][1] - A[0][1], A[2][2] - A[0][2]], N = [v1[1] * v2[2] - v1[2] * v2[1], v1[2] * v2[0] - v1[0] * v2[2], v1[0] * v2[1] - v1[1] * v2[0]], l = Math.hypot(...N) || 1, sg = N[1] < 0 ? -1 / l : 1 / l, kk = k0 * (back ? 0.93 : 1) * (gm ? 0.9 : 1);
         P.forEach((p, m) => { RB.p.push(...A[m]); RB.n.push(N[0] * sg, N[1] * sg, N[2] * sg); RB.c.push(col.r * kk, col.g * kk, col.b * kk); RB.u.push(p[0] / 2.4, p[1] * 1.085 / 2.4); });
@@ -1064,6 +1064,12 @@ shopRoofs(b, poly, H, inner, parapet);
       const tint = COL(b.n === 'Chinese History Museum' ? '#f3d9d2' : '#f6f3ea');
       addWalls(poly, { seed: id, bayW: 4.6, floors, y0, tint: () => tint });
       addRoof(poly, H, { inset: 3.4, rise: 2.4, overhang: 0.6, tile: true, color: COL('#8a5a45'), topColor: COL('#7a5142') });
+    } else if (b.k === 'hall') { // 不是店屋的獨棟（教堂、學校、老房子；tools/build_bays.py 的 HALL）：素牆、一座大屋頂
+      H = 4.0 + (b.lv - 1) * 3.5;
+      const tint = COL(b.wall || '#ece8dc'), rc = ROOFS[b.rf ?? 5];
+      addWalls(poly, { seed: id, bayW: 4.4, floors: floorsOf(b.lv, 4.0, 3.5, () => (b.rf === 13 ? CELL.MG : CELL.HU), () => (b.rf === 13 ? CELL.MF1 : CELL.HU)).concat(b.rf === 13 ? [{ h: 0.9, cell: () => CELL.PLAIN }] : []), y0, tint: () => tint });
+      if (b.rf === 13) { roofB.flat(poly, H, 1, COL('#8e8b84')); H += 0.9; }
+      else addRoof(poly, H, { inset: Math.min(7, Math.sqrt(area2(poly)) * 0.22), rise: Math.min(3.2, Math.sqrt(area2(poly)) * 0.11), overhang: 0.7, tile: !!rc[1], color: rc[0], topColor: rc[0] });
     } else if (b.k === 'temple') {
       H = 5.6;
       addWalls(poly, { seed: id, bayW: 5, floors: [{ h: H, cell: () => CELL.TW }], y0, tint: () => COL('#c8362b') });
@@ -1093,7 +1099,7 @@ shopRoofs(b, poly, H, inner, parapet);
     }
     lift.end(SITE.ref, SITE.sloped ? SITE.ref - SITE.lo + 0.3 : 0); // 第二個數：貼地的東西（棚子的柱腳）往下伸到最低的地方
     if (b.k !== 'roof' && !overWater) wallPoly(poly);
-    if (b.k === 'modern' || b.k === 'heritage' || b.k === 'temple') blockView(poly, H + SITE.ref - 1.2, 0.5);
+    if (b.k === 'modern' || b.k === 'heritage' || b.k === 'temple' || (b.k === 'hall' && b.lv > 1)) blockView(poly, H + SITE.ref - 1.2, 0.5);
   }
 
   // 圍籬外面的背景（js/backdrop.js）

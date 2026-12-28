@@ -1,25 +1,129 @@
 #!/usr/bin/env python3
-"""把量好的店屋間數放進地圖：python3 -I tools/build_bays.py js/data/kuching.json
-資料 tools/data/bays.json：{建築編號: {第幾條邊: {x: [每一間的分界（公尺，從那條邊的起點）], roof: [屋頂代號], lv: [幾層，可以沒有], wall: [牆色，可以沒有]}}}，
-是對著衛星圖的屋頂分界（一間一個顏色、中間有防火牆）和街景量的（第 30 版；使用者：「店屋的比例要抓一下，有的應該要多一個店家，但變少了」）。
-寫進 buildings[].u / ur / ul / uc（一條邊一個陣列，沒有量的邊是 0）。外框改了（頂點變多變少）那一棟就要重量，這裡會印出來、跳過。在 build_map.py 之後跑。"""
+"""把量好的店屋間數放進地圖，順便修掉不對的外框：python3 -I tools/build_bays.py js/data/kuching.json
+資料 tools/data/bays.json：{建築編號: {第幾條邊: {x: [每一間的分界（公尺，從那條邊的起點）], roof: [屋頂代號], lv: [幾層], wall: [樓上牆色], side: 1}}}
+（lv、wall、side 可以沒有；side＝轉角那一間的側牆，不是一排店面）。是對著衛星圖的屋頂分界（一間一個顏色、中間有防火牆）和街景量的
+（第 30 版；使用者：「店屋的比例要抓一下，有的應該要多一個店家，但變少了」）。邊的編號是 build_map.py 剛做完、還沒修外框時的。
+寫進 buildings[]：u（每一間多寬）、ur（屋頂）、ul（樓層）、uc（牆色）、us（側牆），一條邊一個，沒有量的邊是 0。在 build_map.py 之後跑、其他之前。
+
+外框也在這裡修（衛星圖對過的）：GONE 拿掉、HALL 不是店屋（教堂、學校、獨棟）、CUT 外框裡其實是空地的那一塊切掉、SPLIT 一個外框其實是好幾棟。"""
 import json, math, os, sys
-K = sys.argv[1]; D = json.load(open(K)); S = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'bays.json')))
-nb = nu = 0; bad = []; W = []
+from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry.polygon import orient
+
+K = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__)); D = json.load(open(K)); S = json.load(open(os.path.join(HERE, 'data', 'bays.json')))
+un = lambda q: [(q[i], q[i + 1]) for i in range(0, len(q), 2)]   # noqa: E731
+fl = lambda q: [round(v, 1) for p in q for v in p]   # noqa: E731
+
+# 沒有房子的外框：79060 是球場、49638 是空地
+GONE = {79060, 49638}
+# 不是店屋：整棟蓋一座大屋頂。編號: (樓層, 屋頂代號, 牆色, 外框（None＝用原本的）)
+HALL = {
+    43348: (1, 11, '#efe9dc', [(-366.8, -241.1), (-346.4, -244.3), (-342.1, -223.9), (-358.9, -222.5), (-363.6, -226.4)]),
+    98990: (2, 11, '#f0ede4', None), 43347: (2, 11, '#efece2', None), 80172: (2, 11, '#ece8dc', None), 80242: (2, 11, '#efe9dc', None), 80082: (2, 11, '#f1ede2', None),
+    99002: (2, 5, '#ece8dc', None), 80081: (2, 11, '#efece2', None), 80159: (1, 11, '#ece8dc', None), 78955: (2, 5, '#f0ede4', None), 78954: (2, 11, '#ece8dc', None),
+    80126: (2, 6, '#e4dfd2', None), 99004: (1, 5, '#cfc9bb', [(-220.7, -295.4), (-205.0, -296.0), (-203.4, -264.8), (-218.6, -265.0)]),
+    91126: (2, 5, '#dcd8cc', [(-110.7, -286.4), (-101.8, -277.5), (-122.1, -262.1), (-128.6, -273.6)]),
+    17818: (2, 11, '#e9ddd0', None), 1398: (2, 5, '#efeae0', None), 14590: (4, 13, '#d9d4c8', None), 90738: (2, 13, '#dcd6c8', None),
+}
+# 切掉：(編號, 第幾條邊, 從幾公尺, 到幾公尺, 往裡多深)
+CUT = [(73019, 1, -1, 14.9, 40), (95776, 16, 31.3, 40, 6), (72967, 1, -1, 8.4, 9), (72967, 1, 93.0, 104, 14.6), (98032, 4, -1, 3.5, 4),
+       (90711, 0, 2.6, 18.3, 12), (90711, 0, 36.7, 44.8, 5), (89520, 2, 57.9, 66, 7), (89519, 1, 47.5, 56, 24)]
+# 34056（海南公會）整個疊在 95302 裡面：從 95302 扣掉
+MINUS = [(95302, 34056)]
+# 一個外框其實是好幾棟：Jalan Abell 南邊，西邊四層樓、中間洗車棚、東邊紅鐵皮
+SPLIT = {97929: [
+    {'k': 'shophouse', 'lv': 4, 'p': [(662.4, -341.9), (674.0, -343.7), (677.1, -318.7), (666.2, -317.3)]},
+    {'k': 'roof', 'lv': 1, 'p': [(683.4, -345.1), (689.9, -346.0), (693.9, -320.7), (687.5, -319.9)]},
+    {'k': 'shophouse', 'lv': 2, 'p': [(698.6, -347.5), (705.7, -348.6), (709.5, -322.7), (697.9, -321.2)]}]}
+# 外框太短、後面還有好幾間的：新的外框＋（邊: 每一間多寬, 屋頂）
+LONG = {
+    3021: ([(-96.6, -414.0), (-67.8, -435.6), (-58.2, -422.8), (-87.0, -401.2)], {0: ([7, 6, 6.5, 5.5, 6, 5], [6, 2, 3, 1, 3, 10]), 2: ([8.5, 5.5, 6, 4.5, 6, 5.5], [10, 6, 1, 3, 2, 6])}),
+    3022: ([(-113.0, -430.4), (-93.7, -457.3), (-78.7, -448.4), (-88.0, -440.5), (-88.7, -430.9), (-104.6, -418.0)], {0: ([8, 6, 7, 6.5, 5.6], [5, 6, 2, 3, 2]), 4: ([7, 6, 7.5], [2, 3, 10])}),
+    13581: ([(682.6, -227.1), (680.8, -244.8), (698.6, -247.2), (700.9, -229.1)], {1: ([6, 6, 6], [5, 6, 6]), 3: ([6.1, 6.1, 6.1], [6, 6, 5])}),
+    95096: ([(-430.6, -160.0), (-463.8, -207.5), (-449.8, -216.1), (-419.0, -166.5)], None)}
+# 衛星圖上有、地圖檔沒有的
+EXTRA = [{'id': 3023, 'k': 'hall', 'lv': 1, 'rf': 10, 'wall': '#d9d5ca', 'n': '', 'p': [703.2, -237.1, 727.5, -238.6, 728.2, -231.1, 703.6, -228.7]}]
+LV = {95096: 2, 95234: 2, 90368: 4, 40712: 4, 95948: 4, 13581: 3}
+
+by = {b['id']: b for b in D['buildings']}; log = []
+orig = {b['id']: un(b['p']) for b in D['buildings']}
+new = {}
+for i, (lv, rf, wall, p) in HALL.items():
+    b = by.get(i)
+    if not b: log.append(f'沒有 {i}'); continue
+    b.update(k='hall', lv=lv, rf=rf, wall=wall); [b.pop(q, None) for q in ('u', 'ur', 'ul', 'uc', 'us')]
+    if p: b['p'] = fl(orient(Polygon(p), 1).exterior.coords[:-1])
+for i, lv in LV.items():
+    if i in by: by[i]['lv'] = lv
+for i, (q, _) in LONG.items():
+    if i in by: by[i]['p'] = fl(q)
+D['buildings'] += EXTRA
+for i, e, a, c, dp in CUT:
+    if i not in by: continue
+    p = orig[i]; P, Q = p[e], p[(e + 1) % len(p)]; L = math.dist(P, Q); u = ((Q[0] - P[0]) / L, (Q[1] - P[1]) / L); n = (-u[1], u[0])
+    at = lambda s, d: (P[0] + u[0] * s + n[0] * d, P[1] + u[1] * s + n[1] * d)   # noqa: E731
+    new[i] = new.get(i, Polygon(p).buffer(0)).difference(Polygon([at(a, -1), at(c, -1), at(c, dp), at(a, dp)]))
+for i, j in MINUS:
+    if i in by and j in by: new[i] = new.get(i, Polygon(orig[i]).buffer(0)).difference(Polygon(orig[j]).buffer(0.05, join_style=2))
+for i, g in new.items():
+    if g.geom_type != 'Polygon': g = max(g.geoms, key=lambda q: q.area)
+    q = [tuple(v) for v in orient(Polygon(g.exterior).simplify(0.08), 1).exterior.coords[:-1]]
+    log.append(f'{i} 外框 {Polygon(orig[i]).area:.0f}→{Polygon(q).area:.0f} m²'); by[i]['p'] = fl(q)
+out = []
 for b in D['buildings']:
-    for k in ('u', 'ur', 'ul', 'uc'): b.pop(k, None)
-    s = S.get(str(b['id']))
-    if not s: continue
-    p = [(b['p'][i], b['p'][i + 1]) for i in range(0, len(b['p']), 2)]; n = len(p); out = {k: [0] * n for k in ('u', 'ur', 'ul', 'uc')}
-    for e, q in s.items():
-        i = int(e); L = math.dist(p[i % n], p[(i + 1) % n]); x = q['x']
-        if i >= n or abs(x[-1] - L) > 1.2: bad.append((b['id'], i, round(L, 1), x[-1])); continue
-        w = [round((x[k + 1] - x[k]) * L / x[-1], 2) for k in range(len(x) - 1)]; out['u'][i] = w; out['ur'][i] = [max(-1, r) for r in q['roof']]; W += w
-        if q.get('lv'): out['ul'][i] = q['lv']
-        if q.get('wall'): out['uc'][i] = q['wall']
-        nu += len(w)
-    for k, v in out.items():
+    if b['id'] in GONE: continue
+    if b['id'] in SPLIT:
+        for m, q in enumerate(SPLIT[b['id']]): out.append({'p': fl(orient(Polygon(q['p']), 1).exterior.coords[:-1]), 'k': q['k'], 'lv': q['lv'], 'id': b['id'] if m == 0 else b['id'] * 10 + m})
+        continue
+    out.append(b)
+D['buildings'] = out
+
+# ---- 一間一間的寬度
+nu = nb = 0; W = []; bad = []
+for b in out:
+    for k in ('u', 'ur', 'ul', 'uc', 'us'): b.pop(k, None)
+    if b['id'] in LONG and LONG[b['id']][1]:
+        n = len(b['p']) // 2; pick = LONG[b['id']][1]
+        for k, t in (('u', 0), ('ur', 1)): b[k] = [pick[i][t] if i in pick else 0 for i in range(n)]
+        b['us'] = [0 if i in pick else 1 for i in range(n)]; nb += 1; nu += sum(len(v[0]) for v in pick.values()); W += [w for v in pick.values() for w in v[0]]
+        continue
+    s = S.get(str(b['id'])) or S.get(str(b['id'] // 10)) if b['id'] > 900000 else S.get(str(b['id']))
+    if not s or b['k'] != 'shophouse': continue
+    o = orig.get(b['id']) or orig[b['id'] // 10]; p = un(b['p']); n = len(p); R = {k: [0] * n for k in ('u', 'ur', 'ul', 'uc', 'us')}
+    for i in range(n):
+        A, B = p[i], p[(i + 1) % n]; L = math.dist(A, B)
+        if L < 3: continue
+        best = None
+        for e, q in s.items():
+            P, Q = o[int(e) % len(o)], o[(int(e) + 1) % len(o)]; l = math.dist(P, Q)
+            if l < 1: continue
+            u = ((Q[0] - P[0]) / l, (Q[1] - P[1]) / l); f = lambda v: ((v[0] - P[0]) * u[0] + (v[1] - P[1]) * u[1], abs((v[0] - P[0]) * u[1] - (v[1] - P[1]) * u[0]))   # noqa: E731
+            (sa, da), (sc, dc) = f(A), f(B)
+            tl = 6 if b['id'] in LONG else 1.5
+            if max(da, dc) < 0.8 and sc > sa and sa > -tl and sc < l + tl: best = (q, sa, sc, l); break
+        if not best: continue
+        q, sa, sc, l = best; X = [v * l / q['x'][-1] for v in q['x']]; G = []
+        if q.get('side'): R['us'][i] = 1; continue
+        for k in range(len(X) - 1):
+            a, c = max(X[k], sa), min(X[k + 1], sc)
+            if c - a > 0.4: G.append([c - a, q['roof'][k] if q.get('roof') else -1, (q.get('lv') or [0] * 99)[k], (q.get('wall') or [''] * 999)[k]])
+        if sc > l + 3: G.append([sc - l, 5, 0, ''])
+        if sa < -3: G.insert(0, [-sa, 5, 0, ''])
+        if not G: continue
+        while len(G) > 1 and min(g[0] for g in G) < 3.0:          # 太窄的（縫、夾縫裡的空地）併進比較窄的鄰居
+            k = min(range(len(G)), key=lambda t: G[t][0]); j = k - 1 if k and (k == len(G) - 1 or G[k - 1][0] <= G[k + 1][0]) else k + 1
+            G[j][0] += G[k][0]; G.pop(k)
+        H = []
+        for g in G:                                              # 很寬的一整棟：柱子還是五公尺一根，屋頂、牆同一個顏色
+            m = max(1, round(g[0] / 5.2)) if g[0] > 8.6 else 1
+            H += [[g[0] / m] + g[1:]] * m
+        t = sum(h[0] for h in H); R['u'][i] = [round(h[0] * L / t, 2) for h in H]; R['ur'][i] = [h[1] for h in H]
+        if any(h[2] for h in H): R['ul'][i] = [h[2] for h in H]
+        if any(h[3] for h in H): R['uc'][i] = [h[3] or 0 for h in H]
+        nu += len(H); W += R['u'][i]
+    if any(R['u']) or any(R['us']): nb += 1
+    for k, v in R.items():
         if any(v): b[k] = v
-    nb += 1
 json.dump(D, open(K, 'w'), ensure_ascii=False, separators=(',', ':'))
-print(f'店屋：{nb} 棟、{nu} 間照實際的寬度（平均 {sum(W) / max(1, len(W)):.2f} 公尺）' + (f'；對不上的邊 {bad}' if bad else ''))
+print('；'.join(log))
+print(f'店屋：{nb} 棟、{nu} 間照實際的寬度（平均 {sum(W) / max(1, len(W)):.2f} 公尺）')

@@ -501,7 +501,7 @@ export function createShophouses(world, api) {
       const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]), nx = (c[1] - a[1]) / (L || 1), ny = -(c[0] - a[0]) / (L || 1);
       let st = 0, pt = 0; const m = Math.max(2, Math.round(L / 4));
       for (let k = 0; k < m; k++) { const t = (k + 0.5) / m, x = a[0] + (c[0] - a[0]) * t, y = a[1] + (c[1] - a[1]) * t; if (isParty(x + nx * 0.5, y + ny * 0.5, b)) pt++; else if (world.roadDist(x + nx * 4, -(y + ny * 4)) < 5 || world.mallDist(x + nx * 4, -(y + ny * 4)) < 1.5) st++; }
-      party.push(pt > m * 0.5); street.push(L > 3.3 && st > m * 0.5 && !party[i]);
+      party.push(pt > m * 0.5); street.push(L > 3.3 && st > m * 0.5 && !party[i] && !(b.us && b.us[i])); // us：轉角那一間的側牆，不是一排店面
       if (street[i]) d[i] = IN;
     }
     // 角落算出來不合理的邊（太短、反過來）就不做騎樓

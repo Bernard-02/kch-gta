@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&display=swap">
 <style>
-/* 版面：全螢幕 3D 畫面，上面疊一層 HUD。HUD 的語彙取自馬來西亞的路牌（藍底白框）和車牌（黑底白字） */
-:root{--plate:#0d1012;--ink:#f4f4ee;--sign:#0c5aa6;--accent:#ffd21f;--alert:#d8322a;--glass:rgba(13,16,18,.72);--line:rgba(244,244,238,.28);
+/* 版面：全螢幕 3D 畫面，上面疊一層 HUD。HUD 的語彙取自古晉的街名路牌（綠底白邊、一頭是圓的、黃色郵遞區號；使用者 2026-12-28 給的實拍）和車牌（黑底白字） */
+:root{--plate:#0d1012;--ink:#f4f4ee;--sign:#07794f;--sign-pc:#ffc42e;--accent:#ffd21f;--alert:#d8322a;--glass:rgba(13,16,18,.72);--line:rgba(244,244,238,.28);
   --f-num:"Barlow Condensed","Arial Narrow",sans-serif;--f-ui:"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;color-scheme:dark}
 html,body{height:100%;margin:0;overflow:hidden;background:#8fc4ea;color:var(--ink);font:14px/1.5 var(--f-ui);
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
@@ -33,8 +33,8 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 @media (max-aspect-ratio:16/9){#loading .pic{object-position:clamp(100vw - var(--h) * 16 / 9,50vw - var(--focus) * var(--h) * 16 / 9,0px) 50%}}
 #loading::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(13,16,18,0) 52%,rgba(13,16,18,.42) 76%,rgba(13,16,18,.86))}
 #loading .card{position:absolute;z-index:1;left:max(clamp(20px,4.5vw,72px),env(safe-area-inset-left,0px));bottom:max(clamp(20px,6vh,60px),calc(env(safe-area-inset-bottom,0px) + 16px));width:min(340px,calc(100vw - 40px))}
-#loading .sign{display:inline-block;border-radius:12px;padding:4px;box-shadow:0 3px 0 rgba(0,0,0,.3)}
-#loading .sign-in{border-width:3px;border-radius:9px;padding:9px 22px 10px}
+#loading .sign{display:inline-block;border-radius:8px 999px 999px 8px;padding:4px;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+#loading .sign-in{border-width:4px;border-radius:5px 999px 999px 5px;padding:9px 58px 10px 22px}
 #loading .name{font-size:clamp(34px,4vw,50px);line-height:1.12;font-weight:900;letter-spacing:.06em;color:#fff;white-space:nowrap}
 #loading .sign p{font-size:clamp(17px,1.9vw,23px);font-weight:700;letter-spacing:.2em;margin-top:3px}
 #loading .say{margin:18px 0 9px;font-size:15px;font-weight:700;letter-spacing:.04em;text-shadow:0 1px 4px rgba(0,0,0,.6)}
@@ -52,7 +52,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   #loading .card{bottom:max(56px,calc(env(safe-area-inset-bottom,0px) + 40px))}
 }
 @media (max-height:480px){
-  #loading .sign-in{padding:6px 16px 7px}
+  #loading .sign-in{padding:6px 40px 7px 16px}
   #loading .name{font-size:30px}
   #loading .sign p{font-size:15px}
   #loading .say{margin:11px 0 7px;font-size:14px}
@@ -62,7 +62,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 <canvas id="view" aria-label="古晉狂飆遊戲畫面"></canvas>
 <div id="zone"></div>
 <div id="loading">
-  <img class="pic" src="v25/data/loading.jpg" alt="" decoding="async" fetchpriority="high" draggable="false" onerror="this.remove()">
+  <img class="pic" src="v26/data/loading.jpg" alt="" decoding="async" fetchpriority="high" draggable="false" onerror="this.remove()">
   <div class="card">
     <div class="sign"><div class="sign-in"><div class="name">古晉狂飆</div><p>Kuching Rush</p></div></div>
     <p class="say" role="status">載入古晉老城區中…</p>
@@ -74,10 +74,11 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 <style>
 .top{position:fixed;z-index:5;top:max(12px,env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));
   display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
-.sign{background:var(--sign);border-radius:9px;padding:3px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
-.sign-in{border:2px solid #fff;border-radius:7px;padding:5px 12px 6px}
+.sign{background:var(--sign);border-radius:6px 999px 999px 6px;padding:2px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.sign-in{border:3px solid #f2f4f0;border-radius:4px 999px 999px 4px;padding:5px 34px 6px 12px}
 .sign h1{margin:0;font-size:21px;line-height:1.15;font-weight:900;letter-spacing:.06em;color:#fff}
-.sign p{white-space:nowrap;margin:1px 0 0;font:500 12px/1.2 var(--f-num);letter-spacing:.14em;text-transform:uppercase;color:#dbe9f7}
+.sign p{white-space:nowrap;margin:1px 0 0;font:500 12px/1.2 var(--f-num);letter-spacing:.14em;text-transform:uppercase;color:#e6f4ec}
+.sign p span,#streetPc{color:var(--sign-pc)}
 .tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;pointer-events:auto}
 .tools button{white-space:nowrap;background:var(--glass);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:13px;font-weight:600;cursor:pointer;min-height:34px}
 .tools button:hover{border-color:var(--ink)}
@@ -90,7 +91,7 @@ body.touch .sign p{font-size:11px;letter-spacing:.1em}
 <header class="top">
   <div class="sign"><div class="sign-in">
     <h1>古晉狂飆</h1>
-    <p>Kuching Rush · 老城區試玩 · <span id="build">第 25 版</span></p>
+    <p>Kuching Rush · 老城區試玩 · <span id="build">第 26 版</span></p>
   </div></div>
   <div class="tools">
     <button type="button" id="btnHelp">說明</button>
@@ -156,9 +157,11 @@ body.touch #prompt{display:none}
 <style>
 #nav{position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:flex-start;gap:7px;pointer-events:none}
 #minimap{width:176px;height:176px;border-radius:50%;border:3px solid var(--plate);box-shadow:0 0 0 2px #d9d9d4;background:#dfe3d2}
-#street .sign-in{padding:3px 10px 4px;display:flex;align-items:baseline;gap:8px}
+#street .sign-in{padding:3px 22px 4px 10px;display:flex;align-items:baseline;gap:8px}
 #street b{font:700 19px/1.2 var(--f-num);letter-spacing:.04em;color:#fff;white-space:nowrap}
-#street span{font-size:14px;font-weight:700;color:#dbe9f7;white-space:nowrap}
+#street span{font-size:14px;font-weight:700;color:#fff;white-space:nowrap}
+#street #streetPc{font:700 16px/1.2 var(--f-num);letter-spacing:.04em;color:var(--sign-pc)}
+#street span:empty{display:none}
 #place{background:var(--accent);color:var(--plate);border-radius:6px;padding:3px 10px;font-size:13px;font-weight:800;max-width:min(320px,70vw)}
 #hint{position:fixed;z-index:5;left:50%;bottom:max(70px,calc(env(safe-area-inset-bottom,0px) + 70px));transform:translateX(-50%);max-width:calc(100vw - 32px);
   background:var(--glass);border:1px solid var(--line);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-align:center}
@@ -170,7 +173,7 @@ body.touch #street span{font-size:12px}
 </style>
 <div id="nav">
   <div id="place" hidden></div>
-  <div id="street" class="sign" hidden><div class="sign-in"><b id="streetName"></b><span id="streetZh"></span></div></div>
+  <div id="street" class="sign" hidden><div class="sign-in"><b id="streetName"></b><span id="streetZh"></span><span id="streetPc"></span></div></div>
   <canvas id="minimap" width="352" height="352" aria-label="小地圖"></canvas>
 </div>
 
@@ -195,6 +198,6 @@ body.touch #pad{display:block}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script type="module" src="v25/main.js"></script>
+<script type="module" src="v26/main.js"></script>
 </body>
 </html>

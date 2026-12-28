@@ -1,5 +1,6 @@
 // 古晉地標：州議會大廈、達魯哈納橋、貓雕像、亞答街牌坊、大旗桿、路牌等
 import { mat, rod, canvasTexture } from './util.js';
+import { buildStreetSigns } from './roadsigns.js';
 import { WIND, bigFlag, hangLampBanners } from './cloth.js';
 const THREE = window.THREE;
 
@@ -208,51 +209,6 @@ export function buildLandmarks(scene, world, D, api) {
   hangLampBanners(scene, world);
   world.anim.push((t) => { WIND.value = t; });
 
-  // ---------- 路牌（藍底白字）----------
-  {
-    const byName = new Map();
-    for (const r of D.roads) {
-      if (!r.n) continue;
-      const cur = byName.get(r.n);
-      if (!cur || r.p.length > cur.p.length) byName.set(r.n, r);
-    }
-    const poleMat = mat(0x8a8f94, { metalness: 0.4, roughness: 0.5 });
-    for (const r of byName.values()) {
-      const line = unflat(r.p);
-      const tex = canvasTexture(512, 128, (g, w, h) => {
-        g.fillStyle = '#0c5aa6'; g.fillRect(0, 0, w, h);
-        g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.strokeRect(7, 7, w - 14, h - 14);
-        g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        if (r.z) {
-          g.font = '700 46px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
-          g.fillText(r.n, w / 2, 44, w - 40);
-          g.font = '700 38px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
-          g.fillText(r.z, w / 2, 92, w - 40);
-        } else {
-          g.font = '700 58px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
-          g.fillText(r.n, w / 2, h / 2 + 3, w - 40);
-        }
-      });
-      const plateMat = mat(0xffffff, { map: tex, roughness: 0.5 });
-      for (const end of [0, 1]) {
-        const i = end ? line.length - 2 : 0, a = line[i], b = line[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (L < 0.5) continue;
-        const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, t = end ? Math.max(0, L - 5) : Math.min(L, 5);
-        const px = a[0] + ux * t - uy * (r.w / 2 + 0.9), py = a[1] + uy * t + ux * (r.w / 2 + 0.9);
-        if (Math.abs(px) > D.hx - 4 || Math.abs(py) > D.hy - 4 || world.keepOut(px, -py, 0.6) || world.resolveCircle(px, -py, 0.6, null).hit) continue;
-        const g = new THREE.Group();
-        g.position.set(px, world.lvl(px, -py), -py);
-        g.rotation.y = Math.atan2(uy, ux);
-        g.add(M(new THREE.CylinderGeometry(0.05, 0.05, 3.1, 6), poleMat, 0, 1.55, 0));
-        for (const s of [1, -1]) {
-          const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.475), plateMat);
-          pl.position.set(0, 2.82, s * 0.03);
-          if (s < 0) pl.rotation.y = Math.PI;
-          g.add(pl);
-        }
-        scene.add(g);
-        world.addCircle(px, -py, 0.12);
-      }
-    }
-  }
+  // ---------- 街名路牌（綠色，js/roadsigns.js）----------
+  buildStreetSigns(scene, world, D);
 }

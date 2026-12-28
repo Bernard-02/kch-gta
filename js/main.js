@@ -1,4 +1,5 @@
 // 古晉狂飆：主程式（輸入 → 物理 → 動作 → 鏡頭 → 介面）
+import { signOf } from './roadsigns.js';
 import { clamp, damp, dampAngle } from './util.js';
 import { createWorld, GRAVITY } from './world.js';
 import { setupRenderer } from './env.js';
@@ -121,7 +122,7 @@ async function start(saved) {
     if (st !== hud.street) {
       hud.street = st;
       $('street').hidden = !st;
-      if (st) { $('streetName').textContent = st.n; $('streetZh').textContent = st.z || ''; }
+      if (st) { const q = signOf(st.n); $('streetName').textContent = st.n; $('streetZh').textContent = q.z || st.z || ''; $('streetPc').textContent = q.pc || ''; }
     }
     const pl = world.placeAt(player.x, player.z);
     if (pl !== hud.place) {

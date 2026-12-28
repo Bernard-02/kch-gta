@@ -216,8 +216,8 @@ export const signUV = (i, vertical) => {
   const x = vertical ? i * VW : (i % 3) * HW, y = vertical ? SH - VH : Math.floor(i / 3) * HH, w = vertical ? VW : HW, h = vertical ? VH : HH;
   return [(x + 1.5) / SW, 1 - (y + h - 1.5) / SH, (x + w - 1.5) / SW, 1 - (y + 1.5) / SH];
 };
-// 真實店名的招牌圖集：2048×4096，每塊 341×52（跟上面的橫匾同樣的長寬比），6 欄 78 列＝468 家
-const RS = 2048, RSH = 4096, RW = 341, RH = 52, RCOLS = 6, RCAP = RCOLS * Math.floor(RSH / RH);
+// 真實店名的招牌圖集：2048×4096，每塊 292×45（跟上面的橫匾差不多的長寬比），7 欄 91 列＝637 家。畫的時候照 DW×DH 的座標畫、再縮進格子
+const RS = 2048, RSH = 4096, RW = 292, RH = 45, RCOLS = 7, RCAP = RCOLS * Math.floor(RSH / RH), DW = 341, DH = 52;
 export const realSignUV = (k) => { const x = (k % RCOLS) * RW, y = Math.floor(k / RCOLS) * RH; return [(x + 1.5) / RS, 1 - (y + RH - 1.5) / RSH, (x + RW - 1.5) / RS, 1 - (y + 1.5) / RSH]; };
 export function makeRealSignAtlas() {
   const latin = '"Barlow Condensed", "Arial Narrow", "Roboto Condensed", "Noto Sans TC", "PingFang TC", sans-serif';
@@ -230,17 +230,17 @@ export function makeRealSignAtlas() {
       let size = px;
       for (; size > min; size -= 1) { g.font = `${weight} ${size}px ${font}`; if (g.measureText(text).width <= maxW) break; }
       g.font = `${weight} ${size}px ${font}`;
-      g.fillText(text, RW / 2, y, maxW);
+      g.fillText(text, DW / 2, y, maxW);
       return g.measureText(text).width <= maxW + 0.5;
     };
     SHOPS.slice(REAL0).forEach(([name, sub, bg, fg, , , zh], k) => {
       g.save(); g.translate((k % RCOLS) * RW, Math.floor(k / RCOLS) * RH);
-      g.beginPath(); g.rect(0, 0, RW, RH); g.clip();
-      g.fillStyle = bg; g.fillRect(0, 0, RW, RH);
-      const sh = g.createLinearGradient(0, 0, 0, RH); sh.addColorStop(0, 'rgba(255,255,255,0.14)'); sh.addColorStop(1, 'rgba(0,0,0,0.2)'); g.fillStyle = sh; g.fillRect(0, 0, RW, RH);
-      g.strokeStyle = fg; g.globalAlpha = 0.5; g.lineWidth = 1.5; g.strokeRect(3.5, 3.5, RW - 7, RH - 7); g.globalAlpha = 1;
+      g.beginPath(); g.rect(0, 0, RW, RH); g.clip(); g.scale(RW / DW, RH / DH);
+      g.fillStyle = bg; g.fillRect(0, 0, DW, DH);
+      const sh = g.createLinearGradient(0, 0, 0, DH); sh.addColorStop(0, 'rgba(255,255,255,0.14)'); sh.addColorStop(1, 'rgba(0,0,0,0.2)'); g.fillStyle = sh; g.fillRect(0, 0, DW, DH);
+      g.strokeStyle = fg; g.globalAlpha = 0.5; g.lineWidth = 1.5; g.strokeRect(3.5, 3.5, DW - 7, DH - 7); g.globalAlpha = 1;
       g.fillStyle = fg;
-      const big = zh || (cjk.test(name) ? name : name.toUpperCase()), small = zh ? name.toUpperCase() : sub, font = cjk.test(big) ? serif : latin, W = RW - 26;
+      const big = zh || (cjk.test(name) ? name : name.toUpperCase()), small = zh ? name.toUpperCase() : sub, font = cjk.test(big) ? serif : latin, W = DW - 26;
       const words = big.split(' ');
       if (!cjk.test(big) && big.length > 24 && words.length > 1) {
         // 太長的名字拆成兩行，就不放小字了
@@ -250,9 +250,9 @@ export function makeRealSignAtlas() {
       } else if (small) {
         line(big, 20, cjk.test(big) ? 25 : 27, 13, W, font);
         g.globalAlpha = 0.9; line(small, 41, 11.5, 8, W, latin, 500); g.globalAlpha = 1;
-      } else line(big, RH / 2 + 1, cjk.test(big) ? 28 : 30, 13, W, font);
+      } else line(big, DH / 2 + 1, cjk.test(big) ? 28 : 30, 13, W, font);
       // 舊招牌的髒污
-      for (let i = 0; i < 5; i++) { const x = rnd(0, RW), l = rnd(0.3, 0.9) * RH, gr = g.createLinearGradient(0, 0, 0, l); gr.addColorStop(0, 'rgba(40,30,20,0.2)'); gr.addColorStop(1, 'rgba(40,30,20,0)'); g.fillStyle = gr; g.fillRect(x, 0, rnd(2, 9), l); }
+      for (let i = 0; i < 5; i++) { const x = rnd(0, DW), l = rnd(0.3, 0.9) * DH, gr = g.createLinearGradient(0, 0, 0, l); gr.addColorStop(0, 'rgba(40,30,20,0.2)'); gr.addColorStop(1, 'rgba(40,30,20,0)'); g.fillStyle = gr; g.fillRect(x, 0, rnd(2, 9), l); }
       g.restore();
     });
   });

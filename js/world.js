@@ -1018,6 +1018,7 @@ export async function createWorld(scene) {
   for (const p of D.pois) if (p.k === 'cat' || p.k === 'memorial') lmk.prop(p.k === 'memorial' ? 'memorial' : p.col ? 'cat-column' : 'cat-family', p.x, p.y);
   lmk.prop('astana-landing', -424.5, 345.6);
   lmk.prop('abell-street', 549.7, -365.1, { to: [549.7, -300], exact: true });
+  lmk.prop('bukit-mata', -88, -270, { to: [-88, -100], exact: true });
   lmk.prop('wawasan', -262, -238, { to: [-262, -100], exact: true });
   for (const q of river.props) lmk.prop(q.k, q.x, q.y, { to: q.to, exact: true }); // 河濱的檔口、碼頭亭、白塔…（位置在 js/riverside.js）
   if (D.special.dun) { const d = D.special.dun; world.dunBuilt = lmk.prop('dun', d.x, d.y, d.f && { to: [d.x + d.f[0] * 100, d.y + d.f[1] * 100], exact: true }); } // 州議會：第 22 版起是地標等級的模型（js/lm/dun.js），landmarks.js 裡舊的那一個不蓋了 // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡
@@ -1624,7 +1625,7 @@ shopRoofs(b, poly, H, inner, parapet);
         line(x + ux * row.pitch / 2, z + uz * row.pitch / 2);
         prev = true;
         const hk = hash(ri * 9973 + k * 131 + 77);
-        if (hk % 100 >= 72 || world.resolveCircle(x, z, 1.05, null).hit) continue;
+        if (hk % 100 >= (row.f || 72) || world.resolveCircle(x, z, 1.05, null).hit) continue;
         const type = parkType(hk), reach = CAR_TYPES[type].L / 2 - 1;
         const ids = [addCircle(x + dx * reach, z + dz * reach, 0.95), addCircle(x - dx * reach, z - dz * reach, 0.95)];
         parked.push({ type, x, z, h, color: parkColor(hk, type), ids, taken: false });

@@ -90,7 +90,7 @@ export default function build(site, kit) {
   for (let s = 18, k = 0; s < len - 4; s += 0.62, k++) {
     const e = at(P, s), x = e.p[0];
     if (rnd(k, 90) < 0.12 || (x < -292 && x > -300)) continue;
-    const c = [e.p[0] + e.n[0] * (0.34 + 0.12 * rnd(k, 91)), e.p[1] + e.n[1] * (0.34 + 0.12 * rnd(k, 91))], g = N(c, 'partsA'), hh = 0.55 + 0.25 * rnd(k, 92), y = e.lo - 0.08;
+    const c = [e.p[0] + e.n[0] * (0.34 + 0.12 * rnd(k, 91)), e.p[1] + e.n[1] * (0.34 + 0.12 * rnd(k, 91))], g = N(c, 'leaf'), hh = 0.55 + 0.25 * rnd(k, 92), y = e.lo - 0.08;
     for (let j = 0; j < 2; j++) { const a = 0.35 + j * 1.45 + rnd(k, j) * 0.5, g0 = Math.cos(a) * e.n[1] - Math.sin(a) * e.n[0] > 0 ? -0.42 : 0.42, tx = Math.cos(a) * g0, ty = Math.sin(a) * g0, q = (m, h) => V([c[0] + tx * m, c[1] + ty * m], y + h), kk = 0.8 + 0.4 * rnd(k, j + 93); g.quad(q(-1, 0), q(1, 0), q(1, hh), q(-1, hh), su, lily, [kk * 0.6, kk * 0.6, kk, kk], [0, 1, 0]); }
   }
   // 牆上的犀鳥剪影（自己畫的）：翅膀展開往上飛

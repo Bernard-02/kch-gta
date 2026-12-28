@@ -101,6 +101,7 @@ import atmosferah from './lm/atmosferah.js';
 import meritinHotel from './lm/meritin_hotel.js';
 import hotlinkCorner from './lm/hotlink_corner.js';
 import goodHope from './lm/good_hope.js';
+import bukitMata from './lm/bukit_mata.js';
 import chungHing from './lm/chung_hing.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
@@ -211,6 +212,7 @@ export const PROPS = {
   'astana-landing': { build: astanaLanding, size: 10, face: { to: [-438.4, 246.6], exact: true }, keep: 7 },   // 總督府的碼頭亭、圍牆、草坡上的 ASTANA 字
   memorial: { build: brookeMemorial, size: 10, face: { to: [-464.3, 68], exact: true }, keep: 4 },              // 舊法院前的布洛克紀念碑
   wawasan: { build: wawasan, size: 4 },   // Jalan Wawasan 爬坡段的擋土牆、欄杆、有頂的斜坡走廊（位置和高度照 terrain.json 的 win）
+  'bukit-mata': { build: bukitMata, size: 4 },   // Jalan Bukit Mata 下坡：欄杆、壽山亭停車場的小屋和圍籬、坡上的灌木、坡底的黑白路墩、松樹、竹子（座標寫在檔案裡）
   'abell-street': { build: abellStreet, size: 4 },   // 貓柱安全島的綠籬、石板路、路口的欄杆（座標寫在檔案裡）
   'cat-column': { build: catColumn, size: 8, face: { to: [503, -347.8], exact: true } },   // 貓柱（浮羅岸路口）：正面朝西邊的浮羅岸路
   'cat-family': { build: catFamily, size: 9, face: { to: [380, -205], exact: true } },   // 貓家族雕像（McDonald's 前面的安全島）：大白貓朝西

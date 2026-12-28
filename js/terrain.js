@@ -14,6 +14,7 @@
 //
 // 斷崖（第 32 版；T.win）：鳳山寺後面那座山丘，馬路旁邊就是八公尺高的擋土牆，一張格子在同一點沒辦法有兩個高度。
 // 所以那個範圍（win.box）裡改用幾張比較細的格子（win.sheets），由一條一條的直條（win.slabs：東西向 [a, b]，由南往北幾條斜線當分界）決定哪一塊用哪一張。
+// 第 33 版起可以有好幾塊：T.fine 是「只要比較細、沒有斷崖」的範圍（壽山亭停車場：停車場是平的，旁邊的馬路比它高六公尺），一塊一張格子。
 // 分界線兩邊的高度可以差很多：地面在那裡直直斷開，立面（牆、欄杆、碰撞）由 js/lm/wawasan.js 照 sheetAt() 兩邊的高度蓋。
 export function createTerrain(T) {
   const x0 = T.x0, y0 = T.y0, S = T.step, nx = T.nx, ny = T.ny;
@@ -23,11 +24,10 @@ export function createTerrain(T) {
   for (let i = 0; i < H.length; i++) if (H[i] > top) top = H[i];
 
   // ---- 斷崖的範圍
-  const W = T.win || null, SH = [], SL = [];
-  let wx0 = 1e9, wy0 = 1e9, wx1 = -1e9, wy1 = -1e9;
-  if (W) {
-    [wx0, wy0, wx1, wy1] = W.box;
-    for (const q of W.sheets) {
+  const W = T.win || null, SH = [], WINS = [];
+  for (const wn of [...(W ? [W] : []), ...(T.fine || []).map((q) => { const [a, b, c, d] = q.box; return { box: q.box, sheets: [q], slabs: [[a, c, [[b, b], [d, d]], [0]]] }; })]) {
+    const k0 = SH.length, SL = [];
+    for (const q of wn.sheets) {
       const n = q.nx, m = q.ny, h = Float32Array.from(q.h, (v) => v / 100), N = new Float32Array(n * m * 3);
       for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
         const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(m - 1, j + 1);
@@ -37,12 +37,13 @@ export function createTerrain(T) {
       SH.push({ x0: q.x0, y0: q.y0, S: q.step, nx: n, ny: m, h, N });
       for (const v of h) if (v > top) top = v;
     }
-    for (const [a, b, L, k] of W.slabs) SL.push({ a, b, k, L: L.map(([ya, yb]) => { const t = (yb - ya) / (b - a); return [t, ya - t * a]; }) }); // 分界線 y = t·x + c
+    for (const [a, b, L, k] of wn.slabs) SL.push({ a, b, k: k.map((i) => i + k0), L: L.map(([ya, yb]) => { const t = (yb - ya) / (b - a); return [t, ya - t * a]; }) }); // 分界線 y = t·x + c
+    WINS.push({ x0: wn.box[0], y0: wn.box[1], x1: wn.box[2], y1: wn.box[3], SL });
   }
-  const inWin = (x, y) => x >= wx0 && x < wx1 && y >= wy0 && y < wy1;
-  const slabAt = (x) => { let lo = 0, hi = SL.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (SL[m].a <= x) lo = m; else hi = m - 1; } return SL[lo]; };
+  const inWin = (x, y) => { for (const w of WINS) if (x >= w.x0 && x < w.x1 && y >= w.y0 && y < w.y1) return w; return null; }; // 在哪一塊裡面（都不在就是 null）
+  const slabAt = (SL, x) => { let lo = 0, hi = SL.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (SL[m].a <= x) lo = m; else hi = m - 1; } return SL[lo]; };
   // (x, y) 用哪一張格子（在 box 裡面才有意義）
-  const sheetOf = (x, y) => { const s = slabAt(x); let i = 0; while (i < s.k.length - 1 && y >= s.L[i + 1][0] * x + s.L[i + 1][1]) i++; return s.k[i]; };
+  const sheetOf = (x, y, w = inWin(x, y)) => { const s = slabAt(w.SL, x); let i = 0; while (i < s.k.length - 1 && y >= s.L[i + 1][0] * x + s.L[i + 1][1]) i++; return s.k[i]; };
   // 指定哪一張格子的高度（斷崖兩邊的高度都要的時候用；超出那一張的範圍就取最近的）
   function sheetAt(k, x, y) {
     const q = SH[k], fx = Math.min(q.nx - 1.0001, Math.max(0, (x - q.x0) / q.S)), fy = Math.min(q.ny - 1.0001, Math.max(0, (y - q.y0) / q.S)), i = Math.floor(fx), j = Math.floor(fy), o = j * q.nx + i, u = fx - i, v = fy - j, H4 = q.h;
@@ -57,7 +58,7 @@ export function createTerrain(T) {
   }
 
   // 資料座標的高度（hdB、normalB：只看外面那張大格子）
-  const hd = (x, y) => (inWin(x, y) ? sheetAt(sheetOf(x, y), x, y) : hdB(x, y));
+  const hd = (x, y) => { const w = inWin(x, y); return w ? sheetAt(sheetOf(x, y, w), x, y) : hdB(x, y); };
   function hdB(x, y) {
     const fx = (x - x0) / S, fy = (y - y0) / S, i = Math.floor(fx), j = Math.floor(fy);
     if (i < 0 || j < 0 || i >= nx - 1 || j >= ny - 1) return 0;
@@ -160,7 +161,7 @@ export function createTerrain(T) {
       for (let i = 1; i < n - 1; i++) addI.push(k0, k0 + i, k0 + i + 1);
     };
     // 斷崖範圍裡的一塊：先照直條和分界線切開，再照那一張格子的格線切
-    const cliff = (poly) => {
+    const cliff = (poly, SL) => {
       let xa = 1e9, xb = -1e9;
       for (let o2 = 0; o2 < poly.length; o2 += NV) { if (poly[o2] < xa) xa = poly[o2]; if (poly[o2] > xb) xb = poly[o2]; }
       for (let q = 0; q < SL.length; q++) {
@@ -202,7 +203,8 @@ export function createTerrain(T) {
       if (poly.length < 3 * NV) return;
       if (roughIn(i0, j0, i1, j1) === 0) { emit(poly, false); return; }
       if (i0 === i1 && j0 === j1) {
-        if (winCell(i0, j0)) { cliff(poly); return; }
+        const wn = winCell(i0, j0);
+        if (wn) { cliff(poly, wn.SL); return; }
         if (o.skip && o.skip.has(j0 * cx + i0)) return; // 這一格另外用整格的兩個三角形鋪（見 gridCells）
         const X0 = x0 + i0 * S, Y0 = y0 + j0 * S;
         emit(clip(poly, 1, -1, -(X0 - Y0)), true);   // (x − X0) − (y − Y0) >= 0：右下那一片

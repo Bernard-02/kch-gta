@@ -19,6 +19,8 @@
   8. 鳳山寺後面的山丘（WIN 這個範圍）另外用細的格子，而且地面可以有「斷崖」：Jalan Wawasan 是一條往上爬的馬路，南邊貼著八公尺高的擋土牆（牆上面是 The Marian 的平台），
      北邊的人行道外面掉下去三、四公尺是店屋的後巷。一張格子沒辦法在同一點有兩個高度，所以 WIN 裡面分成三張（路、南邊的山、北邊的後巷），
      用兩條線（W = 擋土牆、F = 後巷的牆）隔開：window()。立面（牆）由 js/lm/wawasan.js 照兩邊的高度差蓋。
+  9. 希爾頓後面、壽山亭停車場那一塊（FINE；使用者 2026-12-28 晚上：「hilton那邊往下坡，右手邊應該是一個壽山亭停車場，跟一些比較高大的樹」）用 5 公尺的細格子：
+     停車場是平的，南邊的 Jalan Bukit Mata 從比它高六公尺的地方繞下來，中間是長滿大樹的陡坡，北邊是一座小土丘：siew_san_teng()。
 輸出：js/data/terrain.json = { x0, y0, step, nx, ny, h: [公分的整數, 一列一列（北往上：第 j 列是 y0 + j·step）], win: {…見 window()} }
       座標是資料座標（東, 北）。格子點高度是 0 的地方就是平地。
 
@@ -243,6 +245,46 @@ def window(D, base, field_pts, prior):
             'sheets': [{'x0': float(X_[0]), 'y0': float(Y_[0]), 'step': float(X_[1] - X_[0]), 'nx': len(X_), 'ny': len(Y_), 'h': [int(round(c * 100)) for row in Z for c in row]} for X_, Y_, Z in sheets]}
 
 
+# ---------------------------------------------------------------- 壽山亭停車場、Jalan Bukit Mata 下坡（第 33 版）
+FINE_BM = (-60.0, -400.0, 60.0, -280.0)       # 範圍：四邊都要在 STEP 的格線上
+BM_ROAD = [(122, -371, 17), (93.5, -370, 15), (62.5, -366.6, 12.05), (42.7, -365.9, 10), (33, -366.5, 9), (22, -367.9, 7.9), (12, -369, 6.9), (2, -369.2, 5.9), (-7, -367.7, 4.9), (-14, -364.8, 4.0), (-21, -360.2, 3.1), (-27.5, -354.2, 2.2), (-32.5, -347.2, 1.5), (-36.8, -341, 1.0), (-43.6, -327, 0.45), (-52, -313.5, 0.1), (-60, -300.5, 0)]
+SST_LOT = [(-37.2, -325.4), (-34.7, -336.0), (-30.6, -343.6), (-20.1, -349.5), (14, -353.0), (33.8, -352.6), (40.7, -332.2), (-27.4, -308.9)]
+
+
+def siew_san_teng(D, base):
+    x0, y0, x1, y1 = FINE_BM
+    st = 5.0
+    X, Y = np.arange(x0, x1 + 1, st), np.arange(y0, y1 + 1, st)
+    GX, GY = np.meshgrid(X, Y)
+    A = base(GX, GY)
+    Z = A.copy()
+    pts = [[Point(x, y) for x in X] for y in Y]
+    # 停車場北邊、東邊的小土丘（街景：長滿爬藤和樹的坡，比停車場高五、六公尺）
+    for cx, cy, sx, sy, top in ((20, -300, 22, 13, 6.4), (47, -322, 11, 20, 8.0), (-8, -293, 16, 9, 3.4)):
+        Z = np.maximum(Z, top * np.exp(-(((GX - cx) / sx) ** 2 + ((GY - cy) / sy) ** 2)))
+    lot = Polygon(SST_LOT)
+    d = np.array([[lot.distance(p) for p in r] for r in pts])
+    k = 1 - smoothstep((d - 3.6) / 7.0)
+    Z = Z * (1 - k) + (1.75 + (GX + 37) / 78 * 0.75) * k                      # 停車場：往東微微升高
+    line = LineString([q[:2] for q in BM_ROAD])
+    s_at = [line.project(Point(q[:2])) for q in BM_ROAD]
+    d = np.array([[line.distance(p) for p in r] for r in pts])
+    hr = np.array([[np.interp(line.project(p), s_at, [q[2] for q in BM_ROAD]) for p in r] for r in pts])
+    north = np.array([[LineString([line.interpolate(max(0, line.project(p) - 0.5)), line.interpolate(line.project(p) + 0.5)]).coords for p in r] for r in pts])
+    side = (north[:, :, 1, 0] - north[:, :, 0, 0]) * (GY - north[:, :, 0, 1]) - (north[:, :, 1, 1] - north[:, :, 0, 1]) * (GX - north[:, :, 0, 0])   # < 0：行車方向的右手邊（停車場那一側）
+    k = 1 - smoothstep((d - np.where(side < 0, 6.4, 8.0)) / np.where(side < 0, 6.0, 12.0))    # 右邊：人行道外面就開始往下掉
+    Z = Z * (1 - k) + hr * k
+    for b in D['buildings']:                                                   # 大伯公廟的院子不動
+        if b.get('n') == 'Tua Pek Kong Temple':
+            g = Polygon(unflat(b['p'])).buffer(3.0)
+            Z = np.where([[g.contains(p) for p in r] for r in pts], A, Z)
+    e = np.minimum(np.minimum(GX - x0, x1 - GX), np.minimum(GY - y0, y1 - GY))
+    k = 1 - smoothstep(e / 10)
+    Z = Z * (1 - k) + A * k
+    Z[Z < 0.03] = 0
+    return {'box': list(FINE_BM), 'x0': x0, 'y0': y0, 'step': st, 'nx': len(X), 'ny': len(Y), 'h': [int(round(c * 100)) for row in Z for c in row]}
+
+
 def main(path, debug=None):
     D = json.load(open(path, encoding='utf-8'))
     S = json.load(open(os.path.join(HERE, 'data', 'srtm_kuching.json')))
@@ -367,6 +409,7 @@ def main(path, debug=None):
         a, b, c, d = H0[j, i], H0[j, i + 1], H0[j + 1, i], H0[j + 1, i + 1]
         return np.where(u >= v, a + (b - a) * u + (d - b) * v, a + (d - c) * u + (c - a) * v)
     out['win'] = window(D, base, fpts, prior)
+    out['fine'] = [siew_san_teng(D, base)]
     dst = os.path.join(os.path.dirname(os.path.abspath(path)), 'terrain.json')
     json.dump(out, open(dst, 'w'), separators=(',', ':'))
     nz = int((h > 0).sum())

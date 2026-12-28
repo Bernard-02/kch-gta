@@ -257,11 +257,11 @@ export const shutter = () => {
   } });
 };
 // 木百葉窗扇（白底可乘色）、有人住的暗窗、鐵窗花、伸縮鐵門、樹葉：畫在一張小圖集裡（上色靠頂點色）
-// 格子：0 百葉扇  1 窗玻璃（窗簾）  2 鋁窗  3 伸縮鐵門（透空）  4 樹叢（透空）  5 開花的樹叢（透空）  6 鐵窗花（透空）  7 通風磚  8 木箱  9 紙箱  10 木櫃台  11 塑膠籃
-export const PARTS = { LOUVRE: 0, GLASS: 1, ALU: 2, GATE: 3, SHRUB: 4, FLOWER: 5, CAGE: 6, VENT: 7, CRATE: 8, CARTON: 9, PANEL: 10, BASKET: 11 };
-export const partUV = (i) => { const x = i % 4, y = i >> 2, p = (i === 4 || i === 5 ? 9 : 1.5) / 256; return [(x + p) / 4, 1 - (y + 1 - p) / 3, (x + 1 - p) / 4, 1 - (y + p) / 3]; };
+// 格子：0 百葉扇  1 窗玻璃（窗簾）  2 鋁窗  3 伸縮鐵門（透空）  4 樹叢（透空）  5 開花的樹叢（透空）  6 鐵窗花（透空）  7 通風磚  8 木箱  9 紙箱  10 木櫃台  11 塑膠籃  12 松樹的一團針葉（透空）  13 竹葉（透空，往下垂）  14 棕竹的扇形葉（透空，葉柄在下面中間）
+export const PARTS = { LOUVRE: 0, GLASS: 1, ALU: 2, GATE: 3, SHRUB: 4, FLOWER: 5, CAGE: 6, VENT: 7, CRATE: 8, CARTON: 9, PANEL: 10, BASKET: 11, PINE: 12, BAMBOO: 13, FAN: 14 };
+export const partUV = (i) => { const x = i % 4, y = i >> 2, p = (i === 4 || i === 5 ? 9 : 1.5) / 256; return [(x + p) / 4, 1 - (y + 1 - p) / 4, (x + 1 - p) / 4, 1 - (y + p) / 4]; };
 export const parts = () => {
-  const r = seeded(5), c = newCanvas(1024, 768), g = c.getContext('2d');
+  const r = seeded(5), c = newCanvas(1024, 1024), g = c.getContext('2d');
   const cell = (i, fn) => { g.save(); g.translate((i % 4) * 256, (i >> 2) * 256); g.beginPath(); g.rect(0, 0, 256, 256); g.clip(); fn(); g.restore(); };
   cell(0, () => {
     g.fillStyle = '#e8e6df'; g.fillRect(0, 0, 256, 256);
@@ -340,6 +340,26 @@ export const parts = () => {
     g.fillStyle = '#e2e2de'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#1b1a18'; for (let y = 0; y < 5; y++) for (let x = 0; x < 9; x++) g.fillRect(18 + x * 25, 62 + y * 34, 16, 24);
     g.fillRect(84, 18, 88, 24); g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 6; g.strokeRect(0, 0, 256, 256); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(0, 4, 256, 5); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 48, 256, 6);
     for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(50,40,30,${r() * 0.25})`; g.fillRect(r() * 256, r() * 256, 3 + r() * 14, 2 + r() * 8); }
+  });
+  const q = seeded(77); // 另外一組亂數：前面那些格子畫出來的樣子才不會變
+  cell(12, () => { // 一團長針葉：從中間往四面放射，上面多、下面少
+    g.lineCap = 'round';
+    for (let i = 0; i < 420; i++) {
+      const a = -Math.PI / 2 + (q() + q() + q() - 1.5) * 2.3, r0 = q() * 42, L = 48 + 62 * q(), s = 0.5 + 0.75 * q(), x = 128 + Math.cos(a + (q() - 0.5)) * r0, y = 150 + Math.sin(a + (q() - 0.5)) * r0 * 0.8, b = a + (q() - 0.5) * 0.5;
+      g.strokeStyle = `rgb(${54 * s + 14 | 0},${92 * s + 20 | 0},${36 * s + 10 | 0})`; g.lineWidth = 3 + q() * 2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(b) * L * 0.6, y + Math.sin(b) * L * 0.6, x + Math.cos(b) * L, y + Math.sin(b) * L + 7); g.stroke();
+    }
+  });
+  cell(13, () => {
+    g.lineCap = 'round';
+    for (let b = 0; b < 6; b++) { const a = 0.5 + b * 0.42, X = 128 + Math.cos(a) * 100, Y = 20 + Math.sin(a) * 190; g.strokeStyle = '#8f8a45'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(128, 6); g.quadraticCurveTo((128 + X) / 2, 30, X, Y); g.stroke(); }
+    for (let i = 0; i < 150; i++) {
+      const b = i % 6, a = 0.5 + b * 0.42, t = 0.2 + 0.8 * q(), X = 128 + Math.cos(a) * 100 * t, Y = 8 + (Math.sin(a) * 190 + 12) * t * (0.55 + 0.45 * t), s = 0.7 + q() * 0.55;
+      g.save(); g.translate(X, Y); g.rotate(Math.PI / 2 + (q() - 0.5) * 1.9 - Math.cos(a) * 0.5); g.fillStyle = `rgb(${108 * s | 0},${142 * s | 0},${52 * s | 0})`; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(16, -7, 40 + 14 * q(), 0); g.quadraticCurveTo(16, 7, 0, 0); g.fill(); g.restore();
+    }
+  });
+  cell(14, () => {
+    g.strokeStyle = '#6f8a3c'; g.lineWidth = 6; g.beginPath(); g.moveTo(128, 256); g.lineTo(128, 150); g.stroke();
+    for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.42, L = 138 - Math.abs(i - 4) * 7, s = 0.75 + 0.4 * q(); g.save(); g.translate(128, 152); g.rotate(a); g.fillStyle = `rgb(${70 * s | 0},${124 * s | 0},${44 * s | 0})`; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * 0.5, -17, L, -4); g.lineTo(L, 4); g.quadraticCurveTo(L * 0.5, 17, 0, 0); g.fill(); g.strokeStyle = 'rgba(200,220,140,0.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(8, 0); g.lineTo(L * 0.9, 0); g.stroke(); g.restore(); }
   });
   return toTexture(c, true, false);
 };

@@ -401,6 +401,8 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - **店屋 66 間**，一間一間照 2024-09 街景：`js/lm/bazaar_w1.js`（#3030）、`bazaar_w2.js`（#3031）、`bazaar_e1.js`（#3032）、`bazaar_e2.js`（#3033），共用零件 **`js/lm/bazaar_kit.js`**（一間＝一筆 spec＋一個小函數；以後別條街的店屋也可以用）。外框是 `build_bays.py` 的 `PART` 從原本的街區切出來的，後半截還是一般店屋。普查筆記 `/home/claude/refs/v35/NOTES_MB.md`（每一間的位置、寬度、樓高、顏色、招牌）。
 - **舊法庭這一頭**：轉角白樓（#3029，`bazaar_white.js`）、Openg 街灰樓（#90738，`openg_grey.js`）；前庭整片石板、紀念碑四周清空、跟馬路齊平（`D.flush`：那一段路緣石改成緩坡）、馬路上的波浪石磚；`js/lm/court_yard.js`：石墩、樹籬（新材質 `hedge`）、金箍綠燈柱、「SARAWAK MAJU MAKMUR」立體字（**旁邊的州徽不做**）、i 牌、蒲公英燈、草地小路、往印度街的車道旁邊的亂石牆花台（`build_roads.py` 的 `STONE_ISLE`）。轉角刷白的路緣石＝`WHITE_KERB`。
 - **浮羅岸 Siam／Makan Sama 門口**：不是停車場。改成一條便道：車子順著路停在兩邊（`lotRows` 的 `par`：沒有格線）、31 道黃色減速帶（`SIAM`）、中間只有一條窄的黑白路墩（`CEMENT_ISLES`）、墨綠石板人行道（`SIAM_WALK`）。第 29 版照舊衛星圖做成斜的停車格是錯的——衛星圖比街景舊，**以最新的街景為準**。
+- 檢查：兩邊車道、轉進 Openg 街、往印度街的車道、Siam 便道開車都通；四排騎樓從頭走到尾都通；破洞 0／56；剔除 8 個視角 0 差異；閃爍 27 個視角只剩零星；起點 502 次／109 萬面、海唇街上 200～440 次／30～75 萬面；字圖集加大到 4096×4096。
+- 路名：地圖檔裡東座標 −340 那條是 Jalan China、−265（有紅綠燈那個口）是 Jalan Bishopgate；普查筆記和程式註解裡這兩個名字寫反了，遊戲裡的路牌照地圖檔。
 - 截圖要排隊：`/home/claude/mainscr/row_shot.sh <資料夾> 步驟.json 輸出.jpg 名稱…`（有鎖，好幾個 agent 一起用也不會把記憶體塞爆）；街景並排 `pair.py`。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）

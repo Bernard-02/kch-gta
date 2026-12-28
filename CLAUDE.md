@@ -88,7 +88,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 33 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 34 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -377,11 +377,22 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - **浮羅岸**：Boonia 不再是最後一間，多了轉角的 Hotlink＋刺青店（建築 #3027，`js/lm/hotlink_corner.js`；`kapit_row.js` 的 Boonia、福州驛站照街景重做）、小巷往東移。路邊的斜停車格：`build_roads.py` 的 `WIDEN`（路面鋪到騎樓外 1.9 公尺）＋`build_map.py` 的 `PAD_BAYS`（`lotRows` 帶 `st: 1`＝路邊的格子：只看車道、不畫黃線；`f` = 停幾成滿）。#3018 的外框照衛星圖重量。
 - **Jalan Bukit Mata 下坡**：中線照街景相機走過的位置重畫（`REAL_PATH` 129257599，比地圖檔靠北四、五公尺）。停車場、草地、大樹在 `build_map.py`「後處理：壽山亭停車場」；欄杆、灌木、棕竹、小屋、鐵絲網、牌子、箭頭牌、坡底的黑白路墩、松樹、竹子、白矮牆在 `js/lm/bukit_mata.js`。大樹＝小葉種放大 2.2～2.9 倍（約 15～18 公尺）。
   - 地形：`terrain.json` 多了 `fine`（只要比較細、沒有斷崖的範圍，5 公尺一格，可以有好幾塊；`terrain.js` 的 `WINS`）。停車場是平的（+1.8～+2.5），馬路比它高六公尺：`build_terrain.py` 的 `siew_san_teng()`。北邊土丘的高度是照街景估的。
-- **Corner of Good Hope**（`js/lm/good_hope.js`，建築 #3028，從 #89520 切出來：`build_bays.py` 的 `PART`）：照使用者給的 2015 年街景做白牆；2024 年漆成黃色紅黑斜角，檔案最上面 `LOOK = 'yellow'` 就換過去。坡底的松樹、竹子也是 2015 年的樣子（2024 年已經砍了）。
+- **Corner of Good Hope**（`js/lm/good_hope.js`，建築 #3028，從 #89520 切出來：`build_bays.py` 的 `PART`）：照使用者給的 2015 年街景做白牆；第 34 版改成 2024～2026 年的黃色（`LOOK`）。（這裡原本寫「坡底的松樹 2024 年已經砍了」是我看錯：2024-09 的街景松樹還在，「竹子」其實是一叢叢瘦高的紅柄椰子。）
 - 葉子卡片一律用 `leaf` 材質（兩面一樣亮）；`partsA` 是給鐵窗花這種硬的東西用的，拿來做葉子背面會變黑（Wawasan 牆腳的蜘蛛蘭就是這樣，改掉了）。零件圖集多一列：`PARTS.PINE`、`BAMBOO`、`FAN`。
 - 地標字圖集加到 4096×3584，用到 3035。
 - 檢查：車子從希爾頓開到大伯公廟、左轉車道、開進停車場、浮羅岸、小巷；人走上橋到北岸再走回來、摩托車上橋、汽車被短柱擋住；浮羅岸騎樓走得通；破洞 0／160、剔除 8 個視角 0 差異；閃爍只剩零星幾點（順便修掉 Meritin 旁邊樓梯間柱子疊在一起的面）。
 - 測試機記憶體只有 8 GB：三個瀏覽器同時開會被系統砍掉，`/home/claude/mainscr/wshot.sh` 會先等記憶體夠。
+
+## 第 34 版做了什麼（2026-12-28～29）
+使用者：「那個名字錯了啦，是叫：文雅軒」「那一區的地磚應該是有點墨綠色的，也比較大」「好望角應該是要黃色的，以最新的爲主好了」；接著附兩張 2026-02 街景：「停車場長這樣啦，可以再幫我檢查一下，它左邊的建築我也給你了」。**之後查街景一律以最新的年份為準。**
+- **文雅軒 Boonia**：招牌從右往左讀，由左到右是「軒 雅 文」（`kapit_row.js` 的 `INK`，自己寫的筆劃）。行書看不準的字先放大、換角度多看幾張，不要猜。
+- **鋪面多了四種**（`build_paving.py`、`materials.js`）：`slate` 墨綠灰石板＋`rose` 粉紅地磚（整條 Jalan Padungan 兩側；轉進 Chan Chin Ann、小巷的還是紅磚）、`octa` 八角磚＋`edge` 收邊（Jalan Bukit Mata 停車場那一側和坡底的島）。這幾種的貼圖座標是「沿路幾公尺、離中線幾公尺」（`along()`），路彎磚也跟著彎；要在別條路用，照 `PDG` 加一組範圍和中線。
+- **壽山亭停車場大門**（`js/lm/siew_san_teng_gate.js`）：拱形棚子、收費亭、升降桿、收費表、白底藍字的牌子、兩根電線桿、綠鐵絲網、IN／OUT。位置用兩張街景交叉量（街景的垂直視角是 90°、相機離地 2.5 公尺）。出入口變寬：`build_map.py` 後處理、`build_roads.py` 的 `CUT`（補圓角補過頭的轉角還給人行道）。
+- **福建公會＋John's Place＋Mr. Clean 那一排**（#90369，`js/lm/hokkien_row.js`，14,424 面）；場地整平在 1.45 公尺（`build_terrain.py` 的 `HOKKIEN`），彎道的黑白鋼板護欄和箭頭牌在 `bukit_mata.js`。`fine` 那一塊地形改成 2.5 公尺一格。
+- **Corner of Good Hope** 換成黃色，門口草地、變電箱房、電信箱照 2026-02；左邊那棟燒掉的空樓現在包著紅色鋼架在整修（#91126，`js/lm/temple_st_shell.js`，6,491 面；原本的壁畫不畫）。
+- 坡底：島上沿路緣石一條八角磚人行道、竹子換成紅柄椰子（`PARTS.FROND` = 15，零件圖集滿了）、路墩加寬。
+- 檢查：停車場開車進出都通；破洞 0／48；剔除 5 個視角 0 差異；閃爍只剩零星；起點 510 次／107 萬面；字圖集用到 3233／3584。
+- 北岸那座山的高度已經開始量（還沒套用）：(95,239) +14、(67,240) +15、(52,254) +16、(34,292) +16、(-3,355) +16、(-14,414) +16、(-31,234) +15、(-73,137) +6。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0. **載入畫面用哪一張**：等使用者從三張裡選（或再指定角度）。

@@ -100,7 +100,7 @@ export default function build(site, kit) {
     for (const [k, s] of ['裝飾', '沙發汽車套', '皮革冷套', '防水帆布'].entries()) txt(g, s, 10 + (k ? 0 : 18), 13 + k * 20.5, 17, '#9a4438', 80, { cjk: 1 });
     g.fillStyle = '#c0968a'; for (const [x, y, a, b] of [[110, 24, 100, 34], [104, 34, 14, 36], [202, 34, 14, 36], [118, 56, 84, 12]]) g.fillRect(x, y, a, b); g.strokeStyle = '#a37a70'; g.lineWidth = 2; for (const x of [143, 176]) { g.beginPath(); g.moveTo(x, 24); g.lineTo(x, 66); g.stroke(); }   // 沙發
     g.fillStyle = '#5a5140'; g.beginPath(); g.moveTo(240, 14); g.lineTo(256, 16); g.lineTo(268, 52); g.lineTo(296, 58); g.lineTo(292, 74); g.lineTo(252, 72); g.fill(); g.fillStyle = '#b9a262'; g.beginPath(); g.moveTo(246, 24); g.lineTo(255, 25); g.lineTo(265, 55); g.lineTo(256, 58); g.fill();   // 汽車座椅
-    txt(g, '永豐裝飾貿易', 330, 20, 26, '#a9aca0', 280, { cjk: 1, sx: 2 }); txt(g, 'YUNG HONG UPHOLSTERY TRADING', 308, 60, 34, '#47668c', 316);
+    txt(g, '裝飾貿易', 330, 20, 26, '#a9aca0', 280, { cjk: 1, sx: 2 }); txt(g, 'YUNG HONG UPHOLSTERY TRADING', 308, 60, 34, '#47668c', 316);
     g.fillStyle = '#7c9a45'; g.beginPath(); g.moveTo(640, 20); g.quadraticCurveTo(690, 8, 736, 20); g.lineTo(738, 48); g.lineTo(640, 48); g.fill(); g.fillStyle = '#5d8393'; g.fillRect(640, 48, 104, 14); g.fillStyle = '#d6d8c8'; g.fillRect(668, 24, 14, 12); g.fillRect(704, 24, 14, 12); g.fillStyle = '#3c4648'; for (const x of [662, 722]) { g.beginPath(); g.arc(x, 64, 9, 0, 7); g.fill(); }   // 綠色蓬車
     for (let k = 0; k < 5; k++) { g.fillStyle = k === 4 ? '#8d3a34' : '#6d6a62'; g.fillRect(756, 12 + k * 14, k === 4 ? 40 : 52 - (k % 2) * 10, 5); } });
   G.box(Q, 0.6, 9.0, 3.1, 4.1, 0.14, 0.36, C('#a9aba2'), 'lrtd', 0); panel(S, G, 0.6, 9.0, 3.1, 4.1, 0.36, uvY);

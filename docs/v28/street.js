@@ -185,7 +185,7 @@ export function dressStreets(scene, world, D, o) {
     for (const b of bikes) { b.y = world.lvl(b.x, b.z); b.m = world.groundMatrix(new THREE.Matrix4(), b.x, b.y + 0.03, b.z, b.h); b.pc = C(b.c.paint); b.ac = C(b.c.accent || b.c.paint); } // 斜坡上車身跟著地面斜
     world.parked.push(...bikes); // 跟路邊的汽車放在同一份清單，主程式就能一起找、一起開走（world.takeParked）
     world.updateNear = (cx, cz) => {
-      const n = [0, 0], dist = (b) => Math.hypot(b.x - cx, b.z - cz), list = bikes.filter((b) => !b.taken && dist(b) < 130).sort((p, q) => dist(p) - dist(q));
+      const n = [0, 0], dist = (b) => Math.hypot(b.x - cx, b.z - cz), list = bikes.filter((b) => !b.taken && dist(b) < 130 && world.seen(b.x, b.z, 1.4, b.y + 1.5, b.y)).sort((p, q) => dist(p) - dist(q));
       for (const b of list) {
         const s = dist(b) < 32 && n[0] < 14 ? 0 : 1;
         for (const im of sets[s]) { im.setMatrixAt(n[s], b.m); if (im.instanceColor) im.setColorAt(n[s], im.key === 'paint' ? b.pc : b.ac); }

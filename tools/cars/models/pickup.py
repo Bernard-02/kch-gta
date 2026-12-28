@@ -10,7 +10,7 @@ def spec():
     s = dict(
         label='四驅皮卡', zF=2.65, zR=-2.65, axF=1.72, axR=-1.365, R=0.385, Ra=0.450, tireW=0.255, wheel='six', track=0.915, width=1.86, height=1.82, archLow=.36,
         spineY=0.86, belt0=1.17, wrapY=0.80, flare=(0.030, 0.15), roofCrown=0.030, crownWS=(0.20, 0.12), rA=0.045, rC=0.06, rBottom=0.045,
-        hip=(-.42, .835, .50), floor=.52, plateF=.655, plateR=.565, plateZR=-2.684, bellyY=.47,
+        hip=(-.42, .835, .50), floor=.52, plateF=.655, plateR=.565, plateZR=-2.684, bellyY=.47, arcs=False, tolk={0: 1.4},
         inside=dict(dash=(1.36, 1.195, .75), bench=-.24, benchW=1.34, benchUp=.03, floorW=.78, front=1.46, back=-.52, mirror=(.80, 1.585), arms=[(.62, .62), (-.24, .46)], armY=.98, behind=(.60, .98)),
         bodies=[
             dict(zR=-.62, arches=(1.72,), spine=(.88, .46), crownF=(.17, .17), crownR=(.004, .004), crownRG=(.03, .03), budget={2: 1080, 1: 440, 0: 92},

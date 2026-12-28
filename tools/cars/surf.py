@@ -207,7 +207,7 @@ class Body:
         if name == 'side':
             return self.trace(np.stack([o * 1.6, b, a], 1), np.stack([-o, i, i], 1))
         if name == 'top':
-            return self.trace(np.stack([a, o * 2.4, b], 1), np.stack([i, -o, i], 1))
+            return self.trace(np.stack([a, o * max(2.4, self.s.get('height', 0) + .4), b], 1), np.stack([i, -o, i], 1))
         if name == 'front':
             return self.trace(np.stack([a, b, o * (self.zF + 0.6)], 1), np.stack([i, i, -o], 1))
         if name == 'rear':

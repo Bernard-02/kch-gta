@@ -10,14 +10,14 @@ import bpy  # noqa: F401,E402  （mathutils 要先載入 bpy 才有）
 import numpy as np  # noqa: E402
 from surf import Body  # noqa: E402
 from shell import Shell  # noqa: E402
-from parts import Mesh, wheel, steer_wheel, seat, bench, RIMS, MATS, MAT_ID, GLASS  # noqa: E402
-from specs import SPECS, ORDER, bodies
+from parts import Mesh, wheel, steer_wheel, seat, bench, RIMS, MATS, MAT_ID, GLASS, PAINTS  # noqa: E402
+from specs import SPECS, ORDER, SAME, bodies
 from draw import Draw  # noqa: E402
 import outfit  # noqa: E402
 import bake  # noqa: E402
 
 OUT = os.path.join(HERE, '..', '..', 'js', 'data')
-BUDGET = {2: 1420, 1: 620, 0: 120}      # 車殼（左半邊）的三角形
+BUDGET = {2: 1500, 1: 620, 0: 120}      # 車殼（左半邊）的三角形
 TOL = {2: .0024, 1: .0045, 0: .025}
 MAXL = {2: .34, 1: .8, 0: 1.4}
 
@@ -29,7 +29,7 @@ def drawing(s, lod):
 
 def shell_of(body, s, lod):
     R, G, U = drawing(s, lod)
-    return Shell(body, R, G, U, tol=TOL[lod], maxlen=MAXL[lod], budget=s.get('budget', BUDGET)[lod], cut=s['cut'], gap_flat=lod < 2,
+    return Shell(body, R, G, U, tol=TOL[lod] * s.get('tolk', {}).get(lod, 1), maxlen=MAXL[lod], budget=s.get('budget', BUDGET)[lod], cut=s['cut'], gap_flat=lod < 2,
                  wN={2: .12, 1: .05, 0: .04}[lod], minlen={2: .012, 1: .03, 0: .08}[lod])
 
 
@@ -38,7 +38,7 @@ def inner_shell(body, s, m):
     R, _, _ = drawing(s, 2)
     R = [r for r in R if r.get('open')]
     y = s['belt0'] + .03
-    U = [dict(view='side', line=[(s['inside']['front'] - .45, y), (s['zR'] + .5, y)])]
+    U = [dict(view='side', line=[(s['inside']['front'] - .45, y), (max(s['zR'] + .5, s['inside'].get('shelf', (0, 0, -9))[2] + .05), y)])]
     sh = Shell(body, R, [], U, tol=TOL[2], maxlen=MAXL[2], budget=220, cut=s['cut'], wN=.02, minlen=.05)
     P, N, F, reg = sh.P, sh.N, sh.F3, sh.reg
     cen = P[F].mean(1)
@@ -62,7 +62,7 @@ def build(name, wheels, fast=False):
     for lod in (2, 1, 0):
         m, note = Mesh(), []
         for y, b in zip(bs, B):
-            sh = shell_of(y, b, lod); sh.emit(m); note.append(f'{sh.base}→{len(sh.F3)}')
+            sh = shell_of(y, b, lod); sh.emit(m, b.get('paint', 'paint')); note.append(f'{sh.base}→{len(sh.F3)}')
         if lod == 2: inner_shell(bs[0], B[0], m)
         k = outfit.dress(m, bs, B[0] | dict(zF=s['zF'], zR=s['zR']) | ({'zRcab': B[0]['zR']}), lod)
         if lod == 2: res['seats'] = k.seats
@@ -77,9 +77,9 @@ def build(name, wheels, fast=False):
 
 
 class Blob:
-    """一塊連續的二進位資料。每一包：位置 Int16（0.1 公釐）、法線 Int8×3、材質編號 Uint8、明暗 Uint8、貼圖座標 Uint16×2（有貼圖的才有）、索引 Uint16"""
+    """一塊連續的二進位資料。每一包：位置 Int16（unit 公尺，平常 0.1 公釐；公車太長，0.2 公釐）、法線 Int8×3、材質編號 Uint8、明暗 Uint8、貼圖座標 Uint16×2（有貼圖的才有）、索引 Uint16"""
 
-    def __init__(self): self.buf = bytearray()
+    def __init__(self, unit=1e-4): self.buf, self.unit = bytearray(), unit
 
     def put(self, a):
         while len(self.buf) % 4: self.buf.append(0)
@@ -104,7 +104,7 @@ class Blob:
             # 合併一樣的頂點
             nt = sum(len(u) for u in uv)
             U = np.vstack(uv + [np.zeros((k - nt, 2))]) if uv else np.zeros((k, 2))
-            q = np.hstack([np.round(P * 1e4), np.round(N * 127), M[:, None], np.round(A * 255)[:, None], np.round(U * 65535)]).astype(np.int64)
+            q = np.hstack([np.round(P / self.unit), np.round(N * 127), M[:, None], np.round(A * 255)[:, None], np.round(U * 65535)]).astype(np.int64)
             uq, inv = np.unique(np.hstack([(np.arange(k) >= nt)[:, None], q]), axis=0, return_inverse=True)
             F = inv.reshape(-1)[F]
             F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
@@ -115,16 +115,18 @@ class Blob:
         return g
 
 def pack(res):
-    blob, lods = Blob(), []
+    P = np.vstack([p['P'] for l in res['lods'].values() for p in l['body'].parts])
+    unit = 1e-4 if np.abs(P).max() < 3.27 else 2e-4
+    blob, lods = Blob(unit), []
     for lod in (0, 1, 2):
         o, bp = {}, [p for p in res['lods'][lod]['body'].parts if not p['shared']]
-        for key, sel in (('paint', lambda m: m == 'paint'), ('glass', lambda m: m in GLASS), ('rest', lambda m: m != 'paint' and m not in GLASS)):
+        for key, sel in (('paint', lambda m: m in PAINTS), ('glass', lambda m: m in GLASS), ('rest', lambda m: m not in PAINTS and m not in GLASS)):
             l = [p for p in bp if sel(p['mat'])]
             if l: o[key] = blob.group(l, res['tiles'])
         lods.append(o)
     s = res['spec']
     dims = {k: s[k] for k in ('zF', 'zR', 'axF', 'axR', 'R', 'plateF', 'plateR', 'hip', 'tireW', 'wheel')}
-    return dict(dims=dims | dict(track=round(s['track'], 4), L=round(s['zF'] - s['zR'], 3), W=round(res['W'], 3), H=round(res['H'], 3), floor=s.get('floor', .32)),
+    return dict(unit=unit, dims=dims | dict(track=round(s['track'], 4), L=round(s['zF'] - s['zR'], 3), W=round(res['W'], 3), H=round(res['H'], 3), floor=s.get('floor', .32)),
                 seats=[[q[0], *[round(float(v), 4) for v in q[1:]]] for q in res['seats']], tris=[res['tris'][k] for k in (0, 1, 2)], lods=lods, b64=blob.b64())
 
 
@@ -155,16 +157,16 @@ def main():
     names = args[0].split(',') if args else list(SPECS)
     path = os.path.join(OUT, 'cars.json')
     old = json.load(open(path)) if os.path.exists(path) else {'cars': {}}
-    if [m for m in old.get('mats', [])] != [[k, *v] for k, v in MATS.items()] and old['cars'] and not set(old['cars']) <= set(names):
-        print('材質表改過了，全部重做'); names = list(SPECS)
+    if old.get('mats', []) != [[k, *v] for k, v in MATS.items()][:len(old.get('mats', []))] and old['cars'] and not set(old['cars']) <= set(names):
+        print('材質表改過了（只在最後面加新的就不用），全部重做'); names = list(SPECS)
     atlas = bake.Atlas(os.path.join(HERE, 'atlas.png'))
     cars = old['cars']
     common, wheels = shared(atlas)
     for n in names:
         print(n)
         res = build(n, wheels, fast)
-        res['tiles'] = atlas.car(ORDER.index(n), res, [drawing(b, 1)[0] for b in res['parts']])
-        P = np.vstack([p['P'] for p in res['lods'][2]['body'].parts if p['mat'] == 'paint'])
+        res['tiles'] = atlas.car(ORDER.index(SAME.get(n, n)), res, [drawing(b, 1)[0] for b in res['parts']])
+        P = np.vstack([p['P'] for p in res['lods'][2]['body'].parts if p['mat'] in PAINTS])
         res['W'] = float(res['spec'].get('width') or 2 * P[(P[:, 1] < .9), 0].max())
         res['H'] = float(res['spec'].get('height') or P[:, 1].max())
         cars[n] = pack(res)

@@ -168,7 +168,7 @@ class Atlas:
                 h, nn, f, t = bvh.ray_cast(o, d, 1.2)
                 if f is None: col += left * .01; break
                 mat = M[f]; c, ro, me, em = MATS[mat]
-                c = lin(rgb(c)) if mat != 'paint' else np.full(3, .4)
+                c = lin(rgb(c)) if mat not in ('paint', 'canvas') else np.full(3, .4)
                 al = GLASS.get(mat, 1)
                 up = nn[1] if nn.dot(d) < 0 else -nn[1]
                 k = (.30 + .70 * A[f]) * (.80 + .20 * abs(nn.dot(d)))

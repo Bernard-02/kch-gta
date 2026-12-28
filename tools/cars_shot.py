@@ -11,7 +11,8 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def sheets(t):
     W, S, R = 0xf2f1ec, 0x9aa0a6, 0xb3261e
-    c = lambda v, color=R, lod='drive': dict(type=t, view=v, color=color, lod=lod)
+    fix = {'vanp': W, 'bus': W, 'lorry': 0x4a80b8}.get(t)      # 塗裝固定的車
+    c = lambda v, color=R, lod='drive': dict(type=t, view=v, color=fix or color, lod=lod)
     return {
         'ext': [[c('fl'), c('fr', S), c('rl', S), c('rr')]],
         'flat': [[c('side', S), c('front', S), c('rear', S), c('top', S)]],

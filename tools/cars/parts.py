@@ -45,7 +45,17 @@ MATS = {
     'seat2': [0x474b52, 0.95, 0, 0],
     'screen': [0x0a0d12, 0.08, 0.2, 0],
     'belt': [0x1a1b1d, 0.85, 0, 0],
+    # 以下跟 paint 同一包（一樣有透明漆的反光）。發亮那一格寫 1 = 顏色固定，不跟著這台車的車漆變
+    'paintY': [0xf0a312, 0.26, 0.10, 1],       # 載客廂型車的黃頂
+    'paintW': [0xefeee8, 0.24, 0.20, 1],       # 小貨車的駕駛室
+    'paintG': [0x23a046, 0.26, 0.15, 1],       # 公車：綠、深綠、黃
+    'paintD': [0x0d5a34, 0.26, 0.15, 1],
+    'paintL': [0xf2c21a, 0.26, 0.10, 1],
+    'canvas': [0xffffff, 0.92, 0, 0],          # 帆布：跟著這台車的顏色變，沒有反光
+    'carton': [0x96733f, 0.9, 0, 0],
+    'wood': [0x6d5a43, 0.85, 0, 0],
 }
+PAINTS = {'paint', 'paintY', 'paintW', 'paintG', 'paintD', 'paintL', 'canvas'}
 MAT_ID = {k: i for i, k in enumerate(MATS)}
 GLASS = {'glass': 0.55, 'glassR': 0.68, 'lens': 0.16, 'lensR': 0.62}   # 透明的那一包：不透明度
 
@@ -267,7 +277,7 @@ def fix_ext(P, F):
 # ------------------------------------------------------------ 輪子：輪軸是 x，外側朝 +x，中心在原點
 # 各款車共用：都照 WR × WT 做，遊戲裡照每款車的輪胎大小縮放
 WR, WT = 0.302, 0.185
-RIMS = {'five': .65, 'seven': .65, 'six': .63, 'multi': .71, 'steel': .60}      # 樣式：鋼圈佔輪胎半徑多少
+RIMS = {'five': .65, 'seven': .65, 'six': .63, 'multi': .71, 'steel': .60, 'cap': .64}      # 樣式：鋼圈佔輪胎半徑多少
 
 
 def wheel(m, style, lod):
@@ -279,7 +289,7 @@ def wheel(m, style, lod):
         lathe(m, 'tread', [(tw * .80, R), (-tw * .80, R)], n, 1.2)
         lathe(m, 'tire', [(-tw * .80, R), (-tw * .6, 0)], n, 0.5)
         lathe(m, 'alloy' if style != 'steel' else 'wheelS', [(tw * .46, rr * .915), (tw * .76, rr * .955), (tw * .74, rr * 1.01)], n, 0.6)      # 鋼圈外緣
-        if style != 'steel':
+        if style not in ('steel', 'cap'):
             lathe(m, 'alloyD', [(-tw * .1, rr * .64), (tw * .46, rr * .915)], n, 0.5)                              # 往裡凹的圈
             lathe(m, 'steel', [(-tw * .02, rr * .22), (-tw * .02, rr * .72)], 11, 0.5)                            # 煞車碟
         SPOKES[style](m, rr * .945, tw)
@@ -382,7 +392,19 @@ def spokes_steel(m, rr, tw):        # 鐵輪圈：壓出來的盤子、一圈橢
     lathe(m, 'black', [(tw * .66, 0), (tw * .62, rr * .17), (tw * .50, rr * .20)], 10, 0.6)
 
 
-SPOKES = {'five': spokes_five, 'seven': spokes_seven, 'six': spokes_six, 'multi': spokes_multi, 'steel': spokes_steel}
+def spokes_cap(m, rr, tw):          # 塑膠輪圈蓋：微微鼓起的盤子、一圈斜斜的長孔
+    lathe(m, 'alloy', [(tw * .74, 0), (tw * .72, rr * .30), (tw * .60, rr * .66), (tw * .62, rr * .99)], 20, 0.9)
+    for i in range(9):
+        a = np.pi / 2 + (i + .5) * 2 * np.pi / 9
+        P = []
+        for r, da in ((.44, -.10), (.44, .04), (.60, .16), (.84, .27), (.88, .16), (.84, .02), (.60, -.06)):
+            P.append([np.interp(r, [.30, .66, .99], [tw * .72, tw * .60, tw * .62]) + .0025, rr * r * np.sin(a + da), rr * r * np.cos(a + da)])
+        P = np.array(P); F = np.array([[0, k, k + 1] for k in range(1, 6)])
+        if np.cross(P[2] - P[0], P[4] - P[0])[0] < 0: F = F[:, ::-1]
+        m.add('gap', P, np.tile([1.0, 0, 0], (7, 1)), F)
+
+
+SPOKES = {'five': spokes_five, 'seven': spokes_seven, 'six': spokes_six, 'multi': spokes_multi, 'steel': spokes_steel, 'cap': spokes_cap}
 
 
 # ------------------------------------------------------------ 車內

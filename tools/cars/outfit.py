@@ -14,6 +14,7 @@ class Kit:
 
     def on(self, view, pts, lift=0.0):
         P = self.b.view(view, np.array(pts, float))
+        if np.isnan(P).any(): print('   ! 零件的位置不在車身上：', view, [tuple(q) for q in np.array(pts, float)[np.isnan(P[:, 0])].round(3)][:4])
         N = self.b.normal(P)
         return P + N * lift, N
 
@@ -60,8 +61,9 @@ class Kit:
         self.m.solid(mat, V, F, 0.5)
         self.m.occ = occ
 
-    def dish(self, view, at, r, mat='refl', bulb='bulb', front=0.010, deep=0.05, fwd=1.4, seg=12, ball=0.36, ring=None):
+    def dish(self, view, at, r, mat='refl', bulb='bulb', front=0.010, deep=0.05, fwd=1.4, seg=None, ball=0.36, ring=None):
         """反光杯：開口朝外的碗，中間一顆燈泡（或魚眼）"""
+        seg = seg or (12 if view == 'wrapF' and not ring else 9)
         P, N = self.on(view, [at])
         P, N = P[0], N[0]
         z = np.array([0, 0, 1.0 if view in ('wrapF', 'front') else -1.0])
@@ -133,6 +135,7 @@ class Kit:
     # ---------- 車內
     def cabin(self):
         s, m = self.s, self.m
+        if 'custom' in s['inside']: return s['inside']['custom'](self)      # 公車：自己排
         c = s['inside']; hx, hy, hz = s['hip']; fy = s.get('floor', .32)
         z0, z1 = c.get('back', s['zR'] + .22), c['front']
         # 前座、後座、頭枕

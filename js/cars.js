@@ -1,6 +1,7 @@
 // 汽車車身：用 Blender 的工具離線做好（tools/cars/，做法寫在那裡每個檔案的開頭），這裡讀資料（js/data/cars.json、cars_atlas.jpg）、組成幾何和材質。
 // 每一款都是原創，比例參考馬來西亞路上最常見的車型。車頭朝 +Z，右駕。
 import { clamp } from './util.js';
+import { json, texture } from './asset.js';
 const THREE = window.THREE;
 
 // ------------------------------------------------------------ 車款
@@ -54,10 +55,9 @@ export const PLATES = 16; // 圖集裡有幾塊車牌（每一台停著的車輪
 export const carModel = (type) => MODELS[type];
 
 export async function loadCars() {
-  const url = (f) => new URL('data/' + f, import.meta.url).href;
   const [D, tex] = await Promise.all([
-    fetch(url('cars.json')).then((r) => { if (!r.ok) throw new Error('cars.json ' + r.status); return r.json(); }),
-    new THREE.TextureLoader().loadAsync(url('cars_atlas.jpg')),
+    json('cars.json'),
+    texture('cars_atlas.jpg'),
   ]);
   tex.flipY = false; tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
   atlas = tex; plateInfo = D.plate;

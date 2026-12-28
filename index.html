@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>古晉狂飆</title>
 <meta name="claude:search" content="古晉狂飆（Kuching Rush）試玩版，瀏覽器裡的 3D 開放世界遊戲原型。在照真實地圖生成的古晉老城區裡走路、跑步，騎 kapcai 摩托車，或把路邊停的車開走（迷你小車、掀背車、房車、七人座、休旅車、皮卡），逛海唇街、亞答街、砂拉越河濱和達魯哈納橋。有小地圖和街名顯示，支援鍵盤滑鼠和手機觸控。類似 GTA 的城市駕駛遊戲。">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&display=swap">
+<!--boot：正式版在這裡塞 tools/boot.js（同時開始下載全部的檔案）-->
 <style>
 /* 版面：全螢幕 3D 畫面，上面疊一層 HUD。HUD 的語彙取自古晉的街名路牌（綠底白邊、一頭是圓的、黃色郵遞區號；使用者 2026-12-28 給的實拍）和車牌（黑底白字） */
 :root{--plate:#0d1012;--ink:#f4f4ee;--sign:#07794f;--sign-pc:#ffc42e;--accent:#ffd21f;--alert:#d8322a;--glass:rgba(13,16,18,.72);--line:rgba(244,244,238,.28);
@@ -39,11 +38,9 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #loading .sign p{font-size:clamp(17px,1.9vw,23px);font-weight:700;letter-spacing:.2em;margin-top:3px}
 #loading .say{margin:18px 0 9px;font-size:15px;font-weight:700;letter-spacing:.04em;text-shadow:0 1px 4px rgba(0,0,0,.6)}
 #loading .bar{height:4px;border-radius:2px;background:rgba(255,255,255,.26);overflow:hidden}
-#loading .bar i{display:block;width:34%;height:100%;border-radius:2px;background:var(--accent);animation:kr-load 1.7s cubic-bezier(.45,.1,.55,.9) infinite}
-@keyframes kr-load{from{transform:translateX(-100%)}to{transform:translateX(295%)}}
+#loading .bar i{display:block;width:100%;height:100%;border-radius:2px;background:var(--accent);transform:scaleX(.02);transform-origin:0 50%;transition:transform .35s ease-out;will-change:transform}
 /* 收掉時淡出：main.js 只加 hidden。一加上去就不再擋點擊 */
 #loading[hidden]{display:block!important;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .5s ease,visibility 0s .5s}
-#loading[hidden] .bar i{animation:none}
 /* 直的手機：照片放上面大約四分之三（州議會才放得下），下緣融進深色 */
 @media (max-aspect-ratio:3/4){
   #loading{--h:76vh;background:linear-gradient(#a8968c,#e0b284 40%,#6d5a4a 62%,#1b1714 76%)}

@@ -1,6 +1,7 @@
 // 古晉老城區：由 OpenStreetMap 的真實資料（data/kuching.json）生成街道、建築、砂拉越河。
 // 資料座標是 (東, 北)，遊戲世界是 x = 東、z = -北、y = 高度。
-import { buildTrees } from './trees.js';
+import { buildTrees, loadTrees } from './trees.js';
+import { json, fonts, step } from './asset.js';
 import { clamp, seeded, mat, canvasTexture, mergeColored } from './util.js';
 import { parkedCarGeometry } from './vehicles.js';
 import { loadCars, carMaterials, PLATES, CAR_TYPES, parkType, parkColor, PARK_FIXED } from './cars.js';
@@ -153,22 +154,21 @@ const PAL = {
 
 export async function createWorld(scene) {
   const carsReady = loadCars(); // 車子的模型跟地圖同時下載
-  const res = await fetch(new URL('data/kuching.json', import.meta.url));
-  if (!res.ok) throw new Error('地圖資料載入失敗');
-  const D = await res.json();
+  const fontsReady = fonts(), treesReady = loadTrees();
+  const [D, realList, terrain] = await Promise.all([json('kuching.json'), json('shops.json').catch(() => ({ shops: [] })), json('terrain.json').catch(() => null)]);
   // 地圖上有名字的店（tools/build_shops.py）。載不到就當作沒有，店名全部用內建的那十六種
-  const realList = await fetch(new URL('data/shops.json', import.meta.url)).then((r) => (r.ok ? r.json() : { shops: [] })).catch(() => ({ shops: [] }));
   const realBy = new Map();
   addRealShops(realList.shops).forEach((i, k) => { const p = realList.shops[k]; if (!realBy.has(p.b)) realBy.set(p.b, []); realBy.get(p.b).push({ x: p.x, y: p.y, i, upper: p.t === 'lodging' || p.t === 'office', st: p.wall ? 1 : 0, wall: p.wall, lv: p.lv }); });
   // 招牌的英文字用介面那套窄體字；先等它載進來再畫（載不到就用系統字）
-  if (document.fonts?.load) await Promise.race([Promise.all([document.fonts.load('700 28px "Barlow Condensed"'), document.fonts.load('500 12px "Barlow Condensed"')]).catch(() => 0), new Promise((r) => setTimeout(r, 2500))]);
+  await fontsReady;
   const HX = D.hx, HZ = D.hy;
   const rnd = seeded(20261225);
   // anim：每一格都會呼叫的動畫清單。要隨時間動的東西（旗子、樹葉…）把函數 push 進來，參數是（累計秒數, dt）
   const world = { data: D, bounds: { hx: HX, hz: HZ }, vehicles: [], anim: [], time: 0 };
   // 地勢（js/terrain.js）：載不到就當成全部是平地
-  const TR = createTerrain(await fetch(new URL('data/terrain.json', import.meta.url)).then((r) => (r.ok ? r.json() : null)).catch(() => null) || { x0: 0, y0: 0, step: 10, nx: 2, ny: 2, h: [0, 0, 0, 0] });
+  const TR = createTerrain(terrain || { x0: 0, y0: 0, step: 10, nx: 2, ny: 2, h: [0, 0, 0, 0] });
   await carsReady;
+  await step(0.03, '鋪地面、河…');
   world.terrain = TR;
   world.hAt = TR.h; // 這一點的地面（人行道那一層）有多高
   // 擺在地上的東西的矩陣：位置 (x, y, z)、車頭朝 h、「上」是那一點的地面法線（斜坡上車身、影子跟著地面斜）。平地上等於只繞 y 軸轉 h
@@ -465,6 +465,7 @@ export async function createWorld(scene) {
   }
 
   // ------------------------------------------------------------ 道路
+  await step(0.12, '鋪馬路、人行道…');
   const streetSegs = [], streetGrid = new Map(), SG = 40;
   const roadSegs = [], roadGrid = new Map();
   const marks = new Batch(); // 路面上的漆（最後才放進場景，因為停車格也畫在這裡）
@@ -838,6 +839,7 @@ export async function createWorld(scene) {
   }
 
   // ------------------------------------------------------------ 建築
+  await step(0.25, '蓋店屋…');
   const atlas = T('atlas', makeFacadeAtlas);
   const wallB = new Batch(), WB = { quad: (a, b2, c, d, uv, col, k, n) => wallB.quad(a, b2, c, d, uv, col, n) }, roofB = new Batch(), tileB = new Batch(); // tileB：鋪瓦的屋頂
   const WHITE = COL('#ffffff');
@@ -1049,7 +1051,9 @@ export async function createWorld(scene) {
     const q = offsetPoly(poly, d), A = Math.abs(area2(poly)), a = Math.abs(area2(q));
     if (a > A * 0.25 && a < A && area2(q) * area2(poly) > 0 && q.every((p) => inPoly(poly, p[0], p[1]))) cull.block(q, top);
   };
+  let nb = 0;
   for (const b of D.buildings) {
+    if (++nb % 60 === 0) await step(0.25 + 0.35 * nb / D.buildings.length);
     const poly = unflat(b.p), id = b.id, c = centroid(poly);
     if (lmk.build(b, poly)) { const t = lmk.solid(b); if (t) { const g = TR.top > 0 ? TR.minMax(poly, 2)[0] : 0; if (t[0]) blockView(poly, g + t[0], t[1]); if (t[2]) cull.block(t[2], g + t[3]); } continue; } // 地標：外觀和碰撞都由它自己負責
     const overWater = inWater(c[0], c[1]);
@@ -1165,6 +1169,7 @@ shopRoofs(b, poly, H, inner, parapet);
   SITE = { ref: 0, sloped: false };
 
   // ------------------------------------------------------------ 河岸、橋、地圖邊界
+  await step(0.62, '種樹、擺車子…');
   const bridge = createBridge(D, TR); // 達魯哈納橋：踩得到的地面在 js/bridge.js
   world.bridge = bridge;
   world.addKeepOut(bridge.keepOut);
@@ -1313,7 +1318,7 @@ shopRoofs(b, poly, H, inner, parapet);
   {
     const parks = D.parks.map((p) => unflat(p.p));
     const paved = (x, z) => world.roadDist(x, z, -1) > 0.9 && inPoly(SOUTH.concat([[SOUTH[SOUTH.length - 1][0], -FAR], [SOUTH[0][0], -FAR]]), x, -z) && !parks.some((p) => inPoly(p, x, -z));
-    await buildTrees(scene, world, D.trees.filter((t) => !river.inside(t[0], t[1], 0, 8.4) && !river.clash(t[0], t[1], 0.4)).concat(bd.trees), { hash, addCircle, paved });
+    await buildTrees(scene, world, D.trees.filter((t) => !river.inside(t[0], t[1], 0, 8.4) && !river.clash(t[0], t[1], 0.4)).concat(bd.trees), { hash, addCircle, paved, ready: treesReady });
   }
 
   // ------------------------------------------------------------ 查詢
@@ -1454,6 +1459,7 @@ shopRoofs(b, poly, H, inner, parapet);
 
 
   // ------------------------------------------------------------ 店屋的材質；燈籠
+  await step(0.7, '掛招牌…');
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, ...o });
   const upperTex = T('upper', () => makeUpperAtlas(plasterT.map.image)), shopTex = T('shops', makeShopAtlas), signTex = T('signs', makeSignAtlas), realSignTex = T('realSigns', makeRealSignAtlas), lmSignTex = T('lmSigns', lmk.makeAtlas), curtainTex = T('curtain', curtainTexture), decalTex = T('decals', MT.decals), shadeTex = T('shade', MT.shade);
   const shopMats = {
@@ -1685,6 +1691,7 @@ shopRoofs(b, poly, H, inner, parapet);
   }
 
   // ------------------------------------------------------------ 路燈
+  await step(0.78, '立路燈…');
   {
     // 八角底座 → 收細的鍍鋅燈桿 → 往路中央彎出去的燈臂 → LED 燈頭（底下是發亮的燈罩）
     const G = (g, x = 0, y = 0, z = 0) => { g.translate(x, y, z); return g; };
@@ -1744,6 +1751,7 @@ shopRoofs(b, poly, H, inner, parapet);
   }
 
   // ------------------------------------------------------------ 地標
+  await step(0.82, '蓋橋、擺小東西…');
   buildLandmarks(scene, world, D, { Batch, addWalls, addRoof, roofB, wallB, unflat, centroid, offsetPoly, COL, CELL, cellUV, domes, streetNames });
   buildBoats(scene, world);
   buildBridge(scene, world, bridge, MT.weather(std({ map: plasterT.map, roughness: 0.92, envMapIntensity: 1.5 }), 'wall', 0.85));
@@ -1789,6 +1797,7 @@ shopRoofs(b, poly, H, inner, parapet);
     if (mm) mm.receiveShadow = true;
   }
 
+  await step(0.9, '畫小地圖…');
   // ------------------------------------------------------------ 小地圖底圖（1 px = 1 m，北朝上）
   {
     const c = document.createElement('canvas');

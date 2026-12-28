@@ -4,27 +4,22 @@
 // 人物朝 +Z，原點在腳底。坐車時手腳用 IK 對到方向盤（或龍頭）和踏板上。
 import { clamp, damp, mat } from './util.js';
 import { createFootIK } from './footik.js';
+import { json, texture } from './asset.js';
 const THREE = window.THREE;
 
 export const HERO_SCALE = 0.95; // 身高約 173 公分
 export const SIT_HIP = 0.591 * HERO_SCALE; // 坐姿時骨盆離腳底的高度
 
 export async function loadHero() {
-  const url = (f) => new URL('data/' + f, import.meta.url).href;
-  const get = async (f) => { const r = await fetch(url(f)); if (!r.ok) throw new Error(f + ' ' + r.status); return r; };
   const unpack = ({ b64 }) => {
     const bin = atob(b64), bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return bytes.buffer;
   };
-  // 主角的貼圖也在這裡先載好（跟地圖同時進行）。以前是人物建好才開始載，載入畫面一收、貼圖還在路上，主角會先全黑一下
-  const texLoader = new THREE.TextureLoader(), tex = {};
-  const texJobs = HERO_TEX.map((f) => texLoader.loadAsync(url(f)).then((t) => { tex[f] = t; }, () => { /* 載不到就照舊：之後用到時再載 */ }));
-  const [h, hm, m, mm] = await Promise.all(['hero.json', 'hero_mesh.json', 'hero2.json', 'hero2_mesh.json'].map((f) => get(f).then((r) => r.json())));
-  await Promise.all(texJobs);
-  return { h, buf: unpack(hm), h2: m, buf2: unpack(mm), url, tex };
+  // 主角的貼圖也在這裡先載好（跟地圖同時進行），載入畫面一收就看得到。造型 A 的三張等到真的換成 A 才載（見 setLook）
+  const [h, hm, m, mm, skin] = await Promise.all([...['hero.json', 'hero_mesh.json', 'hero2.json', 'hero2_mesh.json'].map(json), texture('hero2_body.jpg')]);
+  return { h, buf: unpack(hm), h2: m, buf2: unpack(mm), skin };
 }
-const HERO_TEX = ['hero2_body.jpg', 'hero_body.jpg', 'hero_head.jpg', 'hero_hair.png'];
 
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const p0 = V(), p1 = V(), p2 = V(), d0 = V(), d1 = V(), dir = V(), perp = V(), elbow = V(), reach = V(), q0 = Q(), q1 = Q(), q2 = Q();
@@ -113,7 +108,7 @@ function handBasis(out, along, thumb) {
 }
 
 // B：動作骨架的骨頭；idleW：站著不動的比重（0..1）
-function createLookB(root, h, buf, url, bones, B, pre = {}) {
+function createLookB(root, h, buf, skin, bones, B) {
   const list = h.nodes.map((n) => { const b = new THREE.Bone(); b.name = 'B_' + n.n; b.position.fromArray(n.t); return b; });
   const N = {};
   h.nodes.forEach((n, i) => { N[n.n] = list[i]; if (n.p >= 0) list[n.p].add(list[i]); });
@@ -135,7 +130,7 @@ function createLookB(root, h, buf, url, bones, B, pre = {}) {
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(ji, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(jw, 4, true));
   geo.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, h.idx, h.indices), 1));
-  const map = pre['hero2_body.jpg'] || new THREE.TextureLoader().load(url('hero2_body.jpg'));
+  const map = skin;
   map.flipY = false; map.encoding = THREE.sRGBEncoding; map.anisotropy = 4;
   const mesh = new THREE.SkinnedMesh(geo, mat(0xffffff, { map, roughness: 0.94 }));
   const ibm = new Float32Array(buf, h.ibm, h.joints.length * 16);
@@ -371,7 +366,7 @@ function createLookB(root, h, buf, url, bones, B, pre = {}) {
 }
 
 export function createCharacter(data) {
-  const { h, buf, h2, buf2, url } = data, pre = data.tex || {};
+  const { h, buf, h2, buf2, skin } = data;
   const root = new THREE.Group();
   const rig = new THREE.Group();
   rig.scale.setScalar(HERO_SCALE);
@@ -401,12 +396,10 @@ export function createCharacter(data) {
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(buf, h.jw, nv * 4), 4, true));
   geo.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, h.idx, h.indices), 1));
   h.groups.forEach((g, i) => geo.addGroup(g.start, g.count, i));
-  const loader = new THREE.TextureLoader();
-  const tex = (f) => { const t = pre[f] || loader.load(url(f)); t.flipY = false; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
   const mats = [
-    mat(0xffffff, { map: tex('hero_body.jpg'), roughness: 0.85 }),
-    mat(0xffffff, { map: tex('hero_head.jpg'), roughness: 0.8 }),
-    mat(0xffffff, { map: tex('hero_hair.png'), roughness: 0.9, alphaTest: 0.45, side: THREE.DoubleSide }),
+    mat(0xffffff, { roughness: 0.85 }),
+    mat(0xffffff, { roughness: 0.8 }),
+    mat(0xffffff, { roughness: 0.9, alphaTest: 0.45, side: THREE.DoubleSide }),
   ];
   const mesh = new THREE.SkinnedMesh(geo, mats);
   mesh.bind(skeleton, new THREE.Matrix4());
@@ -483,15 +476,15 @@ export function createCharacter(data) {
   let phase = 0, idleT = 0;
 
   // ---------- 造型：A = Rocketbox，B = 使用者的模型。沒選到的那一個整組藏起來，不會畫也不會算蒙皮
-  const lookB = createLookB(root, h2, buf2, url, bones, B, pre);
-  let look = 'A', last = null;
-  function setLook(k) {
+  const lookB = createLookB(root, h2, buf2, skin, bones, B);
+  let look = 'B', last = null, texA = null;
+  function setLook(k) { // 造型 A 的貼圖第一次換過去才下載，載好才換
+    if (k !== 'B' && !texA) texA = Promise.all(['hero_body.jpg', 'hero_head.jpg', 'hero_hair.png'].map(texture)).then((ts) => ts.forEach((t, i) => { t.flipY = false; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; mats[i].map = t; mats[i].needsUpdate = true; }), () => { texA = null; });
     look = k === 'B' ? 'B' : 'A';
-    rig.visible = look === 'A';
-    lookB.rig.visible = look === 'B';
-    if (last) update(0, last);
+    const show = () => { rig.visible = look === 'A'; lookB.rig.visible = look === 'B'; if (last) update(0, last); };
+    if (look === 'B') show(); else return texA.then(show);
   }
-  setLook('A');
+  setLook('B');
 
   const plantA = createFootIK({ legs: [legL, legR], hip: B.Bip01, limbIK, root });
   function update(dt, st) {

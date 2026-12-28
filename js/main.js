@@ -7,6 +7,7 @@ import { createCharacter, loadHero } from './character.js';
 import { createScooter, createCar } from './vehicles.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
+import { step } from './asset.js';
 
 const $ = (id) => document.getElementById(id);
 const THREE = window.THREE;
@@ -64,7 +65,7 @@ async function start(saved) {
   const LOOK_KEY = 'kr-look-3'; // 換成第二版、第四版模型時改過名字：之前留在 A 的選擇不算，第一次打開一律先看到新角色
   let savedLook = null;
   try { savedLook = localStorage.getItem(LOOK_KEY); } catch (e) { /* 不能存也沒關係 */ }
-  char.setLook(savedLook === 'A' ? 'A' : 'B');
+  await char.setLook(savedLook === 'A' ? 'A' : 'B');
   function swapLook() {
     char.setLook(char.look === 'A' ? 'B' : 'A');
     try { localStorage.setItem(LOOK_KEY, char.look); } catch (e) { /* 不能存也沒關係 */ }
@@ -400,10 +401,12 @@ async function start(saved) {
   }
   resize();
   tick(1 / 60);
+  await step(0.95, '準備畫面…');
   // 先把所有材質的著色器編譯好（還在載入畫面時做），免得玩到一半第一次看到某種材質時卡一下
   try { renderer.compile(scene, camera); } catch (e) { /* 編譯失敗不影響遊戲，照常畫 */ }
   renderer.render(scene, camera);
   $('loading').hidden = true;
+  window.KR_LOAD?.end();
 
   let last = performance.now();
   const perf = { n: 0, t: 0, level: 0 };

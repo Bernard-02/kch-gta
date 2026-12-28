@@ -2,15 +2,15 @@
 // 每棵樹依距離用：近（完整）→ 中（葉卡少而大）→ 遠（面向鏡頭的看板）。交界處用網點淡入淡出，不會突然跳。
 // 影子一律由「中」版本投，所以轉鏡頭、換版本時地上的影子不會變。
 const THREE = window.THREE;
-const url = (f) => new URL('data/' + f, import.meta.url);
+import { json, texture } from './asset.js';
 
 const NEAR = 44, NEAR_BAND = 3.5, MID = 105, MID_BAND = 9; // 公尺
 const NEAR_TRIS = 100000, MID_TRIS = 95000;                 // 四周（不只畫面內）最多用掉的三角形，超過就把界線拉近
 
 export async function loadTrees() {
   const [head, mesh, ...img] = await Promise.all([
-    fetch(url('trees.json')).then((r) => r.json()), fetch(url('trees_mesh.json')).then((r) => r.json()),
-    ...['tree_leaves.jpg', 'tree_leaves_a.png', 'tree_far.jpg', 'tree_far_a.png'].map((f) => new THREE.TextureLoader().loadAsync(url(f).href)),
+    json('trees.json'), json('trees_mesh.json'),
+    ...['tree_leaves.jpg', 'tree_leaves_a.png', 'tree_far.jpg', 'tree_far_a.png'].map(texture),
   ]);
   img.forEach((t, i) => {
     if (i % 2) t.format = THREE.RedFormat; // 遮罩只要一個通道，省顯示記憶體
@@ -201,8 +201,8 @@ export function treeGeometry(data, name, lod) {
 }
 
 // paved(x, z)：這裡是不是鋪面（要不要樹穴）
-export async function buildTrees(scene, world, trees, { hash, addCircle, paved }) {
-  const data = await loadTrees(), t0 = performance.now(), { head } = data;
+export async function buildTrees(scene, world, trees, { hash, addCircle, paved, ready }) {
+  const data = await (ready || loadTrees()), t0 = performance.now(), { head } = data;
   const M = treeMaterials(data), BASE = [0.3, 0.45, 0.25]; // 碰撞半徑（× 縮放）
   const kinds = [0, 1, 2].map((k) => head.trees.map((t, i) => (t.kind === k ? i : -1)).filter((i) => i >= 0));
   const items = trees.map(([x, y, kind, s, vi], i) => { // vi：指定同一種樹裡的第幾個造型（不給就照編號亂數挑）

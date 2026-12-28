@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """量載入：從打開網頁到載入畫面收掉要多久、時間花在哪裡。
 
-  python3 -I tools/load_test.py [--root dist] [--path index.html] [--net] [--prof 輸出.cpuprofile]
+  python3 -I tools/load_test.py [--root dist] [--path index.html] [--net] [--again] [--prof 輸出.cpuprofile]
 
 --net：模擬一般的網路（來回 150 毫秒、下載 20 Mbps）；沒給就是本機直接讀。
+--again：先開一次（下載、存進瀏覽器），量的是第二次打開。
 印出：請求數、下載量、每個階段的時間（performance.mark 的 kr:*）、最花時間的函數（自己的時間）。
 這台測試機沒有顯示卡，著色器編譯和畫圖用 CPU 模擬，會比真的電腦慢很多：只比較前後兩版的「程式計算」和「下載」。
 """
@@ -28,6 +29,8 @@ async def main(a):
             c = await page.context.new_cdp_session(page)
             await c.send('Network.enable')
             if a.net: await c.send('Network.emulateNetworkConditions', {'offline': False, 'latency': 150, 'downloadThroughput': 20e6 / 8, 'uploadThroughput': 5e6 / 8})
+            if a.again:
+                await page.goto(f'http://127.0.0.1:{port}/{a.path}'); await page.wait_for_function('window.__kr', timeout=240000, polling=100); await page.wait_for_timeout(1500); await page.goto('about:blank')
             await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', {'interval': 1000}); await c.send('Profiler.start')
             t0 = time.time()
             await page.goto(f'http://127.0.0.1:{port}/{a.path}', wait_until='commit')
@@ -53,5 +56,5 @@ async def main(a):
     finally:
         srv.terminate()
 
-ap = argparse.ArgumentParser(); ap.add_argument('--root', default=os.path.join(HERE, 'dist')); ap.add_argument('--path', default='index.html'); ap.add_argument('--net', action='store_true'); ap.add_argument('--prof'); ap.add_argument('--top', type=int, default=22)
+ap = argparse.ArgumentParser(); ap.add_argument('--root', default=os.path.join(HERE, 'dist')); ap.add_argument('--path', default='index.html'); ap.add_argument('--net', action='store_true'); ap.add_argument('--again', action='store_true'); ap.add_argument('--prof'); ap.add_argument('--top', type=int, default=22)
 asyncio.run(main(ap.parse_args()))

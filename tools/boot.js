@@ -1,0 +1,51 @@
+// 正式版的 index.html 最前面那一段（build.py 塞進去，FILES 換成檔案清單）：頁面一打開就同時開始下載全部的檔案、畫出真的進度。
+// 檔名帶內容的指紋，下載過的存進瀏覽器的 Cache Storage：下一次、下一版，沒改過的檔案直接拿來用。不能存的環境（無痕、嵌在別的頁面）就照常下載。
+(function () {
+  var F = FILES, base = document.baseURI, jobs = {}, total = 0, got = 0, build = 0, say = '', done = false, hits = 0;
+  var store = new Promise(function (ok) {
+    setTimeout(function () { ok(null); }, 700);
+    try { caches.open('kuching-rush').then(ok, function () { ok(null); }); } catch (e) { ok(null); }
+  });
+  function url(f) { return F[f] ? new URL(F[f][0], base).href : null; }
+  function paint() {
+    var bar = document.querySelector('#loading .bar i'), text = document.querySelector('#loading .say');
+    if (!bar) return;
+    var d = total ? Math.min(1, got / total) : 0;
+    bar.style.transform = 'scaleX(' + Math.max(0.02, d * 0.6 + build * 0.4).toFixed(3) + ')';
+    var s = d < 1 ? '下載中　' + (got / 1e6).toFixed(1) + ' / ' + (total / 1e6).toFixed(1) + ' MB' : say || '蓋古晉老城區中…';
+    if (text && text.textContent !== s) text.textContent = s;
+  }
+  async function pull(f, again) {
+    var u = url(f), size = F[f][1], n = 0, c = await store, r = null, hit = true;
+    try { r = c && await c.match(u); } catch (e) { r = null; }
+    try {
+      if (!r) { hit = false; r = await fetch(u); if (!r.ok) throw new Error(f + ' ' + r.status); }
+      var parts = [], rd = r.body && r.body.getReader ? r.body.getReader() : null;
+      if (rd) for (;;) { var q = await rd.read(); if (q.done) break; parts.push(q.value); n += q.value.length; got += q.value.length; paint(); }
+      else parts.push(await r.arrayBuffer());
+    } catch (e) {
+      got -= n;
+      if (again) throw e;
+      await new Promise(function (ok) { setTimeout(ok, 700); }); // 網路閃一下就再試一次
+      return pull(f, true);
+    }
+    got += size - n; paint();
+    var b = new Blob(parts, { type: r.headers.get('content-type') || '' });
+    if (hit) hits++; else if (c) c.put(u, new Response(b)).catch(function () {});
+    return b;
+  }
+  for (var f in F) if (F[f][2]) total += F[f][1];
+  for (var g in F) if (F[g][2]) { jobs[g] = pull(g); jobs[g].catch(function () {}); }
+  document.addEventListener('DOMContentLoaded', paint);
+  window.KR_LOAD = {
+    url: url,
+    get: function (f) { return jobs[f] || (F[f] ? (jobs[f] = pull(f)) : null); },
+    step: function (k, text) { build = k; if (text) say = text; paint(); },
+    // 進到遊戲以後：清掉舊版本留下來的檔案、放掉下載的那一份
+    end: function () {
+      if (done) return; done = true; jobs = {};
+      window.KR_LOAD.stats = { hits: hits, files: Object.keys(F).length };
+      store.then(function (c) { return c && c.keys().then(function (ks) { var keep = {}; for (var f in F) keep[url(f)] = 1; ks.forEach(function (k) { if (!keep[k.url]) c.delete(k); }); }); }).catch(function () {});
+    },
+  };
+})();

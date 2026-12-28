@@ -455,6 +455,7 @@ export function createShophouses(world, api) {
   const plans = new Map();
   function plan(b) {
     if (plans.has(b.id)) return plans.get(b.id);
+    if (b.ul) { const own = b.ul.flat().filter(Boolean); if (own.length) { const lo = Math.min(...own), r = { lv: lo, un: lo, tall: Math.max(...own) > lo }; plans.set(b.id, r); return r; } }
     const l = (realBy.get(b.id) || []).filter((p) => p.st && p.lv).map((p) => p.lv).sort((x, y) => x - y);
     const r = l.length < 4 ? { lv: b.lv, tall: false, un: b.lv } : { lv: Math.max(2, l[Math.floor(l.length * 0.12)]), un: l[l.length >> 1] };
     if (r.tall === undefined) r.tall = l[l.length - 1] > r.lv;
@@ -480,6 +481,17 @@ export function createShophouses(world, api) {
     PL.quad(P(w, yb, -dp), P(0, yb, -dp), P(0, y1 + 0.5, -dp), P(w, y1 + 0.5, -dp), [0, yb / 3, w / 3, (y1 + 0.5) / 3], c, [0.8, 0.8, 1, 1]);
     core.get(cx, cz, 'trim').quad(P(0, y1 + 0.02, -0.2), P(w, y1 + 0.02, -0.2), P(w, y1 + 0.45, -dp), P(0, y1 + 0.45, -dp), [0, 0, w / 3, dp / 3], C('#8d8a82'), [0.7, 0.7, 1, 1]);
   }
+
+  // ---------- 切成幾間 ----------
+  // 第 30 版起照實際：b.u[i] = 第 i 條邊上每一間的寬度（公尺，從外面看由左到右；tools/data/bays.json 對著衛星圖的屋頂分界和街景抄的），
+  // b.ul[i] = 每一間蓋幾層、b.uc[i] = 樓上牆的顏色（沒有就 0）。沒有抄到的邊照 BAYW 平分。回傳每一間的左緣 [0, …, L]
+  const BAYW = 5.6;
+  function cuts(b, i, L) {
+    const u = b.u && b.u[i];
+    if (u && u.length) { const t = u.reduce((x, y) => x + y, 0), X = [0]; for (const w of u) X.push(X[X.length - 1] + w / t * L); X[X.length - 1] = L; return X; }
+    const nb = L < 2.6 ? 1 : Math.max(1, Math.round(L / BAYW)), X = []; for (let j = 0; j <= nb; j++) X.push(L * j / nb); return X;
+  }
+  const attr = (b, k, i, j) => (b[k] && b[k][i] && b[k][i][j]) || 0;
 
   // ---------- 一整棟 ----------
   function building(poly, b, o) {
@@ -516,8 +528,8 @@ export function createShophouses(world, api) {
       const slots = [];
       for (let i = 0; i < n; i++) {
         if (!street[i] || !d[i]) continue;
-        const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]), u = R.dir[i], nb = L < 2.6 ? 1 : Math.max(1, Math.round(L / 5.2)), w = L / nb;
-        for (let j = 0; j < nb; j++) slots.push({ k: i * 256 + j, x: a[0] + u[0] * w * (j + 0.5), y: a[1] + u[1] * w * (j + 0.5), u, w });
+        const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]), u = R.dir[i], X = cuts(b, i, L);
+        for (let j = 0; j < X.length - 1; j++) { const m = (X[j] + X[j + 1]) / 2; slots.push({ k: i * 256 + j, x: a[0] + u[0] * m, y: a[1] + u[1] * m, u, w: X[j + 1] - X[j] }); }
       }
       // 沿街抄過的店：照順序排進去（隔壁還是隔壁），整條街一起算、讓大家離自己的位置最近。排不下的留給後面兩輪
       const sv = places.filter((p) => p.st && slots.length).map((p) => {
@@ -580,9 +592,9 @@ export function createShophouses(world, api) {
         if (!street[i]) continue;
         const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]), e = R.E[i], u = R.dir[i];
         if (L < 0.05) continue;
-        const nb = L < 2.6 ? 1 : Math.max(1, Math.round(L / 5.2)), w = L / nb, gw = ((e.e[0] - e.s[0]) * u[0] + (e.e[1] - e.s[1]) * u[1]) / nb;
-        for (let j = 0; j < nb; j++) {
-          const g = bayGround([a[0] + u[0] * w * j, a[1] + u[1] * w * j], [e.s[0] + u[0] * gw * j, e.s[1] + u[1] * gw * j], w, gw, u, R.nin[i]);
+        const X = cuts(b, i, L), kg = ((e.e[0] - e.s[0]) * u[0] + (e.e[1] - e.s[1]) * u[1]) / L;
+        for (let j = 0; j < X.length - 1; j++) {
+          const x0 = X[j], w = X[j + 1] - x0, g = bayGround([a[0] + u[0] * x0, a[1] + u[1] * x0], [e.s[0] + u[0] * kg * x0, e.s[1] + u[1] * kg * x0], w, w * kg, u, R.nin[i]);
           bases.set(i * 256 + j, g); if (g[0] > ref) ref = g[0];
         }
       }
@@ -591,6 +603,7 @@ export function createShophouses(world, api) {
     inner.ref = ref;
     // 後牆、側牆：整棟抬到 ref，牆腳往下伸到這一段腳下最低的地方
     const WBK = sloped ? { quad: (p0, p1, p2, p3, uv, col, k, nrm) => o.wallB().quad([p0[0], p0[1] + ref, p0[2]], [p1[0], p1[1] + ref, p1[2]], [p2[0], p2[1] + ref, p2[2]], [p3[0], p3[1] + ref, p3[2]], uv, col, k, nrm) } : null;
+    const units = []; inner.units = units; inner.street = street; // 每一間：第幾條邊、左右緣、蓋幾層（world.js 照這個一間一間蓋屋頂）
     let bay = id | 0;
     for (let i = 0; i < n; i++) {
       const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
@@ -598,14 +611,14 @@ export function createShophouses(world, api) {
       if (L < 0.05) continue;
       const nx = u[1], nz = u[0]; // 世界座標的外法線 (nx, nz) = (dy, dx)
       const F0 = (p) => new Frame(p[0], -p[1], u[0], -u[1], nx, nz);
-      const nb = L < 2.6 ? 1 : Math.max(1, Math.round(L / 5.2)), w = L / nb, gl = (e.e[0] - e.s[0]) * u[0] + (e.e[1] - e.s[1]) * u[1], gw = gl / nb;
+      const X = cuts(b, i, L), nb = X.length - 1, kg = ((e.e[0] - e.s[0]) * u[0] + (e.e[1] - e.s[1]) * u[1]) / L; // kg：店面線（往裡縮的那一條）跟柱線的長度比
       if (!street[i]) {
         // 後面、側面、跟隔壁共用的牆：貼圖集就好
         const WBi = WBK || o.wallB();
         for (let j = 0; j < nb; j++) {
-          const bid = bay++, col = scale(WALLS[mixh(id * 31 + (bid >> 1)) % WALLS.length], 0.74), short = L < 2.6;
+          const x0 = X[j], w = X[j + 1] - x0, gw = w * kg, bid = bay++, col = scale(WALLS[mixh(id * 31 + (bid >> 1)) % WALLS.length], 0.74), short = L < 2.6;
           if (party[i] && lv < 3) { /* 被隔壁擋住的一樓不用畫 */ }
-          const fp = [a[0] + u[0] * w * j, a[1] + u[1] * w * j], F = F0(fp), gp = [e.s[0] + u[0] * gw * j, e.s[1] + u[1] * gw * j], G = F0(gp);
+          const fp = [a[0] + u[0] * x0, a[1] + u[1] * x0], F = F0(fp), gp = [e.s[0] + u[0] * kg * x0, e.s[1] + u[1] * kg * x0], G = F0(gp);
           let y0 = o.y0;
           if (sloped) y0 = Math.min(hAt(gp), hAt([gp[0] + u[0] * gw / 2, gp[1] + u[1] * gw / 2]), hAt([gp[0] + u[0] * gw, gp[1] + u[1] * gw])) - ref - 0.3;
           if (!party[i]) G.face(WBi, 0, gw, Math.min(y0, BEAM - 1), BEAM, 0, o.cellUV(short ? CELL.PLAIN : CELL.SBK), col);
@@ -618,15 +631,15 @@ export function createShophouses(world, api) {
       // 臨街：一到四間算同一批蓋的，樣式一樣，顏色各自刷
       let run = 0, look = null, F = null;
       for (let j = 0; j < nb; j++) {
-        const bid = bay++, h = mixh(id * 101 + bid);
+        const x0 = X[j], w = X[j + 1] - x0, gw = w * kg, bid = bay++, h = mixh(id * 101 + bid);
         if (!run) { run = 2 + (h >>> 5) % 3; look = { style: [0, 1, 2, 2, 0, 1, 2][(h >>> 9) % 7], trim: TRIM[(h >>> 13) % TRIM.length], par: (h >>> 17) % 3, dado: DADO[(h >>> 21) % DADO.length], floor: FLOORS[(h >>> 25) % FLOORS.length] }; }
         run--;
         const cw = mixh(id * 7 + (h % 3 ? bid : bid + 1)); let wall = WALLS[cw % WALLS.length];
         const s2 = (h >>> 3) % 7 === 0 ? 3 : look.style; // 偶爾一間改建成鋁窗
-        const rs = realAt.get(i * 256 + j), upTo = (jj) => { const r = jj < 0 || jj >= nb ? null : realAt.get(i * 256 + jj); return PLN.tall ? Math.max(lv, Math.min(5, r?.lv ?? PLN.un)) : lv; }, my = upTo(j);
-        if (rs?.wall) wall = C(rs.wall);
+        const rs = realAt.get(i * 256 + j), upTo = (jj) => { const r = jj < 0 || jj >= nb ? null : realAt.get(i * 256 + jj); const own = attr(b, 'ul', i, jj); return own ? Math.max(lv, Math.min(6, own)) : PLN.tall ? Math.max(lv, Math.min(5, r?.lv ?? PLN.un)) : lv; }, my = upTo(j);
+        { const own = attr(b, 'uc', i, j); if (own) wall = C(own); else if (rs?.wall) wall = C(rs.wall); }
         const U = { ...look, style: s2, lv: my, wall, pil: (cw >>> 5) & 1 ? look.trim : scale(wall, 0.97), shut: SHUT[(cw >>> 8) % SHUT.length], back: WALLS[(cw >>> 12) % 7], roll: ROLL[(cw >>> 16) % ROLL.length], awn: AWN[(cw >>> 20) % AWN.length], tin: C(['#8d6a55', '#6f8a86', '#a8a79e'][(cw >>> 4) % 3]), floor: look.floor };
-        const fp = [a[0] + u[0] * w * j, a[1] + u[1] * w * j], gp = [e.s[0] + u[0] * gw * j, e.s[1] + u[1] * gw * j];
+        const fp = [a[0] + u[0] * x0, a[1] + u[1] * x0], gp = [e.s[0] + u[0] * kg * x0, e.s[1] + u[1] * kg * x0];
         F = F0(fp); const G = F0(gp);
         stats.bays++;
         const g = sloped ? bases.get(i * 256 + j) : null, base = g ? g[0] : 0;
@@ -653,6 +666,7 @@ export function createShophouses(world, api) {
           lift.begin();
         }
         for (let f = 1; f < lv; f++) upper(F, w, GH + (f - 1) * FH, U, bid, f === my - 1);
+        units.push({ i, j, x0, x1: x0 + w, tall: my > lv, h });
         if (my > lv) extra(F, w, U, bid, lv, my, j ? upTo(j - 1) : lv, j < nb - 1 ? upTo(j + 1) : lv, poly);
         else if (par) parapet(F, w, GH + (lv - 1) * FH, U, bid);
         if (g) lift.end(ref);

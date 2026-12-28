@@ -894,6 +894,68 @@ export async function createWorld(scene) {
     RB.flat(inner.p.filter((p, i, a) => { const q = a[(i + 1) % a.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.01; }), top, 2.4, o.topColor || col);
     return top;
   }
+  // 店屋的屋頂（第 30 版）：一間一間各自的——前面一座山形屋頂，兩間中間一道高出屋面的防火牆，再後面是低一點的後屋。
+  // 以前整個街區蓋一頂大屋頂，從高的地方看像一塊大餅，看不出是一間一間的店。lift 由呼叫的人開關
+  const ROOFS = [['#a8543a', 1], ['#9a4a35', 1], ['#b0603f', 1], ['#7d4636', 1], ['#7c3b34', 0], ['#6d7170', 0], ['#858783', 0], ['#94886b', 0], ['#4a6355', 0], ['#74503d', 0]].map(([c, t]) => [COL(c), t]);
+  const ROOF_PICK = [0, 1, 2, 3, 0, 1, 4, 5, 5, 6, 9, 7, 1, 8, 0, 3];
+  function shopRoofs(b, poly, H, inner, parapet) {
+    const n = poly.length, E = [];
+    for (let i = 0; i < n; i++) { const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1e-6; E.push({ a, L, u: [(c[0] - a[0]) / L, (c[1] - a[1]) / L], n: [-(c[1] - a[1]) / L, (c[0] - a[0]) / L] }); }
+    roofB.flat(poly, H - 0.05, 1, COL('#6b675f'));                                                     // 底：後面的天井、平台
+    const clip = (P, f) => { const o = []; for (let k = 0; k < P.length; k++) { const p = P[k], q = P[(k + 1) % P.length], a = f(p), c = f(q); if (a >= 0) o.push(p); if ((a > 0 && c < 0) || (a < 0 && c > 0)) { const t = a / (a - c); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } return o; };
+    const fire = COL('#c9c3b4'), SL = 0.42;
+    let units = inner.units, street = inner.street;
+    if (!units.length) { // 沒有臨街的一排（夾在巷子裡的公寓）：照最長的那兩邊蓋
+      const M = Math.max(...E.map((e) => e.L)); street = E.map((e) => e.L > M * 0.75); units = [];
+      E.forEach((e, i) => { if (street[i]) { const m = Math.max(1, Math.round(e.L / 5.6)); for (let j = 0; j < m; j++) units.push({ i, j, x0: e.L * j / m, x1: e.L * (j + 1) / m, tall: false, h: hash(b.id * 31 + i * 97 + j) }); } });
+    }
+    for (const q of units) {
+      const e = E[q.i], W = (x, d) => [e.a[0] + e.u[0] * x + e.n[0] * d, e.a[1] + e.u[1] * x + e.n[1] * d];
+      // 往裡面可以蓋多深：碰到對面那條街的房子就各分一半
+      let D = 40, half = false;
+      for (const x of [q.x0 + 0.4, (q.x0 + q.x1) / 2, q.x1 - 0.4]) {
+        const p = W(x, 0.05); let best = 1e9, hit = -1;
+        for (let k = 0; k < n; k++) { if (k === q.i) continue; const g = E[k], den = e.n[0] * g.n[0] + e.n[1] * g.n[1]; if (den > -1e-6) continue; const t = -((p[0] - g.a[0]) * g.n[0] + (p[1] - g.a[1]) * g.n[1]) / den; const s = (p[0] + e.n[0] * t - g.a[0]) * g.u[0] + (p[1] + e.n[1] * t - g.a[1]) * g.u[1]; if (t > 0.3 && s > -0.01 && s < g.L + 0.01 && t < best) { best = t; hit = k; } }
+        const h = hit >= 0 && street[hit] && E[hit].n[0] * e.n[0] + E[hit].n[1] * e.n[1] < -0.5, t = h ? best / 2 : best; if (t < D) { D = t; half = h; }
+      }
+      if (D < 1.5) continue;
+      const Z = half && D <= 8.5 ? [[0, 0], [D, D * SL]] : D <= 11 ? [[0, 0], [D / 2, D / 2 * SL], [D, 0.05]] : (() => { // 深的店屋：前後好幾座山形屋頂接在一起，後面的矮一點
+          const m = Math.max(1, Math.round(D / 10)), g = D / m, o = [[0, 0]]; for (let k = 0; k < m; k++) { const pk = k ? g / 2 * SL * (0.55 + ((q.h >>> (k * 3)) & 3) * 0.13) : g / 2 * SL; o.push([g * (k + 0.5), pk], [g * (k + 1), k === m - 1 && !half ? 0.05 : 0.12]); } return o; })();
+      const zAt = (d) => { if (d <= 0) return d * SL; for (let k = 1; k < Z.length; k++) if (d <= Z[k][0]) { const [d0, z0] = Z[k - 1], [d1, z1] = Z[k]; return z0 + (z1 - z0) * (d - d0) / (d1 - d0); } return Z[Z.length - 1][1]; };
+      const pv = E[(q.i + n - 1) % n], nx = E[(q.i + 1) % n], sp = street[(q.i + n - 1) % n], sn = street[(q.i + 1) % n];
+      const lim = [[pv, sp], [nx, sn]].map(([g, st]) => (P) => { const w = W(P[0], P[1]), dd = (w[0] - g.a[0]) * g.n[0] + (w[1] - g.a[1]) * g.n[1]; return st ? dd - Math.max(0, P[1]) + (P[1] < 0 ? 0.6 : 0) : dd + 0.02; }); // 轉角：兩條街的屋頂在角平分線接起來
+      const rf = b.ur?.[q.i]?.[q.j] ?? ROOF_PICK[(q.h >>> 6) % ROOF_PICK.length], k0 = 0.9 + ((q.h >>> 12) & 7) * 0.025;
+      const kn = [parapet ? 0 : -0.55, ...Z.slice(1).map((z) => z[0])];
+      for (let k = 0; k < kn.length - 1; k++) {
+        if (q.tall && kn[k] < 10) continue;                       // 這一間比較高：前面那段是 extra() 加蓋的樓層
+        let P = [[q.x0, kn[k]], [q.x1, kn[k]], [q.x1, kn[k + 1]], [q.x0, kn[k + 1]]];
+        for (const f of lim) if (P.length > 2) P = clip(P, f);
+        if (P.length < 3) continue;
+        const gm = k >> 1, [col, tile] = ROOFS[gm ? ROOF_PICK[(q.h >>> (6 + gm * 3)) % ROOF_PICK.length] : rf], RB = tile ? tileB : roofB;
+        const back = k & 1 && Z.length > 2, s0 = RB.count, zs = P.map((p) => zAt(p[1])), A = P.map((p, m) => { const w = W(p[0], p[1]); return [w[0], H + zs[m], -w[1]]; });
+        const v1 = [A[1][0] - A[0][0], A[1][1] - A[0][1], A[1][2] - A[0][2]], v2 = [A[2][0] - A[0][0], A[2][1] - A[0][1], A[2][2] - A[0][2]], N = [v1[1] * v2[2] - v1[2] * v2[1], v1[2] * v2[0] - v1[0] * v2[2], v1[0] * v2[1] - v1[1] * v2[0]], l = Math.hypot(...N) || 1, sg = N[1] < 0 ? -1 / l : 1 / l, kk = k0 * (back ? 0.93 : 1) * (gm ? 0.9 : 1);
+        P.forEach((p, m) => { RB.p.push(...A[m]); RB.n.push(N[0] * sg, N[1] * sg, N[2] * sg); RB.c.push(col.r * kk, col.g * kk, col.b * kk); RB.u.push(p[0] / 2.4, p[1] * 1.085 / 2.4); });
+        for (let m = 1; m < P.length - 1; m++) RB.i.push(s0, s0 + m, s0 + m + 1);
+        if (k === 0 && !parapet) { const y = H - 0.55 * SL, a = W(q.x0, -0.55), c = W(q.x1, -0.55); roofB.quad([a[0], y - 0.16, -a[1]], [c[0], y - 0.16, -c[1]], [c[0], y, -c[1]], [a[0], y, -a[1]], null, COL('#cfc6b2')); }
+      }
+      // 防火牆：每一間的左緣一道，最後一間（或右邊那間比較高）再加右緣
+      const last = !units.some((r) => r.i === q.i && r.j === q.j + 1 && !r.tall);
+      for (const x of last ? [q.x0, q.x1] : [q.x0]) {
+        let d1 = D; for (const f of lim) { if (f([x, D]) < 0) { let lo = 0, hi = D; for (let m = 0; m < 14; m++) { const md = (lo + hi) / 2; if (f([x, md]) < 0) hi = md; else lo = md; } d1 = Math.min(d1, lo); } }
+        if (d1 < 0.8) continue;
+        const ks = [parapet ? 0.02 : -0.3, ...Z.map((z) => z[0]).filter((d) => d > 0.05 && d < d1 - 0.05), d1], tw = 0.12, up = 0.3;
+        for (let k = 0; k < ks.length - 1; k++) {
+          if (q.tall && ks[k] < 10) continue;
+          const da = ks[k], dc = ks[k + 1], za = H + zAt(da) + up, zc = H + zAt(dc) + up, pt = (o, d, y) => { const w = W(x + o, d); return [w[0], y, -w[1]]; }, y0 = H - 0.12;
+          roofB.quad(pt(-tw, dc, y0), pt(-tw, da, y0), pt(-tw, da, za), pt(-tw, dc, zc), null, fire); roofB.quad(pt(tw, da, y0), pt(tw, dc, y0), pt(tw, dc, zc), pt(tw, da, za), null, fire);
+          if (da < 12) roofB.quad(pt(-tw, da, za), pt(tw, da, za), pt(tw, dc, zc), pt(-tw, dc, zc), null, fire);
+          if (k === 0) roofB.quad(pt(-tw, da, y0), pt(tw, da, y0), pt(tw, da, za), pt(-tw, da, za), null, fire);
+          if (k === ks.length - 2) roofB.quad(pt(tw, dc, y0), pt(-tw, dc, y0), pt(-tw, dc, zc), pt(tw, dc, zc), null, fire);
+        }
+      }
+      if (!half) { const a = W(q.x0, D), c = W(q.x1, D), y = H + zAt(D); if (y > H + 0.1) roofB.quad([c[0], H - 0.1, -c[1]], [a[0], H - 0.1, -a[1]], [a[0], y, -a[1]], [c[0], y, -c[1]], null, COL('#a9a396')); }
+    }
+  }
   world.addWalls = addWalls;
   world.addRoof = addRoof;
 
@@ -956,7 +1018,7 @@ export async function createWorld(scene) {
       const inner = shops.building(poly, b, { y0, parapet, cellUV, wallB: () => WB });
       // 屋頂：照平地蓋，蓋完抬到這一棟的基準高度（斜坡上是最高那一間的地板）
       lift.begin(); lift.touch(roofB); lift.touch(tileB);
-      addRoof(poly, H, { inset: 4.2, rise: 2.5, overhang: parapet ? 0 : 0.8, tile: true, fascia: parapet ? null : COL('#cfc6b2'), color: PAL.shopRoof[hash(id) % PAL.shopRoof.length], topColor: COL('#a07a68') });
+shopRoofs(b, poly, H, inner, parapet);
       lift.end(inner.ref || 0);
       if (!overWater) wallPoly(inner);
       blockView(poly, H + (inner.ref || 0), 3.4);

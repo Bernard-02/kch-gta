@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """把使用者用 ChatGPT 做的主角（有蒙皮、有手指骨頭、一張貼圖）轉成遊戲用的精簡檔。
 
-用法：python3 -I tools/bake_player.py assets/hero/Kuching_Player_v2.glb js/data/ [--fix-sides]
+用法：python3 -I tools/bake_player.py assets/hero/Kuching_Player_v4.glb js/data/ [--fix-sides]
   --fix-sides  只有第一版（Kuching_Player.glb）需要：它的貼圖只畫了正背面，側面的顏色要調過。第二版的貼圖每個部位都有完整的 UV，不用。
 
 hero2.json 是目錄：
@@ -9,7 +9,7 @@ hero2.json 是目錄：
   joints  蒙皮用到的骨頭（nodes 的編號）；ibm 反綁定矩陣（float32）
   verts / indices  頂點數、索引數
   pos     uint16 ×3，實際座標 = lo + 值 / 65535 × size；nor int8 ×3；uv uint16 ×2（÷65535）
-  ji / jw 每個頂點兩根骨頭和權重（uint8；兩個權重加起來 255，不足四根的遊戲讀取時補 0）
+  ji / jw 每個頂點 nw 根骨頭和權重（uint8；權重加起來 255，不足四根的遊戲讀取時補 0）
   idx     uint16 索引，順序是「身體、帽子」：bare = 不含帽子的索引數，戴安全帽時只畫到這裡
   clips   模型自帶的出拳動作（Punch_R、Punch_L），還沒接進遊戲。tracks：node 骨頭、path r/t、n 格數（1 = 整段不變）、off 位置
           r 是 int16 ×4（÷32767），t 是 float32 ×3
@@ -201,7 +201,7 @@ def main(src, out_dir, fix_sides=False):
     # ---------- 權重：每個頂點留最重的兩根
     top = np.argsort(-W, axis=1)[:, :2]
     ji, w = np.take_along_axis(JI, top, 1), np.take_along_axis(W, top, 1)
-    assert (W.sum(1) - w.sum(1)).max() < 0.01
+    rich = (W.sum(1) - w.sum(1)).max() > 0.01            # 第四版：身體是一整塊、關節用到三四根骨頭，四根都留，也不用再加寬混合
     w /= w.sum(1, keepdims=True)
     names = [J['nodes'][j]['name'] for j in skin['joints']]
 
@@ -222,7 +222,7 @@ def main(src, out_dir, fix_sides=False):
 
     close_pinholes(P, N, tri, inv, np.array(names)[ji[:, 0]])
 
-    for a, b, r in SOFT:
+    for a, b, r in ([] if rich else SOFT):
         for s in 'LR':
             ia, ib = names.index(f'{a}_{s}'), names.index(f'{b}_{s}')
             top, mid = world[f'{a}_{s}'], world[f'{b}_{s}']
@@ -240,6 +240,13 @@ def main(src, out_dir, fix_sides=False):
 
     w8 = np.floor(w[:, :1] * 255 + 0.5).astype(int)
     w8 = np.concatenate([w8, 255 - w8], 1)
+    if rich:
+        o4 = np.argsort(-W, axis=1)[:, :4]
+        ji, w = np.take_along_axis(JI, o4, 1), np.take_along_axis(W, o4, 1)
+        w8 = np.floor(w / w.sum(1, keepdims=True) * 255 + 0.5).astype(int)
+        w8[:, 0] += 255 - w8.sum(1)
+        ji = np.where(w8 > 0, ji, 0)
+        print(f'  weights: 4 per vertex ({int((w8[:, 2] > 0).sum())} verts use 3+)')
 
     # ---------- 帽子（帽身和帽簷是獨立的兩塊）排到最後面
     head = names.index('Head')
@@ -261,7 +268,7 @@ def main(src, out_dir, fix_sides=False):
         'pos': put(np.round((P - lo) / size * 65535), '<u2'),
         'nor': put(np.round(N / np.linalg.norm(N, axis=1, keepdims=True) * 127), 'i1'),
         'uv': put(np.round(np.clip(UV, 0, 1) * 65535), '<u2'),
-        'ji': put(ji, 'u1'), 'jw': put(w8, 'u1'), 'idx': put(tri.ravel(), '<u2'), 'clips': [],
+        'ji': put(ji, 'u1'), 'jw': put(w8, 'u1'), 'nw': ji.shape[1], 'idx': put(tri.ravel(), '<u2'), 'clips': [],
     }
 
     # ---------- 出拳動作

@@ -76,8 +76,8 @@
 - `js/trees.js`：樹（2 種雨樹、3 種行道樹、2 種椰子樹；葉片、風、影子、近／中／遠三段細緻度，最遠是面向鏡頭的貼片）。模型由 `tools/bake_trees.mjs` + `tools/bake_trees.py` 離線生成（用 ez-tree，MIT），資料在 `js/data/tree*`。
 - `js/cloth.js`：會飄的布（大旗、燈桿旗），飄動在頂點著色器裡算；`WIND` 這個 uniform 可以接給別的東西（燈籠、遮雨棚還沒接）。
 - `js/cars.js`：汽車車身（橫切面疊出來的殼 + 表面貼片），六種車款，lod 2/1/0。`js/vehicles.js`：車輛物理、摩托車、把車身組成可開的車。
-- `js/character.js`：主角。走、跑、衝刺、站、坐的動作和坐車時的手腳 IK 都算在一副「動作骨架」（Rocketbox，`Bip01_*`）上；主角有兩種造型，`char.setLook('A'|'B')`，按 C 或說明面板「換角色」切換（記在 localStorage `kr-look-2`，預設 B；主角模型大改版時把這個名字換掉，使用者才不會打開還停在舊造型）。
-  - A = Rocketbox 人物（動作骨架自己的網格）。B = 使用者的模型（`assets/hero/Kuching_Player_v2.glb`，ChatGPT 生成的第二版：45 根骨頭含手指、1.75 萬面、一張 2048 貼圖；第一版 `Kuching_Player.glb` 手腳偏短，留著備查），用 `tools/bake_player.py` 轉成 `js/data/hero2*`；B 每格從動作骨架轉姿勢過來（`retarget`），所以不用另外做動作。**之後的新角色、路人只要骨架是同一套（Hips / Spine / Head / UpperArm / Forearm / Hand / Thigh / Shin / Foot ＋手指）就能照 B 的做法直接用。**
+- `js/character.js`：主角。走、跑、衝刺、站、坐的動作和坐車時的手腳 IK 都算在一副「動作骨架」（Rocketbox，`Bip01_*`）上；主角有兩種造型，`char.setLook('A'|'B')`，按 C 或說明面板「換角色」切換（記在 localStorage `kr-look-3`，預設 B；主角模型大改版時把這個名字換掉，使用者才不會打開還停在舊造型）。
+  - A = Rocketbox 人物（動作骨架自己的網格）。B = 使用者的模型（第 31 版起是 `assets/hero/Kuching_Player_v4.glb`，2026-12-28 給的第四版：身體、頭、手改用微軟 Rocketbox 的人物（MIT 授權，作者資訊寫在檔案裡），接縫不見了、有耳朵和鞋帶、衣服有領子；骨架跟第二版完全一樣——45 根骨頭含手指、1.7 萬面、一張 2048 貼圖；關節用到三四根骨頭，`bake_player.py` 每個頂點留四根。第一、二版留著備查），用 `tools/bake_player.py` 轉成 `js/data/hero2*`；B 每格從動作骨架轉姿勢過來（`retarget`），所以不用另外做動作。**之後的新角色、路人只要骨架是同一套（Hips / Spine / Head / UpperArm / Forearm / Hand / Thigh / Shin / Foot ＋手指）就能照 B 的做法直接用。**
   - B 坐車另算：手掌握在桿子上（`HOLD`、`GRIP`），錨點是 A 的手腕位置，不要為了 B 去移錨點。腳踝放多高、上身要不要多往前傾，是照模型自己的腳踝高度和手臂長度算的（`FEET.sole`、`ARM_REF`），換模型不用重調。戴安全帽時 B 用 drawRange 不畫鴨舌帽。模型自帶的出拳動作在 `char.lookB.clips`，還沒接進遊戲。
   - `bake_player.py` 轉檔時會順手修三個小地方並印出來：肩膀上袖子頂端的小開口（凸出肩線）、脖子比下巴底下亮（加一段下巴陰影）、貼圖沒用到的黑色區域（填上旁邊的顏色）。第一版模型要加 `--fix-sides`（它的貼圖只畫了正背面）。
   - 換模型後用 `tools/pose_check.js`（`MEAS()`）量站姿、坐摩托車、坐汽車時的鞋底高度、手腕離錨點多遠、手肘膝蓋角度，再看截圖。

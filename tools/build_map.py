@@ -1033,24 +1033,27 @@ for q in list(parks):                                                    # 原�
 _green = _green.difference(_walk).difference(_bm.buffer(3.5)).buffer(-0.3).buffer(0.3)
 for g in getattr(_green, 'geoms', [_green]):
     if g.area > 6: parks.append({'p': flat([(round(x, 2), round(y, 2)) for x, y in g.simplify(0.05).exterior.coords[:-1]]), 'n': '', 'w': 0, 'h': [flat([(round(x, 2), round(y, 2)) for x, y in r.coords[:-1]]) for r in g.interiors], 'g': 1})
-for q in ([(13.5, -374.6), (30, -372.0), (45, -371.2), (45, -376.7), (13.5, -377.6)],             # 左邊 Lagenda 前面的草地
+_bank = _bm.buffer(9.4, single_sided=True, join_style=2).difference(_bm.buffer(3.95)).intersection(SPoly([(-18.5, -355), (13.2, -355), (13.2, -385), (-26, -385)]))   # 左邊彎道外面的草坡：護欄外面往下掉到停車空地
+for q in ([(round(x, 2), round(y, 2)) for x, y in max(getattr(_bank, 'geoms', [_bank]), key=lambda g: g.area).exterior.coords[:-1]],
+          [(13.5, -374.6), (30, -372.0), (45, -371.2), (45, -376.7), (13.5, -377.6)],             # 左邊 Lagenda 前面的草地
           [(-91, -291.5), (-88.6, -287.4), (-84.4, -284.4), (-79.4, -285.2), (-74.6, -287.0), (-70, -291.2), (-56, -314), (-58.6, -316), (-70, -300.5), (-77.6, -291.8), (-86.2, -288.8)]):   # 坡底左邊、白色矮牆外面種松樹和竹子的那一條
     parks.append({'p': flat(q), 'n': '', 'w': 0, 'h': [], 'g': 1, 'i': 1})
 _i = next(i for i, q in enumerate(parking) if SPoly(unflat(q)).buffer(0).contains(SPoint(0, -331)))
-parking[_i] = flat([(-32.6, -325.4), (-31.2, -335.5), (-27.2, -345.6), (-20.1, -353.0), (-14, -349.2), (14, -351.6), (33.8, -350.6), (40.7, -332.2), (-27.4, -308.9)])      # 南邊讓出一條草坡（原本一路鋪到馬路旁邊）
+parking[_i] = flat([(-32.6, -325.4), (-29.8, -334.2), (-26.2, -342.9), (-17.0, -350.9), (-14, -349.2), (14, -351.6), (33.8, -350.6), (40.7, -332.2), (-27.4, -308.9)])      # 南邊讓出一條草坡（原本一路鋪到馬路旁邊）
 _lp = SPoly(unflat(parking[_i])).buffer(0)
 for r in list(roads):                                                     # 地圖檔在停車場裡面畫的車道不要（會把停車格擠掉）：只留進出口接到馬路的那一小段
     l = SLine(unflat(r['p']))
     if r['t'] == 'service' and l.intersects(_lp):
         o = l.difference(_lp.buffer(-1.0)); o = max(getattr(o, 'geoms', [o]), key=lambda g: g.length) if not o.is_empty else o
         if o.is_empty or o.length < 2.5 or _bm.distance(o) > 3: roads.remove(r)
-        else: r['p'] = flat([(round(x, 1), round(y, 1)) for x, y in o.coords])
+        else: roads.remove(r)
+roads.append(dict(p=flat([(-25.4, -351.7), (-23.5, -349.3), (-20.2, -345.4)]), w=9.8, t='service', n='', o=0))   # 出入口：有棚子、有收費亭，一進一出兩條道（使用者 2026-12-28 給的 2026-02 街景，棚子的柱子用兩張街景交叉量出來）
 _u = lambda a, b: (lambda l: ((b[0] - a[0]) / l, (b[1] - a[1]) / l))(math.dist(a, b))  # noqa: E731
 def _row(a, b, side, off=2.6, pitch=2.6, f=48):                           # 沿著 a→b 那條邊停一排：side = 1 車頭朝左手邊的那條線、車停在右邊
     ux, uy = _u(a, b); nx, ny = -uy * side, ux * side
     lot_rows.append({'a': [round(a[0] - nx * off, 2), round(a[1] - ny * off, 2)], 'b': [round(b[0] - nx * off, 2), round(b[1] - ny * off, 2)], 'd': [round(nx, 4), round(ny, 4)], 'pitch': pitch, 'len': 4.8, 'f': f})
 _row((-24.6, -309.8), (36.5, -330.8), 1, 2.75)                            # 北邊一整排
-_row((-32.4, -326.5), (-30.9, -337.0), -1, 2.75, f=60)                    # 西邊
+_row((-32.4, -326.5), (-30.4, -333.0), -1, 2.75, f=60)                    # 西邊
 SST_ISLES = [((-12.6, -319.5), (-19.3, -341.0)), ((4.6, -325.6), (-0.6, -342.6)), ((22.6, -332.0), (19.6, -341.8))]     # 停車場中間三條細長的水泥島，兩邊都停車
 for _a, _b in SST_ISLES:
     _row(_a, _b, 1, 2.55); _row(_a, _b, -1, 2.55)
@@ -1058,7 +1061,7 @@ lot_rows.pop()                                                            # 最�
 BM_NOPARK = [[round(p.x, 1), round(p.y, 1), 6.0] for p in (_bm.interpolate(d) for d in range(6, int(_bm.length) - 40, 8))]   # 下坡路整條都不停車（街景是黃線）
 trees[:] = [t for t in trees if not (-62 < t[0] < 116 and -372 < t[1] < -340 and _bm.distance(SPoint(t[0], t[1])) < 30) and not SPoly([(-94, -293), (-90, -283), (-72, -283), (-54, -315), (-60, -318)]).contains(SPoint(t[0], t[1])) and not SPoly(unflat(parking[_i])).buffer(1).contains(SPoint(t[0], t[1]))]
 BM_TREES = [     # 停車場和馬路中間的大樹（街景裡十五到二十公尺高、樹幹分好幾枝）：小葉種放大
-    (57.5, -358.4, 2.5), (51, -356.8, 2.75), (44.5, -359.0, 2.6), (39, -355.2, 2.9), (32.5, -358.8, 2.55), (26.5, -356.2, 2.8), (17.5, -360.9, 2.3), (3.5, -361.4, 2.45), (-5.5, -360.2, 2.7), (-12.5, -356.6, 2.5), (-18, -352.6, 2.2),
+    (57.5, -358.4, 2.5), (51, -356.8, 2.75), (44.5, -359.0, 2.6), (39, -355.2, 2.9), (32.5, -358.8, 2.55), (26.5, -356.2, 2.8), (17.5, -360.9, 2.3), (3.5, -361.4, 2.45), (-5.5, -359.6, 2.7), (-13.2, -354.4, 2.5), (-28.9, -337.2, 2.1), (-26.7, -340.3, 1.55),
     (55, -347.5, 2.7), (46.5, -346.5, 2.5), (48, -336.5, 2.6), (28, -347.6, 2.35), (52, -327, 2.4), (41, -323.8, 2.2), (-38.6, -318.5, 2.3), (-43.6, -312, 2.5), (-34.5, -306.8, 2.1), (-49.5, -303.5, 2.2),
     (12, -312, 2.3), (27, -316, 2.5), (-1, -304, 2.2), (17, -298, 2.6), (35, -305, 2.4), (5, -291, 2.2), (28, -288, 2.3)]
 for x, y, z in BM_TREES: trees.append([x, y, 2, z])

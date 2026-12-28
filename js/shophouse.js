@@ -463,7 +463,7 @@ export function createShophouses(world, api) {
     return r;
   }
   // 比整棟高的那一間：樓上再加 k 層（正面跟樓下一樣的窗，兩側和背面素牆，平屋頂）。leftUp / rightUp：隔壁那一間蓋到幾層，被擋住的側牆不畫
-  function extra(F, w, U, id, lv, top, leftUp, rightUp, poly) {
+  function extra(F, w, U, id, lv, top, leftUp, rightUp, poly, pitch) { // pitch：上面蓋斜屋頂（world.js 的 shopRoofs 畫），不然是平屋頂。回傳往後面蓋多深
     for (let f = lv; f < top; f++) upper(F, w, GH + (f - 1) * FH, U, id, f === top - 1);
     parapet(F, w, GH + (top - 1) * FH, U, id);
     const cx = F.ax + F.tx * w / 2, cz = F.az + F.tz * w / 2, PL = core.get(cx, cz, 'plaster'), P = (x, y, z) => F.p(x, y, z), c = scale(U.wall, 0.82);
@@ -479,7 +479,8 @@ export function createShophouses(world, api) {
     wallAt(leftUp, 0, -1); wallAt(rightUp, w, 1);
     const yb = GH + (lv - 1) * FH - 0.4;
     PL.quad(P(w, yb, -dp), P(0, yb, -dp), P(0, y1 + 0.5, -dp), P(w, y1 + 0.5, -dp), [0, yb / 3, w / 3, (y1 + 0.5) / 3], c, [0.8, 0.8, 1, 1]);
-    core.get(cx, cz, 'trim').quad(P(0, y1 + 0.02, -0.2), P(w, y1 + 0.02, -0.2), P(w, y1 + 0.45, -dp), P(0, y1 + 0.45, -dp), [0, 0, w / 3, dp / 3], C('#8d8a82'), [0.7, 0.7, 1, 1]);
+    if (!pitch) core.get(cx, cz, 'trim').quad(P(0, y1 + 0.02, -0.2), P(w, y1 + 0.02, -0.2), P(w, y1 + 0.45, -dp), P(0, y1 + 0.45, -dp), [0, 0, w / 3, dp / 3], C('#8d8a82'), [0.7, 0.7, 1, 1]);
+    return dp;
   }
 
   // ---------- 切成幾間 ----------
@@ -666,8 +667,8 @@ export function createShophouses(world, api) {
           lift.begin();
         }
         for (let f = 1; f < lv; f++) upper(F, w, GH + (f - 1) * FH, U, bid, f === my - 1);
-        units.push({ i, j, x0, x1: x0 + w, tall: my > lv, h });
-        if (my > lv) extra(F, w, U, bid, lv, my, j ? upTo(j - 1) : lv, j < nb - 1 ? upTo(j + 1) : lv, poly);
+        const unit = { i, j, x0, x1: x0 + w, tall: my > lv, h, up: (my - lv) * FH, dp: 0, pitch: b.ur && b.ur[i] ? b.ur[i][j] !== 13 : (h >>> 11) % 4 > 0 }; units.push(unit);
+        if (my > lv) unit.dp = extra(F, w, U, bid, lv, my, j ? upTo(j - 1) : lv, j < nb - 1 ? upTo(j + 1) : lv, poly, unit.pitch);
         else if (par) parapet(F, w, GH + (lv - 1) * FH, U, bid);
         if (g) lift.end(ref);
       }

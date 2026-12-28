@@ -928,7 +928,7 @@ export async function createWorld(scene) {
       const own = b.ur?.[q.i]?.[q.j], rf = own >= 0 ? own : ROOF_PICK[(q.h >>> 6) % ROOF_PICK.length], k0 = 0.9 + ((q.h >>> 12) & 7) * 0.025;
       const kn = [parapet ? 0 : -0.55, ...Z.slice(1).map((z) => z[0])];
       for (let k = 0; k < kn.length - 1; k++) {
-        if (q.tall && kn[k] < 10) continue;                       // 這一間比較高：前面那段是 extra() 加蓋的樓層
+        if (q.tall && kn[k] < q.dp - 3) continue;                 // 這一間比較高：前面那段是 extra() 加蓋的樓層，屋頂在下面另外畫
         let P = [[q.x0, kn[k]], [q.x1, kn[k]], [q.x1, kn[k + 1]], [q.x0, kn[k + 1]]];
         for (const f of lim) if (P.length > 2) P = clip(P, f);
         if (P.length < 3) continue;
@@ -939,6 +939,25 @@ export async function createWorld(scene) {
         for (let m = 1; m < P.length - 1; m++) RB.i.push(s0, s0 + m, s0 + m + 1);
         if (k === 0 && !parapet) { const y = H - 0.55 * SL, a = W(q.x0, -0.55), c = W(q.x1, -0.55); roofB.quad([a[0], y - 0.16, -a[1]], [c[0], y - 0.16, -c[1]], [c[0], y, -c[1]], [a[0], y, -a[1]], null, COL('#cfc6b2')); }
       }
+      if (q.tall && q.pitch) { // 加蓋的樓層上面：一座山形屋頂，兩側封起來
+        const T = H + q.up, dp = q.dp, zt = (d) => 0.05 + (d < dp / 2 ? d : dp - d) * SL, [col, tile] = ROOFS[rf === 13 ? 5 : rf], RB = tile ? tileB : roofB;
+        for (const [d0, d1] of [[0.1, dp / 2], [dp / 2, dp + 0.3]]) {
+          let P = [[q.x0, d0], [q.x1, d0], [q.x1, d1], [q.x0, d1]]; for (const f of lim) if (P.length > 2) P = clip(P, f); if (P.length < 3) continue;
+          const s0 = RB.count, y = 1 / Math.hypot(1, SL), sg = d0 < 1 ? -1 : 1, kk = k0 * (sg > 0 ? 0.93 : 1);
+          for (const p of P) { const w = W(p[0], p[1]); RB.p.push(w[0], T + zt(p[1]), -w[1]); RB.n.push(e.n[0] * sg * SL * y, y, -e.n[1] * sg * SL * y); RB.c.push(col.r * kk, col.g * kk, col.b * kk); RB.u.push(p[0] / 2.4, p[1] * 1.085 / 2.4); }
+          for (let m = 1; m < P.length - 1; m++) RB.i.push(s0, s0 + m, s0 + m + 1);
+        }
+        const mate = units.find((r) => r.i === q.i && r.j === q.j + 1 && r.tall && r.pitch && r.up === q.up && r.dp === q.dp);
+        for (const x of mate ? [q.x0] : [q.x0, q.x1]) {
+          let d1 = dp; for (const f of lim) while (d1 > 0.5 && f([x, d1]) < -0.05) d1 -= 0.5; if (d1 < 0.8) continue;
+          const ks = [0.1, dp / 2, dp].filter((d) => d < d1 - 0.05).concat(d1), pt = (o, d, y) => { const w = W(x + o, d); return [w[0], y, -w[1]]; };
+          for (let k = 0; k < ks.length - 1; k++) {
+            const da = ks[k], dc = ks[k + 1], za = T + zt(da) + 0.28, zc = T + zt(dc) + 0.28;
+            roofB.quad(pt(-0.1, dc, T - 0.1), pt(-0.1, da, T - 0.1), pt(-0.1, da, za), pt(-0.1, dc, zc), null, fire); roofB.quad(pt(0.1, da, T - 0.1), pt(0.1, dc, T - 0.1), pt(0.1, dc, zc), pt(0.1, da, za), null, fire);
+            roofB.quad(pt(-0.1, da, za), pt(0.1, da, za), pt(0.1, dc, zc), pt(-0.1, dc, zc), null, fire);
+          }
+        }
+      }
       // 防火牆：每一間的左緣一道，最後一間（或右邊那間比較高）再加右緣
       const last = !units.some((r) => r.i === q.i && r.j === q.j + 1 && !r.tall);
       for (const x of last ? [q.x0, q.x1] : [q.x0]) {
@@ -946,7 +965,7 @@ export async function createWorld(scene) {
         if (d1 < 0.8) continue;
         const ks = [parapet ? 0.02 : -0.3, ...Z.map((z) => z[0]).filter((d) => d > 0.05 && d < d1 - 0.05), d1], tw = 0.12, up = 0.3;
         for (let k = 0; k < ks.length - 1; k++) {
-          if (q.tall && ks[k] < 10) continue;
+          if (q.tall && ks[k] < q.dp - 3) continue;
           const da = ks[k], dc = ks[k + 1], za = H + zAt(da) + up, zc = H + zAt(dc) + up, pt = (o, d, y) => { const w = W(x + o, d); return [w[0], y, -w[1]]; }, y0 = H - 0.12;
           roofB.quad(pt(-tw, dc, y0), pt(-tw, da, y0), pt(-tw, da, za), pt(-tw, dc, zc), null, fire); roofB.quad(pt(tw, da, y0), pt(tw, dc, y0), pt(tw, dc, zc), pt(tw, da, za), null, fire);
           if (da < 12) roofB.quad(pt(-tw, da, za), pt(tw, da, za), pt(tw, dc, zc), pt(-tw, dc, zc), null, fire);

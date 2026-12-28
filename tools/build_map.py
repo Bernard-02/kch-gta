@@ -1058,6 +1058,7 @@ SST_ISLES = [((-12.6, -319.5), (-19.3, -341.0)), ((4.6, -325.6), (-0.6, -342.6))
 for _a, _b in SST_ISLES:
     _row(_a, _b, 1, 2.55); _row(_a, _b, -1, 2.55)
 lot_rows.pop()                                                            # 最東邊那條島的東側是回轉的空間
+parks.append({'p': [-102.4, -264.0, -92.7, -256.6, -92.0, -257.6, -92.45, -260.4, -93.35, -265.6, -97.4, -270.8, -99.3, -272.4, -103.6, -268.2], 'n': '', 'w': 0, 'h': [], 'g': 1})   # Corner of Good Hope 門口的草地（2026-02 街景）
 BM_NOPARK = [[round(p.x, 1), round(p.y, 1), 6.0] for p in (_bm.interpolate(d) for d in range(6, int(_bm.length) - 40, 8))]   # 下坡路整條都不停車（街景是黃線）
 trees[:] = [t for t in trees if not (-62 < t[0] < 116 and -372 < t[1] < -340 and _bm.distance(SPoint(t[0], t[1])) < 30) and not SPoly([(-94, -293), (-90, -283), (-72, -283), (-54, -315), (-60, -318)]).contains(SPoint(t[0], t[1])) and not SPoly(unflat(parking[_i])).buffer(1).contains(SPoint(t[0], t[1]))]
 BM_TREES = [     # 停車場和馬路中間的大樹（街景裡十五到二十公尺高、樹幹分好幾枝）：小葉種放大

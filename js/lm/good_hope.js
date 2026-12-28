@@ -8,7 +8,7 @@ import { C, paint, shade, wall, panel, cyl, fan, rod } from '../lmkit.js';
 import { tools } from './atmosferah.js';
 import { STROKES } from './busasia_row.js';
 
-const LOOK = 'yellow';   // 'white' = 2015 年的白牆；'yellow' = 2024 年的黃牆＋左上角紅、黑斜色塊
+const LOOK = 'yellow';   // 'white' = 2015 年的白牆；'yellow' = 2024～2026 年的黃牆＋左上角紅、黑斜色塊（使用者 2026-12-28：「好望角應該是要黃色的，以最新的爲主好了」）
 
 // 補上 STROKES 沒有的字母（同一種格子：高 10、y 向上）
 const GLYPH = { ...STROKES,
@@ -38,7 +38,7 @@ export default function build(site, kit) {
   const W2 = [4.12, 5.27], T2 = [5.64, 5.96], W3 = [7.48, 8.63], T3 = [9.03, 9.32], LG = 6.24;           // 二樓窗、氣窗，三樓窗、氣窗，樓板遮陽板
   // ---- 顏色
   const wal = Y ? paint('#e6cd96', 1.3) : paint('#e2e1d9', 1.4), rear = Y ? paint('#d8c395', 1.2) : paint('#dad8ce', 1.36), ledge = Y ? paint('#dcc088', 1.22) : paint('#cfccc0', 1.3), red = paint('#c2504f', 1.15), blk = paint('#2b2b2e', 1.0);
-  const inkC = Y ? C('#3c2723') : C('#2b2e36'), sgn = Y ? paint('#a09a7a', 1.15) : paint('#9c7466', 1.05), gold = Y ? C('#d9cfa6') : shade(C('#e2b132'), 1.35), pane = C('#2a3135'), alu = Y ? C('#6a6a62') : C('#cfd3d1'), dark = C('#1f1d1c'), pipe = C('#b9b6aa'), rust = C('#7a4a30');
+  const inkC = Y ? C('#3c2723') : C('#2b2e36'), sgn = Y ? paint('#a09a7a', 1.15) : paint('#9c7466', 1.05), gold = Y ? shade(C('#ecdca0'), 1.4) : shade(C('#e2b132'), 1.35), pane = C('#2a3135'), alu = Y ? C('#6a6a62') : C('#cfd3d1'), dark = C('#1f1d1c'), pipe = C('#b9b6aa'), rust = C('#7a4a30');
 
   // ================================================================ 正面跟馬路同一平面的部分：左邊素牆、最上面的字帶（黃色版的斜色塊也切在這裡）
   const cut = (p, c, up) => { const g = (q) => (q[1] - c - 1.25 * q[0]) * (up ? 1 : -1), o = []; p.forEach((a, i) => { const e = p[(i + 1) % p.length], u = g(a), v = g(e); if (u >= 0) o.push(a); if (u * v < 0) o.push([a[0] + (e[0] - a[0]) * u / (u - v), a[1] + (e[1] - a[1]) * u / (u - v)]); }); return o; };
@@ -97,7 +97,7 @@ export default function build(site, kit) {
   // ================================================================ 招牌帶：棕底、BORMAS 金字；繞過轉角
   { const z = 0.07, bx = (H, a, c, zb, fs) => H.box(W, a, c, S0, S1, zb, z, sgn, fs); bx(G, XS, w + z, -0.42, 'fltdb'); bx(SG, -z, sw, -0.4, 'frtdb');   // 側面的背面比柱子淺 2 公分，不跟柱子背面疊在同一個平面
     for (const [H, a, c] of [[G, XS, w + z], [SG, -z, sw]]) for (const y of [S0, S1 - 0.06]) H.box(nw, a, c, y, y + 0.06, z, z + 0.02, shade(sgn, 0.72), 'ftd');
-    word(G, 'BORMAS', 10.05, 13.15, S0 + 0.15, 0.58, 0.13, z + 0.01, z + 0.07, gold, true, 0.1); word(SG, 'BORMAS', 3.2, 6.9, S0 + 0.15, 0.58, 0.13, z + 0.01, z + 0.05, gold, false, 0.1); }
+    word(G, 'BORMAS', Y ? 10.4 : 10.05, Y ? 14.1 : 13.15, S0 + 0.12, Y ? 0.66 : 0.58, 0.14, z + 0.01, z + 0.08, gold, true, 0.1); if (Y) word(G, 'KEDAI FOTOSTAT', 7.7, 10.1, S0 + 0.32, 0.25, 0.055, z + 0.01, z + 0.02, gold, false, 0.05, 0.16); word(SG, 'BORMAS', 3.2, 6.9, S0 + 0.15, 0.58, 0.13, z + 0.01, z + 0.05, gold, false, 0.1); }
 
   // ================================================================ 一樓左段：素牆、高窗、樓板的小雨庇
   { const a = X0 + 0.22, c = XS - 0.22, n = 4, g = (c - a) / n; wall(W, G, X0, XS, -0.5, 2.9, [{ x0: a, x1: c, y0: 2.14, y1: 2.6 }], wal, { z: ZW, depth: 0.12, k: 0.96 }); win(G, a, c, 2.14, 2.6, ZW - 0.11, pane, n, 0, alu, 0.045);
@@ -176,7 +176,7 @@ export default function build(site, kit) {
   }
 
   // ================================================================ 左邊靠著牆的鐵皮棚：浪板、門、生鏽的屋簷、電箱
-  { const z1 = 1.75, zc = Y ? C('#b4bbbb') : C('#c6d0c6'), teal = C('#4f8278');
+  if (!Y) { const z1 = 1.75, zc = Y ? C('#b4bbbb') : C('#c6d0c6'), teal = C('#4f8278');
     const corr = (H, a, c, y0, y1, z, col, skirt) => { const n = Math.max(2, Math.round((c - a) / 0.2)), g = (c - a) / n; let p = 0; for (let i = 0; i < n; i++) { const q = i % 2 ? 0 : 0.035, r = y0 + (skirt ? 0.34 : 0.06 + 0.3 * rnd() ** 2), xa = a + g * i, k = (i % 2 ? 1.06 : 0.86) * (0.9 + 0.14 * rnd()), P = (x, y, o) => H.p(x, y, z + o), v = y1 - (0.05 + 0.25 * rnd() ** 2);
       fan(Q, [P(xa, r, p), P(xa + g, r, q), P(xa + g, v, q), P(xa, v, p)], col, k); fan(Q, [P(xa, y0, p), P(xa + g, y0, q), P(xa + g, r, q), P(xa, r, p)], skirt || rust, k); fan(Q, [P(xa, v, p), P(xa + g, v, q), P(xa + g, y1, q), P(xa, y1, p)], shade(rust, 1.5), k); p = q; } };
     const xa = -1.7, xb = 0.85, xc = 2.95, xd = 4.6, sk = Y ? null : teal, L = ed(f.at(xa, 0.02), f.at(xa, z1)), R = ed(f.at(xd, z1 + 0.1), f.at(xd, ZW)), BK = ed(f.at(0.1, 0.02), f.at(xa, 0.02));
@@ -191,8 +191,23 @@ export default function build(site, kit) {
     G.box(nq, 3.6, 4.05, 0.5, 1.7, z1 + 0.14, z1 + 0.34, C('#8f9f9c'), 'flrtd', 0); G.box(nq, 4.15, 4.45, 0.75, 1.45, z1 + 0.14, z1 + 0.3, C('#c8ccc6'), 'flrtd', 0); for (const x of [3.8, 4.3]) rod(nq, G.p(x, 0, z1 + 0.18), G.p(x, 0.8, z1 + 0.18), 0.03, 0.03, pipe, { seg: 4 });
     site.solid(xa, xd, 0, z1 + 0.12, undefined, undefined, G); site.solid(-1.3, 0.25, z1, z1 + 0.6, undefined, undefined, G); }
 
+  // 2026-02 的街景：左邊是一間灰藍色鐵皮的變電箱房（兩扇對開的門、外面一個舊電箱、右邊一排電錶），草地上一個灰白色的電信箱、一支歪的鐵管、一塊小告示
+  if (Y) {
+    const c1 = C('#9fabb3'), c2 = C('#8d9ba2'), c3 = C('#7f9596'), top = C('#3d3a38'), xa = -1.7, xm = 2.45, xd = 4.4, z1 = 1.85, z2 = 1.35, H = 2.32;
+    G.box(Q, xa, xm, -0.1, H, 0.02, z1, c1, 'fblr', 0); G.box(Q, xm, xd, -0.1, H, 0.02, z2, c2, 'fr', 0); G.box(Q, xa - 0.22, xm + 0.12, H, H + 0.13, -0.05, z1 + 0.25, top, 'fblrtd', 0); G.box(Q, xm + 0.12, xd + 0.2, H - 0.03, H + 0.09, -0.05, z2 + 0.25, top, 'fblrtd', 0);
+    for (let x = xa - 0.1; x < xd; x += 0.24) G.box(nq, x, x + 0.1, H + (x < xm ? 0.13 : 0.09), H + (x < xm ? 0.155 : 0.115), -0.05, (x < xm ? z1 : z2) + 0.25, shade(top, 1.35), 'ft', 0);
+    for (const x of [xa + 0.5, xa + 1.05, xa + 2.1]) G.box(nq, x, x + 0.015, 0, H, z1, z1 + 0.012, shade(c1, 0.72), 'f', 0);
+    for (const [a, b] of [[0.62, 1.42], [1.45, 2.25]]) { G.box(Q, a, b, 0.05, 2.12, z1, z1 + 0.04, shade(c1, 1.1), 'flrt', 0); G.box(nq, a + (a < 1 ? 0.66 : 0.06), a + (a < 1 ? 0.7 : 0.1), 0.95, 1.2, z1 + 0.04, z1 + 0.075, dark, 'flrt', 0); for (let k = 0; k < 5; k++) { const x = a + 0.08 + 0.15 * k; G.box(nq, x, x + 0.022, 2.1 - 0.25 - 0.4 * rnd(), 2.11, z1 + 0.041, z1 + 0.046, shade(c1, 0.5), 'f', 0); } }
+    G.box(Q, -1.25, 0.05, 0, 1.4, z1, z1 + 0.5, c3, 'flrt', 0); G.box(Q, -1.32, 0.12, 1.4, 1.47, z1, z1 + 0.56, shade(c3, 0.85), 'fblrtd', 0); G.box(nq, -0.62, -0.59, 0.1, 1.35, z1 + 0.5, z1 + 0.512, shade(c3, 0.6), 'f', 0);
+    G.box(Q, 2.75, 3.45, 0.1, 1.5, z2, z2 + 0.3, c3, 'flrt', 0); for (const [x, y] of [[3.6, 0.95], [3.85, 0.9], [4.1, 0.95]]) { G.box(nq, x, x + 0.2, y, y + 0.42, z2, z2 + 0.14, C('#c4c6c0'), 'flrtd', 0); G.box(nq, x + 0.05, x + 0.15, y + 0.2, y + 0.34, z2 + 0.14, z2 + 0.15, dark, 'f', 0); rod(nq, G.p(x + 0.1, 0, z2 + 0.06), G.p(x + 0.1, y, z2 + 0.06), 0.018, 0.018, pipe, { seg: 4 }); }
+    site.solid(xa, xm, 0, z1 + 0.05, undefined, undefined, G); site.solid(xm, xd, 0, z2 + 0.15, undefined, undefined, G); site.solid(-1.3, 0.1, z1, z1 + 0.5, undefined, undefined, G);
+    // 電信箱、鐵管、告示牌（藍黃兩色，字糊成線條）
+    const kx = 11.7, kz = 1.75, cab = C('#c9cbc8'); G.box(Q, kx - 0.5, kx + 0.5, -0.1, 0.42, kz - 0.28, kz + 0.28, shade(cab, 0.9), 'fblr', 0); G.box(Q, kx - 0.46, kx + 0.46, 0.42, 1.72, kz - 0.25, kz + 0.25, cab, 'fblrt', 0); G.box(Q, kx - 0.5, kx + 0.5, 1.72, 1.78, kz - 0.29, kz + 0.29, shade(cab, 0.85), 'fblrtd', 0); G.box(nq, kx + 0.4, kx + 0.415, 0.5, 1.66, kz + 0.25, kz + 0.262, shade(cab, 0.6), 'f', 0); for (let k = 0; k < 4; k++) G.box(nq, kx - 0.38, kx + 0.38, 0.1 + k * 0.07, 0.125 + k * 0.07, kz + 0.28, kz + 0.29, shade(cab, 0.55), 'f', 0); site.solid(kx - 0.5, kx + 0.5, kz - 0.28, kz + 0.28, undefined, undefined, G);
+    rod(Q, G.p(10.2, -0.2, 2.0), G.p(10.14, 2.6, 1.95), 0.035, 0.035, C('#8f9794'), { seg: 6 }); site.post(10.2, 2.0, 0.1, G);
+    for (const x of [4.75, 5.05]) rod(nq, G.p(x, -0.2, 2.35), G.p(x, 2.2, 2.35), 0.025, 0.025, C('#5a3b30'), { seg: 5 }); G.box(Q, 4.62, 5.18, 1.35, 2.25, 2.36, 2.39, C('#c98a2c'), 'fblrtd', 0); G.box(nq, 4.68, 5.12, 1.52, 1.98, 2.39, 2.4, C('#2c4f96'), 'f', 0); for (let k = 0; k < 4; k++) G.box(nq, 4.72, 4.98 + 0.1 * rnd(), 1.58 + k * 0.1, 1.61 + k * 0.1, 2.4, 2.406, C('#c9d2de'), 'f', 0); site.post(4.9, 2.35, 0.2, G);
+  }
   // ================================================================ 門口的植栽：兩棵修圓的黃綠色灌木、牆腳的雜草
-  for (const [x, z, h, r] of [[8.35, 1.35, 1.5, 0.52], [11.55, 1.3, 1.45, 0.5]]) {
+  for (const [x, z, h, r] of Y ? [] : [[8.35, 1.35, 1.5, 0.52], [11.55, 1.3, 1.45, 0.5]]) {
     const leaf = C('#8f9c3c'), cy = h * 0.6, ry = h * 0.4, SG8 = 9, RN = 5, at = (j, i) => { const v = Math.PI * j / RN, a = 6.2832 * ((i % SG8) + (j % 2) * 0.5) / SG8, q = r * Math.sin(v) * (0.92 + 0.16 * (((i % SG8) * 7 + j * 5) % 4) / 3); return [x + Math.cos(a) * q, cy - Math.cos(v) * ry, z + Math.sin(a) * q]; };
     rod(Q, G.p(x, -0.1, z), G.p(x, 0.5, z), 0.055, 0.04, C('#6a5440'), { seg: 5 });
     // 修剪過的圓球：一片一片有高低的面，外面再插滿小葉子
@@ -200,7 +215,7 @@ export default function build(site, kit) {
     for (let k = 0; k < 90; k++) { const v = Math.acos(1 - 2 * (k + 0.5) / 90), a = k * 2.39996, d = [Math.cos(a) * Math.sin(v), -Math.cos(v), Math.sin(a) * Math.sin(v)], o = 0.97 + 0.08 * rnd(), c = [x + d[0] * r * o, cy + d[1] * ry * o, z + d[2] * r * o], g = rnd() * 6.3, m = 0.05 + 0.03 * rnd(), e1 = [-Math.sin(a), 0, Math.cos(a)], e2 = [-Math.cos(a) * d[1], Math.sin(v), -Math.sin(a) * d[1]], T = (t, q, n) => G.p(...[0, 1, 2].map((w3) => c[w3] + (e1[w3] * Math.cos(t) + e2[w3] * Math.sin(t)) * q + d[w3] * n)); fan(na, [T(g, m, 0), T(g + 2.2, m, 0), T(g + 4.2, m * 1.5, 0.06)], leaf, (0.62 + 0.5 * (d[1] + 1) / 2) * (0.8 + 0.6 * rnd())); }
     site.post(x, z, 0.35, G);
   }
-  for (let k = 0; k < 16; k++) { const x = 4.9 + rnd() * 7.7, z = -0.24 + rnd() ** 2 * 0.9; for (let i = 0; i < 3; i++) { const h = 0.1 + 0.16 * rnd(), a = rnd() * 6.3, q = 0.1 * rnd(), c = x + (i - 1) * 0.07; fan(na, [G.p(c - 0.022, 0, z), G.p(c + 0.022, 0, z), G.p(c + Math.cos(a) * q, h, z + Math.sin(a) * q)], C('#7d9244'), 0.7 + 0.5 * rnd()); } }
+  for (let k = 0; k < (Y ? 70 : 16); k++) { const x = 4.9 + rnd() * (Y ? 6.2 : 7.7), z = -0.24 + rnd() ** (Y ? 1 : 2) * (Y ? 2.9 : 0.9); for (let i = 0; i < 3; i++) { const h = 0.1 + 0.16 * rnd(), a = rnd() * 6.3, q = 0.1 * rnd(), c = x + (i - 1) * 0.07; fan(na, [G.p(c - 0.022, 0, z), G.p(c + 0.022, 0, z), G.p(c + Math.cos(a) * q, h, z + Math.sin(a) * q)], C('#7d9244'), 0.7 + 0.5 * rnd()); } }
 
   [W, nw].forEach((B, i) => { for (let j = from[i]; j < B.u.length; j++) B.u[j] *= 0.0008; });
 }

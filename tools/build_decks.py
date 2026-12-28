@@ -72,6 +72,9 @@ def tris(poly, out_v, out_i, index):
             out_i.append(index[k])
 
 
+OWN = [(-310, -160, -115, -15), (-384, -364, 60, 78)]
+
+
 def main(path, debug=None):
     D = json.load(open(path))
     S, N = un(D['south']), un(D['north'])
@@ -84,6 +87,8 @@ def main(path, debug=None):
     parts = []
     for p in D.get('piers', []):
         pts = un(p)
+        cx, cy = sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts)
+        if any(x0 < cx < x1 and y0 < cy < y1 for x0, x1, y0, y1 in OWN): continue  # 河濱步道的碼頭由 js/riverside.js 自己蓋（低一截的浮動碼頭）
         if len(pts) >= 4 and pts[0] == pts[-1]:
             g = Polygon(pts).buffer(0)
         else:

@@ -13,6 +13,7 @@ import { dressStreets } from './street.js';
 import { buildLandmarks } from './landmarks.js';
 import { createTerrain } from './terrain.js';
 import { createBridge, buildBridge } from './bridge.js';
+import { planRiverside, buildRiverside } from './riverside.js';
 import { paintMarks, buildSignals } from './signals.js';
 import { createCuller } from './cull.js';
 import { planBackdrop, buildBackdrop } from './backdrop.js';
@@ -309,10 +310,15 @@ export async function createWorld(scene) {
   world.addGround = (f) => extraGround.push(f);
   world.addKeepOut = (f) => keepOuts.push(f);
   world.keepOut = (x, z, r = 0) => keepOuts.some((f) => f(x, z, r));
+  // 只畫附近、而且看得到的實例：list = [x, z, 矩陣]；r：多遠以內才畫；r0：比這近的不畫（近的另外用細的那一份）
+  const insts = [];
+  const nearInst = (im, list, r, r0 = 0) => { im.count = 0; im.frustumCulled = false; insts.push([im, list, r, r0]); };
+  world.nearInst = nearInst;
 
   // ------------------------------------------------------------ 地面、河
   const SOUTH = unflat(D.south), NORTH = unflat(D.north);
   const waterPoly = SOUTH.concat(NORTH.slice().reverse());
+  const river = world.river = planRiverside(SOUTH); // 河濱步道（欄杆、地磚、碼頭、檔口的位置）
   const inWater = (x, y) => inPoly(waterPoly, x, y);
   // 河面上的平台（碼頭、棧道、水上清真寺的底座）：範圍、表面、臨水的邊都是 tools/build_decks.py 算好的。
   // 河岸的矮牆在平台接上岸的地方要開口；步道的紅磚只鋪到岸邊，平台上是平台自己的木板。
@@ -416,7 +422,7 @@ export async function createWorld(scene) {
     const WW = XE - XW + 3000;
     rip.repeat.set(WW / 13, (FAR * 2) / 13);
     world.ripple = rip;
-    const waterMat = new THREE.MeshStandardMaterial({ color: 0x6f9196, roughness: 0.14, metalness: 0.7, normalMap: rip, normalScale: new THREE.Vector2(0.9, 0.9) });
+    const waterMat = new THREE.MeshStandardMaterial({ color: 0x7a7a62, roughness: 0.15, metalness: 0.62, normalMap: rip, normalScale: new THREE.Vector2(0.9, 0.9) });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(WW, FAR * 2), waterMat);
     water.rotation.x = -Math.PI / 2;
     water.position.set((XE + XW) / 2, -1.25, 0);
@@ -1052,6 +1058,7 @@ export async function createWorld(scene) {
           const p = [a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n];
           const q = [a[0] + ((b[0] - a[0]) * (j + 1)) / n, a[1] + ((b[1] - a[1]) * (j + 1)) / n];
           const mx = (p[0] + q[0]) / 2, mz = -(p[1] + q[1]) / 2;
+          if (side === 1 && river.covers(mx, -mz)) continue; // 河濱步道這一段有自己的欄杆和岸壁
           // 平台接上岸的地方也要開口。這一小段有任何一點在平台上，就再切成 50 公分一格，只留不在平台上的
           const wet = (pt) => !onDeck(pt[0] - nx * 0.25, pt[1] - ny * 0.25); // 往水那一側探 25 公分：是水就要有牆
           const fine = wet(p) && wet(q) && wet([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]) ? 1 : Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.5));
@@ -1071,6 +1078,7 @@ export async function createWorld(scene) {
     const m = add(kerb, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
     if (m) m.castShadow = false;
   }
+  world.addKeepOut((x, z, r = 0) => river.inside(x, -z, r)); // 之後才放的路燈、護柱、街道小物不要長在步道上
   // 平台臨水的邊：一圈橫樑、底下的樁、欄杆；人和車走不出去
   if (D.deckEdges && D.deckEdges.length) {
     const B = new Batch(), beam = COL('#5b4634'), pile = COL('#4a3d31'), railC = COL('#e9e5d8'), postC = COL('#d5d0c2');
@@ -1164,7 +1172,7 @@ export async function createWorld(scene) {
   {
     const parks = D.parks.map((p) => unflat(p.p));
     const paved = (x, z) => world.roadDist(x, z, -1) > 0.9 && inPoly(SOUTH.concat([[SOUTH[SOUTH.length - 1][0], -FAR], [SOUTH[0][0], -FAR]]), x, -z) && !parks.some((p) => inPoly(p, x, -z));
-    await buildTrees(scene, world, D.trees.concat(bd.trees), { hash, addCircle, paved });
+    await buildTrees(scene, world, D.trees.filter((t) => !river.inside(t[0], t[1], 0, 8.4)).concat(bd.trees), { hash, addCircle, paved });
   }
 
   // ------------------------------------------------------------ 查詢
@@ -1175,6 +1183,7 @@ export async function createWorld(scene) {
     let h = af !== undefined && y < af + 1.26 ? af : TR.h(x, z) + (world.sunk(x, z) ? RY : 0); // 車走的地面（馬路、停車場）比人行道低一階
     const bh = bridge.ground(x, z, y, steps); // 達魯哈納橋：橋面、觀景台、南岸的平台和樓梯
     if (bh > h) h = bh;
+    const low = river.lowAt(x, z); if (low !== undefined) h = low; // 浮動碼頭、舷梯比岸低
     for (const f of extraGround) { const e = f(x, z, y, steps); if (e > h) h = e; }
     return h;
   };
@@ -1238,6 +1247,7 @@ export async function createWorld(scene) {
     return R;
   };
   world.isFree = (x, z, r, y = 0) => Math.abs(x) < HX - r && Math.abs(z) < HZ - r && !world.resolveCircle(x, z, r, null, y).hit;
+  buildRiverside(scene, world, river, { Batch, COL, add, layer, brick, plank, weather: MT.weather, cover: (x, z) => world.resolveCircle(x, z, 0.8, null).hit });
 
   // 鏡頭從 (tx,tz) 往 (cx,cz) 拉，回傳被高牆擋住前能走的比例（0~1）
   world.cameraClip = (tx, tz, cx, cz, cy = 0) => {
@@ -1301,10 +1311,6 @@ export async function createWorld(scene) {
     if (s0.kind === 'scooter') { s0.h0 = s0.h; s0.h -= 0.18; }
   }
 
-  // 只畫附近、而且看得到的實例：list = [x, z, 矩陣]；r：多遠以內才畫；r0：比這近的不畫（近的另外用細的那一份）
-  const insts = [];
-  const nearInst = (im, list, r, r0 = 0) => { im.count = 0; im.frustumCulled = false; insts.push([im, list, r, r0]); };
-  world.nearInst = nearInst;
 
   // ------------------------------------------------------------ 店屋的材質；燈籠
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, ...o });

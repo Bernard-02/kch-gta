@@ -124,15 +124,15 @@ export function dressStreets(scene, world, D, o) {
           if (Math.abs(x) > HX - 5 || Math.abs(z) > HZ - 5 || !near(x, z) || world.roadDist(x, z, ri) < 1.6) continue;
           const k = hash(ri * 7001 + Math.round(d * 10) + (side > 0 ? 0 : 333) + i * 77), slot = Math.floor(d / 2.6) % 7;
           if (!keep(x, z, 2.2) || !free(x, z, 0.4)) continue;
-          if (slot === 3 && k % 100 < (main ? 75 : 30)) { if (free(x, z, 0.75)) planter(x, z, tx, tz, k % 7); }
+          if (main) { if (slot === 6 && k % 100 < 20) { post.push([x, z, Math.atan2(ux * side, -uy * side), k % 3]); world.addCircle(x, z, 0.1); } }   // 海唇街：真的沒有護柱、沒有路邊花槽、沒有導盲磚（街景 2024-09），花盆在分隔島上
+          else if (slot === 3 && k % 100 < 30) { if (free(x, z, 0.75)) planter(x, z, tx, tz, k % 7); }
           else if (slot === 6 && k % 100 < 28) { post.push([x, z, Math.atan2(ux * side, -uy * side), k % 3]); world.addCircle(x, z, 0.1); }
-          else if (main ? k % 100 < 88 : (hash(ri * 31 + side) % 3 === 0 && k % 100 < 85)) { bol.push([x, z]); world.addCircle(x, z, 0.12); }
+          else if (hash(ri * 31 + side) % 3 === 0 && k % 100 < 85) { bol.push([x, z]); world.addCircle(x, z, 0.12); }
           // 路上的人孔蓋、油漬
           if (k % 100 < 12) { const [mx, mz] = at(d, 1.7); lay(decal, mx, mz, tx, tz, 0.86, 0.86, decalUV(0)); }
           if ((k >>> 8) % 100 < 26) { const [mx, mz] = at(d, r.w / 2 - 1.1); lay(shade, mx, mz, tx, tz, 1.3 + (k & 3) * 0.4, 1.0, STAIN); }
           if ((k >>> 12) % 100 < 16) { const [mx, mz] = at(d, r.w / 2 - 0.62); lay(decal, mx, mz, tx, tz, 0.7, 0.42, decalUV(2)); }
         }
-        if (main) for (let q = 0.3; q < L; q += 0.6) { const [x, z] = at(q, r.w / 2 + 1.55); if (Math.abs(x) < HX && near(x, z) && world.roadDist(x, z, ri) > 0.8) lay(decal, x, z, tx, tz, 0.6, 0.3, [0.752, 0.01, 0.998, 0.5]); }
         carry = d - L;
       }
     }

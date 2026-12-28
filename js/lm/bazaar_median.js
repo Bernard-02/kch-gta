@@ -26,6 +26,13 @@ export function leaf(B, p, a, up, len, wd, col, k) {
   fan(B, [[m[0] - s * wd, m[1] - wd * 0.25, m[2] + c * wd], e, m, p], col, k); fan(B, [p, m, e, [m[0] + s * wd, m[1] - wd * 0.25, m[2] - c * wd]], col, k * 1.18);
 }
 
+// 琴葉榕那種又大又圓的葉子（提琴形）：中肋兩邊各兩片，邊緣往下垂一點
+export function fig(B, p, a, up, len, wd, col, k) {
+  const c = Math.cos(a), s = Math.sin(a), at = (t, o, dy = 0) => { const h = len * t * Math.cos(up), y = len * t * Math.sin(up) - len * 0.22 * t * t + dy; return [p[0] + c * h - s * o, p[1] + y, p[2] + s * h + c * o]; };
+  const M = [at(0.08, 0), at(0.45, 0, 0.012), at(0.8, 0, 0.01), at(1, 0)], L = [at(0.3, wd * 0.62, -0.01), at(0.72, wd, -0.02)], R = [at(0.3, -wd * 0.62, -0.01), at(0.72, -wd, -0.02)];
+  fan(B, [M[0], M[1], L[0]], col, k); fan(B, [M[1], M[2], L[1], L[0]], col, k * 1.05); fan(B, [M[2], M[3], L[1]], col, k); fan(B, [M[0], R[0], M[1]], col, k * 1.16); fan(B, [M[1], R[0], R[1], M[2]], col, k * 1.22); fan(B, [M[2], R[1], M[3]], col, k * 1.16);
+}
+
 export default function build(site, kit) {
   const { w, base, lv, V, K, N, at } = ground(kit), D = w.D || kit.world.D, lines = (D.isleEdge || []).map((q) => { const P = []; for (let i = 0; i < q.length; i += 2) P.push([q[i], q[i + 1]]); return P; });
   const su = partUV(PARTS.SHRUB), pu = partUV(PARTS.PINE);
@@ -41,13 +48,13 @@ export default function build(site, kit) {
     cyl(Q, F, 0, 0, 0.52, 0.52, g + 0.88, g + 0.92, soil, { seg: 10, m: 0, top: true }); void rim;
     const r = (j) => rnd(id * 13 + 1, j), top = g + 0.9, tuft = (R, h, y1, k, m = 3) => { for (let i = 0; i < m; i++) { const a = r(i + 40) + i * Math.PI / m, c = Math.cos(a) * R, s = Math.sin(a) * R; far.quad([x - c, y1, -y - s], [x + c, y1, -y + s], [x + c, y1 + h, -y + s], [x - c, y1 + h, -y - s], su, WHITE, [k * 0.6, k * 0.6, k, k], [0, 1, 0]); } };
     if (kind === 'f') {          // 琴葉榕：幾枝直直往上的細幹，整枝都是大片的圓葉；盆底一圈紫褐色的矮灌木
-      const m = 4, gr = C('#456a2f'), gl = C('#5b8238'), pr = C('#5e3a3c');
+      const m = 5, gr = C('#456a2f'), gl = C('#5b8238'), pr = C('#5e3a3c');
       for (let i = 0; i < m; i++) {
-        const a = i * TAU / m + r(i), h = 1.25 + 0.75 * r(i + 5), o = 0.18, lean = 0.12 + 0.16 * r(i + 9), p0 = [x + Math.cos(a) * o, top, -y + Math.sin(a) * o], p1 = [x + Math.cos(a) * (o + lean), top + h, -y + Math.sin(a) * (o + lean)];
+        const a = i * TAU / m + r(i), h = 1.2 + 0.95 * r(i + 5), o = 0.16, lean = 0.14 + 0.3 * r(i + 9), p0 = [x + Math.cos(a) * o, top, -y + Math.sin(a) * o], p1 = [x + Math.cos(a) * (o + lean), top + h, -y + Math.sin(a) * (o + lean)];
         rod(n, p0, p1, 0.028, 0.014, C('#6b5a42'), { seg: 4 });
-        for (let j = 0; j < 15; j++) { const t = 0.16 + 0.84 * j / 14, q = [0, 1, 2].map((e) => p0[e] + (p1[e] - p0[e]) * t); leaf(B, q, j * 2.4 + a, 0.35 + 0.75 * t, 0.36 + 0.1 * r(i * 20 + j), 0.13, j % 3 ? gr : gl, 0.72 + 0.5 * r(i * 9 + j + 60)); }
+        for (let j = 0; j < 12; j++) { const t = 0.3 + 0.7 * j / 11, q = [0, 1, 2].map((e) => p0[e] + (p1[e] - p0[e]) * t); fig(B, q, j * 2.4 + a, 0.15 + 0.85 * t * t, 0.42 + 0.1 * r(i * 20 + j), 0.15, j % 3 ? gr : gl, 0.75 + 0.45 * r(i * 9 + j + 60)); }
       }
-      tuft(0.62, 1.5, top + 0.15, 0.55, 2);
+      tuft(0.6, 1.15, top + 0.45, 0.5, 2);
       for (let i = 0; i < 26; i++) { const a = i * 2.4 + r(i), q = 0.18 + 0.32 * r(i + 80); leaf(B, [x + Math.cos(a) * q, top, -y + Math.sin(a) * q], a, 0.7 + 0.5 * r(i + 90), 0.34, 0.05, pr, 0.7 + 0.6 * r(i + 95)); }
     } else if (kind === 'g' || kind === 'p') {   // 龍舌蘭：放射狀的尖葉；吊蘭：細長、往外垂
       const m = kind === 'g' ? 34 : 60, col = kind === 'g' ? C('#6f8f63') : C('#9db54e');

@@ -190,7 +190,7 @@ export const waveSetts = () => {
   const n = noise(), S = 1024;
   return bake(S, S, (x, y, o) => {
     const wob = (at(n.c, x * 0.5, y * 0.5) - 0.5) * 2, i = Math.floor((x + wob) / 10.24), j = Math.floor((y + wob) / 10.24), fx = x + wob - i * 10.24, fy = y + wob - j * 10.24, T = Math.PI * 2 / 100, r = h2(i, j), r2 = h2(i + 200, j);
-    const t = (((i + 13 * Math.sin(j * T) + 5 * Math.sin(j * T * 2 + 1)) % 100) + 100) % 100, c = t < 24 ? [90, 90, 89] : t < 45 ? [142, 117, 90] : t < 66 ? [142, 139, 132] : t < 82 ? [92, 92, 91] : [138, 113, 88];
+    const t = (((i + 13 * Math.sin(j * T) + 5 * Math.sin(j * T * 2 + 1)) % 100) + 100) % 100, c = t < 24 ? [90, 90, 90] : t < 45 ? [134, 116, 94] : t < 66 ? [138, 136, 130] : t < 82 ? [92, 92, 92] : [130, 112, 92];
     const e = Math.min(fx, fy, 10.24 - fx, 10.24 - fy), flat = smooth(0.1, 1.5, e), sp = n.c[((y & NM) * N) + (x & NM)], k = 0.86 + (r - 0.5) * 0.24 + (sp - 0.5) * 0.24 + (r2 > 0.94 ? -0.14 : 0) - smooth(0.5, 0.95, at(n.a, x * 0.25, y * 0.25)) * 0.16;
     for (let q = 0; q < 3; q++) o[q] = c[q] * k * flat + 50 * (1 - flat);
     o[3] = flat * (2 + r) + sp * 0.4;

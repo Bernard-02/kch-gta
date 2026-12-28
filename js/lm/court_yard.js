@@ -8,7 +8,7 @@ import { ground, leaf } from './bazaar_median.js';
 
 const TAU = Math.PI * 2, rnd = (i, j = 0) => { const v = Math.sin(i * 127.1 + j * 311.7 + 2.9) * 43758.5453; return v - Math.floor(v); };
 // 人行道的路緣石線（跟 build_roads.py 算出來的一樣；墩子從這裡往裡面縮 0.5 公尺）
-const KERB = [[-467.05, 36.86], [-456.44, 29.06], [-454.6, 28.1], [-450.6, 28.0], [-448.53, 27.29], [-446.7, 24.6], [-446.6, 19.83], [-445.1, 16.9], [-445.0, 12.46], [-475.24, -46.94]];
+const KERB = [[-466.9, 36.8], [-461.9, 33.07], [-456.46, 29.07], [-447.75, 22.4], [-446.8, 20.9], [-446.55, 19.83], [-445.1, 16.9], [-445.0, 12.46], [-475.24, -46.94]];
 // 樹籬的中線、寬、高
 const HEDGES = [
   [[[-470.0, 34.5], [-468.0, 33.0]], 1.2, 0.8], [[[-467.4, 32.5], [-455.0, 23.3]], 1.2, 0.8], [[[-454.0, 22.6], [-450.4, 19.9]], 1.2, 0.8], [[[-450.0, 19.3], [-448.8, 14.8]], 1.1, 0.8],
@@ -59,13 +59,13 @@ export default function build(site, kit) {
 
   // ================================================================ 修平的樹籬：小葉片鋪滿的方塊，頂面比較亮
   const hg = C('#5b8a2c'), hgT = C('#79a83a'), grass = [C('#6f9a3c'), C('#86ad4b'), C('#5d8733')];
-  const hedge = ([[a, b], W, H], id) => {
+  const hedge = ([[a, b], W, H], id, soft) => {   // soft：圓圓的、偏黃的矮樹（沒有修成方的）
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, P = (s, o, h) => V(a[0] + ux * s - uy * o, a[1] + uy * s + ux * o, h), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-    const m = Math.max(2, Math.round(L / 0.3)), prof = [[-0.5, 0], [-0.5, 0.33], [-0.5, 0.66], [-0.47, 0.97], [-0.16, 1], [0.16, 1], [0.47, 0.97], [0.5, 0.66], [0.5, 0.33], [0.5, 0]];
-    const G = []; for (let i = 0; i <= m; i++) G.push(prof.map(([o, h], j) => { const n = 0.035 * (rnd(id * 31 + i, j) - 0.5) * 2; return P(L * i / m, o * W + (Math.abs(o) > 0.4 ? n : 0), h * H + (h > 0.9 ? n * 0.8 : 0)); }));
+    const m = Math.max(2, Math.round(L / 0.3)), prof = soft ? [[-0.46, 0], [-0.5, 0.4], [-0.48, 0.68], [-0.36, 0.9], [-0.13, 1], [0.13, 1], [0.36, 0.9], [0.48, 0.68], [0.5, 0.4], [0.46, 0]] : [[-0.5, 0], [-0.5, 0.33], [-0.5, 0.66], [-0.47, 0.97], [-0.16, 1], [0.16, 1], [0.47, 0.97], [0.5, 0.66], [0.5, 0.33], [0.5, 0]], amp = soft ? 0.11 : 0.035, TN = soft ? { r: 1.35, g: 1.22, b: 0.9 } : WHITE;
+    const G = []; for (let i = 0; i <= m; i++) G.push(prof.map(([o, h], j) => { const n = amp * (rnd(id * 31 + i, j) - 0.5) * 2; return P(L * i / m, o * W + (Math.abs(o) > 0.4 ? n : 0), h * H + (h > 0.9 ? n * 0.8 : 0)); }));
     const Q = K(mx, my, 'hedge'), LF = N(mx, my, 'awn'), run = [0]; prof.forEach(([o, h], j) => { if (j) run.push(run[j - 1] + Math.hypot((o - prof[j - 1][0]) * W, (h - prof[j - 1][1]) * H)); });
     const uv = (i, j) => [(L * i / m) / 0.8, run[j] / 0.8];
-    for (let i = 0; i < m; i++) for (let j = 0; j < 9; j++) { const top = j > 2 && j < 6, k = top ? 1.12 : j === 0 || j === 8 ? 0.62 : j === 1 || j === 7 ? 0.8 : 0.95, k0 = j === 0 ? 0.42 : k, k1 = j === 8 ? 0.42 : k; fan(Q, [G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1]], WHITE, [k0, k0, k1, k1], [uv(i, j), uv(i + 1, j), uv(i + 1, j + 1), uv(i, j + 1)]); }
+    for (let i = 0; i < m; i++) for (let j = 0; j < 9; j++) { const top = j > 2 && j < 6, k = top ? 1.12 : j === 0 || j === 8 ? 0.62 : j === 1 || j === 7 ? 0.8 : 0.95, k0 = j === 0 ? 0.42 : k, k1 = j === 8 ? 0.42 : k; fan(Q, [G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1]], TN, [k0, k0, k1, k1], [uv(i, j), uv(i + 1, j), uv(i + 1, j + 1), uv(i, j + 1)]); }
     const cap = (r) => r.map((_, j) => [prof[j][0] * W / 0.8, prof[j][1] * H / 0.8]); fan(Q, G[0], WHITE, 0.8, cap(G[0])); fan(Q, G[m].slice().reverse(), WHITE, 0.8, cap(G[m]).reverse());
     // 葉片：貼著表面的小葉子，看近的時候不是一塊平板
     const cnt = Math.round(L * (W + 2 * H) * 22);
@@ -165,6 +165,17 @@ export default function build(site, kit) {
     {   // 解說牌：綠白色、直立，字是自己寫的
       const x = -486.5, y = 49.9, G = new Frame(x, -y, 0.77, 0.64, -0.64, 0.77), g = lv(x, y), Q = K(x, y, 'prop'), S = N(x, y, 'lsign'), uv = kit.art(0.6 * 130, 1.7 * 130, (c, W, H) => { c.fillStyle = '#f2f1ea'; c.fillRect(0, 0, W, H); c.fillStyle = '#1c7a4a'; c.fillRect(0, 0, W, H * 0.24); c.fillRect(0, H * 0.94, W, H * 0.06); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${W * 0.17}px "Barlow Condensed", "Arial Narrow", sans-serif`; c.fillText('THE OLD', W / 2, H * 0.08); c.fillText('COURT HOUSE', W / 2, H * 0.16); c.fillStyle = '#6a6f6c'; for (let i = 0; i < 16; i++) c.fillRect(W * 0.12, H * (0.3 + i * 0.037), W * (0.62 + 0.14 * ((i * 7) % 3 / 2)), H * 0.011); });
       const G2 = new Frame(x, -y, -0.64, -0.77, 0.77, -0.64); void G; box(Q, G2, -0.32, 0.32, g + 0.05, g + 1.95, -0.05, 0.05, C('#2f6b4c'), 'fblrt', 0); panel(S, G2, -0.3, 0.3, g + 0.2, g + 1.9, 0.055, uv); w.addCircle(x, -y, 0.3);
+    }
+    {   // 往印度街那條車道旁邊的亂石牆花台：牆是一塊塊薄石片，上面黃綠色的圓樹籬，兩頭是條紋吊蘭
+      const R = [[-507.2, 68.0], [-501.0, 66.75], [-496.0, 64.4], [-492.3, 61.8], [-490.3, 59.6], [-491.1, 59.3], [-495.5, 61.75], [-501.0, 63.6], [-507.2, 64.0]], H = (x) => 0.55 + 0.4 * Math.max(0, Math.min(1, (-489.5 - x) / 12)), ston = [C('#8a8070'), C('#a39883'), C('#6f675b'), C('#b3a58a'), C('#7f7a70'), C('#94866c')];
+      for (let i = 0; i < R.length; i++) { const a = R[(i + 1) % R.length], b = R[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L, g = Math.min(lv(...a), lv(...b)), ha = H(a[0]), hb = H(b[0]), G = new Frame(a[0], -a[1], tx, -ty, ty, tx), Q = K((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 'prop'), nq = N((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 'prop');
+        if (i === R.length - 1) continue;   // 跟後面的草島接在一起的那一段
+        fan(Q, [G.p(0, g - 0.3, 0), G.p(L, g - 0.3, 0), G.p(L, g + hb, 0), G.p(0, g + ha, 0)], C('#5d574c'), 1); fan(Q, [G.p(L, g - 0.3, -0.28), G.p(0, g - 0.3, -0.28), G.p(0, g + ha, -0.28), G.p(L, g + hb, -0.28)], C('#5d574c'), 0.8);
+        fan(Q, [G.p(-0.05, g + ha + 0.05, 0.04), G.p(L + 0.05, g + hb + 0.05, 0.04), G.p(L + 0.05, g + hb + 0.05, -0.32), G.p(-0.05, g + ha + 0.05, -0.32)], C('#77756e'), 1); fan(Q, [G.p(-0.05, g + ha - 0.02, 0.04), G.p(L + 0.05, g + hb - 0.02, 0.04), G.p(L + 0.05, g + hb + 0.05, 0.04), G.p(-0.05, g + ha + 0.05, 0.04)], C('#77756e'), 0.85);
+        for (let y = -0.12, r = 0; y < 1; r++) { const rh = 0.07 + 0.05 * rnd(r, i); let x = -0.1 * rnd(r, i + 3); while (x < L) { const l = 0.16 + 0.3 * rnd(x * 7 + r, i), x0 = Math.max(0, x), x1 = Math.min(L, x + l - 0.012), top = ha + (hb - ha) * ((x0 + x1) / 2 / L) - 0.03; if (x1 - x0 > 0.04 && y + rh < top + 0.03) panel(nq, G, x0, x1, g + y, g + Math.min(top, y + rh - 0.012), 0.012 + 0.012 * rnd(x * 3, r), null, ston[Math.floor(rnd(x * 5 + i, r + 9) * 6)], 0.85 + 0.35 * rnd(x, r + 5)); x += l; } y += rh; }
+        w.addSeg(a[0], -a[1], b[0], -b[1], false, g - 1, g + 1.3); }
+      hedge([[[-506.5, 66.0], [-498.6, 64.2]], 1.9, 1.35], 60, 1); hedge([[[-498.4, 64.1], [-493.6, 61.9]], 1.1, 1.05], 61, 1);
+      for (const [x, y] of [[-492.7, 61.1], [-492.0, 60.5], [-491.4, 60.0], [-506.8, 67.2], [-506.6, 65.0]]) { const p = V(x, y, 0.45), B = N(x, y, 'awn'); for (let j = 0; j < 22; j++) leaf(B, p, j * 2.4 + x, 0.4 + 0.9 * rnd(j, x), 0.7 + 0.25 * rnd(j, y), 0.03, j % 3 ? C('#b9c25a') : C('#e0dc94'), 0.75 + 0.4 * rnd(j + 3, x)); }
     }
     for (const [x, y] of [[-468.6, 36.6]]) { const g = lv(x, y), G = new Frame(x, -y, -0.8, -0.6, 0.6, -0.8), Q = N(x, y, 'prop'); box(Q, G, -0.16, 0.16, g, g + 1.3, -0.12, 0.12, C('#dcdedc'), 'fblr', 0); box(Q, G, -0.18, 0.18, g + 1.3, g + 1.38, -0.15, 0.15, C('#2c5f96'), 'fblrtd', 0); box(Q, G, -0.1, 0.1, g + 0.95, g + 1.18, 0.12, 0.13, C('#26282b'), 'flrtd', 0); w.addCircle(x, -y, 0.2); }
   }

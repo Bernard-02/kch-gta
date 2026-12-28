@@ -53,6 +53,15 @@ EXTRA = [{'id': 3023, 'k': 'hall', 'lv': 1, 'rf': 10, 'wall': '#d9d5ca', 'n': ''
 D['courts'] = [{'t': 'basket', 'p': [[-252.0, -311.6], [-238.9, -308.6], [-232.5, -337.4], [-245.6, -340.4]]}, {'t': 'badminton', 'p': [[-232.9, -316.4], [-221.8, -313.9], [-217.9, -335.4], [-229.3, -337.5]]}]
 # 大樓的一角其實是另一棟：從外框切一塊出來當新的一棟（編號: (原本那棟, 新外框, 樓層)）
 PART = {3028: (89520, [(-102.7, -263.9), (-89.8, -254.0), (-95.65, -245.65), (-108.55, -255.55)], 3)}      # Corner of Good Hope（js/lm/good_hope.js）：正面朝大伯公廟那個路口
+# 海唇街南側（第 35 版，使用者：「它旁邊的店家，可以用Google map一個個幫我看過並還原」）：臨街那一排切成前面 14～16 公尺一條，一間一間照街景蓋成地標；後半截和側面還是一般店屋
+def _strip(front, dep):                                                         # front：由東往西（從外面看左到右）的臨街線；往街區裡面 dep 公尺
+    l = LineString(front); return [tuple(round(c, 2) for c in v) for v in l.buffer(dep, single_sided=True, join_style=2).exterior.coords[:-1]]
+PART[3029] = (90737, [(-430.7, 5.7), (-436.7, 3.0), (-443.9, -10.7), (-436.4, -14.7), (-433.8, -11.5), (-425.5, -17.1), (-416.6, -3.8)], 3)      # 轉角的白色三層樓
+PART[3030] = (90737, [(-416.6, -3.8), (-425.5, -17.1), (-353.0, -66.0), (-343.9, -52.7)], 3)
+PART[3031] = (95303, [(-338.8, -59.0), (-346.8, -72.0), (-275.5, -120.9), (-269.5, -106.4)], 3)
+PART[3032] = (95776, _strip([(-182.4, -155.3), (-226.9, -136.2), (-264.8, -110.3)], 14.0), 3)
+PART[3033] = (95776, _strip([(-133.7, -186.3), (-144.2, -174.1), (-160.0, -164.6), (-182.4, -155.3)], 14.0), 3)
+VOID = [(90737, [(-443.9, -10.7), (-445.5, -13.3), (-431.3, -21.3), (-425.5, -17.1), (-433.8, -11.5), (-436.4, -14.7)])]                          # 白樓和灰樓中間的空巷
 LV = {95096: 2, 95234: 2, 90368: 4, 40712: 4, 95948: 4, 13581: 3}
 
 by = {b['id']: b for b in D['buildings']}; log = []
@@ -78,6 +87,8 @@ for i, j in MINUS:
 for j, (i, q, lv) in PART.items():
     if i in by:
         new[i] = new.get(i, Polygon(orig[i]).buffer(0)).difference(Polygon(q).buffer(0.02, join_style=2)).buffer(-0.5, join_style=2).buffer(0.5, join_style=2); D['buildings'].append({'id': j, 'k': 'shophouse', 'lv': lv, 'n': '', 'p': fl(orient(Polygon(q), 1).exterior.coords[:-1])})
+for i, q in VOID:
+    if i in by: new[i] = new.get(i, Polygon(orig[i]).buffer(0)).difference(Polygon(q).buffer(0.05, join_style=2))
 FROM = {}
 ring = lambda g: [tuple(v) for v in orient(Polygon(g.exterior).simplify(0.08), 1).exterior.coords[:-1]]   # noqa: E731
 for i, g in new.items():

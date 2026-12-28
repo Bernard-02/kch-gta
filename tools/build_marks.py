@@ -109,7 +109,8 @@ def main(path, debug=None):
 
     for word, p, d, lanes, wide in WORDS:        # 一筆一筆畫成長條；字高 2.6 公尺（順著路拉長）、每個字寬 0.62
         l = math.hypot(*d); t = (d[0] / l, d[1] / l); rt = (t[1], -t[0]); n = 0
-        s = across(p, t); mid = (s[0] + s[1]) / 2 if s else 0; p = (p[0] - rt[0] * mid, p[1] - rt[1] * mid)       # 對準遊戲的路中間
+        q = min((LineString(un(r['p'])) for r in D['roads'] if r.get('l') == lanes), key=lambda g: g.distance(Point(p)), default=None)   # 對準那條路的中線（路口會變寬，用鋪面的中間會偏，字會壓到車道線）
+        if q is not None and q.distance(Point(p)) < 6: c = q.interpolate(q.project(Point(p))); p = (c.x, c.y)
         lw = (wide - 0.8) / lanes; gw, gap, gh, sw = 0.6, 0.17, 2.6, 0.13
         for k in range(lanes):
             x0 = (k - (lanes - 1) / 2) * lw - (len(word) * gw + (len(word) - 1) * gap) / 2

@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- 車子預覽頁（不是遊戲的一部分）：光線、材質跟遊戲一樣，把一款車擺在柏油上。用 tools/cars_shot.py 拍。
+     一張畫面切成 2×2 或 1×1 格；CP.sheet([[格子的設定], …])：{ type, lod, color, view 或 p/l/fov } -->
+<meta charset="utf-8">
+<title>車子預覽</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#8fc4ea}canvas{display:block}</style>
+<canvas id="view"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script type="module">
+const THREE = window.THREE;
+const { LIGHT, skyMaterial, setupRenderer } = await import('../js/env.js');
+const MT = await import('../js/materials.js');
+const C = await import('../js/cars.js');
+const V = await import('../js/vehicles.js');
+THREE.ColorManagement.legacyMode = false;
+await C.loadCars();
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.outputEncoding = THREE.sRGBEncoding; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+setupRenderer(renderer, scene);
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 20), skyMaterial()));
+scene.add(new THREE.HemisphereLight(0xa9c8f0, 0x8a7a62, 0.16)); // 跟 world.js 一樣
+const gg = new THREE.PlaneGeometry(80, 80); gg.rotateX(-Math.PI / 2);
+const ground = new THREE.Mesh(gg, MT.weather(new THREE.MeshStandardMaterial({ color: 0x6d6b68, roughness: 0.95 }), 'ground', 1)); ground.receiveShadow = true; scene.add(ground);
+const sun = new THREE.DirectionalLight(LIGHT.sun, LIGHT.sunPower); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+{ const c = sun.shadow.camera; c.left = -9; c.right = 9; c.top = 9; c.bottom = -9; c.near = 1; c.far = 80; }
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.045;
+sun.position.copy(LIGHT.sunDir).multiplyScalar(40); scene.add(sun, sun.target);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 6000);
+const cache = {};
+// lod 'drive'：遊戲裡開的那一台（vehicles.js 的 createCar）；2/1/0：停著的車
+function car(type, lod, color) {
+  const key = type + lod + color;
+  if (cache[key]) return cache[key];
+  let g, tris = 0;
+  if (lod === 'drive') g = V.createCar(color, type, 3).group;
+  else {
+    g = new THREE.Group();
+    const geo = C.parkedCarGeometry(type, lod);
+    const M = geo.model ? C.carMaterials(color, 3) : { paint: new THREE.MeshStandardMaterial({ color, roughness: 0.26, metalness: 0.2 }), rest: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }) };
+    for (const k of ['paint', 'rest', 'glass']) if (geo[k]) { const m = new THREE.Mesh(geo[k], M[k]); m.castShadow = k !== 'glass'; m.receiveShadow = true; if (k === 'glass') m.renderOrder = 2; g.add(m); }
+  }
+  g.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+  g.userData.tris = tris; g.visible = false; scene.add(g);
+  return (cache[key] = g);
+}
+function camOf(type, v, asp) {
+  const T = C.CAR_TYPES[type], L = T.L, R = T.R, d = L * 1.72;
+  const V = {
+    fl: [[d * .62, 1.55, d * .86], [0.05, .66, .1]], fr: [[-d * .62, 1.55, d * .86], [-.05, .66, .1]],
+    rl: [[d * .62, 1.6, -d * .86], [.05, .66, -.1]], rr: [[-d * .62, 1.6, -d * .86], [-.05, .66, -.1]],
+    side: [[60, .95, 0], [0, T.H / 2, 0], Math.max(5, T.L * 1.12)], front: [[0, .95, 60], [0, T.H / 2, 0], Math.max(3, T.H * 1.9)], rear: [[0, .95, -60], [0, T.H / 2, 0], Math.max(3, T.H * 1.9)], top: [[0, 60, 0.01], [0, 0, 0], Math.max(5.4, T.L * 1.12), [1, 0, 0]],
+    nose: [[1.25, 1.15, T.zF + 1.75], [.12, .60, T.zF - .3], 0, 0, 34], tail: [[1.25, 1.2, T.zR - 1.75], [.12, .72, T.zR + .3], 0, 0, 34],
+    lamp: [[1.15, .95, T.zF + .75], [.55, .70, T.zF - .3], 0, 0, 32], lampr: [[1.15, 1.05, T.zR - .85], [.55, .82, T.zR + .25], 0, 0, 32],
+    wheel: [[2.0, .55, T.axF + .55], [T.W / 2, R + .03, T.axF], 0, 0, 34], arch: [[1.9, .32, T.axR + .9], [T.W / 2 - .1, .42, T.axR], 0, 0, 40],
+    cabin: [[-1.55, 1.42, .62], [.1, .82, .12], 0, 0, 52], cabin2: [[-.9, 1.2, .1], [.15, .85, .75], 0, 0, 70],
+    street: [[3.2, 1.7, 5.2], [0, .6, 0], 0, 0, 50],
+  }[v];
+  return V;
+}
+const sheet = (cells, w = 1600, h = 1000, cols = 2) => {
+  renderer.setSize(w, h, false); renderer.setPixelRatio(1); canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  const rows = Math.ceil(cells.length / cols), cw = Math.floor(w / cols), ch = Math.floor(h / rows), info = [];
+  renderer.setScissorTest(true);
+  cells.forEach((c, i) => {
+    for (const k in cache) cache[k].visible = false;
+    const list = c.cars || [{ type: c.type, lod: c.lod ?? 'drive', color: c.color ?? 0xb3261e, x: 0, z: 0, h: 0 }];
+    for (const q of list) { const g = car(q.type, q.lod ?? 'drive', q.color ?? 0xb3261e); g.visible = true; g.position.set(q.x || 0, 0, q.z || 0); g.rotation.y = q.h || 0; info.push(g.userData.tris); }
+    const x = (i % cols) * cw, y = h - (Math.floor(i / cols) + 1) * ch;
+    renderer.setViewport(x, y, cw, ch); renderer.setScissor(x, y, cw, ch);
+    const v = c.p ? [c.p, c.l, 0, c.up, c.fov] : camOf(list[0].type, c.view, cw / ch);
+    camera.aspect = cw / ch; camera.up.set(...(v[3] || [0, 1, 0]));
+    camera.fov = v[2] ? THREE.MathUtils.radToDeg(2 * Math.atan(v[2] / 2 / 60 / camera.aspect)) : v[4] || 27;
+    camera.position.set(...v[0]); camera.lookAt(...v[1]); camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+  });
+  return info;
+};
+// 找搶深度（會閃）的地方：同一個鏡頭、近平面差一點點各畫一次，變了的點就是兩片疊在一起。回傳變了幾點，畫面上把它們標成洋紅
+const fight = (cell, w = 1280, h = 720) => {
+  const gl = renderer.getContext(), shot = (near) => { camera.near = near; sheet([cell], w, h, 1); const a = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; };
+  const a = shot(0.15), b = shot(0.1513), c = shot(0.1487); camera.near = 0.05; let n = 0; const pts = [];
+  for (let i = 0; i < w * h; i++) { const d = Math.max(Math.abs(a[i * 4] - b[i * 4]), Math.abs(a[i * 4] - c[i * 4]), Math.abs(a[i * 4 + 1] - b[i * 4 + 1]), Math.abs(a[i * 4 + 1] - c[i * 4 + 1])); if (d > 24) { n++; if (pts.length < 8 && n % 7 === 1) pts.push([i % w, h - 1 - (i / w | 0)]); } }
+  return [n, pts];
+};
+window.CP = { ready: true, sheet, fight, types: Object.keys(C.CAR_TYPES).filter((t) => C.carModel(t)) };
+</script>

@@ -37,13 +37,13 @@ export function buildSignals(scene, world, D) {
     const x = s.x, z = -s.y, y = world.lvl ? world.lvl(x, z) : 0, h = Math.atan2(-s.d[0], s.d[1]); // 燈面朝著開過來的車
     const base = new THREE.Matrix4().makeRotationY(h).setPosition(x, y, z); // 局部 +z：迎向來車；來車看過去右手邊是 +x，也就是馬路那一側
     const cyl = (r0, r1, len, cx, cy, cz) => { const g = new THREE.CylinderGeometry(r1, r0, len, 9); g.translate(cx, cy, cz); return g; };
-    const tall = s.a > 3.8;
+    const arm = Math.abs(s.a), sd = s.a < 0 ? -1 : 1, tall = arm > 3.8;   // a < 0：燈桿在分隔島上，橫臂往左邊伸（海唇街 China Street 口）
     put(cyl(0.2, 0.2, 0.16, 0, 0.08, 0), 0x6f7476, base);
     put(cyl(0.085, 0.065, tall ? 6.0 : 3.9, 0, tall ? 3.0 : 1.95, 0), POLE, base);
     head(base, 0, 3.0, 0.1, s);
     if (tall) { // 伸到路上的橫臂
-      const g = new THREE.CylinderGeometry(0.045, 0.065, s.a, 8); g.rotateZ(-Math.PI / 2); g.translate(s.a / 2, 5.75, 0); put(g, POLE, base);
-      head(base, s.a - 0.3, 5.55, 0.1, s);
+      const g = new THREE.CylinderGeometry(0.045, 0.065, arm, 8); g.rotateZ(-sd * Math.PI / 2); g.translate(s.a / 2, 5.75, 0); put(g, POLE, base);
+      head(base, s.a - 0.3 * sd, 5.55, 0.1, s);
     }
     world.addCircle(x, z, 0.14);
   });

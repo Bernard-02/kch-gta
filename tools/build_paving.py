@@ -18,7 +18,7 @@ K = sys.argv[1]; D = json.load(open(K))
 un = lambda f: list(zip(f[0::2], f[1::2]))   # noqa: E731
 polys = lambda g: [q for q in (g.geoms if hasattr(g, 'geoms') else [g]) if q.geom_type == 'Polygon' and not q.is_empty]   # noqa: E731
 FAR = 950
-BRICK_ISLES = [(350.5, -205.3)]             # 整塊鋪紅磚的安全島（貓家族雕像那一塊，使用者的街景）
+BRICK_ISLES = [(350.5, -205.3), (-385.3, -12.7), (-349.0, -37.73), (-220.2, -126.0)]             # 整塊鋪紅磚的安全島（貓家族雕像那一塊、海唇街的兩段分隔島，使用者的街景）
 BAND, FILL, REACH = 3.0, 3.4, 9.0          # 靠路那一條至少多寬；離房子剩不到 2×FILL 就整片鋪滿；最遠鋪到離路多遠
 
 def tri_union(s):
@@ -77,7 +77,8 @@ def tri(gs, ang=False):
     v, idx, a = [], [], []
     for g in gs:
         th = 0
-        if ang:      # 磚的方向：這一塊邊上的路緣石，照長度加權（四分之一圈一樣看）
+        if ang is not True and ang: th = ang
+        elif ang:      # 磚的方向：這一塊邊上的路緣石，照長度加權（四分之一圈一樣看）
             sx = sy = 0; c = KL.intersection(g.buffer(1.2))
             for l in (c.geoms if hasattr(c, 'geoms') else [c]):
                 if l.geom_type != 'LineString': continue
@@ -147,8 +148,13 @@ for q in D['parks']:                                                         # �
         q['p'] = [round(c, 2) for p in list(r.exterior.coords)[:-1] for c in p]; isle = path
         for k in ('brick', 'green', 'cement'): carve(k, unary_union([path, r]).buffer(0.02))
 carve('brick', Polygon([(-45, -332), (-58.5, -346.5), (-46, -347.5), (-24, -370), (-19, -376), (14, -377), (14, -371.6), (-8, -371), (-24, -361), (-33, -350)]))   # 福建公會、John's Place 前面不是紅磚，是水泥地（木柵平台、雨遮在 js/lm/hokkien_row.js）
-il = LineString([(-55, -317.5), (-57.4, -313.6), (-68, -295.2), (-71.5, -291), (-75.5, -288.2), (-80, -286.2), (-84, -285.5), (-88, -287.2), (-91, -291.5), (-92, -295)]); bmw = [(q.buffer(-0.23), q.difference(q.buffer(-0.229)), l, w) for q, l, w in ((wk, bl, 9), (isle, il, 4))]
-D['pave'] = {'slate': join(*sl), 'rose': join(*ro), 'octa': join(*[along(a, l, w, 1.5) for a, b, l, w in bmw]), 'edge': join(*[along(b, l, w, 1.5) for a, b, l, w in bmw]), 'brick': tri(out['brick'], True), 'green': tri(out['green']), 'cement': tri(out['cement'])}
+il = LineString([(-55, -317.5), (-57.4, -313.6), (-68, -295.2), (-71.5, -291), (-75.5, -288.2), (-80, -286.2), (-84, -285.5), (-88, -287.2), (-91, -291.5), (-92, -295)]); # 舊法庭（第 35 版）：前庭整片大石板、東側人行道深灰小磚、前面馬路上波浪形的石磚（畫在柏油上面）
+CT = Polygon([(-469.0, 46.0), (-470.6, 35.6), (-476.8, 28.8), (-477.6, 29.9), (-489.5, 14.3), (-502.4, 24.0), (-490.0, 40.3), (-492.8, 43.2), (-487.6, 47.0), (-487.4, 50.6), (-490.6, 55.0), (-491.0, 58.5)]).difference(unary_union([drive, bld, parks])).buffer(0)
+for k in ('brick', 'green', 'cement'): carve(k, CT)
+grey = carve('brick', Polygon([(-473.5, 37.4), (-468.6, 43.0), (-444.0, 24.0), (-443.0, 12.0), (-470.0, -41.0), (-478.0, -41.0), (-447.9, 13.0), (-449.7, 20.0)]).buffer(0))
+gam = max((r for r in D['roads'] if r.get('n') == 'Jalan Gambier'), key=lambda r: r['w']); wave = Polygon([(-466.9, 35.0), (-464.0, 44.5), (-458.5, 53.0), (-474.0, 68.5), (-477.0, 65.5), (-487.0, 55.5), (-489.0, 48.0), (-475.0, 38.0)]).intersection(road.buffer(-0.02))
+bmw = [(q.buffer(-0.23), q.difference(q.buffer(-0.229)), l, w) for q, l, w in ((wk, bl, 9), (isle, il, 4))]
+D['pave'] = {'court': tri(polys(CT), 0.919), 'grey': tri(polys(grey), True), 'wave': along(wave, LineString([(-492, 65.2), (-481.4, 56.4), (-463.2, 42.4), (-450.0, 32.8)]), 14), 'slate': join(*sl), 'rose': join(*ro), 'octa': join(*[along(a, l, w, 1.5) for a, b, l, w in bmw]), 'edge': join(*[along(b, l, w, 1.5) for a, b, l, w in bmw]), 'brick': tri(out['brick'], True), 'green': tri(out['green']), 'cement': tri(out['cement'])}
 json.dump(D, open(K, 'w'), ensure_ascii=False, separators=(',', ':'))
 print('鋪面：' + '；'.join(stat) + '；三角形 ' + '、'.join(f'{k} {len(q["i"]) // 3}' for k, q in D['pave'].items()))
 if len(sys.argv) > 2:
@@ -165,6 +171,6 @@ if len(sys.argv) > 2:
     for g in out['green']: dr(g, '#5f9a3f', 3)
     for g in out['cement']: dr(g, '#eee', 3)
     from matplotlib.collections import PolyCollection
-    for k, c in (('slate', '#4f6157'), ('rose', '#f2b6aa'), ('octa', '#e0793f'), ('edge', '#8a3f2a')):
+    for k, c in (('slate', '#4f6157'), ('rose', '#f2b6aa'), ('octa', '#e0793f'), ('edge', '#8a3f2a'), ('court', '#777'), ('grey', '#888'), ('wave', '#a98')):
         q = D['pave'][k]; V = un(q['v']); ax.add_collection(PolyCollection([[V[j] for j in q['i'][n:n + 3]] for n in range(0, len(q['i']), 3)], fc=c, ec='none', zorder=4))
     ax.set_xlim(-785, 785); ax.set_ylim(-410, 410); ax.set_aspect('equal'); plt.tight_layout(); plt.savefig(sys.argv[2], dpi=75)

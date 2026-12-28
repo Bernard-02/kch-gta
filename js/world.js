@@ -336,10 +336,10 @@ export async function createWorld(scene) {
   const XW = Math.max(SOUTH[0][0], NORTH[0][0]), XE = Math.min(SOUTH[SOUTH.length - 1][0], NORTH[NORTH.length - 1][0]);
   const FAR = 950;
 
-  const T = MT.timed, pave = T('paver', MT.paver), yard = T('yard', MT.yard), brick = T('brick', MT.brick), slate = T('slate', MT.slate), octa = T('octa', MT.octagon), rose = T('rose', MT.roseTile), plank = T('planks', MT.planks), asphaltT = T('asphalt', MT.asphalt).map, grassTex = T('grass', MT.grass).map, kerbTex = T('kerb', MT.kerbstone).map;
+  const T = MT.timed, pave = T('paver', MT.paver), yard = T('yard', MT.yard), brick = T('brick', MT.brick), slate = T('slate', MT.slate), octa = T('octa', MT.octagon), rose = T('rose', MT.roseTile), courtT = T('court', MT.courtSlab), greyT = T('greyBrick', MT.greyBrick), waveT = T('wave', MT.waveSetts), plank = T('planks', MT.planks), asphaltT = T('asphalt', MT.asphalt).map, grassTex = T('grass', MT.grass).map, kerbTex = T('kerb', MT.kerbstone).map;
   const plasterT = T('plaster', MT.plaster), roofT = T('roof', MT.roofTile), shutT = T('shutter', MT.shutter), floorT = T('floor', MT.floorTile), partsT = T('parts', MT.parts);
   const paveTex = pave.map, brickTex = brick.map, asphaltTex = asphaltT;
-  for (const t of [paveTex, brickTex, asphaltTex, yard.map, pave.normalMap, brick.normalMap, yard.normalMap, slate.map, slate.normalMap, octa.map, octa.normalMap, rose.map]) t.anisotropy = 8;
+  for (const t of [paveTex, brickTex, asphaltTex, yard.map, pave.normalMap, brick.normalMap, yard.normalMap, slate.map, slate.normalMap, octa.map, octa.normalMap, rose.map, courtT.map, courtT.normalMap, greyT.map, greyT.normalMap, waveT.map, waveT.normalMap]) t.anisotropy = 8;
   // 貼在地面上的圖層（綠地、停車場、人行道、車道、標線）幾乎在同一個高度，交給深度緩衝去分誰在上面，
   // 在真的顯示卡上遠一點就會互相搶、車道被旁邊的人行道或鋪面「吃掉」。所以改成：
   // 底層地面先畫，其他圖層照固定順序一層一層蓋上去（不比深度，但會寫入深度，後面的建築和車才擋得住）。
@@ -519,7 +519,7 @@ export async function createWorld(scene) {
     // 車道線：n 線道畫 n − 1 條（雙向道只畫中線）。沿著整條路量距離，轉彎的地方也接得起來；跟別條路交叉的地方不畫。
     // r.dbl = [第幾條, 從幾公尺, 到幾公尺]：那一段是雙白實線
     function laneLines(r, ri) {
-      const line = unflat(r.p), n = r.o ? r.l || 2 : 2, lw = (r.w - 0.8) / n, S = [0];
+      const line = unflat(r.p), n = r.o ? r.l || 2 : 2, pk = r.pk || 0, lw = (r.w - 0.8 - pk) / n, S = [0];   // pk：左邊留給平行停車格的寬度
       for (let i = 1; i < line.length; i++) S.push(S[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
       const total = S[S.length - 1];
       if (total < 6) return;
@@ -527,7 +527,7 @@ export async function createWorld(scene) {
       const crossed = (p) => { const k = roadGrid.get(key(Math.floor(p[0] / SG), Math.floor(-p[1] / SG))); return !!k && k.some((id) => { const q = roadSegs[id]; if (q[5] === ri || q[4] < 5) return false; const dx = q[2] - q[0], dz = q[3] - q[1], L2 = dx * dx + dz * dz || 1, t = clamp(((p[0] - q[0]) * dx + (-p[1] - q[1]) * dz) / L2, 0, 1); return Math.hypot(p[0] - q[0] - dx * t, -p[1] - q[1] - dz * t) < q[4] / 2 - 0.6 && Math.abs(dx * p[3] + dz * p[2]) / Math.sqrt(L2) > 0.34; }); };
       const bar = (s0, s1, off, w) => { const p = at(s0, off), q = at(s1, off); if (crossed(p) || crossed(q)) return; const c = (o, d) => [o[0] + o[3] * d, MARK_Y, -(o[1] - o[2] * d)]; marks.quad(c(p, w / 2), c(q, w / 2), c(q, -w / 2), c(p, -w / 2), null, null, up); };
       for (let k = 1; k < n; k++) {
-        const off = (k - n / 2) * lw, D2 = r.dbl && r.dbl[0] === k ? r.dbl : null;
+        const off = (k - n / 2) * lw + pk / 2, D2 = r.dbl && r.dbl[0] === k ? r.dbl : null;
         for (let s = 3; s + 3 < total; s += 9) if (!D2 || s + 3 < D2[1] || s > D2[2]) bar(s, s + 3, off, 0.16);
         if (D2) for (let s = D2[1]; s < D2[2] - 0.5; s += 3) for (const e of [-0.13, 0.13]) bar(s, Math.min(D2[2], s + 3), off + e, 0.12);
       }
@@ -675,7 +675,7 @@ export async function createWorld(scene) {
     // 路緣石（黑白相間）、路邊黃線、紅磚人行道：讓車道跟旁邊的地面分開
     const KH = 0.15, KW = 0.3, WALK = 2.3, LW = 0.14, KTOP = 0.03; // KTOP：路緣石頂的高度（比紅磚 0.028 高一點點，等於齊平）；LW：水泥邊的壓頂寬
     // 鋪面：tools/build_paving.py 把地面切成一塊一塊，一塊只有一種（人行道紅磚、安全島草、窄分隔島水泥）；剩下的是底層的舊水泥地
-    const gIsle = new Batch(), cem = new Batch(), gSlate = new Batch(), gRose = new Batch(), gOcta = new Batch();
+    const gIsle = new Batch(), cem = new Batch(), gSlate = new Batch(), gRose = new Batch(), gOcta = new Batch(), gCourt = new Batch(), gGrey = new Batch(), gWave = new Batch();
     if (D.pave) {
       const B = D.pave.brick; tris(ped, B.v, B.i, 0.026, (x, y, k) => { const c = Math.cos(B.a[k]), s = Math.sin(B.a[k]); return [(x * c + y * s) / 3.2, (y * c - x * s) / 3.2]; });
       tris(gIsle, D.pave.green.v, D.pave.green.i, 0.02, (x, y) => [x / 9, y / 9]); tris(cem, D.pave.cement.v, D.pave.cement.i, 0.02, (x, y) => [x / 5, y / 5]);
@@ -683,6 +683,9 @@ export async function createWorld(scene) {
       // 跟著路彎的鋪面（t：沿路幾公尺、離中線幾公尺）：浮羅岸的墨綠石板和粉紅地磚、Bukit Mata 的八角磚（收邊那一圈借紅磚的貼圖，磚轉九十度）
       const go = (b, P, f) => { if (P) tris(b, P.v, P.i, 0.026, (x, y, k) => f(P.t[k * 2], P.t[k * 2 + 1])); };
       go(gSlate, D.pave.slate, (s, d) => [s / 4.8, d / 4.8]); go(gRose, D.pave.rose, (s, d) => [s / 1.2, d / 1.2]); go(gOcta, D.pave.octa, (s, d) => [s / 2.8, d / 2.8]); go(ped, D.pave.edge, (s, d) => [d / 3.2, s / 3.2]);
+      // 舊法庭：前庭的大石板、東側人行道的深灰小磚（a：轉的角度）、馬路上的波浪石磚
+      const turn = (b, P, m) => { if (P) tris(b, P.v, P.i, 0.026, (x, y, k) => { const c = Math.cos(P.a[k]), s = Math.sin(P.a[k]); return [(x * c + y * s) / m, (y * c - x * s) / m]; }); };
+      turn(gCourt, D.pave.court, 9.6); turn(gGrey, D.pave.grey, 1.6); if (D.pave.wave) { const P = D.pave.wave; tris(gWave, P.v, P.i, 0.03, (x, y, k) => [P.t[k * 2] / 10.24, P.t[k * 2 + 1] / 10.24]); }
     }
     const isles = D.parks.filter((p) => p.i).map((p) => unflat(p.p));
     world.addKeepOut((x, z) => isles.some((p) => inPoly(p, x, -z)));
@@ -836,9 +839,11 @@ export async function createWorld(scene) {
     add(gIsle, layer(grassTex, 1.2)); add(cem, layer(yard.map, 1.2, 0xe9e6de, { normalMap: yard.normalMap, roughness: 0.9 }));
     add(ped, layer(brickTex, 2, 0xffffff, { normalMap: brick.normalMap, roughness: 0.86 }));
     add(gSlate, layer(slate.map, 2, 0xffffff, { normalMap: slate.normalMap, roughness: 0.8 })); add(gRose, layer(rose.map, 2, 0xffffff, { roughness: 0.85 })); add(gOcta, layer(octa.map, 2, 0xffffff, { normalMap: octa.normalMap, roughness: 0.88 }));
+    add(gCourt, layer(courtT.map, 2, 0xffffff, { normalMap: courtT.normalMap, roughness: 0.82 })); add(gGrey, layer(greyT.map, 2, 0xffffff, { normalMap: greyT.normalMap, roughness: 0.88 }));
     add(lipTop, layer(null, 2.4, 0xffffff, { vertexColors: true }, 0.75));
     add(kerbTop, layer(kerbTex, 2.5, 0xffffff, { roughness: 0.9 }, 0.6));
     add(road, layer(asphaltTex, 3, 0xffffff, { sunk: true, solid: true }, 0.9));
+    add(gWave, layer(waveT.map, 3.5, 0xffffff, { sunk: true, normalMap: waveT.normalMap, roughness: 0.85 }, 0.8));
     add(pier, layer(plank.map, 1, 0xffffff, { normalMap: plank.normalMap, roughness: 0.78, solid: true })); // 平台的木板（底下是河，自己要寫深度；比底層地面往前推一點，跟岸邊重疊的那一點點不會搶）
   }
 
@@ -1724,7 +1729,7 @@ shopRoofs(b, poly, H, inner, parapet);
     world.lamps = spots;
     let flip = 1;
     for (const r of D.roads) {
-      if (r.w < 6.4 || r.t === 'service') continue;
+      if (r.w < 6.4 || r.t === 'service' || r.nl) continue;                       // nl：路燈自己擺（海唇街的在分隔島上，見 js/lm/bazaar_median.js）
       const line = unflat(r.p);
       let carry = 14;
       for (let i = 0; i < line.length - 1; i++) {

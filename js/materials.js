@@ -165,6 +165,37 @@ export const octagon = () => {
     o[0] = 176 * k * flat + 92 * (1 - flat); o[1] = 92 * k * flat + 72 * (1 - flat); o[2] = 68 * k * flat + 54 * (1 - flat); o[3] = flat * 3.4 + sp * 0.8 * flat;
   }, { normal: 0.55 });
 };
+// 舊法庭東邊人行道的深灰小磚（20 × 10 公分）：一張 1.6 公尺
+export const greyBrick = () => {
+  const n = noise(), S = 512;
+  return bake(S, S, (x, y, o) => {
+    const j = y >> 5, xx = (x + (j & 1) * 32) & 511, i = xx >> 6, fx = xx & 63, fy = y & 31, r = h2(i, j + 9), r2 = h2(i + 70, j), e = Math.min(fx, fy, 63 - fx, 31 - fy) + (at(n.c, x, y) - 0.5) * 1.6;
+    const flat = smooth(0.4, 2.6, e), sp = n.c[((y & NM) * N) + (x & NM)], k = 0.8 + r * 0.32 + (sp - 0.5) * 0.3 + (h2(x, y) - 0.5) * 0.12 - smooth(0.5, 0.95, at(n.a, x * 0.5, y * 0.5)) * 0.22, w = (r2 - 0.5) * 12;
+    o[0] = (122 + w) * k * flat + 56 * (1 - flat); o[1] = 119 * k * flat + 53 * (1 - flat); o[2] = (109 - w) * k * flat + 48 * (1 - flat); o[3] = flat * (2.4 + r) + sp * 0.5 * flat;
+  }, { normal: 0.55 });
+};
+// 舊法庭前庭：60 公分的方石板，深灰、中灰兩種排成斜的大菱形，零星一片暗紅、暗黃褐。一張 9.6 公尺（16 塊）
+export const courtSlab = () => {
+  const n = noise(), S = 1024;
+  return bake(S, S, (x, y, o) => {
+    const i = x >> 6, j = y >> 6, fx = x & 63, fy = y & 63, u = (i + 0.5) * 0.6, v = (j + 0.5) * 0.6, dia = (Math.floor((u + v) / 4.8) + Math.floor((u - v + 9.6) / 4.8)) & 1, r = h2(i, j + 2), r2 = h2(i + 33, j);
+    const e = Math.min(fx, fy, 63 - fx, 63 - fy) + (at(n.c, x * 0.5, y * 0.5) - 0.5) * 1.2, flat = smooth(0.2, 1.8, e), sp = n.c[((y & NM) * N) + (x & NM)], a = at(n.a, x * 0.25, y * 0.25), b = at(n.b, x * 0.12 + 50, y * 0.12);
+    const c = r2 > 0.965 ? [128, 92, 86] : r2 > 0.935 ? [140, 120, 84] : dia ? [104, 105, 107] : [134, 134, 131], k = 0.94 + (r - 0.5) * 0.16 + (sp - 0.5) * 0.2 + (h2(x, y) - 0.5) * 0.08 - smooth(0.45, 0.95, a) * 0.2 - smooth(0.6, 0.9, b) * 0.12;
+    for (let q = 0; q < 3; q++) o[q] = c[q] * k * flat + [58, 57, 54][q] * (1 - flat);
+    o[3] = flat * (2 + r * 0.6) + sp * 0.4;
+  }, { normal: 0.4 });
+};
+// 舊法庭前面馬路上的波浪石磚：10 公分的小方石，深灰、褐、淺灰一條一條彎彎的帶子橫過馬路。一張 10.24 公尺；貼圖 x 沿著路
+export const waveSetts = () => {
+  const n = noise(), S = 1024;
+  return bake(S, S, (x, y, o) => {
+    const wob = (at(n.c, x * 0.5, y * 0.5) - 0.5) * 2, i = Math.floor((x + wob) / 10.24), j = Math.floor((y + wob) / 10.24), fx = x + wob - i * 10.24, fy = y + wob - j * 10.24, T = Math.PI * 2 / 100, r = h2(i, j), r2 = h2(i + 200, j);
+    const t = (((i + 13 * Math.sin(j * T) + 5 * Math.sin(j * T * 2 + 1)) % 100) + 100) % 100, c = t < 24 ? [90, 90, 89] : t < 45 ? [142, 117, 90] : t < 66 ? [142, 139, 132] : t < 82 ? [92, 92, 91] : [138, 113, 88];
+    const e = Math.min(fx, fy, 10.24 - fx, 10.24 - fy), flat = smooth(0.1, 1.5, e), sp = n.c[((y & NM) * N) + (x & NM)], k = 0.86 + (r - 0.5) * 0.24 + (sp - 0.5) * 0.24 + (r2 > 0.94 ? -0.14 : 0) - smooth(0.5, 0.95, at(n.a, x * 0.25, y * 0.25)) * 0.16;
+    for (let q = 0; q < 3; q++) o[q] = c[q] * k * flat + 50 * (1 - flat);
+    o[3] = flat * (2 + r) + sp * 0.4;
+  }, { normal: 0.45 });
+};
 // 碼頭的木板：一張 2 公尺。板寬 12.5 公分，板子順著貼圖的 y 方向，接頭每塊錯開
 export const planks = () => {
   const n = noise(), S = 512;

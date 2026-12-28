@@ -3,7 +3,8 @@ import importlib
 import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 ORDER = ['hatch', 'sedan', 'pickup', 'besar', 'mini', 'kecil', 'suv', 'mpv', 'lama', 'van', 'lorry', 'bus']
-SPECS = {n: importlib.import_module('models.' + n).spec for n in ORDER if os.path.exists(os.path.join(HERE, 'models', n + '.py'))}
+SAME = {'vanp': 'van'}      # 同一款車的另一種塗裝：車頭、車燈的貼圖跟原來那款共用一格
+SPECS = {n: importlib.import_module('models.' + n).spec for n in [*ORDER, *SAME] if os.path.exists(os.path.join(HERE, 'models', n + '.py'))}
 
 
 def bodies(s):

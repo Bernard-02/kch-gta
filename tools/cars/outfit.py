@@ -14,6 +14,7 @@ class Kit:
 
     def on(self, view, pts, lift=0.0):
         P = self.b.view(view, np.array(pts, float))
+        if np.isnan(P).any(): print('   ! 零件的位置不在車身上：', view, [tuple(q) for q in np.array(pts, float)[np.isnan(P[:, 0])].round(3)][:4])
         N = self.b.normal(P)
         return P + N * lift, N
 
@@ -134,6 +135,7 @@ class Kit:
     # ---------- 車內
     def cabin(self):
         s, m = self.s, self.m
+        if 'custom' in s['inside']: return s['inside']['custom'](self)      # 公車：自己排
         c = s['inside']; hx, hy, hz = s['hip']; fy = s.get('floor', .32)
         z0, z1 = c.get('back', s['zR'] + .22), c['front']
         # 前座、後座、頭枕

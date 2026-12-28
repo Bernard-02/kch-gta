@@ -5,6 +5,7 @@ import { Batch } from './world.js';
 import { Frame, lift } from './shophouse.js';
 import { PARTS, partUV, decalUV, weather } from './materials.js';
 import { parkedScooterGeometry, SCOOTER_COLORS } from './scooter.js';
+import { CAR_TYPES } from './cars.js';
 const THREE = window.THREE;
 const C = (h) => new THREE.Color(h);
 const W1 = { r: 1, g: 1, b: 1 }, UP = [0, 1, 0];
@@ -215,7 +216,7 @@ export function dressStreets(scene, world, D, o) {
     cnt.walk = cnt.road = 0;
     for (const p of world.parked) {
       const bike = p.kind === 'scooter';
-      if (!p.taken && cnt.walk + cnt.road < 520 && Math.hypot(p.x - cx, p.z - cz) < (bike ? 130 : 260)) setBlob(p.x, p.z, p.h, bike ? 1.0 : 2.5, bike ? 2.3 : p.type === 'pickup' ? 6.2 : 5.2);
+      if (!p.taken && cnt.walk + cnt.road < 520 && Math.hypot(p.x - cx, p.z - cz) < (bike ? 130 : 260)) setBlob(p.x, p.z, p.h, bike ? 1.0 : CAR_TYPES[p.type].W + 0.75, bike ? 2.3 : CAR_TYPES[p.type].L + 1);
     }
     parkedN.walk = cnt.walk; parkedN.road = cnt.road;
     world.updateShade();
@@ -225,7 +226,7 @@ export function dressStreets(scene, world, D, o) {
   world.updateShade = (movers = who) => {
     who = movers;
     cnt.walk = parkedN.walk; cnt.road = parkedN.road;
-    for (const v of world.vehicles) if (v.y - world.hAt(v.x, v.z) < 0.4) setBlob(v.x, v.z, v.h, v.kind === 'car' ? 2.5 : 1.0, v.kind === 'car' ? 5.2 : 2.3);
+    for (const v of world.vehicles) if (v.y - world.hAt(v.x, v.z) < 0.4) setBlob(v.x, v.z, v.h, v.kind === 'car' ? CAR_TYPES[v.type].W + 0.75 : 1.0, v.kind === 'car' ? CAR_TYPES[v.type].L + 1 : 2.3);
     if (movers && movers[0] && movers[0].r === 0.3) setBlob(movers[0].x, movers[0].z, 0, 0.85, 0.85);
     for (const k of ['walk', 'road']) { blobs[k].count = cnt[k]; blobs[k].instanceMatrix.needsUpdate = true; }
   };

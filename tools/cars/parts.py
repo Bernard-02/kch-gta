@@ -45,7 +45,17 @@ MATS = {
     'seat2': [0x474b52, 0.95, 0, 0],
     'screen': [0x0a0d12, 0.08, 0.2, 0],
     'belt': [0x1a1b1d, 0.85, 0, 0],
+    # 以下跟 paint 同一包（一樣有透明漆的反光）。發亮那一格寫 1 = 顏色固定，不跟著這台車的車漆變
+    'paintY': [0xf0a312, 0.26, 0.10, 1],       # 載客廂型車的黃頂
+    'paintW': [0xefeee8, 0.24, 0.20, 1],       # 小貨車的駕駛室
+    'paintG': [0x23a046, 0.26, 0.15, 1],       # 公車：綠、深綠、黃
+    'paintD': [0x0d5a34, 0.26, 0.15, 1],
+    'paintL': [0xf2c21a, 0.26, 0.10, 1],
+    'canvas': [0xffffff, 0.92, 0, 0],          # 帆布：跟著這台車的顏色變，沒有反光
+    'carton': [0x96733f, 0.9, 0, 0],
+    'wood': [0x6d5a43, 0.85, 0, 0],
 }
+PAINTS = {'paint', 'paintY', 'paintW', 'paintG', 'paintD', 'paintL', 'canvas'}
 MAT_ID = {k: i for i, k in enumerate(MATS)}
 GLASS = {'glass': 0.55, 'glassR': 0.68, 'lens': 0.16, 'lensR': 0.62}   # 透明的那一包：不透明度
 

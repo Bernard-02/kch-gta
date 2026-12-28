@@ -38,7 +38,7 @@ function car(type, lod, color) {
   else {
     g = new THREE.Group();
     const geo = C.parkedCarGeometry(type, lod);
-    const M = geo.model ? C.carMaterials(color, 3) : { paint: new THREE.MeshStandardMaterial({ color, roughness: 0.26, metalness: 0.2 }), rest: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }) };
+    const M = C.carMaterials(color, 3);
     for (const k of ['paint', 'rest', 'glass']) if (geo[k]) { const m = new THREE.Mesh(geo[k], M[k]); m.castShadow = k !== 'glass'; m.receiveShadow = true; if (k === 'glass') m.renderOrder = 2; g.add(m); }
   }
   g.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });

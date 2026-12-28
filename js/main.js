@@ -195,7 +195,7 @@ async function start(saved) {
       for (const p of world.parked) {
         if (p.taken) continue;
         const d = Math.hypot(p.x - player.x, p.z - player.z);
-        if (d < (p.kind === 'scooter' ? 2.1 : 3) && d < bd) { best = { kind: p.kind || 'car', parked: p }; bd = d; }
+        if (d < (p.kind === 'scooter' ? 2.1 : p.reach || 3) && d < bd) { best = { kind: p.kind || 'car', parked: p }; bd = d; }
       }
     }
     return best;

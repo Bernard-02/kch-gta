@@ -60,8 +60,9 @@ class Kit:
         self.m.solid(mat, V, F, 0.5)
         self.m.occ = occ
 
-    def dish(self, view, at, r, mat='refl', bulb='bulb', front=0.010, deep=0.05, fwd=1.4, seg=12, ball=0.36, ring=None):
+    def dish(self, view, at, r, mat='refl', bulb='bulb', front=0.010, deep=0.05, fwd=1.4, seg=None, ball=0.36, ring=None):
         """反光杯：開口朝外的碗，中間一顆燈泡（或魚眼）"""
+        seg = seg or (12 if view == 'wrapF' and not ring else 9)
         P, N = self.on(view, [at])
         P, N = P[0], N[0]
         z = np.array([0, 0, 1.0 if view in ('wrapF', 'front') else -1.0])

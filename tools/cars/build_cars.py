@@ -17,7 +17,7 @@ import outfit  # noqa: E402
 import bake  # noqa: E402
 
 OUT = os.path.join(HERE, '..', '..', 'js', 'data')
-BUDGET = {2: 1420, 1: 620, 0: 120}      # 車殼（左半邊）的三角形
+BUDGET = {2: 1500, 1: 620, 0: 120}      # 車殼（左半邊）的三角形
 TOL = {2: .0024, 1: .0045, 0: .025}
 MAXL = {2: .34, 1: .8, 0: 1.4}
 
@@ -29,7 +29,7 @@ def drawing(s, lod):
 
 def shell_of(body, s, lod):
     R, G, U = drawing(s, lod)
-    return Shell(body, R, G, U, tol=TOL[lod], maxlen=MAXL[lod], budget=s.get('budget', BUDGET)[lod], cut=s['cut'], gap_flat=lod < 2,
+    return Shell(body, R, G, U, tol=TOL[lod] * s.get('tolk', {}).get(lod, 1), maxlen=MAXL[lod], budget=s.get('budget', BUDGET)[lod], cut=s['cut'], gap_flat=lod < 2,
                  wN={2: .12, 1: .05, 0: .04}[lod], minlen={2: .012, 1: .03, 0: .08}[lod])
 
 
@@ -38,7 +38,7 @@ def inner_shell(body, s, m):
     R, _, _ = drawing(s, 2)
     R = [r for r in R if r.get('open')]
     y = s['belt0'] + .03
-    U = [dict(view='side', line=[(s['inside']['front'] - .45, y), (s['zR'] + .5, y)])]
+    U = [dict(view='side', line=[(s['inside']['front'] - .45, y), (max(s['zR'] + .5, s['inside'].get('shelf', (0, 0, -9))[2] + .05), y)])]
     sh = Shell(body, R, [], U, tol=TOL[2], maxlen=MAXL[2], budget=220, cut=s['cut'], wN=.02, minlen=.05)
     P, N, F, reg = sh.P, sh.N, sh.F3, sh.reg
     cen = P[F].mean(1)

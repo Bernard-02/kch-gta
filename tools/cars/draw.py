@@ -42,6 +42,7 @@ class Draw:
 
     def arches(self):
         s = self.s
+        if 'clad' not in s and s.get('arcs', True): self.arc_guides()
         for ax in s.get('arches', (s['axF'], s['axR'])):
             R, Ra = s['R'], s['Ra']
             a0 = -np.arcsin(min(0.95, (R - s.get('archLow', .12)) / Ra))
@@ -58,6 +59,12 @@ class Draw:
             p = [(ax + r * np.cos(a), min(R + r * np.sin(a), flat or 9), -1) for a in np.linspace(a0, np.pi - a0, 40)]
             p[0], p[-1] = p[0][:2], p[-1][:2]
             self.R.append(dict(view='side', poly=p, mat=mat, depth=-up if self.lod else 0, wall=mat, coarse=True, tol=2.2 if self.near else 2.6))
+
+    def arc_guides(self):
+        """輪拱外圈微微凸起的那一圈：三角形跟著它繞，葉子板的反光才不會一塊一塊"""
+        s = self.s; r = s['Ra'] + s['flare'][1] * .55
+        for ax in s.get('arches', (s['axF'], s['axR'])):
+            self.guide('side', [(ax + r * np.cos(a), s['R'] + r * np.sin(a)) for a in np.radians(np.linspace(14, 166, 7))], 2)
 
     def gap(self, view, line, lod=2, w=.0085, d=.011):
         if self.lod >= lod: self.G.append(dict(view=view, line=line, w=w if self.near else .011, d=d))

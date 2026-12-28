@@ -15,6 +15,7 @@ import { setupTemple, loadTemple, templeOutline } from './temple.js';
 import { createTerrain } from './terrain.js';
 import { createBridge, buildBridge } from './bridge.js';
 import { paintMarks, buildSignals } from './signals.js';
+import { buildBoats } from './boats.js';
 const THREE = window.THREE;
 
 export const GRAVITY = 16;
@@ -1520,6 +1521,7 @@ export async function createWorld(scene) {
 
   // ------------------------------------------------------------ 地標
   buildLandmarks(scene, world, D, { Batch, addWalls, addRoof, roofB, wallB, unflat, centroid, offsetPoly, COL, CELL, cellUV, domes, streetNames });
+  buildBoats(scene, world);
   buildBridge(scene, world, bridge, MT.weather(std({ map: plasterT.map, roughness: 0.92, envMapIntensity: 1.5 }), 'wall', 0.85));
   world.templeReady = loadTemple(scene, world).catch((e) => { console.warn('大伯公廟載入失敗', e); return null; }); // 背景載入，不擋開場
 

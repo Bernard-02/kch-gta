@@ -354,13 +354,16 @@ export class Site {
 // ---------------------------------------------------------------- 工具箱本體
 export function createKit(world, env) {
   const cells = []; // 地標自己的字和圖：先排位置，最後一次畫成一張圖集
-  const AW = 2048, AH = 2048; let sx = 0, sy = 0, sh = 0, full = false;
+  const AW = 2048, AH = 3072, shelves = []; let top = 0, full = false; // 一層一層的架子：每一格放進「高度最接近、右邊還有空位」的那一層，沒有才開新的一層
   // 要一塊 w × h 像素的格子，draw(g, w, h) 到時候會被呼叫來畫。回傳貼圖座標 [u0, v0, u1, v1]
   function art(w, h, draw) {
     w = Math.ceil(w); h = Math.ceil(h);
-    if (sx + w + 2 > AW) { sx = 0; sy += sh + 2; sh = 0; }
-    if (sy + h + 2 > AH) { if (!full) console.warn('地標圖集放不下了（js/lmkit.js 的 AW × AH 要加大）'); full = true; return [0, 0, 0.01, 0.01]; }
-    const x = sx + 1, y = sy + 1; sx += w + 2; sh = Math.max(sh, h);
+    let s = null;
+    for (const q of shelves) if (q.h >= h && q.h * 0.6 <= h && q.x + w + 2 <= AW && (!s || q.h < s.h)) s = q;
+    if (!s && top + h + 2 <= AH) { s = { x: 0, y: top, h }; shelves.push(s); top += h + 2; }
+    if (!s) for (const q of shelves) if (q.h >= h && q.x + w + 2 <= AW && (!s || q.h < s.h)) s = q;
+    if (!s) { if (!full) console.warn('地標圖集放不下了（js/lmkit.js 的 AW × AH 要加大）'); full = true; return [0, 0, 0.01, 0.01]; }
+    const x = s.x + 1, y = s.y + 1; s.x += w + 2;
     cells.push({ x, y, w, h, draw });
     return [(x + 0.5) / AW, 1 - (y + h - 0.5) / AH, (x + w - 0.5) / AW, 1 - (y + 0.5) / AH];
   }
@@ -382,6 +385,6 @@ export function createKit(world, env) {
       for (const c of cells) { g.save(); g.translate(c.x, c.y); g.beginPath(); g.rect(0, 0, c.w, c.h); g.clip(); c.draw(g, c.w, c.h); g.restore(); }
     });
   }
-  const kit = { world, core: env.core, fine: env.fine, art, label, makeAtlas, site: (b, poly, face) => new Site(kit, b, poly, face), atlasUse: () => ({ cells: cells.length, rows: sy + sh, of: AH, full }) };
+  const kit = { world, core: env.core, fine: env.fine, art, label, makeAtlas, site: (b, poly, face) => new Site(kit, b, poly, face), atlasUse: () => ({ cells: cells.length, rows: top, of: AH, full }) };
   return kit;
 }

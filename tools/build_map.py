@@ -599,6 +599,10 @@ for q in pois:
 EXTRA_BUILDINGS = [
     {'id': 3010, 'k': 'modern', 'lv': 18, 'n': 'Riverside Majestic Hotel Astana Wing',
      'p': [(155.5, -205.5), (184, -207), (189.5, -189), (194.5, -170), (188, -168), (177, -167.5), (167.5, -169), (161, -172.5), (157, -178), (155.5, -186)]},
+    # 第 24 版：沿著街景走的時候發現的（位置是從街景、空拍三角測量的，誤差 4 公尺左右；都在玩家走得到的範圍南邊外面，是看得到的天際線）
+    {'id': 3011, 'k': 'modern', 'lv': 22, 'n': 'Gateway Kuching', 'p': [(322, -460), (386, -455), (388, -440), (325, -438)]},
+    {'id': 3012, 'k': 'modern', 'lv': 9, 'n': '華商大廈', 'p': [(254, -457), (276, -457), (276, -431), (254, -431)]},
+    {'id': 3013, 'k': 'modern', 'lv': 6, 'n': 'SEGi College Sarawak', 'p': [(279, -457), (318, -458), (318, -438), (279, -438)]},
 ]
 for eb in EXTRA_BUILDINGS:
     q = eb['p']
@@ -608,10 +612,16 @@ for eb in EXTRA_BUILDINGS:
     trees[:] = [t for t in trees if not SPoly(q).buffer(2).contains(SPoint(t[0], t[1]))]
 # 其實連在一起的建築群：外框合成一塊，交給同一個地標去蓋（另一棟從資料裡拿掉）
 # Riverbank Suites + Imperial Riverbank Hotel Kuching：同一棟粉橘色的大樓，入口雨遮就在兩塊外框的交界上（js/lm/riverbank.js）
-MERGE = {4728: [62235]}
-buildings[:] = [b for b in buildings if b.get('id') != 42747]   # SEDC 辦公樓由 Sarawak Plaza 那個檔一起蓋；商場的外框一個點都不要動（模型照頂點順序對位）
+# Riverside Majestic 主樓（77301）整個落在商場的外框裡、西邊那塊停車樓也連在一起：三塊當成一個地標（js/lm/riverside_main.js，第 24 版）
+MERGE = {4728: [62235], 68586: [97322]}
+buildings[:] = [b for b in buildings if b.get('id') not in (42747, 77301)]   # SEDC 辦公樓由 Sarawak Plaza 那個檔一起蓋；商場的外框一個點都不要動（模型照頂點順序對位）
 for b in buildings:                      # OSM 把這家飯店畫成兩塊，建築那一塊沒有名字（js/lm/grand_margherita.js，同一天）
     if b.get('id') == 88972: b['n'] = 'Grand Margherita Hotel'
+# Plaza Aurora（37204）：衛星圖上的白屋頂比 OSM 的外框往東北、東南多出幾公尺，而且沒有那個缺口
+for b in buildings:
+    if b.get('id') == 37204:
+        u = SPoly(unflat(b['p'])).buffer(0).union(SPoly([(-566, -356), (-531, -378), (-541, -394), (-577, -374)])).buffer(0.6, join_style=2).buffer(-0.6, join_style=2).simplify(0.5)
+        b['p'] = flat([(round(x, 1), round(y, 1)) for x, y in list(u.exterior.coords)[:-1]]); b['lv'] = 4
 for keep, others in MERGE.items():
     kb = next(b for b in buildings if b.get('id') == keep)
     u = SPoly(unflat(kb['p'])).buffer(0.15)
@@ -621,14 +631,23 @@ for keep, others in MERGE.items():
         buildings.remove(ob)
     u = orient(u.buffer(-0.15).simplify(0.25), 1.0)
     kb['p'] = flat([(round(x, 1), round(y, 1)) for x, y in list(u.exterior.coords)[:-1]])
-HOTEL_ZH = {'Sheraton Kuching Hotel': ('喜來登酒店', 75), 'Hilton Kuching': ('希爾頓酒店', 85), 'Riverside Majestic Hotel Astana Wing': ('', 60), 'Riverbank Suites': ('', 55),
-            'Grand Margherita Hotel': ('', 60), 'Sarawak Plaza': ('', 50), 'Tun Jugah Mall': ('', 50)}
+# 名稱（或編號）→（顯示的名字, 中文, 半徑, 位置：不給就用外框中心）
+NAMED = {
+    'Sheraton Kuching Hotel': (None, '喜來登酒店', 75), 'Hilton Kuching': (None, '希爾頓酒店', 85), 'Riverside Majestic Hotel Astana Wing': (None, '', 60), 'Riverbank Suites': (None, '', 55),
+    'Grand Margherita Hotel': (None, '', 60, (370.0, -163.0)), 'Sarawak Plaza': (None, '', 50), 'Tun Jugah Mall': ('Tun Jugah', '', 50),
+    # 第 24 版：沿著街景自己找出來、照實蓋的
+    'Riverside Shopping Complex': ('Riverside Majestic Hotel', '', 60, (262.0, -185.0)), 'Wisma Bukit Mata Kuching': ('Wisma Bukit Mata', '', 45, (348.0, -258.0)), 'Wisma Hasil': ('Bangunan HASIL', '', 40, (300.0, -312.0)),
+    'UTC Kuching (Urban Transformation Centre)': ('UTC Sarawak', 'Topspot 美食中心', 65, (330.0, -345.0)),
+    'Merdeka Palace Hotel & Suites': (None, '', 70, (-630.0, -365.0)), 'Plaza Aurora': (None, '', 40), 'Harbour View Hotel': (None, '', 50), 'PELITA Car Park Complex': ('Pelita Car Park', '', 45),
+    'Yayasan Sarawak Building': ('Yayasan Sarawak', '', 45), 'Wisma Empire': (None, '', 35), 'Electra House': (None, '', 55), 'Saujana Car Park Complex': ('Bangunan Saujana', '', 45), 'Abell Hotel': (None, '', 40),
+}
 for b in buildings:
-    if b.get('n') in HOTEL_ZH:
-        c = (370.0, -163.0) if b['n'] == 'Grand Margherita Hotel' else centroid(unflat(b['p']))   # 這家的外框拖得很長，用門廊的位置
-        rec = {'k': 'place', 'x': round(c[0], 1), 'y': round(c[1], 1), 'n': 'Tun Jugah' if b['n'] == 'Tun Jugah Mall' else b['n'], 'r': HOTEL_ZH[b['n']][1]}
-        if HOTEL_ZH[b['n']][0]:
-            rec['z'] = HOTEL_ZH[b['n']][0]
+    if b.get('n') in NAMED:
+        v = NAMED[b['n']]
+        c = v[3] if len(v) > 3 else centroid(unflat(b['p']))
+        rec = {'k': 'place', 'x': round(c[0], 1), 'y': round(c[1], 1), 'n': v[0] or b['n'], 'r': v[2]}
+        if v[1]:
+            rec['z'] = v[1]
         pois.append(rec)
 
 # ------------------------------------------------------------ 後處理：店屋前面的停車場
@@ -769,6 +788,9 @@ PALM_GROVE = [(119.5, -189), (123.5, -186.3), (127.5, -185), (131.5, -186.5), (1
               (133.5, -193), (137.5, -195), (122, -195.5), (127.5, -196.5), (111.5, -197), (116, -197.8), (107.3, -203),
               # Grand Margherita 前面草地上那一叢（五棵細高的）和往右的兩棵、Tun Jugah 側面人行道上的兩棵（使用者 2026-12-28 的兩張街景）
               (324.5, -141.5), (326.8, -143.2), (325.2, -145), (328.6, -145.8), (327, -147.6), (337.2, -152.8), (349.6, -167.0), (408.6, -246.0), (404.4, -256.5)]
+for t in trees:   # Riverside Majestic 字牆前面那一棵：衛星圖上那團其實是裙樓頂的棕櫚；挪到計程車站旁邊（街景裡那裡有一棵大的）
+    if abs(t[0] - 275.3) < 1.5 and abs(t[1] + 188) < 1.5:
+        t[0], t[1] = 316.0, -211.0
 grove_left = list(PALM_GROVE)
 
 

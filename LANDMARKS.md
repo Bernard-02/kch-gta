@@ -36,9 +36,9 @@ export default function build(site, kit) {
 - 現代大樓：`curtain`（玻璃帷幕牆，貼圖是窗框格子：u 每 1 一片玻璃、v 每 1 一層樓，用 `curtainUV()` 算；顏色用頂點色）、`glass`（整片亮面，深色鋁板也用它——`prop` 的髒污會讓大片深色看起來像斑駁的石頭）。
 - 其他零件：`rod(B, a, b, r0, r1, col)` 兩點之間的桿子（可以斜）、`lathe()` 旋轉體、`dome()` 圓頂、`crenels(..., { corner: true })` 一圈牆的城垛（轉角不會疊面）。
 - 大片的彩色粉刷牆（整棟高樓）：`lwall` 的灰泥貼圖放大看像大理石。`riverbank.js` 的做法是蓋完之後把自己那一段貼圖座標乘上 0.0008（只動自己加進去的那一段，不要動整包）；中性灰的板材用 `lsign` 圖集裡的一塊空白（`riverside_majestic.js`）。
-- 弧形牆上的字：把弧切成十幾個平面，一張 `kit.art` / `kit.label` 的貼圖座標照比例分給每一面。字圖集第 22 版加大到 2048×2048（用到 1430 列），每棟還是最多一兩格、每格不超過 700×110。
+- 弧形牆上的字：把弧切成十幾個平面，一張 `kit.art` / `kit.label` 的貼圖座標照比例分給每一面。字圖集第 24 版加大到 2048×3072、排得比較密，每棟還是最多一兩格、每格不超過 700×110。
 - 已知的限制：`fan()` 畫在 `tile` 上要自己給貼圖座標（不給會幾乎全黑）；`kit.label()` 只能橫寫、兩行字同一個顏色（要直寫或雙色就用 `kit.art(w, h, draw)` 自己畫）；
-  地標共用一張 2048×2048 的字圖集，大塊的圖（浮雕、紋理）省著用。
+  地標共用一張 2048×3072 的字圖集，大塊的圖（浮雕、紋理）省著用。
 - 別人寫好、可以直接 import 的小函數（用之前先讀一下）：`hong_san_si.js`（`templeRoof` 燕尾脊屋頂、`ribbon`、`tube`、`blob`、`lion`、`burner`、`lantern`、`railing`…）、
   `post_office.js` / `sheraton.js` 的 `edge`（任意兩點之間的牆面座標）、`cat_column.js`（已經 export：`turn` 轉一個角度的子座標、`skin` 平滑的放樣面、`ball`、`pipe`、`plate`、`cat` 一隻坐著的貓）。
   還沒 export、要用就先去加 `export` 的：`cat_family.js`（`xf` 傾斜旋轉縮放一個零件、`coat` 毛色、`loft`、`stripe` 斑紋、`rock` 石頭）、`round_house.js`（`ring` 多邊形圈、`facet`/`radial` 圓形牆面的座標、`scrolls` 鐵花）、`hilton.js`（`flat` 任意多邊形的水平面、`inset` 內縮、`parapet` 女兒牆）、`riverbank.js`（`grid` 便宜的整面窗牆、`belt` 菱格腰帶、`word` 一筆一筆畫的大寫字母）、`chinese_museum.js`（一筆一筆畫在牆上的字、弧形山花、有葉子紋理的樹籬）。

@@ -56,10 +56,21 @@ PADS = {
     'Grand Margherita Hotel': (0.0, PADM, 20.0),
     'Sarawak Plaza': (0.0, PADM, 20.0),
     'Tun Jugah Mall': (0.0, PADM, 20.0),
+    'Wisma Hasil': (3.2, 8.0, 22.0),                  # 第 24 版：HASIL 蓋在高出東邊路面三公尺多的平台上（街景裡看得到擋土牆）
 }
+# 只整平門口那一塊（後面照舊埋進坡裡）：（多邊形, （高度, 外擴, 接回去的距離））
+PAD_POLYS = [
+    ([(332, -223), (321, -229), (355, -298), (367, -292)], (0.0, 14.0, 26.0)),        # Wisma Bukit Mata 朝大路的騎樓
+    ([(302, -182), (234, -167), (228, -194.5), (296, -209.5)], (0.0, 14.0, 26.0)),    # Riverside Majestic 的門廳
+]
 BRIDGE_PAD = (0.0, PADM, 25.0)                # 橋的南端落在平地上
 RING_PAD = (5.0, 20.0, 16.0)                  # 橋的北端：落在州議會草丘旁邊一個高起來的圓環（照片裡橋是跨過河邊步道、落在坡上的）
-TALL = {'Sheraton Kuching Hotel': 97, 'Hilton Kuching': 61, 'Riverside Majestic Hotel Astana Wing': 75, 'Riverbank Suites': 42}
+TALL = {'Sheraton Kuching Hotel': 97, 'Hilton Kuching': 61, 'Riverside Majestic Hotel Astana Wing': 75, 'Riverbank Suites': 42,
+        # 第 24 版：從街景量出來的真實高度（以前照 OSM 猜的樓層差很多，會讓旁邊的地面跟著高低不對）
+        'Wisma Hasil': 70, 'Wisma Bukit Mata Kuching': 36, 'Riverside Shopping Complex': 34, 'UTC Kuching (Urban Transformation Centre)': 14,
+        'Merdeka Palace Hotel & Suites': 45, 'Plaza Merdeka': 30, 'Plaza Aurora': 17, 'Harbour View Hotel': 48, 'PELITA Car Park Complex': 33, 'Abell Hotel': 24,
+        'The Hills': 40, 'Lagenda': 25, 'Gateway Kuching': 60, '華商大廈': 40, 'SEGi College Sarawak': 24, 'Electra House': 20, 'Saujana Car Park Complex': 17,
+        'Yayasan Sarawak Building': 18, 'Wisma Empire': 18, 'Sarawak Plaza': 28, 'Tun Jugah Mall': 32, 'Grand Margherita Hotel': 20}
 
 
 def unflat(f):
@@ -147,6 +158,7 @@ def main(path, debug=None):
     bl_ = unflat(D['bridge']['p'])
     pads += [(Point(bl_[0]), BRIDGE_PAD), (LineString([D['bridge']['ring'], (-281.0, 248.0)]), RING_PAD)]   # 圓環到旁邊的涼亭
     assert len(pads) == len(PADS) + 2 + (1 if dun else 0), '有整平的場地在地圖資料裡找不到'
+    pads += [(Polygon(q), v) for q, v in PAD_POLYS]
     for g, (lv, mg, bl) in pads:
         near = prep(g.buffer(mg + bl + 1))
         for j, y in enumerate(TY):

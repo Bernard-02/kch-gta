@@ -76,7 +76,7 @@ export function dressStreets(scene, world, D, o) {
     for (; dep < 9; dep += 0.35) { const p = F.p(w / 2, 0, dep); if (world.roadDist(p[0], p[2]) < 0.35) break; }
     const P = (x, z) => F.p(x, 0.03, z), off = (F.ax * F.tx + F.az * F.tz) / 4;
     const road = world.roadDist(...[F.p(w / 2, 0, dep)[0], F.p(w / 2, 0, dep)[2]]) < 0.36;
-    apron.quad(P(0, 0.08), P(w, 0.08), P(w, dep), P(0, dep), [off, 0, off + w / 4, dep / 4], null, UP);
+    if (!D.pave) apron.quad(P(0, 0.08), P(w, 0.08), P(w, dep), P(0, dep), [off, 0, off + w / 4, dep / 4], null, UP);
     // 騎樓外的排水溝：水泥蓋板，隔幾塊一片鐵柵
     const n = Math.max(2, Math.round(w / 0.85));
     for (let i = 0; i < n; i++) decal.walk.quad(P(w * i / n, 0.1), P(w * (i + 1) / n, 0.1), P(w * (i + 1) / n, 0.62), P(w * i / n, 0.62), decalUV(hash(id * 13 + i) % 4 === 0 ? 2 : 1), W1, UP);

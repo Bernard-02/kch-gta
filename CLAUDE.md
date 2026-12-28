@@ -82,13 +82,13 @@
   - `bake_player.py` 轉檔時會順手修三個小地方並印出來：肩膀上袖子頂端的小開口（凸出肩線）、脖子比下巴底下亮（加一段下巴陰影）、貼圖沒用到的黑色區域（填上旁邊的顏色）。第一版模型要加 `--fix-sides`（它的貼圖只畫了正背面）。
   - 換模型後用 `tools/pose_check.js`（`MEAS()`）量站姿、坐摩托車、坐汽車時的鞋底高度、手腕離錨點多遠、手肘膝蓋角度，再看截圖。
 - `js/footik.js`：腳掌配合地面高度（樓梯、台階）。兩種造型各在自己的腿上做；樓梯要給一階一階的高度：`world.groundAt(x, z, y, true)`（第四個參數），平常樓梯是斜坡。
-- 地圖資料的順序：`build_map.py`（OSM → `kuching.json`）→ `build_roads.py` → `build_marks.py`（標線、號誌）→ `build_decks.py` → `build_shops.py` → `build_terrain.py`（地勢，見上面）。**一次跑完：`sh tools/build_all.sh <OSM 檔>`**。整套重跑的結果跟現有的檔案完全一樣（2026-12-27 驗證過），所以可以放心改 `build_map.py` 再重跑；**要改建築分類、切建築的話寫在 `build_map.py` 最後面「後處理」那一段、不要用亂數**（前面照亂數擺的樹、樓層數才不會全部跟著變）。
+- 地圖資料的順序：`build_map.py`（OSM → `kuching.json`）→ `build_bays.py`（店屋一間一間的寬度、修外框）→ `build_roads.py` → `build_marks.py`（標線、號誌）→ `build_decks.py` → `build_paving.py`（鋪面）→ `build_shops.py` → `build_terrain.py`（地勢，見上面）。**一次跑完：`sh tools/build_all.sh <OSM 檔>`**。整套重跑的結果跟現有的檔案完全一樣（2026-12-27 驗證過），所以可以放心改 `build_map.py` 再重跑；**要改建築分類、切建築的話寫在 `build_map.py` 最後面「後處理」那一段、不要用亂數**（前面照亂數擺的樹、樓層數才不會全部跟著變）。
 - **樹和草地**：南岸（老城區）的樹和草地不是從 OSM 來的（OSM 檔裡整個老城區只有 19 棵樹），是 `tools/data/greens.json`——對著衛星圖整理出來的參考資料：樹冠的位置和大小 `[東, 北, 半徑]`、草地的外框（可以有洞 `h`）。`build_map.py` 最後面「後處理：南岸的樹和草地」把它變成 `D.trees`（樹冠 4.6 公尺以上種雨樹、小的種小樹、河邊的小樹一半換椰子樹；樹幹落在路邊牆邊就往旁邊挪）和 `D.parks`（帶 `g: 1`、`h` 洞）。北岸的樹還是照舊亂數撒的。
   - 要增減樹：直接改 `tools/data/greens.json`，或在 `build_map.py` 那一段加（Hilton 門口那一排椰子樹、Hilton 東北角那一叢 `PALM_GROVE` 就是這樣加的），再重跑整套地圖資料。樹的資料是 `[東, 北, 樹種, 縮放, 造型]`，第五個數可以指定同一種樹裡的第幾個造型（椰子樹 0 = 高的斜的、1 = 矮的），不給就照編號亂數挑。**原本那個位置已經有樹的話就地改、不要刪**（後面的樹的編號一變，造型和角度會全部跟著變）。
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 29 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`，程式和資料都放進 `vN/`（避免瀏覽器快取），HUD 顯示「第 N 版」。目前是第 30 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；而且只打包 git 認得的檔案（別的 agent 做到一半、還沒 `git add` 的不會帶出去）。測試時不要加。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
 ## 怎麼測
@@ -335,6 +335,18 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 地標字圖集改成 4096×2560，**又快滿了**（`world.lmAtlas.rows` 2556／2560，剩每一層右邊的空位）：下次加招牌多的建築先把 `AH` 加到 3072。
 - 找「兩片疊在同一個平面」的新辦法：同一個鏡頭，把 `camera.near` 改一點點再畫一次，會變的點就是在搶深度的地方；再用 `Raycaster` 打那一點，列出距離一樣的兩個面、換成地標的座標，就知道是哪兩塊。
 - 停車場和馬路兩塊鋪面中間以前有 3 公分的縫（透出下面的地磚、看起來像一條細線），`build_roads.py` 的 `lot_only` 改成往路面底下多伸 6 公分。
+
+## 第 30 版做了什麼（2026-12-28）
+使用者：「店屋的比例要抓一下吧，目前看好像不太正確，有的應該要多一個店家，但變少了」「有的時候紅磚跟白磚會 mix 在一起，但不是這樣的」。
+- **店屋一間一間照實際**（以前是每 5.2 公尺切一間）：`tools/data/bays.json`——衛星圖的屋頂一間一個顏色、中間有防火牆，量出每一條臨街的邊分幾間、每間多寬、屋頂什麼顏色；街景再核對間數，抄樓層和樓上牆色。`tools/build_bays.py` 把它寫進建築：`u`（寬度）、`ur`（屋頂代號，`world.js` 的 `ROOFS`；13 平屋頂）、`ul`（樓層）、`uc`（牆色）、`us`（1＝轉角那一間的側牆，不開店面），一條邊一個、從外面看由左到右。約 1,320 間，平均 5.27 公尺。沒有資料的邊照 4.9 公尺平分（`shophouse.js` 的 `cuts`）。
+  - 同一個檔案裡修外框：`GONE`（其實沒有房子）、`HALL`（教堂、學校、獨棟，新的種類 `k: 'hall'`：素牆＋一座大屋頂）、`CUT`（外框裡的空地切掉）、`LONG`（後面還有好幾間）、`SPLIT`（一個外框好幾棟）、`EXTRA`、`D.courts`（學校球場）。**bays.json 的邊號是照 `build_map.py` 剛做完、還沒修外框的編號**；改了 `build_map.py` 讓外框頂點變了，那一棟會對不上、要重量。
+  - 量的工具和原始資料：`/home/claude/refs/bays/`（`crop.py` 把一條邊轉正切出來、`out_A～D.json` 衛星圖、`out_SV.json` 街景、`BRIEF_measure.md`）；合併：`/home/claude/mainscr/merge_bays.py`。印度街、Lorong Kai Joo 街景車沒進去，牆色只有一部分。
+  - 店名排進開間時，抄到的牆色一樣的優先（`shophouse.js` 的 `hue`）。
+- **屋頂**：以前整個街區一座大斜屋頂；現在 `world.js` 的 `shopRoofs` 一間一間蓋（山形屋頂、防火牆，深的店屋前後好幾座），比較高的那幾間（`extra()`）上面也是斜屋頂。
+- **鋪面**：`tools/build_paving.py` 把地面切成一塊一塊、每塊只有一種材質（`D.pave`：紅磚人行道、草地安全島、水泥），其餘是舊水泥地（`materials.js` 的 `yard`）。騎樓地磚改成一間一色的素面磚，不再紅白格子。`street.js` 舊的一條一條的紅磚只在沒有 `D.pave` 時才用。
+- 貓城大廈對面兩條車道中間是一長排停車格（以前是草地）。停車格白線的面有一半朝下、看起來是黑的，修掉了。
+- 檢查：畫面剔除 20＋24 個視角 0 差異；破洞種子 30 是 0；搶深度 12 個視角只剩遠處零星；七條老街開車從頭到尾都通；起點 580 次／103 萬面（跟第 29 版一樣）。
+- 車子正在另一個資料夾重做（`/home/claude/kr-cars`，分支 `cars`），下一版換。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0. **載入畫面用哪一張**：等使用者從三張裡選（或再指定角度）。

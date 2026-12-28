@@ -333,10 +333,10 @@ export async function createWorld(scene) {
   const XW = Math.max(SOUTH[0][0], NORTH[0][0]), XE = Math.min(SOUTH[SOUTH.length - 1][0], NORTH[NORTH.length - 1][0]);
   const FAR = 950;
 
-  const T = MT.timed, pave = T('paver', MT.paver), brick = T('brick', MT.brick), plank = T('planks', MT.planks), asphaltT = T('asphalt', MT.asphalt).map, grassTex = T('grass', MT.grass).map, kerbTex = T('kerb', MT.kerbstone).map;
+  const T = MT.timed, pave = T('paver', MT.paver), yard = T('yard', MT.yard), brick = T('brick', MT.brick), plank = T('planks', MT.planks), asphaltT = T('asphalt', MT.asphalt).map, grassTex = T('grass', MT.grass).map, kerbTex = T('kerb', MT.kerbstone).map;
   const plasterT = T('plaster', MT.plaster), roofT = T('roof', MT.roofTile), shutT = T('shutter', MT.shutter), floorT = T('floor', MT.floorTile), partsT = T('parts', MT.parts);
   const paveTex = pave.map, brickTex = brick.map, asphaltTex = asphaltT;
-  for (const t of [paveTex, brickTex, asphaltTex, pave.normalMap, brick.normalMap]) t.anisotropy = 8;
+  for (const t of [paveTex, brickTex, asphaltTex, yard.map, pave.normalMap, brick.normalMap, yard.normalMap]) t.anisotropy = 8;
   // 貼在地面上的圖層（綠地、停車場、人行道、車道、標線）幾乎在同一個高度，交給深度緩衝去分誰在上面，
   // 在真的顯示卡上遠一點就會互相搶、車道被旁邊的人行道或鋪面「吃掉」。所以改成：
   // 底層地面先畫，其他圖層照固定順序一層一層蓋上去（不比深度，但會寫入深度，後面的建築和車才擋得住）。
@@ -391,10 +391,10 @@ export async function createWorld(scene) {
     if (area2(sp) < 0) sp.reverse();
     let np = NORTH.concat([[NORTH[NORTH.length - 1][0], FAR], [NORTH[0][0], FAR]]);
     if (area2(np) < 0) np.reverse();
-    south.flat(sp, 0, 4);
+    south.flat(sp, 0, 8);
     north.flat(np, 0, 9);
-    const baseS = layer(paveTex, 0, 0xffffff, { normalMap: pave.normalMap, roughness: 0.82 }), baseN = layer(grassTex, 0);
-    if (TR.top > 0) for (const [B, m, poly, uvS] of [[south, baseS, sp, 4], [north, baseN, np, 9]]) {
+    const baseS = layer(yard.map, 0, 0xffffff, { normalMap: yard.normalMap, roughness: 0.9 }), baseN = layer(grassTex, 0);
+    if (TR.top > 0) for (const [B, m, poly, uvS] of [[south, baseS, sp, 8], [north, baseN, np, 9]]) {
       // 墊底的那一片：蓋到地勢上之前的原樣、放低一點
       const g = B.build(), q = g.attributes.position;
       for (let i = 0; i < q.count; i++) q.setY(i, -0.35);
@@ -444,6 +444,21 @@ export async function createWorld(scene) {
     } else for (const p of D.parking) lots.flat(unflat(p), 0.012, 6);
     add(green, layer(grassTex, 1));
     add(lots, layer(asphaltTex, 1, 0xf2f0ea, { sunk: !!D.lotSurf, solid: !!D.lotSurf }));
+    if (D.courts) { // 球場：綠底白線
+      const fill = new Batch(), ln = new Batch(), W2 = COL('#eceae2');
+      for (const { p, t } of D.courts) {
+        const q = p.map(([x, y]) => [x, y]); fill.flat(area2(q) < 0 ? q.slice().reverse() : q, 0.014, 5, COL('#466f63'));
+        const w = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]), l = Math.hypot(p[3][0] - p[0][0], p[3][1] - p[0][1]);
+        const at = (a, b) => { const u = a / w, v = b / l; return [(p[0][0] * (1 - u) + p[1][0] * u) * (1 - v) + (p[3][0] * (1 - u) + p[2][0] * u) * v, (p[0][1] * (1 - u) + p[1][1] * u) * (1 - v) + (p[3][1] * (1 - u) + p[2][1] * u) * v]; };
+        const seg = (a, b, c, d) => { const A = at(a, b), B = at(c, d), L = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = -(B[1] - A[1]) / L * 0.04, ny = (B[0] - A[0]) / L * 0.04; ln.quad([A[0] - nx, 0.02, -(A[1] - ny)], [B[0] - nx, 0.02, -(B[1] - ny)], [B[0] + nx, 0.02, -(B[1] + ny)], [A[0] + nx, 0.02, -(A[1] + ny)], null, W2, [0, 1, 0]); };
+        const box = (x0, y0, x1, y1) => { seg(x0, y0, x1, y0); seg(x1, y0, x1, y1); seg(x1, y1, x0, y1); seg(x0, y1, x0, y0); };
+        const arc = (cx, cy, r, a0, a1) => { for (let k = 0; k < 16; k++) { const f = (m) => a0 + (a1 - a0) * m / 16; seg(cx + Math.cos(f(k)) * r, cy + Math.sin(f(k)) * r, cx + Math.cos(f(k + 1)) * r, cy + Math.sin(f(k + 1)) * r); } };
+        box(0.7, 0.7, w - 0.7, l - 0.7); seg(0.7, l / 2, w - 0.7, l / 2);
+        if (t === 'basket') { arc(w / 2, l / 2, 1.8, 0, Math.PI * 2); arc(w / 2, 1.9, 5.2, 0, Math.PI); arc(w / 2, l - 1.9, 5.2, -Math.PI, 0); box(w / 2 - 1.8, 0.7, w / 2 + 1.8, 6.4); box(w / 2 - 1.8, l - 6.4, w / 2 + 1.8, l - 0.7); }
+        else { for (const v of [0.3, 0.7]) seg(0.7, l * v, w - 0.7, l * v); seg(w / 2, 0.7, w / 2, l * 0.3); seg(w / 2, l * 0.7, w / 2, l - 0.7); }
+      }
+      for (const [bt, k, w] of [[fill, 1.4, 'ground'], [ln, 2, 'paint']]) add(bt, groundState(MT.weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), w), k));
+    }
   }
 
   // ------------------------------------------------------------ 道路
@@ -566,7 +581,7 @@ export async function createWorld(scene) {
       if (r.a) { indexStreet(r, line); continue; } // 徒步區的中線：鋪面上面已經照外框畫了
       if (line.some((q) => world.keepOut(q[0], -q[1]))) { r.hidden = true; continue; } // 穿過地標範圍的小步道不畫（例如繞著大伯公廟的那一段，位置跟模型對不上）
       if (r.s) tris(ped, r.s.v, r.s.i, 0.024, (x, y) => [x / 3.2, -y / 3.2]); // 靠河的步道：鋪在河面上的部分 build_decks.py 已經切掉了
-      else strip(ped, line, r.w, 0.024, 3.2);
+      else if (!D.pave) strip(ped, line, r.w, 0.024, 3.2);
       indexStreet(r, line);
     }
     if (D.deckSurf) { const U = D.deckSurf.u; tris(pier, D.deckSurf.v, D.deckSurf.i, 0.03, (x, y, k) => [U[k * 2], U[k * 2 + 1]]); }
@@ -655,6 +670,13 @@ export async function createWorld(scene) {
 
     // 路緣石（黑白相間）、路邊黃線、紅磚人行道：讓車道跟旁邊的地面分開
     const KH = 0.15, KW = 0.3, WALK = 2.3, LW = 0.14, KTOP = 0.03; // KTOP：路緣石頂的高度（比紅磚 0.028 高一點點，等於齊平）；LW：水泥邊的壓頂寬
+    // 鋪面：tools/build_paving.py 把地面切成一塊一塊，一塊只有一種（人行道紅磚、安全島草、窄分隔島水泥）；剩下的是底層的舊水泥地
+    const gIsle = new Batch(), cem = new Batch();
+    if (D.pave) {
+      const B = D.pave.brick; tris(ped, B.v, B.i, 0.026, (x, y, k) => { const c = Math.cos(B.a[k]), s = Math.sin(B.a[k]); return [(x * c + y * s) / 3.2, (y * c - x * s) / 3.2]; });
+      tris(gIsle, D.pave.green.v, D.pave.green.i, 0.02, (x, y) => [x / 9, y / 9]); tris(cem, D.pave.cement.v, D.pave.cement.i, 0.02, (x, y) => [x / 5, y / 5]);
+      gIsle.c.fill(0.93);
+    }
     const isles = D.parks.filter((p) => p.i).map((p) => unflat(p.p));
     world.addKeepOut((x, z) => isles.some((p) => inPoly(p, x, -z)));
     D.roads.forEach((r, ri) => {
@@ -674,8 +696,8 @@ export async function createWorld(scene) {
             if (Math.abs(m[0]) > HX + 30 || Math.abs(m[2]) > HZ + 30) continue;
             const clearOf = world.roadDist(m[0], m[2], ri);
             // 人行道（被別條路蓋住的部分反正看不到）
-            { const q = at((t0 + t1) / 2, r.w / 2 + KW + 0.7, 0); if (isles.some((p) => inPoly(p, q[0], -q[2]))) continue; }
-            ped.quad(at(t0, r.w / 2 + KW, 0.028), at(t1, r.w / 2 + KW, 0.028), at(t1, r.w / 2 + KW + WALK, 0.028), at(t0, r.w / 2 + KW + WALK, 0.028),
+            if (!D.pave) { const q = at((t0 + t1) / 2, r.w / 2 + KW + 0.7, 0); if (isles.some((p) => inPoly(p, q[0], -q[2]))) continue; }
+            if (!D.pave) ped.quad(at(t0, r.w / 2 + KW, 0.028), at(t1, r.w / 2 + KW, 0.028), at(t1, r.w / 2 + KW + WALK, 0.028), at(t0, r.w / 2 + KW + WALK, 0.028),
               [d0 / 3.2, 0, d1 / 3.2, WALK / 3.2], null, [0, 1, 0]);
             if (D.kerbs || clearOf < 0.45) continue; // 有整理過的路緣石線就用那個（見下面）；舊做法：路口不放路緣和黃線
             const u = [d0 / 2, 0, d1 / 2, 1];
@@ -802,6 +824,7 @@ export async function createWorld(scene) {
     const km = add(kerb, MT.weather(new THREE.MeshStandardMaterial({ map: kerbTex, roughness: 0.9 }), 'ground', 0.7));
     if (km) km.receiveShadow = true;
     add(lip, MT.weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 'ground', 0.9));
+    add(gIsle, layer(grassTex, 1.2)); add(cem, layer(yard.map, 1.2, 0xe9e6de, { normalMap: yard.normalMap, roughness: 0.9 }));
     add(ped, layer(brickTex, 2, 0xffffff, { normalMap: brick.normalMap, roughness: 0.86 }));
     add(lipTop, layer(null, 2.4, 0xffffff, { vertexColors: true }, 0.75));
     add(kerbTop, layer(kerbTex, 2.5, 0xffffff, { roughness: 0.9 }, 0.6));
@@ -886,6 +909,91 @@ export async function createWorld(scene) {
     RB.flat(inner.p.filter((p, i, a) => { const q = a[(i + 1) % a.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.01; }), top, 2.4, o.topColor || col);
     return top;
   }
+  // 店屋的屋頂（第 30 版）：一間一間各自的——前面一座山形屋頂，兩間中間一道高出屋面的防火牆，再後面是低一點的後屋。
+  // 以前整個街區蓋一頂大屋頂，從高的地方看像一塊大餅，看不出是一間一間的店。lift 由呼叫的人開關
+  const ROOFS = [['#a8543a', 1], ['#8f4131', 1], ['#b8694a', 1], ['#74443a', 1], ['#77383a', 0], ['#6d7170', 0], ['#7d807d', 0], ['#a0926f', 0], ['#4a6355', 0], ['#74503d', 0], ['#46586f', 0], ['#3f3d3c', 1], ['#a9a9a3', 0], ['#7f7c74', 0]].map(([c, t]) => [COL(c), t]); // 編號跟 tools/data/bays.json 的 roof 一樣；13 = 平屋頂
+  const ROOF_PICK = [0, 1, 2, 2, 3, 3, 3, 5, 5, 5, 5, 6, 6, 6, 6, 6, 7, 7, 11, 12];
+  function shopRoofs(b, poly, H, inner, parapet) {
+    const n = poly.length, E = [];
+    for (let i = 0; i < n; i++) { const a = poly[i], c = poly[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1e-6; E.push({ a, L, u: [(c[0] - a[0]) / L, (c[1] - a[1]) / L], n: [-(c[1] - a[1]) / L, (c[0] - a[0]) / L] }); }
+    roofB.flat(poly, H - 0.05, 1, COL('#6b675f'));                                                     // 底：後面的天井、平台
+    const clip = (P, f) => { const o = []; for (let k = 0; k < P.length; k++) { const p = P[k], q = P[(k + 1) % P.length], a = f(p), c = f(q); if (a >= 0) o.push(p); if ((a > 0 && c < 0) || (a < 0 && c > 0)) { const t = a / (a - c); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } return o; };
+    const fire = COL('#c9c3b4'), SL = 0.42;
+    let units = inner.units, street = inner.street;
+    if (!units.length) { // 沒有臨街的一排（夾在巷子裡的公寓）：照最長的那兩邊蓋
+      const M = Math.max(...E.map((e) => e.L)); street = E.map((e) => e.L > M * 0.75); units = [];
+      E.forEach((e, i) => { if (street[i]) { const m = Math.max(1, Math.round(e.L / 5.6)); for (let j = 0; j < m; j++) units.push({ i, j, x0: e.L * j / m, x1: e.L * (j + 1) / m, tall: false, h: hash(b.id * 31 + i * 97 + j) }); } });
+    }
+    for (const q of units) {
+      const e = E[q.i], W = (x, d) => [e.a[0] + e.u[0] * x + e.n[0] * d, e.a[1] + e.u[1] * x + e.n[1] * d];
+      // 往裡面可以蓋多深：碰到對面那條街的房子就各分一半
+      let D = 40, half = false;
+      for (const x of [q.x0 + 0.4, (q.x0 + q.x1) / 2, q.x1 - 0.4]) {
+        const p = W(x, 0.05); let best = 1e9, hit = -1;
+        for (let k = 0; k < n; k++) { if (k === q.i || k === (q.i + 1) % n || k === (q.i + n - 1) % n) continue; const g = E[k], den = e.n[0] * g.n[0] + e.n[1] * g.n[1]; if (den > -1e-6) continue; const t = -((p[0] - g.a[0]) * g.n[0] + (p[1] - g.a[1]) * g.n[1]) / den; const s = (p[0] + e.n[0] * t - g.a[0]) * g.u[0] + (p[1] + e.n[1] * t - g.a[1]) * g.u[1]; if (t > 0.3 && s > -0.01 && s < g.L + 0.01 && t < best) { best = t; hit = k; } }
+        const h = hit >= 0 && street[hit] && E[hit].n[0] * e.n[0] + E[hit].n[1] * e.n[1] < -0.5, t = h ? best / 2 : best; if (t < D) { D = t; half = h; }
+      }
+      if (D < 1.5) continue;
+      const Z = b.ur?.[q.i]?.[q.j] === 13 ? [[0, 0.02], [D, 0.02]] : half && D <= 8.5 ? [[0, 0], [D, D * SL]] : D <= 11 ? [[0, 0], [D / 2, D / 2 * SL], [D, 0.05]] : (() => { // 深的店屋：前後好幾座山形屋頂接在一起，後面的矮一點
+          const m = Math.max(1, Math.round(D / 10)), g = D / m, o = [[0, 0]]; for (let k = 0; k < m; k++) { const pk = k ? g / 2 * SL * (0.55 + ((q.h >>> (k * 3)) & 3) * 0.13) : g / 2 * SL; o.push([g * (k + 0.5), pk], [g * (k + 1), k === m - 1 && !half ? 0.05 : 0.12]); } return o; })();
+      const zAt = (d) => { if (d <= 0) return d * SL; for (let k = 1; k < Z.length; k++) if (d <= Z[k][0]) { const [d0, z0] = Z[k - 1], [d1, z1] = Z[k]; return z0 + (z1 - z0) * (d - d0) / (d1 - d0); } return Z[Z.length - 1][1]; };
+      const pv = E[(q.i + n - 1) % n], nx = E[(q.i + 1) % n], sp = street[(q.i + n - 1) % n], sn = street[(q.i + 1) % n];
+      const cx = (p, r) => p.u[0] * r.u[1] - p.u[1] * r.u[0] > 0.03;       // 凹進去的角（街道往外彎）不用切
+      const lim = [[pv, sp, cx(pv, e)], [nx, sn, cx(e, nx)]].filter((g) => g[2]).map(([g, st]) => (P) => { const w = W(P[0], P[1]), dd = (w[0] - g.a[0]) * g.n[0] + (w[1] - g.a[1]) * g.n[1]; return st ? dd - Math.max(0, P[1]) + (P[1] < 0 ? 0.6 : 0) : dd + 0.02; }); // 轉角：兩條街的屋頂在角平分線接起來
+      // 最邊上那一間：側牆是斜的話，屋頂跟著側牆斜過去（xa、xb＝離街 d 公尺的地方，左右兩側的牆在哪裡）
+      const slant = (g, ok) => { const dn = g.u[0] * e.n[0] + g.u[1] * e.n[1], k = Math.abs(dn) < 0.35 ? 0 : (g.u[0] * e.u[0] + g.u[1] * e.u[1]) / dn; return ok && Math.abs(k) < 1.3 ? k : 0; };
+      const ka = slant(pv, q.x0 < 0.01 && !sp && cx(pv, e)), kb = slant(nx, q.x1 > e.L - 0.01 && !sn && cx(e, nx)), xa = (d) => q.x0 + ka * d, xb = (d) => q.x1 + kb * d;
+      const own = b.ur?.[q.i]?.[q.j], rf = own >= 0 ? own : ROOF_PICK[(q.h >>> 6) % ROOF_PICK.length], k0 = 0.9 + ((q.h >>> 12) & 7) * 0.025;
+      const kn = [parapet ? 0 : -0.55, ...Z.slice(1).map((z) => z[0])];
+      for (let k = 0; k < kn.length - 1; k++) {
+        if (q.tall && kn[k] < q.dp - 3) continue;                 // 這一間比較高：前面那段是 extra() 加蓋的樓層，屋頂在下面另外畫
+        let P = [[xa(kn[k]), kn[k]], [xb(kn[k]), kn[k]], [xb(kn[k + 1]), kn[k + 1]], [xa(kn[k + 1]), kn[k + 1]]];
+        for (const f of lim) if (P.length > 2) P = clip(P, f);
+        if (P.length < 3) continue;
+        const gm = k >> 1, [col, tile] = ROOFS[gm && (q.h >>> (gm + 2)) & 1 ? ROOF_PICK[(q.h >>> (6 + gm * 3)) % ROOF_PICK.length] : rf], RB = tile ? tileB : roofB;
+        const back = k & 1 && Z.length > 2, s0 = RB.count, zs = P.map((p) => zAt(p[1])), A = P.map((p, m) => { const w = W(p[0], p[1]); return [w[0], H + zs[m], -w[1]]; });
+        const v1 = [A[1][0] - A[0][0], A[1][1] - A[0][1], A[1][2] - A[0][2]], v2 = [A[2][0] - A[0][0], A[2][1] - A[0][1], A[2][2] - A[0][2]], N = [v1[1] * v2[2] - v1[2] * v2[1], v1[2] * v2[0] - v1[0] * v2[2], v1[0] * v2[1] - v1[1] * v2[0]], l = Math.hypot(...N) || 1, sg = N[1] < 0 ? -1 / l : 1 / l, kk = k0 * (back ? 0.93 : 1) * (gm ? 0.9 : 1);
+        P.forEach((p, m) => { RB.p.push(...A[m]); RB.n.push(N[0] * sg, N[1] * sg, N[2] * sg); RB.c.push(col.r * kk, col.g * kk, col.b * kk); RB.u.push(p[0] / 2.4, p[1] * 1.085 / 2.4); });
+        for (let m = 1; m < P.length - 1; m++) RB.i.push(s0, s0 + m, s0 + m + 1);
+        if (k === 0 && !parapet) { const y = H - 0.55 * SL, a = W(q.x0, -0.55), c = W(q.x1, -0.55); roofB.quad([a[0], y - 0.16, -a[1]], [c[0], y - 0.16, -c[1]], [c[0], y, -c[1]], [a[0], y, -a[1]], null, COL('#cfc6b2')); }
+      }
+      if (q.tall && q.pitch) { // 加蓋的樓層上面：一座山形屋頂，兩側封起來
+        const T = H + q.up, dp = q.dp, zt = (d) => 0.05 + (d < dp / 2 ? d : dp - d) * SL, [col, tile] = ROOFS[rf === 13 ? 5 : rf], RB = tile ? tileB : roofB;
+        for (const [d0, d1] of [[0.1, dp / 2], [dp / 2, dp + 0.3]]) {
+          let P = [[q.x0, d0], [q.x1, d0], [q.x1, d1], [q.x0, d1]]; for (const f of lim) if (P.length > 2) P = clip(P, f); if (P.length < 3) continue;
+          const s0 = RB.count, y = 1 / Math.hypot(1, SL), sg = d0 < 1 ? -1 : 1, kk = k0 * (sg > 0 ? 0.93 : 1);
+          for (const p of P) { const w = W(p[0], p[1]); RB.p.push(w[0], T + zt(p[1]), -w[1]); RB.n.push(e.n[0] * sg * SL * y, y, -e.n[1] * sg * SL * y); RB.c.push(col.r * kk, col.g * kk, col.b * kk); RB.u.push(p[0] / 2.4, p[1] * 1.085 / 2.4); }
+          for (let m = 1; m < P.length - 1; m++) RB.i.push(s0, s0 + m, s0 + m + 1);
+        }
+        const mate = units.find((r) => r.i === q.i && r.j === q.j + 1 && r.tall && r.pitch && r.up === q.up && r.dp === q.dp);
+        for (const x of mate ? [q.x0] : [q.x0, q.x1]) {
+          let d1 = dp; for (const f of lim) while (d1 > 0.5 && f([x, d1]) < -0.05) d1 -= 0.5; if (d1 < 0.8) continue;
+          const ks = [0.1, dp / 2, dp].filter((d) => d < d1 - 0.05).concat(d1), pt = (o, d, y) => { const w = W(x + o, d); return [w[0], y, -w[1]]; };
+          for (let k = 0; k < ks.length - 1; k++) {
+            const da = ks[k], dc = ks[k + 1], za = T + zt(da) + 0.28, zc = T + zt(dc) + 0.28;
+            roofB.quad(pt(-0.1, dc, T - 0.1), pt(-0.1, da, T - 0.1), pt(-0.1, da, za), pt(-0.1, dc, zc), null, fire); roofB.quad(pt(0.1, da, T - 0.1), pt(0.1, dc, T - 0.1), pt(0.1, dc, zc), pt(0.1, da, za), null, fire);
+            roofB.quad(pt(-0.1, da, za), pt(0.1, da, za), pt(0.1, dc, zc), pt(-0.1, dc, zc), null, fire);
+          }
+        }
+      }
+      // 防火牆：每一間的左緣一道，最後一間（或右邊那間比較高）再加右緣
+      const last = !units.some((r) => r.i === q.i && r.j === q.j + 1 && !r.tall);
+      for (const xs of last ? [xa, xb] : [xa]) {
+        let d1 = D; for (const f of lim) { if (f([xs(D), D]) < 0) { let lo = 0, hi = D; for (let m = 0; m < 14; m++) { const md = (lo + hi) / 2; if (f([xs(md), md]) < 0) hi = md; else lo = md; } d1 = Math.min(d1, lo); } }
+        if (d1 < 0.8) continue;
+        const ks = [parapet ? 0.02 : -0.3, ...Z.map((z) => z[0]).filter((d) => d > 0.05 && d < d1 - 0.05), d1], tw = 0.12, up = 0.3;
+        for (let k = 0; k < ks.length - 1; k++) {
+          if (q.tall && ks[k] < q.dp - 3) continue;
+          const da = ks[k], dc = ks[k + 1], za = H + zAt(da) + up, zc = H + zAt(dc) + up, pt = (o, d, y) => { const w = W(xs(d) + o, d); return [w[0], y, -w[1]]; }, y0 = H - 0.12;
+          roofB.quad(pt(-tw, dc, y0), pt(-tw, da, y0), pt(-tw, da, za), pt(-tw, dc, zc), null, fire); roofB.quad(pt(tw, da, y0), pt(tw, dc, y0), pt(tw, dc, zc), pt(tw, da, za), null, fire);
+          if (da < 12) roofB.quad(pt(-tw, da, za), pt(tw, da, za), pt(tw, dc, zc), pt(-tw, dc, zc), null, fire);
+          if (k === 0) roofB.quad(pt(-tw, da, y0), pt(tw, da, y0), pt(tw, da, za), pt(-tw, da, za), null, fire);
+          if (k === ks.length - 2) roofB.quad(pt(tw, dc, y0), pt(-tw, dc, y0), pt(-tw, dc, zc), pt(tw, dc, zc), null, fire);
+        }
+      }
+      if (!half) { const a = W(xa(D), D), c = W(xb(D), D), y = H + zAt(D); if (y > H + 0.1) roofB.quad([c[0], H - 0.1, -c[1]], [a[0], H - 0.1, -a[1]], [a[0], y, -a[1]], [c[0], y, -c[1]], null, COL('#a9a396')); }
+    }
+  }
   world.addWalls = addWalls;
   world.addRoof = addRoof;
 
@@ -906,9 +1014,9 @@ export async function createWorld(scene) {
   for (const q of river.props) lmk.prop(q.k, q.x, q.y, { to: q.to, exact: true }); // 河濱的檔口、碼頭亭、白塔…（位置在 js/riverside.js）
   if (D.special.dun) { const d = D.special.dun; world.dunBuilt = lmk.prop('dun', d.x, d.y, d.f && { to: [d.x + d.f[0] * 100, d.y + d.f[1] * 100], exact: true }); } // 州議會：第 22 版起是地標等級的模型（js/lm/dun.js），landmarks.js 裡舊的那一個不蓋了 // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡
   // 河邊的涼亭：瓦頂、木天花板、樑和方柱
-  function shelter(poly, H) {
+  function shelter(poly, H, rf) {
     const cen = centroid(poly), B = shops.core.get(cen[0], -cen[1], 'trim'), cream = COL('#d9d0bd'), wood = COL('#8a6246'), n = poly.length;
-    addRoof(poly, H + 0.1, { inset: 2.4, rise: 1.5, overhang: 0.7, tile: true, fascia: COL('#e6dfcf'), color: COL('#a8543a') });
+    addRoof(poly, H + 0.1, { inset: 2.4, rise: rf ? 0.7 : 1.5, overhang: 0.7, tile: !rf, fascia: COL('#e6dfcf'), color: rf ? ROOFS[rf][0] : COL('#a8543a') });
     const O = offsetPoly(poly, -0.66), q = (p, y) => [p[0], y, -p[1]];
     if (n === 4) B.quad(q(O[0], H), q(O[3], H), q(O[2], H), q(O[1], H), [0, 0, 4, 4], wood, [0.5, 0.5, 0.5, 0.5]);
     const bar = (a, b, y0, y1, hw, col) => {
@@ -948,7 +1056,7 @@ export async function createWorld(scene) {
       const inner = shops.building(poly, b, { y0, parapet, cellUV, wallB: () => WB });
       // 屋頂：照平地蓋，蓋完抬到這一棟的基準高度（斜坡上是最高那一間的地板）
       lift.begin(); lift.touch(roofB); lift.touch(tileB);
-      addRoof(poly, H, { inset: 4.2, rise: 2.5, overhang: parapet ? 0 : 0.8, tile: true, fascia: parapet ? null : COL('#cfc6b2'), color: PAL.shopRoof[hash(id) % PAL.shopRoof.length], topColor: COL('#a07a68') });
+shopRoofs(b, poly, H, inner, parapet);
       lift.end(inner.ref || 0);
       if (!overWater) wallPoly(inner);
       blockView(poly, H + (inner.ref || 0), 3.4);
@@ -974,6 +1082,12 @@ export async function createWorld(scene) {
       const tint = COL(b.n === 'Chinese History Museum' ? '#f3d9d2' : '#f6f3ea');
       addWalls(poly, { seed: id, bayW: 4.6, floors, y0, tint: () => tint });
       addRoof(poly, H, { inset: 3.4, rise: 2.4, overhang: 0.6, tile: true, color: COL('#8a5a45'), topColor: COL('#7a5142') });
+    } else if (b.k === 'hall') { // 不是店屋的獨棟（教堂、學校、老房子；tools/build_bays.py 的 HALL）：素牆、一座大屋頂
+      H = 4.0 + (b.lv - 1) * 3.5;
+      const tint = COL(b.wall || '#ece8dc'), rc = ROOFS[b.rf ?? 5];
+      addWalls(poly, { seed: id, bayW: 4.4, floors: floorsOf(b.lv, 4.0, 3.5, () => (b.rf === 13 ? CELL.MG : CELL.HU), () => (b.rf === 13 ? CELL.MF1 : CELL.HU)).concat(b.rf === 13 ? [{ h: 0.9, cell: () => CELL.PLAIN }] : []), y0, tint: () => tint });
+      if (b.rf === 13) { roofB.flat(poly, H, 1, COL('#8e8b84')); H += 0.9; }
+      else addRoof(poly, H, { inset: Math.min(7, Math.sqrt(area2(poly)) * 0.22), rise: Math.min(3.2, Math.sqrt(area2(poly)) * 0.11), overhang: 0.7, tile: !!rc[1], color: rc[0], topColor: rc[0] });
     } else if (b.k === 'temple') {
       H = 5.6;
       addWalls(poly, { seed: id, bayW: 5, floors: [{ h: H, cell: () => CELL.TW }], y0, tint: () => COL('#c8362b') });
@@ -995,7 +1109,7 @@ export async function createWorld(scene) {
     } else if (b.k === 'roof') {
       // 開放式的棚子：只有柱子和屋頂
       H = 4.4;
-      shelter(poly, H);
+      shelter(poly, H, b.rf);
     } else {
       H = 3.3;
       addWalls(poly, { seed: id, bayW: 6, floors: [{ h: H, cell: () => CELL.PLAIN }], y0, tint: () => COL('#e6dfd0') });
@@ -1003,7 +1117,7 @@ export async function createWorld(scene) {
     }
     lift.end(SITE.ref, SITE.sloped ? SITE.ref - SITE.lo + 0.3 : 0); // 第二個數：貼地的東西（棚子的柱腳）往下伸到最低的地方
     if (b.k !== 'roof' && !overWater) wallPoly(poly);
-    if (b.k === 'modern' || b.k === 'heritage' || b.k === 'temple') blockView(poly, H + SITE.ref - 1.2, 0.5);
+    if (b.k === 'modern' || b.k === 'heritage' || b.k === 'temple' || (b.k === 'hall' && b.lv > 1)) blockView(poly, H + SITE.ref - 1.2, 0.5);
   }
 
   // 圍籬外面的背景（js/backdrop.js）
@@ -1449,9 +1563,9 @@ export async function createWorld(scene) {
             parked.push({ type, x, z, h, color: COLORS[(hk >>> 16) % COLORS.length], ids, taken: false });
             // 停車格：車頭車尾各一條白線
             for (const t of [-3.0, 3.0]) {
-              const cx = x + ux * t, cz = z - uy * t, px = -uy * side, pz = -ux * side;
-              marks.quad([cx - ux * 0.06 + px * 1.0, MARK_Y, cz + uy * 0.06 + pz * 1.0], [cx + ux * 0.06 + px * 1.0, MARK_Y, cz - uy * 0.06 + pz * 1.0],
-                [cx + ux * 0.06 - px * 1.25, MARK_Y, cz - uy * 0.06 - pz * 1.25], [cx - ux * 0.06 - px * 1.25, MARK_Y, cz + uy * 0.06 - pz * 1.25], null, null, [0, 1, 0]);
+              const cx = x + ux * t, cz = z - uy * t, px = -uy * side, pz = -ux * side, wd = side > 0 ? 0.06 : -0.06;
+              marks.quad([cx - ux * wd + px * 1.0, MARK_Y, cz + uy * wd + pz * 1.0], [cx + ux * wd + px * 1.0, MARK_Y, cz - uy * wd + pz * 1.0],
+                [cx + ux * wd - px * 1.25, MARK_Y, cz - uy * wd - pz * 1.25], [cx - ux * wd - px * 1.25, MARK_Y, cz + uy * wd - pz * 1.25], null, null, [0, 1, 0]);
             }
           }
           carry = d - L;
@@ -1462,13 +1576,14 @@ export async function createWorld(scene) {
     (D.lotRows || []).forEach((row, ri) => {
       const ax = row.a[0], az = -row.a[1], bx = row.b[0], bz = -row.b[1], L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, dx = row.d[0], dz = -row.d[1];
       const n = Math.floor(L / row.pitch), h = Math.atan2(dx, dz), m0 = (L - n * row.pitch) / 2, hl = row.len / 2;
-      const line = (lx, lz) => marks.quad([lx - ux * 0.05 - dx * hl, MARK_Y, lz - uz * 0.05 - dz * hl], [lx + ux * 0.05 - dx * hl, MARK_Y, lz + uz * 0.05 - dz * hl],
-        [lx + ux * 0.05 + dx * hl, MARK_Y, lz + uz * 0.05 + dz * hl], [lx - ux * 0.05 + dx * hl, MARK_Y, lz - uz * 0.05 + dz * hl], null, null, [0, 1, 0]);
+      const wd = uz * dx - ux * dz > 0 ? 0.05 : -0.05; // 四角的順序要讓面朝上，不然白線被當成背面、變暗
+      const line = (lx, lz) => marks.quad([lx - ux * wd - dx * hl, MARK_Y, lz - uz * wd - dz * hl], [lx + ux * wd - dx * hl, MARK_Y, lz + uz * wd - dz * hl],
+        [lx + ux * wd + dx * hl, MARK_Y, lz + uz * wd + dz * hl], [lx - ux * wd + dx * hl, MARK_Y, lz - uz * wd + dz * hl], null, null, [0, 1, 0]);
       let prev = false;
       for (let k = 0; k < n; k++) {
         const x = ax + ux * (m0 + (k + 0.5) * row.pitch), z = az + uz * (m0 + (k + 0.5) * row.pitch);
         let clear = true;
-        for (const t of [-2.4, -1.2, 0, 1.2, 2.4]) if (world.roadDist(x + dx * t, z + dz * t) < 0.5) clear = false;
+        for (const t of [-0.96, -0.5, 0, 0.5, 0.96].map((v) => v * hl)) if (world.roadDist(x + dx * t, z + dz * t) < 0.25) clear = false;
         if (!clear) { prev = false; continue; }
         if (!prev) line(x - ux * row.pitch / 2, z - uz * row.pitch / 2);
         line(x + ux * row.pitch / 2, z + uz * row.pitch / 2);

@@ -88,6 +88,13 @@ import brookeCafe from './lm/brooke_cafe.js';
 import tuneHotel from './lm/tune_hotel.js';
 import policeCentral from './lm/police_central.js';
 import brookeMemorial from './lm/brooke_memorial.js';
+import cimbRow from './lm/cimb_row.js';
+import bemBuilding from './lm/bem_building.js';
+import busasiaRow from './lm/busasia_row.js';
+import kapitRow from './lm/kapit_row.js';
+import hinAnn from './lm/hin_ann.js';
+import haiyenRow from './lm/haiyen_row.js';
+import greenArchRow from './lm/green_arch_row.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
 import dun from './lm/dun.js';
@@ -96,6 +103,14 @@ import indiaStreet from './lm/india_street.js';
 // 名稱要跟 kuching.json 裡 buildings[].n 一樣；地圖上沒有名字的建築用「#編號」（buildings[].id）。face：正面朝哪——{ to: [東, 北] } 朝著那個點（資料座標）
 // keep：[x0, x1, z0, z1]（地標的局部座標）外框以外另外要空出來的一塊（雨遮底下、前院）：路燈、護柱、花槽不要長在這裡
 export const LANDMARKS = {
+  // 第 29 版：Tunku Abdul Rahman／Abell 路口到貓柱（使用者 2026-12-28：「這些店屋在游戲裏都不正確」）
+  '#13545': { build: cimbRow, face: { to: [602, -300] } },          // CIMB 那一排：路口東北角的停車場後面
+  '#76339': { build: bemBuilding, face: { to: [560, -292] } },      // 路口西南角的粉紅鋸齒樓（BEM Grace、Feast & Furious）
+  '#97917': { build: busasiaRow, face: { to: [598, -270] } },       // 幼蘋樓（BusAsia、東馬一條龍）、RJ Cafe、Wisma Ho Ho Lim
+  '#97918': { build: kapitRow, face: { to: [578, -400] } },         // 加帛旅社和往東七間
+  '#13913': { build: hinAnn, face: { to: [556, -360] } },           // 興安會館、XPAX、CPH Travel、My Place、海園燕窩、Bo-ni
+  '#73998': { build: haiyenRow, face: { to: [520, -345] } },        // 人間茶坊、福海點心、源福肉乾…西側山牆是漁夫壁畫
+  '#13587': { build: greenArchRow, face: { to: [508, -370] } },     // 青天書店、海華樓、Nasi Lemak Bamboo；東面是綠框拱窗的白山牆
   // 第 27 版：大伯公廟整組照街景重蓋（取代使用者給的 ChatGPT 模型）。蓋的時候用自己的座標（tpk_plan.js 的 T），face 只是給預覽和外框用
   '#85008': { build: policeCentral, face: { to: [-674, -168] } },                       // 中央警局：寶藍尖拱、藍屋瓦，正面朝 Jalan Khoo Hun Yeang
   '#89505': { build: brookeCafe, face: { to: [-39.5, -245.7] } },                       // James Brooke Bistro & Cafe：河濱公園裡的木造開放餐廳，正面朝西南
@@ -167,6 +182,7 @@ const SOLID = {
   'Harbour View Hotel': [30, 9], 'Hilton Kuching': [9, 8], 'Wisma Bukit Mata Kuching': [14, 6], 'Wisma Hasil': [20, 6], 'Merdeka Palace Hotel & Suites': [14, 8], 'Plaza Merdeka': [12, 8],
   'Riverside Shopping Complex': [11, 11], 'Riverbank Suites': [10, 8], 'Sarawak Plaza': [11, 8], 'Tun Jugah Mall': [12, 8], 'Abell Hotel': [18, 5], 'City Inn': [14, 5], 'Centrepoint Shopping Centre': [10, 5],
   'The Hills': [10, 8], 'Lagenda': [16, 8], '#37280': [16, 6], '#85008': [7, 3], 'Yayasan Sarawak Building': [16, 7], '#39823': [9, 4.5], 'Plaza Aurora': [10, 6],
+  '#13545': [9.5, 3.5], '#76339': [10, 5], '#97917': [9, 4.5], '#97918': [7, 5], '#13913': [4, 5], '#73998': [2.9, 5], '#13587': [3.4, 5],
 };
 
 // 不是建築的地標（雕像、柱子）：擺在地圖上的一個點，場地是那個點周圍 size 公尺見方的一塊
@@ -182,7 +198,7 @@ export const PROPS = {
   'astana-landing': { build: astanaLanding, size: 10, face: { to: [-438.4, 246.6], exact: true }, keep: 7 },   // 總督府的碼頭亭、圍牆、草坡上的 ASTANA 字
   memorial: { build: brookeMemorial, size: 10, face: { to: [-464.3, 68], exact: true }, keep: 4 },              // 舊法院前的布洛克紀念碑
   'abell-street': { build: abellStreet, size: 4 },   // 貓柱安全島的綠籬、石板路、路口的欄杆（座標寫在檔案裡）
-  'cat-column': { build: catColumn, size: 8, face: { to: [500, -351], exact: true } },   // 貓柱（浮羅岸路口）：正面朝西邊的浮羅岸路
+  'cat-column': { build: catColumn, size: 8, face: { to: [503, -347.8], exact: true } },   // 貓柱（浮羅岸路口）：正面朝西邊的浮羅岸路
   'cat-family': { build: catFamily, size: 9, face: { to: [380, -205], exact: true } },   // 貓家族雕像（McDonald's 前面的安全島）：大白貓朝西
   dun: { build: dun, size: 160, face: { to: [-251.7, 177.4], exact: true }, keep: 84 },  // 砂拉越州議會大廈（北岸）：金色傘形屋頂、九角星平面，蓋在河邊的草丘上，正面朝西南對著河（world.js 會照地圖資料的 special.dun.f 給正確的方向）。keep：這個半徑裡不放路燈護柱
 };

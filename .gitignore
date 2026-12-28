@@ -2,3 +2,4 @@ dist/
 dist.tmp/
 shots/
 __pycache__/
+js/data/kuching-occupancy.png

@@ -106,6 +106,8 @@ import goodHope from './lm/good_hope.js';
 import templeShell from './lm/temple_st_shell.js';
 import bukitMata from './lm/bukit_mata.js';
 import hokkienRow from './lm/hokkien_row.js';
+import bazaarWhite from './lm/bazaar_white.js';
+import opengGrey from './lm/openg_grey.js';
 import chungHing from './lm/chung_hing.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
@@ -115,6 +117,9 @@ import indiaStreet from './lm/india_street.js';
 // 名稱要跟 kuching.json 裡 buildings[].n 一樣；地圖上沒有名字的建築用「#編號」（buildings[].id）。face：正面朝哪——{ to: [東, 北] } 朝著那個點（資料座標）
 // keep：[x0, x1, z0, z1]（地標的局部座標）外框以外另外要空出來的一塊（雨遮底下、前院）：路燈、護柱、花槽不要長在這裡
 export const LANDMARKS = {
+  // 第 35 版：海唇街（使用者 2026-12-28：「靠近舊法庭這邊，也不對喔，這邊的建築也幫我調整」）
+  '#3029': { build: bazaarWhite, face: { to: [-436, 26], exact: true } },           // 舊法庭對面的轉角白樓（Main Bazaar 2～6 號）：圓轉角、直鰭片
+  '#90738': { build: opengGrey, face: { to: [-459.7, -13.9], exact: true } },       // 白樓南邊隔一條空巷的灰樓（以前是銀行）：凹進去的花崗石板子、直鰭片
   // 第 29 版：Tunku Abdul Rahman／Abell 路口到貓柱（使用者 2026-12-28：「這些店屋在游戲裏都不正確」）
   '#13545': { build: cimbRow, face: { to: [602, -300] } },          // CIMB 那一排：路口東北角的停車場後面
   '#76339': { build: bemBuilding, face: { to: [560, -292] } },      // 路口西南角的粉紅鋸齒樓（BEM Grace、Feast & Furious）
@@ -199,6 +204,7 @@ export const LANDMARKS = {
 
 // 整棟是實心的大樓：[從地面到這個高度都擋得住視線（保守一點）, 外框往內縮幾公尺]；後面可以再加 [四邊形（資料座標）, 高度]：外框裡只有一塊是高的、或外框縮不進實牆的
 const SOLID = {
+  '#3029': [0, 0, [[-419.3, -7.1], [-430.7, 0.7], [-434.7, -5.3], [-423.3, -13.0]], 10.5], '#90738': [0, 0, [[-442.9, -15.9], [-450.2, -27.9], [-440.7, -33.7], [-433.4, -21.7]], 13.3],
   'Harbour View Hotel': [30, 9], 'Hilton Kuching': [9, 8], 'Wisma Bukit Mata Kuching': [14, 6], 'Wisma Hasil': [20, 6], 'Merdeka Palace Hotel & Suites': [14, 8], 'Plaza Merdeka': [12, 8],
   'Riverside Shopping Complex': [11, 11], 'Riverbank Suites': [10, 8], 'Sarawak Plaza': [11, 8], 'Tun Jugah Mall': [12, 8], 'Abell Hotel': [18, 5], 'City Inn': [14, 5], 'Centrepoint Shopping Centre': [10, 5],
   'The Hills': [10, 8], 'Lagenda': [16, 8], '#37280': [16, 6], '#85008': [7, 3], 'Yayasan Sarawak Building': [16, 7], '#39823': [9, 4.5], 'Plaza Aurora': [10, 6],

@@ -1156,7 +1156,12 @@ GREY_KERB = flat([(-432.2, 13.4), (-437.6, 10.8), (-452.5, -17.0), (-443.0, -16.
 WHITE_KERB = flat([(-472, 46), (-443, 26), (-441, 12), (-474, -56), (-482, -52), (-450, 12), (-474, 36)])
 no_park += [[-472.0, 50.0, 22.0], [-440.0, 20.0, 10.0]]                                          # 舊法庭前面、路口
 for _x, _y, _k, _s in [(-205.0, -112.5, 1, 0.95), (-192.0, -118.5, 1, 1.0), (-169.0, -124.5, 1, 1.05), (-155.5, -126.0, 1, 1.0), (-155.0, -138.0, 1, 1.1), (-140.5, -137.5, 1, 1.05), (-127.5, -147.5, 1, 1.05), (-141.0, -150.5, 1, 1.0), (-232.0, -103.0, 1, 0.95), (-126.5, -156.0, 2, 1.2)]: trees.append([_x, _y, _k, _s])      # 海唇街東段河邊：衛星圖上是連成一片的樹蔭
+# ---- 第 36 版：北岸——大旗桿的廣場、州議會前面的河岸、樹林（形狀都在 tools/north_bank.py）
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import north_bank   # noqa: E402
+north_bank.apply_map(houses, trees, roads, peds, pois, parks)
 data = {
+    'ibu': north_bank.GEO,
     'isleEdge': ISLE_EDGE, 'siam': SIAM, 'siamWalk': SIAM_WALK, 'whiteKerb': WHITE_KERB, 'greyKerb': GREY_KERB, 'flush': flat([(-491.5, 54.5), (-489.5, 49), (-475, 37), (-470.2, 38.0), (-470.2, 42), (-482, 52)]),
     'hx': round(HX, 1), 'hy': round(HY, 1),
     'south': flat(SOUTH), 'north': flat(NORTH),

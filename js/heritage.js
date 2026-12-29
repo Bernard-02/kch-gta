@@ -75,6 +75,8 @@ import barrackBlock from './lm/barrack_block.js';
 import wismaEmpire from './lm/wisma_empire.js';
 import borneoMuseum from './lm/borneo_museum.js';
 import astana from './lm/astana.js';
+import ibuPertiwi from './lm/ibu_pertiwi.js';
+import dunFront from './lm/dun_front.js';
 import astanaLanding from './lm/astana_landing.js';
 import marian from './lm/marian.js';
 import stMary from './lm/st_mary.js';
@@ -230,6 +232,8 @@ export const PROPS = {
   'wf-pergola': { build: wfPergola, size: 14 }, 'wf-pergola-long': { build: wfPergolaLong, size: 18 },
   'wf-tent-satay': { build: (s, k) => wfSatay(s, k), size: 6 }, 'wf-tent-gula': { build: (s, k) => wfGula(s, k), size: 6 }, 'wf-tent-souvenir': { build: (s, k) => wfSouvenir(s, k), size: 6 },
   'astana-landing': { build: astanaLanding, size: 10, face: { to: [-438.4, 246.6], exact: true }, keep: 7 },   // 總督府的碼頭亭、圍牆、草坡上的 ASTANA 字
+  'ibu-pertiwi': { build: ibuPertiwi, size: 14 },   // 大旗桿和 Dataran Ibu Pertiwi：底座、看台、亭子、水階、河邊的紅瓦長屋（座標在 D.ibu）
+  'dun-front': { build: dunFront, size: 14 },         // 州議會前面的河岸廣場：弧形看台、斜面、步道（座標在 D.ibu.dun）
   memorial: { build: brookeMemorial, size: 10, face: { to: [-464.3, 68], exact: true }, keep: 4 },              // 舊法院前的布洛克紀念碑
   wawasan: { build: wawasan, size: 4 },   // Jalan Wawasan 爬坡段的擋土牆、欄杆、有頂的斜坡走廊（位置和高度照 terrain.json 的 win）
   'bazaar-median': { build: bazaarMedian, size: 4 },   // 海唇街分隔島：花盆、T 字路燈、電線、布旗、路名牌（座標寫在檔案裡）

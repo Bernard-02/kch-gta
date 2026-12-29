@@ -68,7 +68,7 @@ for name, line, sgn in (('south', D['south'], -1), ('north', D['north'], 1)):
     out['brick'] += keep
 # ---- 步道：只有穿過草地的那幾段鋪磚（穿過廣場、停車場、後院的不另外畫一條，不然又是一條紅的切過灰的）
 N = un(D['north']); nland = Polygon(N + [(N[-1][0], FAR), (N[0][0], FAR)]).buffer(0).intersection(view)
-grass = unary_union([parks, nland]).difference(unary_union([drive, bld, decks, mall])); done = unary_union(out['brick']); paths = []
+grass = parks.difference(nland).difference(unary_union([drive, bld, decks, mall])); done = unary_union(out['brick']); paths = []
 for r in D['peds']:
     if r.get('a') or r.get('s') or r['t'] == 'pedestrian': continue
     g = LineString(un(r['p'])).buffer(r['w'] / 2, cap_style='flat', join_style='round').intersection(grass).difference(done)
@@ -164,6 +164,13 @@ out['cement'] += [q for q in polys(carve('brick', SB)) if q.area > 0.05]      # 
 gam = max((r for r in D['roads'] if r.get('n') == 'Jalan Gambier'), key=lambda r: r['w']); wave = Polygon([(-466.9, 35.0), (-464.0, 44.5), (-458.5, 53.0), (-474.0, 68.5), (-477.0, 65.5), (-487.0, 55.5), (-489.0, 48.0), (-475.0, 38.0)]).intersection(road.buffer(-0.02))
 bmw = [(q.buffer(-0.23), q.difference(q.buffer(-0.229)), l, w) for q, l, w in ((wk, bl, 9), (isle, il, 4))]
 D['pave'] = {'court': tri(polys(CT), 0.919), 'grey': tri(polys(grey), True), 'wave': along(wave, LineString([(-492, 65.2), (-481.4, 56.4), (-463.2, 42.4), (-450.0, 32.8)]), 14), 'slate': join(*sl), 'rose': join(*ro), 'octa': join(*[along(a, l, w, 1.5) for a, b, l, w in bmw]), 'edge': join(*[along(b, l, w, 1.5) for a, b, l, w in bmw]), 'brick': tri(out['brick'], True), 'green': tri(out['green']), 'cement': tri(out['cement'])}
+# 北岸（第 36 版）：碎石拼花、花崗石、河邊步道——一層鋪面、每塊一個顏色（tools/north_bank.py）
+import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import north_bank
+nb = north_bank.tints(D, unary_union([drive, bld, decks]).simplify(0.02), nland); T = {'v': [], 'i': [], 'c': [], 'pal': north_bank.PAL}
+for c, g in nb:
+    q = tri([g]); n = len(T['v']) // 2; T['v'] += q['v']; T['i'] += [k + n for k in q['i']]; T['c'] += [c] * (len(q['v']) // 2)
+D['pave']['tint'] = T
 json.dump(D, open(K, 'w'), ensure_ascii=False, separators=(',', ':'))
 print('鋪面：' + '；'.join(stat) + '；三角形 ' + '、'.join(f'{k} {len(q["i"]) // 3}' for k, q in D['pave'].items()))
 if len(sys.argv) > 2:

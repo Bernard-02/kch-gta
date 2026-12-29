@@ -292,6 +292,55 @@ def siew_san_teng(D, base):
     return {'box': list(FINE_BM), 'x0': x0, 'y0': y0, 'step': st, 'nx': len(X), 'ny': len(Y), 'h': [int(round(c * 100)) for row in Z for c in row]}
 
 
+# Riverside Majestic 前面（第 36 版）：架高的停車平台（比馬路高約 0.95 公尺）、東西兩頭的斜坡、酒店前庭；平台白牆下面是比人行道低 1.9 公尺的通道，半地下的店開在那裡。
+# 三張格子：S = 平台、前庭、東邊的停車場；P = 低的通道；N = 人行道（0）。分界線＝majestic.json 的 wall、pit，立面由 js/lm/majestic_front.js 蓋。
+# 高度是街景反算的：平台欄杆腳 +0.95～1.15、主樓東北角的地面 +0.85、停車場最裡面的牆腳 +0.7、通道 −1.9。
+MAJ_BOX = (200.0, -240.0, 340.0, -140.0)
+
+
+def majestic(D, base):
+    M = D['maj']; x0, y0, x1, y1 = MAJ_BOX
+    ramp = lambda t: np.clip(t, 0, 1)   # noqa: E731
+    X, Y = np.arange(x0, x1 + 1, 4.0), np.arange(y0, y1 + 1, 4.0); GX, GY = np.meshgrid(X, Y); A = base(GX, GY)
+    K = LineString([(301.4, -180), (301.6, -188), (306, -191.2), (312.5, -195), (320, -196), (327, -201.2), (335.3, -210.8), (340, -219.6), (346, -232)])
+    d = np.array([[K.distance(Point(x, y)) for x in X] for y in Y])
+    def side(L, P):                             # 帶正負的距離：折線行進方向的右手邊為正
+        ln = LineString(L); out = np.zeros_like(GX)
+        for j in range(len(Y)):
+            for i in range(len(X)):
+                p = Point(X[i], Y[j]); s = ln.project(p); a, b = ln.interpolate(max(0, s - 0.5)), ln.interpolate(s + 0.5)
+                c = (b.x - a.x) * (Y[j] - a.y) - (b.y - a.y) * (X[i] - a.x); out[j, i] = -math.copysign(ln.distance(p), c)
+        return out
+    e_isle = side([(320, -187), (306, -193.2), (292, -199.6), (276, -207)], None)          # 北邊（平台車道）為正
+    e_pl = side([(296, -224), (301.2, -218.7), (309.4, -207.8), (313.2, -197.6), (314, -190)], None)      # 右手邊＝東南（停車場）為正
+    deck = 1.1 * ramp((d - 2.5) / 10.5); court = 1.0 * ramp((d - 4) / 15); lot = 0.8 * ramp((d - 4) / 36)
+    k = smoothstep((e_isle + 2) / 4); h = deck * k + court * (1 - k)
+    k = smoothstep((e_pl + 2.5) / 4.5); h = h * (1 - k) + lot * k
+    h = np.where(GX < 278, 1.1, h) * ramp((GX - 208) / 22)
+    h = np.where(GX > 301, np.where(d < 2.5, 0, h), h)
+    ysouth = np.array([[-226.0 if x > 236 else -212.0 for x in X] for y in Y]); w = 1 - smoothstep((GY - ysouth) / 15)     # 大樓底下慢慢接回原本的坡（看不到）
+    w = np.where(GX >= 284, 1 - smoothstep((GY + 240) / 11), w)
+    h = h * (1 - w) + A * w
+    kx = smoothstep((GX - x0) / 8); h = h * kx + A * (1 - kx)
+    north = np.array([[y > np.interp(x, [q[0] for q in M['kerb']], [q[1] for q in M['kerb']]) + 6 for x in X] for y in Y]); h = np.where(north & (GX > 208), 0, h)
+    h[0, :] = A[0, :]; h[-1, :] = A[-1, :]; h[:, 0] = A[:, 0]; h[:, -1] = A[:, -1]
+    PX, PY = np.arange(260.0, 303, 2.0), np.arange(-194.0, -165, 2.0)
+    hp = np.array([[-1.9 * ramp((298.0 - x) / 11.0) for x in PX] for y in PY])
+    N = np.zeros((2, 2))
+    cm = lambda Z: [int(round(c * 100)) for row in Z for c in row]   # noqa: E731
+    sheets = [{'x0': x0, 'y0': y0, 'step': 4.0, 'nx': len(X), 'ny': len(Y), 'h': cm(h)}, {'x0': 260.0, 'y0': -194.0, 'step': 2.0, 'nx': len(PX), 'ny': len(PY), 'h': cm(hp)}, {'x0': x0, 'y0': y0, 'step': 140.0, 'nx': 2, 'ny': 2, 'h': cm(N)}]
+    W, Q = M['wall'], M['pit']; at = lambda L, x: float(np.interp(x, [q[0] for q in L], [q[1] for q in L]))   # noqa: E731
+    xs = sorted({x0, x1, *(q[0] for q in W), *(q[0] for q in Q)}); slabs = []
+    for a, b in zip(xs, xs[1:]):
+        m = (a + b) / 2; L, ks = [[y0, y0]], [0]; e = 1e-6
+        if W[0][0] < m < W[-1][0]:
+            L.append([round(at(W, a), 3), round(at(W, b), 3)])
+            if Q[0][0] < m < Q[-1][0]: ks.append(1); L.append([round(at(Q, a + e), 3), round(at(Q, b - e), 3)])
+            ks.append(2)
+        slabs.append([a, b, L + [[y1, y1]], ks])
+    return {'box': list(MAJ_BOX), 'sheets': sheets, 'slabs': slabs}
+
+
 def main(path, debug=None):
     D = json.load(open(path, encoding='utf-8'))
     S = json.load(open(os.path.join(HERE, 'data', 'srtm_kuching.json')))
@@ -416,7 +465,7 @@ def main(path, debug=None):
         a, b, c, d = H0[j, i], H0[j, i + 1], H0[j + 1, i], H0[j + 1, i + 1]
         return np.where(u >= v, a + (b - a) * u + (d - b) * v, a + (d - c) * u + (c - a) * v)
     out['win'] = window(D, base, fpts, prior)
-    out['fine'] = [siew_san_teng(D, base)]
+    out['fine'] = [siew_san_teng(D, base)] + ([majestic(D, base)] if D.get('maj') else [])
     dst = os.path.join(os.path.dirname(os.path.abspath(path)), 'terrain.json')
     json.dump(out, open(dst, 'w'), separators=(',', ':'))
     nz = int((h > 0).sum())

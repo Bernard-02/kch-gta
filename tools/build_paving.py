@@ -161,6 +161,15 @@ for k in ('brick', 'green', 'cement'): carve(k, CT)
 grey = carve('brick', Polygon([(-473.5, 37.4), (-468.6, 43.0), (-444.0, 24.0), (-443.0, 12.0), (-470.0, -41.0), (-478.0, -41.0), (-447.9, 13.0), (-449.7, 20.0)]).buffer(0))
 SB = Polygon([(-431.8, 12.8), (-436.5, 10.4), (-451.5, -17.0), (-443.0, -16.0), (-425.5, -17.1), (-353, -66), (-346.8, -72), (-275.5, -120.9), (-272.7, -121.9), (-233.7, -148.5), (-187.8, -168.2), (-166.3, -177.1), (-144.3, -195.4), (-133.7, -186.3), (-128.5, -190.5), (-126, -186.6), (-141, -169.2), (-158, -159.2), (-181, -150.6), (-226, -130.6), (-262, -106.6), (-268, -101.6), (-341, -48.6), (-414, 0.8), (-431.2, 12.6)])
 out['cement'] += [q for q in polys(carve('brick', SB)) if q.area > 0.05]      # 海唇街店家那一側：騎樓外面只有一條窄窄的水泥邊，沒有紅磚人行道（街景 2024-09）
+if D.get('maj'):   # Riverside Majestic 前面（第 36 版）：路緣到花圃是紅磚；兩塊花圃種草；半地下店面前的通道、樓梯平台是素水泥；平台、島、前庭不是紅磚
+    M = D['maj']; P_ = lambda q: Polygon(q).buffer(0)   # noqa: E731
+    walk = P_(M['kerb'] + M['wall'][::-1]).difference(drive); wl = [q for q in M['wall'] if q[0] < 250]; b0 = P_(M['kerb'] + (wl + M['brick'] + [[301.3, -187.5]])[::-1])
+    gW, gE = P_([(266.3, -171.25), (274.0, -173.05), (272.85, -175.55), (266.0, -171.95)]), P_([(279.4, -175.0), (285, -177.45), (290, -180.35), (295, -183.75), (297.75, -186.05), (297.4, -187.3), (296, -187.75), (292.45, -186.7), (291.65, -185.3), (278.95, -176.9)])
+    low = LineString([q for q in M['pit'] if 278.3 < q[0] < 291.5]).buffer(-1.5, single_sided=True); strip = LineString([q for q in M['wall'] if 212 < q[0] < 247]).buffer(0.75, single_sided=True)
+    grass = unary_union([gW, gE, low, strip]).intersection(walk); br = b0.intersection(walk).difference(grass); rest_ = walk.difference(unary_union([br, grass]))
+    for k in ('brick', 'green', 'cement'): carve(k, walk.buffer(0.02))
+    carve('brick', P_([(200, -157.5), (209, -157), (250, -167.6), (288, -190), (297, -192.2), (302.5, -189), (311.9, -195.2), (311.9, -222), (285, -226), (230, -200), (200, -190)]))
+    out['brick'] += [q for q in polys(br) if q.area > 0.05]; out['green'] += [q for q in polys(grass) if q.area > 0.05]; out['cement'] += [q for q in polys(rest_) if q.area > 0.02]
 gam = max((r for r in D['roads'] if r.get('n') == 'Jalan Gambier'), key=lambda r: r['w']); wave = Polygon([(-466.9, 35.0), (-464.0, 44.5), (-458.5, 53.0), (-474.0, 68.5), (-477.0, 65.5), (-487.0, 55.5), (-489.0, 48.0), (-475.0, 38.0)]).intersection(road.buffer(-0.02))
 bmw = [(q.buffer(-0.23), q.difference(q.buffer(-0.229)), l, w) for q, l, w in ((wk, bl, 9), (isle, il, 4))]
 D['pave'] = {'court': tri(polys(CT), 0.919), 'grey': tri(polys(grey), True), 'wave': along(wave, LineString([(-492, 65.2), (-481.4, 56.4), (-463.2, 42.4), (-450.0, 32.8)]), 14), 'slate': join(*sl), 'rose': join(*ro), 'octa': join(*[along(a, l, w, 1.5) for a, b, l, w in bmw]), 'edge': join(*[along(b, l, w, 1.5) for a, b, l, w in bmw]), 'brick': tri(out['brick'], True), 'green': tri(out['green']), 'cement': tri(out['cement'])}

@@ -141,6 +141,8 @@ REAL_PATH = {
     '878833013': ([(609.3, -338.7), (607.4, -353), (605.5, -372.6)], 3.4, 1),        # 加帛旅社那一排東邊的小巷（Lorong 2）：夾在 Hotlink 和 Meritin 中間，接到馬路就停，不要穿過分隔島
     # Jalan Bukit Mata 從山頂往西下坡、繞過壽山亭停車場到大伯公廟（使用者 2026-12-28 晚上：「hilton那邊往下坡，右手邊應該是一個壽山亭停車場」）：照街景相機走過的位置，比地圖檔的中線靠北四、五公尺
     '129257599': ([(122, -371), (108, -371.0), (93.5, -370.1), (78, -368.1), (62.5, -366.6), (45, -365.9), (33, -366.5), (22, -367.9), (12, -369.0), (2, -369.2), (-7, -367.7), (-14, -364.8), (-21, -360.2), (-27.5, -354.2), (-32.5, -347.2), (-36.8, -341.0), (-43.6, -327), (-68.7, -286.3), (-72.5, -281.7), (-77.7, -276.1), (-84.1, -275.1), (-92.2, -275.2)], 6.8, 1),
+    # Riverside Majestic 前面的架高停車平台（第 36 版）：整片是停車場的柏油（tools/data/majestic.json），這兩條只留東、西兩個車道口的短樁
+    '637964726': ([(206.6, -160.6), (204.6, -153.2)], 4.2, 1), '637964727': ([(313.4, -187.6), (305.4, -191.9)], 4.2, 2),
     '232222468': ([(549.2, -346), (546, -350.6), (542, -354.3), (537.4, -355.6), (531, -354.4), (523.6, -351.8), (420.5, -300.3), (414, -297.6), (409.6, -300.5)], 3.4, 1),   # 北側店屋前面的便道（中線照 2026-02 街景相機走過的地方）
 }
 # 海唇街（使用者 2026-12-28 深夜：「路其實都有分割島的，現在都沒有」）：中間一條 1.7 公尺寬的分隔島，只在 China Street 口的斑馬線斷開一次。
@@ -726,6 +728,11 @@ for keep, others in MERGE.items():
         buildings.remove(ob)
     u = orient(u.buffer(-0.15).simplify(0.25), 1.0)
     kb['p'] = flat([(round(x, 1), round(y, 1)) for x, y in list(u.exterior.coords)[:-1]])
+# Riverside Majestic（第 36 版）：正面的外框換成量出來的（OSM 描的是衛星圖上往外倒的屋頂），前面的平台才鋪得到牆腳
+MAJ = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'majestic.json'), encoding='utf-8'))
+for b in buildings:
+    if b.get('id') == 68586:
+        b['p'] = flat([(184.0, -210.3), (233.5, -221.6), (226.8, -254.8), (279.5, -265.8)] + [tuple(q) for q in MAJ['rim']] + [(196.4, -168.2)])
 # 名稱（或編號）→（顯示的名字, 中文, 半徑, 位置：不給就用外框中心）
 NAMED = {
     'Sheraton Kuching Hotel': (None, '喜來登酒店', 75), 'Hilton Kuching': (None, '希爾頓酒店', 85), 'Riverside Majestic Hotel Astana Wing': (None, '', 60), 'Riverbank Suites': (None, '', 55),
@@ -782,6 +789,18 @@ _a, _b = GM_LOT['road']; _n = GM_LOT['in']; _at = lambda p, d: (p[0] + _n[0] * d
 GM_POLY = SPoly([_at(_a, GM_LOT['near']), _at(_b, GM_LOT['near']), _at(_b, GM_LOT['deep']), _at(_a, GM_LOT['deep'])])
 parking.append(flat([(round(x, 1), round(y, 1)) for x, y in list(orient(GM_POLY, 1.0).exterior.coords)[:-1]]))
 lot_rows.append({'a': rnd(_at(_a, GM_LOT['bay'])), 'b': rnd(_at(_b, GM_LOT['bay'])), 'd': [_n[0], _n[1]], 'pitch': 2.6, 'len': 5.0})
+
+# Riverside Majestic 前面（第 36 版，使用者 2026-12-29：「左邊那個hotel的停車場比例也不對，開衛星圖幫我調整吧」）：東端路口斜坡開上架高的平台、沿著商場正面一路到西端下來；
+# 酒店的 HOTEL 車道和前庭是同一片柏油，中間隔一條鋪面島。平台沿著白牆停一排車（平行停，照衛星圖），前庭靠矮牆停一排。高低在 build_terrain.py 的 majestic()
+_wl = SLine(MAJ['wall']).offset_curve(-0.45); _wl = [q for q in _wl.coords if q[0] < 297]
+MAJ_POLY = SPoly([(205.5, -154.6)] + _wl + [(298.2, -192.0), (300.4, -190.9), (302.4, -188.3), (307, -190.4), (312.5, -195.0)] + [tuple(q) for q in MAJ['court'][::-1]][1:] + [(290.2, -205.0), (281.2, -204.4)] + [tuple(q) for q in MAJ['rim'][4:8]] + [tuple(q) for q in MAJ['lane'][::-1]]).buffer(0)
+if MAJ_POLY.geom_type != 'Polygon': MAJ_POLY = max(MAJ_POLY.geoms, key=lambda g: g.area)
+parking.append(flat([(round(x, 2), round(y, 2)) for x, y in list(orient(MAJ_POLY, 1.0).exterior.coords)[:-1]]))
+_w2 = SLine(MAJ['wall']).offset_curve(-1.75); _at2 = lambda x: min((_w2.interpolate(d / 4) for d in range(int(_w2.length * 4))), key=lambda q: abs(q.x - x))   # noqa: E731
+for xa, xb, f_ in ((233.5, 250.4, 78), (260.4, 271.8, 92), (271.8, 290.6, 90)):
+    a_, b_ = _at2(xb), _at2(xa); l_ = math.dist((a_.x, a_.y), (b_.x, b_.y))
+    lot_rows.append({'a': rnd((a_.x, a_.y)), 'b': rnd((b_.x, b_.y)), 'd': [round((b_.x - a_.x) / l_, 4), round((b_.y - a_.y) / l_, 4)], 'pitch': 5.9, 'len': 2.0, 'f': f_, 'par': 1})
+lot_rows.append({'a': [307.6, -204.4], 'b': [299.5, -215.1], 'd': [0.797, -0.603], 'pitch': 2.75, 'len': 5.0, 'f': 70})
 
 # 貓柱西邊、貓城大廈對面那一條便道（Siam、Makan Sama 門口）：靠大馬路那一側只有一條窄的黑白路墩。第 29 版照舊衛星圖做成一整排斜的停車格，
 # 使用者 2026-12-29 附 2026 年的街景更正：「這個根本沒有parking lot才對，但是會有車在停，你幫我加上黃色的減速帶」——沒有格線，車子順著路停在便道兩邊，路面一道道黃色減速帶。
@@ -900,7 +919,7 @@ PALM_GROVE = [(119.5, -189), (123.5, -186.3), (127.5, -185), (131.5, -186.5), (1
               (324.5, -141.5), (326.8, -143.2), (325.2, -145), (328.6, -145.8), (327, -147.6), (337.2, -152.8), (349.6, -167.0), (408.6, -246.0), (404.4, -256.5)]
 for t in trees:   # Riverside Majestic 字牆前面那一棵：衛星圖上那團其實是裙樓頂的棕櫚；挪到計程車站旁邊（街景裡那裡有一棵大的）
     if abs(t[0] - 275.3) < 1.5 and abs(t[1] + 188) < 1.5:
-        t[0], t[1] = 316.0, -211.0
+        t[0], t[1], t[2] = 321.8, -205.2, 2         # 第 36 版：照 2026-02 街景和衛星圖對過，在候車亭和銀行的樹籬中間
 grove_left = list(PALM_GROVE)
 
 
@@ -1162,7 +1181,7 @@ data = {
     'south': flat(SOUTH), 'north': flat(NORTH),
     'bridge': BRIDGE,
     'roads': roads, 'peds': peds, 'buildings': buildings, 'special': special,
-    'parks': parks, 'parking': parking, 'piers': piers, 'plazas': plazas, 'noPark': no_park, 'lotRows': lot_rows,
+    'maj': {k: v for k, v in MAJ.items() if k != '_'}, 'parks': parks, 'parking': parking, 'piers': piers, 'plazas': plazas, 'noPark': no_park, 'lotRows': lot_rows,
     'houses': houses, 'trees': trees, 'pois': pois, 'spawns': spawns, 'start': start,
 }
 with open(OUT, 'w', encoding='utf-8') as f:

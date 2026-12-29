@@ -436,6 +436,10 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 第一次打開一律是簡體中文（使用者指定），不看瀏覽器的語言；選過語言的照他選的（`js/i18n.js` 的 `FIRST`、`tools/boot.js`、`index.html` 三個地方要一致）。
 四種語言的字級、行高、位置都一樣，切換時畫面不會跳（使用者指定）：不要替某一種語言另外寫大小；`.opt` 左欄是固定寬度；選到的項目只加底線、不加粗。
 
+## 下一次擴充地圖的範圍（使用者 2026-12-30 畫的，**還沒開始做，等他說可以**）
+邊界照路切，不切矩形；描好的多邊形在 `tools/next_area.json`。西邊 Jalan Haji Taha → 南邊 Jalan Satok → Taman Budaya 入口、Jalan Reservoir → Jalan Tabuan 往下 → Jalan Central Timur → Jalan Ellis → Jalan Sekama → 東邊 Jalan Padungan 尾端，往北直接過河（這一段不是路）→ 北岸 Kampung 後面往西到州議會、城堡後面 → 過河回到 Jalan Haji Taha。原料是使用者給的 `map_1.osm`（1.54472–1.5645, 110.33758–110.36865），完全蓋住這個範圍；檔案沒有放進 repo。
+注意：`tools/build_map.py` 的原點是用 OSM 檔的 bounds 中心算的，換檔之前要先把原點固定成舊檔的中心（1.5596, 110.34948），不然手工擺的東西全部會移位。
+
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0.5. 坡度的後續：使用者看過之後哪裡的坡不對，在 `tools/build_terrain.py` 調（哪一條路要更陡／更平、哪一塊要整平）；Hilton 靠山那一側的擋土牆；斜坡店屋門口的樓梯。
 1. 地標之後要補的：舊砂拉越博物館（-677,-524）和天橋、Block G 那一排拱廊店屋、藍屋頂消防局（-650,-150）、Jalan McDougall 天橋、(100,-385) 的老宅大門、北岸的甘榜。

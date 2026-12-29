@@ -429,7 +429,12 @@ export async function createWorld(scene) {
     rip.repeat.set(WW / 13, (FAR * 2) / 13);
     world.ripple = rip;
     const waterMat = new THREE.MeshStandardMaterial({ color: 0x7a7a62, roughness: 0.15, metalness: 0.62, normalMap: rip, normalScale: new THREE.Vector2(0.9, 0.9) });
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(WW, FAR * 2), waterMat);
+    let wGeo = new THREE.PlaneGeometry(WW, FAR * 2);
+    if (D.maj) { // 水面鋪在整個地圖底下（−1.25），Riverside Majestic 的半地下通道比它還低：那裡挖一個洞，不然通道裡會積滿河水
+      const cx = (XE + XW) / 2, q = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector2(x, y)), sh = new THREE.Shape(q(-WW / 2, -FAR, WW / 2, FAR)); sh.holes.push(new THREE.Path(q(255 - cx, -200, 306 - cx, -164).reverse()));
+      wGeo = new THREE.ShapeGeometry(sh); const P = wGeo.attributes.position, U = wGeo.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / WW + 0.5, P.getY(i) / (FAR * 2) + 0.5);
+    }
+    const water = new THREE.Mesh(wGeo, waterMat);
     water.rotation.x = -Math.PI / 2;
     water.position.set((XE + XW) / 2, -1.25, 0);
     water.receiveShadow = true;

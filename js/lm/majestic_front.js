@@ -83,7 +83,8 @@ export default function build(site, kit) {
   { const art = (ww, hh, px, f) => kit.art(ww * px, hh * px, f), S = (s) => K(...WL.at(s), 'lsign');
     const room = (s0, s1, dp, wc, fc) => { // 凹進去的空間：地板、天花板、背牆、兩側
       const o = (s, d) => WL.at(s, d), n = K(...o(s0, 0), 'prop'), q = [o(s0, 0.05), o(s1, 0.05), o(s1, -dp), o(s0, -dp)], f = LOW + 0.03, c = LIN;
-      quad(n, V(q[0], f), V(q[1], f), V(q[2], f), V(q[3], f), fc, 0.85); quad(n, V(q[3], c), V(q[2], c), V(q[1], c), V(q[0], c), C('#8b8f90'), 0.7); quad(n, V(q[3], f), V(q[2], f), V(q[2], c), V(q[3], c), wc, 0.62); quad(n, V(q[0], f), V(q[3], f), V(q[3], c), V(q[0], c), wc, 0.75); quad(n, V(q[2], f), V(q[1], f), V(q[1], c), V(q[2], c), wc, 0.75);
+      const g0 = o(s0, 0.42), g1 = o(s1, 0.42), h0 = o(s0, 0.2), h1 = o(s1, 0.2);          // 地板、天花板往外多伸一點：白牆的線中間有轉折，貼著直線切會漏一條縫
+      quad(n, V(g0, f), V(g1, f), V(q[2], f), V(q[3], f), fc, 0.85); quad(n, V(g0, f - 0.1), V(g1, f - 0.1), V(g1, f), V(g0, f), fc, 0.7); quad(n, V(q[3], c), V(q[2], c), V(h1, c), V(h0, c), C('#8b8f90'), 0.7); quad(n, V(q[3], f), V(q[2], f), V(q[2], c), V(q[3], c), wc, 0.62); quad(n, V(q[0], f), V(q[3], f), V(q[3], c), V(q[0], c), wc, 0.75); quad(n, V(q[2], f), V(q[1], f), V(q[1], c), V(q[2], c), wc, 0.75);
       return ed(q[3], q[2]); };
     const board = (s0, s1, y0, y1, uv, o = 0.2, dk = navy) => { const e = ed(WL.at(s0, o), WL.at(s1, o)), n = K(...WL.at(s0), 'prop'); box3(n, e.G, 0, e.w, y0, y1, -o + 0.06, 0, dk, 'blrtd'); panel(S(s0), e.G, 0, e.w, y0, y1, 0.003, uv, WHITE, 1.15); return e; };
     // 洗衣店
@@ -164,7 +165,7 @@ export default function build(site, kit) {
   const tuft = (x, y, r, h, id, t = 1, y0 = lv(x, y)) => { const B = (id % 3 ? N : K)(x, y, 'leaf'); for (let i = 0; i < 3; i++) { const a = rnd(id, 1) * 3 + i * Math.PI / 3, c = Math.cos(a) * r, s = Math.sin(a) * r, k = (0.8 + 0.35 * rnd(id, 5)) * t; B.quad([x - c, y0 - 0.06, -y - s], [x + c, y0 - 0.06, -y + s], [x + c, y0 + h, -y + s], [x - c, y0 + h, -y - s], su, WHITE, [k * 0.6, k * 0.6, k, k], [0, 1, 0]); } };
   for (let i = 0; i < 17; i++) { const t = i / 16, x = 279.6 + 11 * t, y = -178.7 - 7.25 * t; tuft(x + 0.4 * rnd(i, 2), y + 0.5 * (rnd(i, 3) - 0.5), 0.42, 0.45 + 0.35 * rnd(i, 4), i + 20, 0.85, LOW); }                                     // 低通道牆腳
   for (let i = 0; i < 26; i++) { const s = WL.sx(246.5) + (WL.sx(213.5) - WL.sx(246.5)) * i / 25, p = WL.at(s, 0.42 + 0.15 * rnd(i, 6)); if (rnd(i, 8) > 0.2) mound(p[0], p[1], 0.3 + 0.12 * rnd(i, 9), 0.4 + 0.45 * rnd(i, 7), i + 50, [1, 0, 1, 2, 3][i % 5], 0, false); }                                 // 西段白牆腳
-  for (const [x, y, h] of [[267.6, -171.7, 0.6], [269.3, -172.3, 0.5], [273.3, -173.5, 0.5], [281.0, -176.6, 0.4], [290.6, -182.0, 0.45], [294.6, -186.6, 0.55]]) tuft(x, y, 0.5, h, Math.round(x));
+  for (const [x, y, h] of [[267.6, -171.7, 0.6], [269.3, -172.3, 0.5], [273.3, -173.5, 0.5], [281.0, -176.6, 0.4], [290.6, -182.0, 0.45], [294.6, -186.6, 0.55]]) mound(x, y, 0.38 + 0.2 * h, h, Math.round(x), Math.round(x) % 3, lv(x, y), false);
 
   // ================================================================ 直立招牌（木框、藍底；純文字）、保齡球瓶、小立牌
   { const x = 295.2, y = -185.55, F = (() => { const a = 0.28; return new Frame(x, -y, Math.sin(a), Math.cos(a) * -1, Math.cos(a), Math.sin(a)); })(), Q = K(x, y, 'prop'), n = N(x, y, 'prop'), L = K(x, y, 'lsign'), h = 0.62;     // F 的正面（z）朝東南東

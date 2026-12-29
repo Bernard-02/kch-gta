@@ -355,7 +355,9 @@ def dataran(D, base, water):
     south = GY < np.interp(GX, TX_, TY_)
     d = dist(out)
     sd = np.where(south, d, -d)                                   # 外緣往外為正
-    ends = smoothstep((GX - (nb.TOUT[0][0] - 1.0)) / 7.0) * (1 - smoothstep((GX - (nb.TOUT[-1][0] - 1.5)) / 7.0))
+    n_ = [out.project(Point(x, y), normalized=True) for y in Y for x in X]
+    f_ = np.array(n_).reshape(GX.shape)                         # 沿著看台走到哪裡：兩頭慢慢收到地面（跟 ibu_pertiwi.js 的 ez 一樣）
+    ends = smoothstep(np.minimum(f_, 1 - f_) / 0.24)
     rise = np.clip((sd + 2.2) / 2.4, 0, 1) * (1 - smoothstep((sd - 3) / 17.0))
     Z = Z + nb.TIER_N * nb.TIER_H * rise * ends
     # 水階和兩側樓梯：一道平平的斜面

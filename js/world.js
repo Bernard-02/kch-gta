@@ -685,7 +685,7 @@ export async function createWorld(scene) {
       go(gSlate, D.pave.slate, (s, d) => [s / 4.8, d / 4.8]); go(gRose, D.pave.rose, (s, d) => [s / 1.2, d / 1.2]); go(gOcta, D.pave.octa, (s, d) => [s / 2.8, d / 2.8]); go(ped, D.pave.edge, (s, d) => [d / 3.2, s / 3.2]);
       // 舊法庭：前庭的大石板、東側人行道的深灰小磚（a：轉的角度）、馬路上的波浪石磚
       const turn = (b, P, m) => { if (P) tris(b, P.v, P.i, 0.026, (x, y, k) => { const c = Math.cos(P.a[k]), s = Math.sin(P.a[k]); return [(x * c + y * s) / m, (y * c - x * s) / m]; }); };
-      if (D.pave.tint) { const P = D.pave.tint, pal = P.pal.map((h) => COL(h)); tris(gTint, P.v, P.i, 0.022, (x, y) => [x / 2.4, y / 2.4]); P.c.forEach((k, i) => { const q = pal[k]; gTint.c[i * 3] = q.r * 1.32; gTint.c[i * 3 + 1] = q.g * 1.32; gTint.c[i * 3 + 2] = q.b * 1.32; }); } // 北岸的碎石拼花：一種貼圖、顏色在頂點上（tools/north_bank.py）
+      if (D.pave.tint) { const P = D.pave.tint, pal = P.pal.map((h) => COL(h)); tris(gTint, P.v, P.i, 0.022, (x, y, k) => { const m = P.c[k] === 2 ? 0.62 : P.c[k] === 1 ? 1 : 1.35; return [x / m, y / m]; }); P.c.forEach((k, i) => { const q = pal[k]; gTint.c[i * 3] = q.r * 1.32; gTint.c[i * 3 + 1] = q.g * 1.32; gTint.c[i * 3 + 2] = q.b * 1.32; }); } // 北岸的碎石拼花：一種貼圖、顏色在頂點上（tools/north_bank.py）
       turn(gCourt, D.pave.court, 9.6); turn(gGrey, D.pave.grey, 1.6); if (D.pave.wave) { const P = D.pave.wave; tris(gWave, P.v, P.i, 0.03, (x, y, k) => [P.t[k * 2] / 10.24, P.t[k * 2 + 1] / 10.24]); }
     }
     const isles = D.parks.filter((p) => p.i).map((p) => unflat(p.p));
@@ -852,7 +852,7 @@ const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length -
     add(gIsle, layer(grassTex, 1.2)); add(cem, layer(yard.map, 1.2, 0xe9e6de, { normalMap: yard.normalMap, roughness: 0.9 }));
     add(ped, layer(brickTex, 2, 0xffffff, { normalMap: brick.normalMap, roughness: 0.86 }));
     add(gSlate, layer(slate.map, 2, 0xffffff, { normalMap: slate.normalMap, roughness: 0.8 })); add(gRose, layer(rose.map, 2, 0xffffff, { roughness: 0.85 })); add(gOcta, layer(octa.map, 2, 0xffffff, { normalMap: octa.normalMap, roughness: 0.88 }));
-    add(gTint, layer(crazyT.map, 2, 0xffffff, { normalMap: crazyT.normalMap, roughness: 0.9 })); add(gCourt, layer(courtT.map, 2, 0xffffff, { normalMap: courtT.normalMap, roughness: 0.82 })); add(gGrey, layer(greyT.map, 2, 0xffffff, { normalMap: greyT.normalMap, roughness: 0.88 }));
+    add(gTint, layer(crazyT.map, 2, 0xffffff, { vertexColors: true, normalMap: crazyT.normalMap, roughness: 0.9 })); add(gCourt, layer(courtT.map, 2, 0xffffff, { normalMap: courtT.normalMap, roughness: 0.82 })); add(gGrey, layer(greyT.map, 2, 0xffffff, { normalMap: greyT.normalMap, roughness: 0.88 }));
     add(lipTop, layer(null, 2.4, 0xffffff, { vertexColors: true }, 0.75));
     add(kerbTop, layer(kerbTex, 2.5, 0xffffff, { roughness: 0.9 }, 0.6));
     add(road, layer(asphaltTex, 3, 0xffffff, { sunk: true, solid: true }, 0.9));

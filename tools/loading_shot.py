@@ -6,7 +6,7 @@
   python3 -I tools/loading_shot.py bridge-aerial     # 只拍這一張，並且用它當 js/data/loading.jpg
 找角度（小張、快、不動 js/data/loading.jpg，存 shots/loading_try<N>.jpg）：
   python3 -I tools/loading_shot.py dun-sunset --try "-330,24,40, -190,46,-239, 34" "-300,30,60, -190,46,-239, 34"
-  每組七個數字：鏡頭 x,y,z、看向 x,y,z、視角（度）。
+  每組七個數字：鏡頭 x,y,z、看向 x,y,z、視角（度）；後面可以再加：光線名稱、旗子飄的方位、第幾秒。
 
 要改構圖或光線只改下面的 PRESETS / LOOKS。光線、天空、水面倒影都只在這個頁面裡換掉，不動遊戲的檔案；
 地圖或地標更新後直接重跑就會拍到新的樣子。
@@ -28,6 +28,8 @@ MAX_KB = 350
 PRESETS = {
     'dun-sunset':    dict(pos=(-100, 30, 150),  at=(-236, 40, -226), fov=30, look='golden', focus=(-160, -120), radius=300),
     'dun-front':     dict(pos=(-409, 6, -54),   at=(-173, 45, -239), fov=34, look='golden', focus=(-240, -180), radius=260),
+    # 第 36 版（使用者 2026-12-29：「封面的是不是可以再優化一張，因爲我們有再生橋跟一些周邊，主要是那個旗杆你沒有render出來」）
+    'river-gold':    dict(pos=(-535, 62, -215), at=(-225, 34, -150), fov=46, look='golden', focus=(-300, -140), radius=330, flag=18, t=12),
     'bridge-aerial': dict(pos=(-600, 80, -325), at=(-255, 14, -120), fov=50, look='day',    focus=(-330, -190), radius=300),
 }
 
@@ -41,6 +43,14 @@ LOOKS = {
         env_ground=(0.20, 0.15, 0.10), hills=('#b08a88', 1.0),
         water=('#5d4a2c', 0.45), reflect=0.95, ripple=0.8,
         grade=dict(bloom=0.22, contrast=1.10, sat=1.02, shadows=(1.0, 0.99, 1.03), highs=(1.0, 1.0, 0.99), vignette=0.16)),
+    'afterglow': dict(   # 傍晚、太陽在背後（往東看）：東西南北都照得到金光，天空上面還是藍的、雲是粉橘色，遠處看得清楚
+        exposure=0.80, sun=(-0.93, 0.27, 0.16), sun_color=('#ffc07a', 1.0), sun_power=3.7,
+        top=('#3b6fb6', 0.66), mid=('#a9b4c6', 0.86), low=('#f7c39a', 1.0), glow=('#ffab58', 0.7),
+        cloud_lit=('#ffd9bd', 1.42), cloud_dark=('#9d8496', 0.82), cumulus=0.56, cirrus=0.42,
+        fog=('#ebc6a8', 1.0), fog_near=420, fog_far=2600, hemi=('#a9bbe0', '#7d6650', 0.30),
+        env_ground=(0.18, 0.15, 0.11), hills=('#a18a9a', 1.0),
+        water=('#5a5238', 0.55), reflect=0.9, ripple=0.85,
+        grade=dict(bloom=0.16, contrast=1.10, sat=1.06, shadows=(0.98, 0.99, 1.05), highs=(1.0, 1.0, 0.99), vignette=0.14)),
     'day': dict(      # 晴天的上午，捲雲
         exposure=0.86, sun=(-0.55, 0.85, 0.45), sun_color=('#ffe9c8', 1.0), sun_power=2.7,
         top=('#0f50bc', 0.72), mid=('#4d9cea', 0.9), low=('#d3e0e6', 0.95), glow=('#fff0d0', 0.25),
@@ -190,6 +200,9 @@ window.photo = (p, L, w, h, quick) => {
   sun.target.position.set(p.focus[0], 0, p.focus[1]); sun.position.copy(sun.target.position).addScaledVector(dir, 900); sun.target.updateMatrixWorld();
   const sm = quick ? 3072 : Math.min(8192, renderer.capabilities.maxTextureSize); sun.shadow.normalBias = 2.2 * R / sm; sun.shadow.bias = -0.0003;
   sun.shadow.mapSize.set(sm, sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  // 會動的東西（船、旗子）停在哪一秒；flag：大旗往哪個方位飄（從鏡頭看過去旗面才展得開）
+  for (const f of world.anim) f(p.t ?? 12, 0.016);
+  if (world.bigFlag && p.flag !== undefined) { const a = p.flag * Math.PI / 180, y = Math.atan2(Math.cos(a), Math.sin(a)), q = world.flagPole; world.bigFlag.rotation.y = y; world.bigFlag.position.set(q.x + Math.cos(y) * q.r, world.bigFlag.position.y, q.z - Math.sin(y) * q.r); }
   renderer.setPixelRatio(1); renderer.setSize(w, h, false); rt.setSize(quick ? w : w / 2, quick ? h : h / 2);
   camera.fov = p.fov; camera.aspect = w / h; camera.position.set(...p.pos); camera.up.set(0, 1, 0); camera.lookAt(...p.at); camera.updateProjectionMatrix();
   world.updateParked(p.pos[0], p.pos[2]);
@@ -289,8 +302,10 @@ if __name__ == '__main__':
     if tries is not None:
         base, jobs = PRESETS[names[0] if names else DEFAULT], []
         for i, t in enumerate(tries):
-            v = [float(x) for x in t.split(',')]
-            jobs.append((f'try{i + 1}', {**base, 'pos': v[:3], 'at': v[3:6], 'fov': v[6]}))
+            q = [x.strip() for x in t.split(',')]
+            v = [float(x) for x in q[:7]]
+            ex = {k: (x if k == 'look' else float(x)) for k, x in zip(('look', 'flag', 't'), q[7:]) if x}
+            jobs.append((f'try{i + 1}', {**base, 'pos': v[:3], 'at': v[3:6], 'fov': v[6], **ex}))
         asyncio.run(run(jobs, True, None))
     else:
         asyncio.run(run([(n, PRESETS[n]) for n in (names or PRESETS)], False, names[0] if names else DEFAULT))

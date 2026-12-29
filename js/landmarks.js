@@ -182,7 +182,7 @@ export function buildLandmarks(scene, world, D, api) {
     } else if (p.k === 'flag') {
       // 桿子、底座、廣場在 js/lm/ibu_pertiwi.js（掛旗的位置是它給的）；這裡只有會動的旗布：25 × 12.5 公尺，往西北飄、尾端垂下來，風向慢慢擺
       const fp = world.flagPole; if (!fp) continue;
-      const flag = bigFlag(sarawakFlag(), 25, 12.5, fp.x, fp.y - 6.25, fp.z, { wave: [1.7, 0.4, 1.7, 0.2], rip: [0.6, 1.05, 3.4, 0.55], droop: 9.5, seg: [64, 24] }), yaw = 2.36;
+      const flag = bigFlag(sarawakFlag(), 25, 12.5, fp.x, fp.y - 6.25, fp.z, { wave: [1.7, 0.4, 1.7, 0.2], rip: [0.6, 1.05, 3.4, 0.55], droop: 9.5, seg: [64, 24] }), yaw = 1.95;
       flag.name = 'big-flag'; scene.add(flag);
       const swing = (t) => { const a = yaw + 0.16 * Math.sin(t * 0.13) + 0.05 * Math.sin(t * 0.37 + 1); flag.rotation.y = a; flag.position.set(fp.x + Math.cos(a) * fp.r, fp.y - 6.25, fp.z - Math.sin(a) * fp.r); };
       swing(0); world.anim.push(swing); world.bigFlag = flag;

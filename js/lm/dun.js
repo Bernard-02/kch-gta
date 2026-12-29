@@ -33,8 +33,8 @@ const tape = (B, a, b, s, w, col, k = 1) => fan(B, [[a[0] - s[0] * w, a[1], a[2]
 export default function build(site, kit) {
   const F = site.F;
   const P = site.K('lwall'), Q = site.K('prop'), GL = site.K('glass'), CU = site.K('curtain'), n = site.N('prop'), nw = site.N('lwall');
-  const gold = paint('#deab58', 1.36), goldS = paint('#c99a50', 1.2), under = C('#5e4528'), brace = C('#c89a50'), braceG = C('#a8946f'), fascia = paint('#d8bd86', 1.2), grey = paint('#a39d8e', 1.1), louvre = C('#a8a596'), silver = C('#c3ccd2'),
-    cream = paint('#eadcc2', 1.42), creamD = paint('#d6c5a6', 1.25), rib2 = paint('#c2b39a', 1.15), slabC = paint('#ddd0b6', 1.3), concrete = paint('#cfc5b4', 1.22), dark = C('#2a2622'), glassC = C('#5c564c'), curtainC = C('#b08a66'),
+  const gold = paint('#dca052', 1.34), goldS = paint('#c48f47', 1.2), under = C('#5e4528'), brace = C('#c89a50'), braceG = C('#a8946f'), fascia = paint('#d8bd86', 1.2), grey = paint('#a39d8e', 1.1), louvre = C('#a8a596'), silver = C('#c3ccd2'),
+    cream = paint('#d2c4aa', 1.26), creamD = paint('#bfae92', 1.14), rib2 = paint('#a99b85', 1.08), slabC = paint('#beb29a', 1.12), concrete = paint('#bfb5a3', 1.14), dark = C('#2a2622'), glassC = C('#5c564c'), curtainC = C('#b08a66'),
     rose = paint('#b0786f', 1.25), brick = paint('#8d6a5e', 1.1), hedge = C('#47702f'), steel = C('#b9bdbb'), rail = C('#8d8f8a');
   const at = (a, r, y) => F.p(Math.sin(a) * r, y, Math.cos(a) * r);
 

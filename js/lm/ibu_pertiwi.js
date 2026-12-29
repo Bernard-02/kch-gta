@@ -5,7 +5,7 @@
 import { C, WHITE, Frame, PARTS, partUV, paint, shade, fan, box, cyl, lathe, rod, hipRoof, gableRoof, wall, glazing, panel, rectWalls } from '../lmkit.js';
 import { ground, leaf } from './bazaar_median.js';
 const TAU = Math.PI * 2, RAD = Math.PI / 180, rnd = (i, j = 0) => { const v = Math.sin(i * 127.1 + j * 311.7 + 5.3) * 43758.5453; return v - Math.floor(v); };
-const PY = 1.3, FRONT = 60.1; // 台面比廣場高多少；正面（黑色石座、台階）朝哪個方位：正對古堡
+const PY = 1.3, FRONT = 60.7; // 台面比廣場高多少；正面（黑色石座、台階）朝哪個方位：正對古堡
 
 // 白欄杆：沿著資料座標的折線走，跟著地面起伏。pts：[東, 北]；o：{ h, off 離地多少, gap 幾公尺一根, thick }
 export function balustrade(kit, pts, o = {}) {
@@ -45,8 +45,8 @@ export function crotons(kit, line, rows, gap, s, id = 0) {
     for (let r = 0; r < rows; r++) { const o = (r - (rows - 1) / 2) * gap * 0.9 + (rnd(j, r + id) - 0.5) * 0.12; croton(kit, X + nx * o, Y + ny * o, s * (0.85 + 0.3 * rnd(j, r + 9 + id)), id * 1000 + j * 7 + r); }
     if (j % 3 === 0) { // 遠看用的矮矮一條（葉子太小、遠了不畫）
       const hw = rows * gap * 0.42, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], e = L / n * 1.5, P = (du, dv, h) => V(X + u[0] * du + nx * dv, Y + u[1] * du + ny * dv, h), c = CROTON[Math.floor(rnd(j, id + 31) * 7)], c2 = C('#6d4a24');
-      const B = K(X, Y, 'prop'), T = 0.42 * s, q = (o1, h1, o2, h2, k) => fan(B, [P(-e, o1, h1), P(e, o1, h1), P(e, o2, h2), P(-e, o2, h2)], k < 1 ? c2 : c, k);
-      q(-hw, 0, -hw * 0.6, T, 0.8); q(-hw * 0.6, T, hw * 0.6, T, 1.02); q(hw * 0.6, T, hw, 0, 0.9);
+      const B = K(X, Y, 'prop'), T = 0.17 * s, q = (o1, h1, o2, h2, k) => fan(B, [P(-e, o1, h1), P(e, o1, h1), P(e, o2, h2), P(-e, o2, h2)], k < 1 ? c2 : c, k < 1 ? k : 0.62);
+      q(-hw, 0, -hw * 0.6, T, 0.8); q(-hw * 0.6, T, hw * 0.6, T, 1.0); q(hw * 0.6, T, hw, 0, 0.9);
     }
   }
 }
@@ -74,47 +74,44 @@ export default function build(site, kit) {
   const P = K(fx, fy, 'lwall'), Q = K(fx, fy, 'prop'), GL = K(fx, fy, 'glass'), n = N(fx, fy, 'lwall'), nq = N(fx, fy, 'prop');
   const white = paint('#f4f3ee', 1.5), steel = paint('#eceae4', 1.4), brown = C('#8a6242'), brownD = C('#6d4a30'), gold = C('#e2951b'), black = C('#1a1b1f'), red = C('#c4161c'), stone = paint('#c3beb0', 1.15), stoneD = paint('#8f8d84', 1.0);
 
-  // ================================================================ 圓台和兩側的扇形台階（八階），中間是黑色亮面的石座
-  const R0 = 4.2, RB = 5.6, TD = 0.34, NS = 8, A1 = 64 * RAD, SX = 2.15, rs = (i) => R0 + TD * i, a0 = (r) => Math.asin(SX / r);
-  const arcq = (B, r0, r1, b0, b1, c0, c1, y, col, k = 1, m = 8) => { for (let i = 0; i < m; i++) { const t0 = i / m, t1 = (i + 1) / m, L = (a, b, t) => a + (b - a) * t; fan(B, [at(L(b0, b1, t0), r1, y), at(L(b0, b1, t1), r1, y), at(L(c0, c1, t1), r0, y), at(L(c0, c1, t0), r0, y)], col, k, [[r1 * t0, 0], [r1 * t1, 0], [r1 * t1, 1], [r1 * t0, 1]]); } };
-  const wallq = (B, r, b0, b1, y0, y1, col, k = 1, m = 8) => { for (let i = 0; i < m; i++) { const p = b0 + (b1 - b0) * i / m, q = b0 + (b1 - b0) * (i + 1) / m; fan(B, [at(p, r, y0), at(q, r, y0), at(q, r, y1), at(p, r, y1)], col, k, [[p * r / 3, y0 / 3], [q * r / 3, y0 / 3], [q * r / 3, y1 / 3], [p * r / 3, y1 / 3]]); } };
-  arcq(P, 1.6, R0, A1, TAU - A1, A1, TAU - A1, PY, stone, 1.04, 30); arcq(P, R0, RB, A1, TAU - A1, A1, TAU - A1, PY, stone, 1.04, 30); wallq(P, RB, A1, TAU - A1, -2, PY, stone, 0.95, 30);
-  { const p = [at(-A1, R0, PY)]; for (let i = -8; i <= 8; i++) p.push(at(A1 * i / 8, R0, PY)); fan(P, [...p.slice(1), at(0, 0, PY)], stone, 1.04); }   // 前面那一片（石座後面）
-  wallq(P, R0, -a0(R0), a0(R0), -0.5, PY, stoneD, 0.8, 4);
+  // ================================================================ 圓台：前面切平，兩側各一道八階的直樓梯，中間是黑色亮面的石座
+  const RB = 4.75, ZT = 1.3, TD = 0.27, NS = 8, SX = 2.12, XT = Math.sqrt(RB * RB - ZT * ZT), AT = Math.atan2(XT, ZT), xo = (i) => XT + 0.07 * i; // 台面半徑、台面前緣、級深、樓梯內側（石座邊）、外側
+  const L = (x, y, z) => F.p(x, g + y, z);
+  { const m = 26, p = []; for (let i = 0; i <= m; i++) p.push(AT + (TAU - 2 * AT) * i / m);
+    fan(P, p.map((a) => at(a, RB, PY)), stone, 1.04, p.map((a) => [Math.sin(a) * RB / 3, Math.cos(a) * RB / 3]));
+    for (let i = 0; i < m; i++) fan(P, [at(p[i], RB, -2.2), at(p[i + 1], RB, -2.2), at(p[i + 1], RB, PY), at(p[i], RB, PY)], stone, 0.95, [[p[i] * RB / 3, -0.7], [p[i + 1] * RB / 3, -0.7], [p[i + 1] * RB / 3, 0.43], [p[i] * RB / 3, 0.43]]);
+fan(P, [L(-SX, PY, 2.05), L(SX, PY, 2.05), L(SX, PY, ZT), L(-SX, PY, ZT)], stone, 1.04); }
   for (const sd of [-1, 1]) {
-    const flip = (q) => (sd > 0 ? q : [q[1], q[0], q[3], q[2]]);
-    for (let i = 1; i < NS; i++) {
-      const y = PY * (1 - i / NS), r0 = rs(i - 1), r1 = rs(i), m = 7;
-      for (let j = 0; j < m; j++) {
-        const A = (r, t) => sd * (a0(r) + (A1 - a0(r)) * t), t0 = j / m, t1 = (j + 1) / m;
-        fan(P, flip([at(A(r1, t0), r1, y), at(A(r1, t1), r1, y), at(A(r0, t1), r0, y), at(A(r0, t0), r0, y)]), stone, i % 2 ? 0.98 : 1.05);
-        for (const [r, ya, yb] of [[r0, y, y + PY / NS], ...(i === NS - 1 ? [[r1, -0.4, y]] : [])]) fan(P, flip([at(A(r, t0), r, ya), at(A(r, t1), r, ya), at(A(r, t1), r, yb), at(A(r, t0), r, yb)]), stoneD, 0.82);
-        if ((j + i) % 3 === 0) { const yy = y + 0.012, w0 = t0 + 0.25 / m, w1 = t0 + 0.75 / m; fan(nq, flip([at(A(r1, w0), r1 - 0.06, yy), at(A(r1, w1), r1 - 0.06, yy), at(A(r1, w1), r1 - 0.17, yy), at(A(r1, w0), r1 - 0.17, yy)]), black, 1.6); } // 鑲在階面上的黑色石條
-      }
-      const s0 = F.p(sd * SX, g - 0.4, Math.sqrt(r1 * r1 - SX * SX)), s1 = F.p(sd * SX, g - 0.4, Math.sqrt(r0 * r0 - SX * SX)); fan(P, sd > 0 ? [s1, s0, [s0[0], g + y, s0[2]], [s1[0], g + y, s1[2]]] : [s0, s1, [s1[0], g + y, s1[2]], [s0[0], g + y, s0[2]]], stoneD, 0.8);
-      const e0 = at(sd * A1, r1, -0.6), e1 = at(sd * A1, r0, -0.6); fan(P, sd > 0 ? [e0, e1, [e1[0], g + y, e1[2]], [e0[0], g + y, e0[2]]] : [e1, e0, [e0[0], g + y, e0[2]], [e1[0], g + y, e1[2]]], stoneD, 0.9);
+    const flip = (q) => (sd > 0 ? q : q.slice().reverse()), X = (x) => sd * x;
+    for (let i = 1; i <= NS; i++) {
+      const y1 = PY * (1 - (i - 1) / NS), y = PY * (1 - i / NS), z0 = ZT + TD * (i - 1), z1 = ZT + TD * i, x = xo(i - 1), x1 = xo(i), last = i === NS;
+      fan(P, flip([L(X(SX), last ? -0.5 : y, z0), L(X(x), last ? -0.5 : y, z0), L(X(x), y1, z0), L(X(SX), y1, z0)]), stoneD, 0.82, [[0, 0], [0.8, 0], [0.8, 0.06], [0, 0.06]]);
+      if (last) break;
+      fan(P, flip([L(X(SX), y, z1), L(X(x1), y, z1), L(X(x1), y, z0), L(X(SX), y, z0)]), stone, i % 2 ? 0.98 : 1.05, [[0, 0], [0.8, 0], [0.8, 0.1], [0, 0.1]]);
+      fan(P, flip([L(X(x1), -0.8, z1), L(X(x1), -0.8, z0), L(X(x1), y, z0), L(X(x1), y, z1)]), stoneD, 0.9);
+      for (const f of i % 2 ? [0.3, 0.75] : [0.12, 0.55]) { const u = SX + (x1 - SX) * f, yy = y + 0.012; fan(nq, flip([L(X(u), yy, z1 - 0.05), L(X(u + 0.34), yy, z1 - 0.05), L(X(u + 0.34), yy, z1 - 0.15), L(X(u), yy, z1 - 0.15)]), black, 1.6); } // 鑲在階面上的黑色石條
     }
   }
   { // 黑色石座：前低後高的斜面
-    const x = 2.12, z0 = 2.0, z1 = 3.75, zf = z1 + 1.35, y0 = 0.52, y1 = 1.42, ink = C('#23262c'), e = 0.12;
+    const x = 2.13, z0 = 2.04, z1 = 2.75, zf = 3.72, y0 = 0.52, y1 = 1.42, ink = C('#15171b'), e = 0.1;
     fan(GL, [F.p(-x, g + y0, zf), F.p(x, g + y0, zf), F.p(x, g + y1, z1 - 0.2), F.p(-x, g + y1, z1 - 0.2)], ink, 1.15); fan(GL, [F.p(-x, g + y1, z1 - 0.2), F.p(x, g + y1, z1 - 0.2), F.p(x, g + y1, z0), F.p(-x, g + y1, z0)], ink, 1.1);
     fan(GL, [F.p(-x + e, g - 0.3, zf - e), F.p(x - e, g - 0.3, zf - e), F.p(x, g + y0, zf), F.p(-x, g + y0, zf)], ink, 0.8);
     for (const s of [-1, 1]) { const q = [F.p(s * x, g - 0.3, zf - e), F.p(s * x, g - 0.3, z0), F.p(s * x, g + y1, z0), F.p(s * x, g + y1, z1 - 0.2), F.p(s * x, g + y0, zf)]; fan(GL, s > 0 ? q : q.reverse(), ink, 0.7); }
     const c = [[-x, z0], [-x, zf], [x, zf], [x, z0]].map(([a, b]) => F.p(a, 0, b)); for (let i = 0; i < 3; i++) w.addSeg(c[i][0], c[i][2], c[i + 1][0], c[i + 1][2], false, g + base - 0.5, g + base + 2.4);
   }
   { // 台上的白欄杆：後面大半圈、兩側沿著台階斜下來
-    const pts = [], m = 26; for (let i = 0; i <= m; i++) { const a = A1 + (TAU - 2 * A1) * i / m; pts.push([a, RB - 0.12, PY]); }
-    const line = [[A1, rs(NS - 1) + 0.05, 0.02], [A1, R0 + 0.2, PY], [A1, RB - 0.12, PY]], full = [...line.slice(0, 2), ...pts.slice(1, -1), [TAU - A1, R0 + 0.2, PY], [TAU - A1, rs(NS - 1) + 0.05, 0.02]];
+    const m = 24, r = RB - 0.12, a1 = Math.asin((XT - 0.12) / r), pz = (x, y, z) => { const q = L(x, y, z); return q; }, full = [pz(xo(NS - 1) - 0.05, 0.03, ZT + TD * (NS - 1)), pz(XT - 0.08, PY, ZT)];
+    for (let i = 1; i < m; i++) full.push(at(a1 + (TAU - 2 * a1) * i / m, r, PY)); full.push(pz(-XT + 0.08, PY, ZT), pz(-xo(NS - 1) + 0.05, 0.03, ZT + TD * (NS - 1)));
     for (let i = 0; i < full.length - 1; i++) {
-      const a = at(...full[i]), b = at(...full[i + 1]), L = Math.hypot(b[0] - a[0], b[2] - a[2]), up = (p, h) => [p[0], p[1] + h, p[2]];
+      const a = full[i], b = full[i + 1], l2 = Math.hypot(b[0] - a[0], b[2] - a[2]), up = (p, h) => [p[0], p[1] + h, p[2]];
       for (const h of [0.98, 0.84]) rod(P, up(a, h), up(b, h), 0.035, 0.035, steel, { seg: 5 }); rod(n, up(a, 0.14), up(b, 0.14), 0.025, 0.025, steel, { seg: 4 }); rod(P, up(a, -0.1), up(a, 1), 0.045, 0.045, steel, { seg: 5 });
-      const k = Math.round(L / 0.17); for (let j = 1; j < k; j++) { const t = j / k, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; rod(n, up(p, 0.14), up(p, 0.84), 0.012, 0.012, steel, { seg: 3 }); }
+      const k = Math.round(l2 / 0.17); for (let j = 1; j < k; j++) { const t = j / k, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; rod(n, up(p, 0.14), up(p, 0.84), 0.012, 0.012, steel, { seg: 3 }); }
       w.addSeg(a[0], a[2], b[0], b[2], false, Math.min(a[1], b[1]) + base - 0.6, Math.max(a[1], b[1]) + base + 1.5);
     }
-    const e = at(...full[full.length - 1]); rod(P, [e[0], e[1] - 0.1, e[2]], [e[0], e[1] + 1, e[2]], 0.045, 0.045, steel, { seg: 5 });
+    const e = full[full.length - 1]; rod(P, [e[0], e[1] - 0.1, e[2]], [e[0], e[1] + 1, e[2]], 0.045, 0.045, steel, { seg: 5 });
     const G0 = g + base; w.addGround((X, Z, py, steps) => {
-      const dx = X - F.ax, dz = Z - F.az, u = dx * F.tx + dz * F.tz, v = dx * F.nx + dz * F.nz, r = Math.hypot(u, v), a = Math.abs(Math.atan2(u, v)); if (r > rs(NS - 1)) return -1e9;
-      const k = (r - R0) / TD, h = G0 + (a > A1 ? (r < RB ? PY : -1e3) : r < R0 ? PY : Math.abs(u) < SX ? -1e3 : steps ? PY * (1 - (Math.floor(k) + 1) / NS) : PY * (1 - (k + 0.5) / NS)); return h <= py + 1.3 ? h : -1e9;
+      const dx = X - F.ax, dz = Z - F.az, u = Math.abs(dx * F.tx + dz * F.tz), v = dx * F.nx + dz * F.nz; if (u > XT + 0.6 || v > ZT + TD * NS) return -1e9;
+      const k = (v - ZT) / TD, h = G0 + (v <= ZT ? (Math.hypot(u, v) < RB ? PY : -1e3) : u < SX ? (v < 2.05 ? PY : -1e3) : u > xo(k) ? -1e3 : steps ? PY * (1 - (Math.floor(k) + 1) / NS) : PY * (1 - (k + 0.5) / NS)); return h <= py + 1.3 ? h : -1e9;
     });
     w.addCircle(fx, -fy, 2.45);
   }
@@ -128,13 +125,13 @@ export default function build(site, kit) {
       fan(GL, [at(a - h0, r0, y0), at(a + h0, r0, y0), at(a + h1, r1, y1), at(a - h1, r1, y1)], gold, 1.05);
       fan(GL, [at(a + h0, r0, y0), at(m, v0, y0), at(m, v1, y1), at(a + h1, r1, y1)], brown, 1); fan(GL, [at(m, v0, y0), at(a + S9 - h0, r0, y0), at(a + S9 - h1, r1, y1), at(m, v1, y1)], brownD, 1);
     }
-    // 盾形尖片：左黑右紅、中間一道稜往外折，立在兩根鋼管中間
-    const c = a + S9 / 2, tip = at(c, 2.04, PY + 0.02), top = at(c, 2.42, 4.35), mid = at(c, 2.5, 3.7), lp = at(c - 18.5 * RAD, 2.36, 3.62), rp = at(c + 18.5 * RAD, 2.36, 3.62), bk = at(c, 2.2, 3.7);
+    // 盾形尖片：左黑右紅、中間一道摺往裡凹，立在兩根鋼管中間
+    const c = a + S9 / 2, tip = at(c, 2.04, PY + 0.02), top = at(c, 2.3, 4.4), mid = at(c, 2.16, 3.7), lp = at(c - 19.4 * RAD, 2.46, 3.62), rp = at(c + 19.4 * RAD, 2.46, 3.62), bk = at(c, 2.1, 3.7);
     fan(GL, [tip, mid, lp], black, 1.1); fan(GL, [lp, mid, top], black, 1.3); fan(GL, [tip, rp, mid], red, 1); fan(GL, [rp, top, mid], red, 1.12);
     fan(Q, [tip, bk, rp], black, 0.8); fan(Q, [rp, bk, top], black, 0.8); fan(Q, [tip, lp, bk], black, 0.8); fan(Q, [lp, top, bk], black, 0.8);
   }
   // 塔頂的環台、桿子（下粗上細，每一節一道接縫）、頂上的金球
-  lathe(P, F, 0, 0, [[1.95, g + 9.3], [2.42, g + 9.7], [2.5, g + 9.9], [2.5, g + 11.1], [2.3, g + 11.35], [1.15, g + 11.5]], paint('#cfcfc8', 1.2), { seg: 27, k: (j) => [0.6, 0.72, 0.95, 1, 1.05, 1][j] });
+  lathe(P, F, 0, 0, [[1.7, g + 9.2], [2.42, g + 9.62], [2.5, g + 9.9], [2.5, g + 11.1], [2.3, g + 11.35], [1.15, g + 11.5]], paint('#cfcfc8', 1.2), { seg: 27, k: (j) => [0.6, 0.72, 0.95, 1, 1.05, 1][j] });
   const pr = (y) => 1.08 - 0.66 * ((y - 11.3) / 87.7) ** 0.8, prof = []; for (let i = 0; i <= 8; i++) { const y = 11.3 + 87.7 * i / 8; prof.push([pr(y), g + y]); }
   lathe(P, F, 0, 0, prof, white, { seg: 16 });
   for (let i = 1; i < 8; i++) { const y = 11.3 + 87.7 * i / 8; lathe(P, F, 0, 0, [[pr(y) - 0.02, g + y - 0.14], [pr(y) + 0.035, g + y], [pr(y) - 0.02, g + y + 0.14]], steel, { seg: 16, k: 0.85 }); }
@@ -142,7 +139,7 @@ export default function build(site, kit) {
 
   // ================================================================ 外面的鋼管籠子：九根往外張、三道環，再上去九片沖孔的尖板（冠）
   const cage = [[2.07, PY], [2.5, 6], [3.0, 10], [3.52, 13.1], [3.62, 13.9]];
-  const holes = kit.art(96, 160, (c, W, H) => { c.fillStyle = '#e9eaeb'; c.fillRect(0, 0, W, H); c.fillStyle = '#8fa3b5'; for (let j = 0; j < 13; j++) for (let i = 0; i < 8; i++) { c.beginPath(); c.arc((i + (j & 1 ? 0.75 : 0.25)) * W / 8, (j + 0.5) * H / 13, 3.1, 0, 7); c.fill(); } }), LS = K(fx, fy, 'lsign'), hu = (u, v) => [holes[0] + (holes[2] - holes[0]) * u, holes[1] + (holes[3] - holes[1]) * v];
+  const holes = kit.art(96, 160, (c, W, H) => { c.fillStyle = '#e9eaeb'; c.fillRect(0, 0, W, H); c.fillStyle = '#b3bfc8'; for (let j = 0; j < 13; j++) for (let i = 0; i < 8; i++) { c.beginPath(); c.arc((i + (j & 1 ? 0.75 : 0.25)) * W / 8, (j + 0.5) * H / 13, 2.7, 0, 7); c.fill(); } }), LS = K(fx, fy, 'lsign'), hu = (u, v) => [holes[0] + (holes[2] - holes[0]) * u, holes[1] + (holes[3] - holes[1]) * v];
   const crown = [[0, 3.66, 14.1], [0.34, 4.14, 16.7], [0.68, 4.72, 18.9], [1, 5.35, 20.8]], CW = 19.6 * RAD;
   for (let k = 0; k < 9; k++) {
     const a = k * S9; for (let i = 0; i < cage.length - 1; i++) rod(P, at(a, ...cage[i]), at(a, ...cage[i + 1]), 0.1, 0.1, white, { seg: 7 });
@@ -166,7 +163,7 @@ export default function build(site, kit) {
   {
     const M = 22, walk = (L, f) => { const S = [0]; for (let i = 1; i < L.length; i++) S.push(S[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); const s = f * S[S.length - 1]; let i = 0; while (i < L.length - 2 && S[i + 1] < s) i++; const t = (s - S[i]) / (S[i + 1] - S[i]); return [L[i][0] + (L[i + 1][0] - L[i][0]) * t, L[i][1] + (L[i + 1][1] - L[i][1]) * t]; };
     const [tn, th] = G.tier, I = [], O = []; for (let j = 0; j <= M; j++) { I.push(walk(G.tin, j / M)); O.push(walk(G.tout, j / M)); }
-    const gz = I.map((p) => lv(p[0], p[1])), at2 = (j, f, y) => { const p = [I[j][0] + (O[j][0] - I[j][0]) * f, I[j][1] + (O[j][1] - I[j][1]) * f]; return [p[0], gz[j] + y, -p[1]]; }, A = paint('#b3b2aa', 1.12), Ad = paint('#8d8d86', 1.0);
+    const gz = I.map((p) => lv(p[0], p[1])), ez = I.map((_, j) => { const t = Math.min(1, j / M / 0.24, (1 - j / M) / 0.24); return 0.06 + 0.94 * t * t * (3 - 2 * t); }), at2 = (j, f, y) => { const p = [I[j][0] + (O[j][0] - I[j][0]) * f, I[j][1] + (O[j][1] - I[j][1]) * f]; return [p[0], gz[j] + (y > 0 ? y * ez[j] : y), -p[1]]; }, A = paint('#b3b2aa', 1.12), Ad = paint('#8d8d86', 1.0);
     for (let j = 0; j < M; j++) {
       const B = K(I[j][0], I[j][1], 'lwall');
       for (let k = 0; k < tn; k++) {
@@ -178,7 +175,7 @@ export default function build(site, kit) {
     }
     for (const [j, s] of [[0, 1], [M, -1]]) { const B = K(I[j][0], I[j][1], 'lwall'); for (let k = 0; k < tn; k++) { const q = [at2(j, k / tn, -0.6), at2(j, (k + 1) / tn + (k === tn - 1 ? 0.09 : 0), -0.6), at2(j, (k + 1) / tn + (k === tn - 1 ? 0.09 : 0), th * (k + 1) + (k === tn - 1 ? 0.14 : 0)), at2(j, k / tn, th * (k + 1))]; fan(B, s > 0 ? q : [q[1], q[0], q[3], q[2]], Ad, 0.85); } }
     w.addGround((X, Zz, py) => { const x = X, y = -Zz; if (x < -91 || x > -42 || y < 72 || y > 101) return -1e9;
-      for (let j = 0; j < M; j++) { const a = I[j], b = I[j + 1], c = O[j + 1], d = O[j], cr = (p, q) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]); if (cr(a, b) <= 0 && cr(b, c) <= 0 && cr(c, d) <= 0 && cr(d, a) <= 0) { const di = Math.abs(cr(a, b)) / Math.hypot(b[0] - a[0], b[1] - a[1]), dq = Math.abs(cr(c, d)) / Math.hypot(c[0] - d[0], c[1] - d[1]), f = di / (di + dq || 1), h = gz[j] + base + th * (Math.min(tn - 1, Math.floor(f * tn)) + 1); return h <= py + 1.3 ? h : -1e9; } } return -1e9; });
+      for (let j = 0; j < M; j++) { const a = I[j], b = I[j + 1], c = O[j + 1], d = O[j], cr = (p, q) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]); if (cr(a, b) <= 0 && cr(b, c) <= 0 && cr(c, d) <= 0 && cr(d, a) <= 0) { const di = Math.abs(cr(a, b)) / Math.hypot(b[0] - a[0], b[1] - a[1]), dq = Math.abs(cr(c, d)) / Math.hypot(c[0] - d[0], c[1] - d[1]), f = di / (di + dq || 1), h = gz[j] + base + ez[j] * th * (Math.min(tn - 1, Math.floor(f * tn)) + 1); return h <= py + 1.3 ? h : -1e9; } } return -1e9; });
     // 看台上緣外面：一排黑色蘑菇頭燈、再過去一條變葉木
     const out = (f, d) => { const a = walk(G.tout, Math.max(0, f - 0.02)), b = walk(G.tout, Math.min(1, f + 0.02)), l = Math.hypot(b[0] - a[0], b[1] - a[1]), p = walk(G.tout, f); return [p[0] + (b[1] - a[1]) / l * d, p[1] - (b[0] - a[0]) / l * d]; };
     for (const f of [0.1, 0.37, 0.64, 0.92]) mushroom(kit, ...out(f, 0.95));

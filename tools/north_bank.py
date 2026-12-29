@@ -9,8 +9,8 @@ import math, random
 from shapely.geometry import Polygon, LineString, Point
 from shapely.ops import unary_union
 
-FLAG = (-102.0, 67.0)             # 地圖檔的點 (-76.5, 63) 是照衛星圖上「桿頂」的位置點的，差了二十幾公尺；桿腳在這裡
-AX0, AX1, AX2 = (-98.2, 71.6), (-37.5, 106.0), (-1.5, 127.6)   # 正對古堡的走道
+FLAG = (-103.1, 69.0)             # 地圖檔的點 (-76.5, 63) 是照衛星圖上「桿頂」的位置點的，差了二十幾公尺；桿腳在這裡
+AX0, AX1, AX2 = (-92.6, 74.9), (-37.5, 106.0), (-1.5, 127.6)   # 正對古堡的走道
 _L = math.dist(AX0, AX2)
 AU = ((AX2[0] - AX0[0]) / _L, (AX2[1] - AX0[1]) / _L)
 LEAF = [(-92.4, 76.3), (-89.1, 82.5), (-84.4, 86.6), (-78.6, 89.1), (-71.9, 89.8), (-64.4, 90.2), (-56, 95.4), (-42, 102.6), (-42.3, 98.8), (-47, 92.5), (-52.8, 86.8), (-60.3, 82.2), (-68.6, 78.6), (-76.9, 75.8), (-85.2, 74.0), (-91, 73.0)]
@@ -21,7 +21,7 @@ CAS = [(-161.5, 66.5), (-124.5, 101.5)]       # 從河邊爬上來的水階（�
 CAS_W, CAS_Z = 13.0, (0.15, 5.45)
 PAVS = [(-116.6, 93.6, 46), (-129.6, 107.2, 46), (-103.6, 116.4, 10), (-59.6, 106.0, -6)]     # 紅瓦小亭：東, 北, 轉幾度
 TERR = [(-122.4, 103.2), (-118, 105.6), (-111, 107.6), (-92, 112.6), (-82, 114.4), (-60, 112), (-42, 109.2), (-36.4, 105.4)]   # 北邊那條兩側有白欄杆的平台步道
-PATH = [(-117.6, 92.2), (-107.0, 80.6), (-101.6, 73.0)]                        # 涼亭 → 旗桿
+PATH = [(-117.6, 92.2), (-108.6, 82.2), (-102.8, 76.0)]                        # 涼亭 → 旗桿
 ZIG = [(-138.5, 84.0), (-134.6, 76.6), (-130.6, 71.0), (-113.6, 52.4)]         # 下坡到紅瓦大屋的小路（另一條從旗桿西邊接過來）
 ZIG2 = [(-121.0, 88.2), (-112.4, 80.6), (-112.4, 62.0), (-108.6, 57.0), (-111.0, 52.6)]
 HALL = {'c': (-135.6, 45.6), 'u': (0.658, -0.753), 'l': 30.0, 'd': 11.0}        # 河邊那棟橘紅瓦的長屋：中心、長邊方向（沿著河往東南）、長、深
@@ -146,19 +146,17 @@ def tints(D, blocked, land):
     leaf = Polygon(LEAF).buffer(0)
     tiers = Polygon(TIN + TOUT[::-1])
     put(6, tiers.buffer(0.1))                                                           # 看台底下（看台自己是立體的）
-    # 橘黃的走道，旁邊一條深灰的（靠旗桿那一頭寬、彎過去繞著台階）
-    a0 = (AX0[0] - AU[0] * 1.2, AX0[1] - AU[1] * 1.2)
-    hug = LineString([pol(FLAG, 7.6, b) for b in range(62, 140, 6)])
-    put(2, unary_union([LineString([a0, AX1]).buffer(1.05, cap_style='flat'), hug.buffer(0.95, cap_style='flat')]))
-    nl = (-AU[1], AU[0])
-    put(1, Polygon([(a0[0] + nl[0] * 0.9, a0[1] + nl[1] * 0.9), (AX1[0] + nl[0] * 0.9, AX1[1] + nl[1] * 0.9), (-62, 93.4), (-76, 87.0), (a0[0] + nl[0] * 3.4 + AU[0] * 2, a0[1] + nl[1] * 3.4 + AU[1] * 2)]).buffer(0))
-    put(1, LineString([pol(FLAG, 9.1, b) for b in range(70, 136, 6)]).buffer(0.55, cap_style='flat'))
-    put(6, leaf.difference(leaf.buffer(-0.5)))
-    put(0, leaf)
+    # 橘黃的走道（正對古堡，到旗桿前面往西北彎、接到右邊那道樓梯），外側貼著一條深灰的、靠旗桿那一頭比較寬
+    q = lambda s_, t: (FLAG[0] + AU[0] * s_ - AU[1] * t, FLAG[1] + AU[1] * s_ + AU[0] * t)  # noqa: E731
+    smooth = lambda P: LineString(bezier(P))  # noqa: E731
+    put(2, unary_union([smooth([AX1, q(40, 0), q(13, 0), q(9.4, 0.2), q(6.6, 1.6), q(4.9, 3.0), q(3.3, 3.5)]).buffer(1.02, cap_style='flat')]))
+    put(1, Polygon([p for p in bezier([q(66, 0.9), q(40, 0.9), q(13, 0.9), q(9.4, 1.1), q(6.6, 2.5), q(4.9, 3.9), q(3.8, 4.6)])] + [p for p in reversed(bezier([q(66, 1.2), q(40, 1.9), q(13, 2.9), q(9.4, 2.7), q(7.2, 3.6), q(5.6, 4.8), q(4.6, 5.4)]))]).buffer(0))
+    # 整片廣場的外形：葉子、旗桿前面的扇形、台子四周合在一起，凹進去的角補圓，外圈一條深灰的收邊
+    fanp = disc(12.5).intersection(Polygon([FLAG, pol(FLAG, 40, 4), pol(FLAG, 40, 60), pol(FLAG, 40, 104)]))
+    yard = unary_union([leaf, fanp, disc(7.4), Polygon([(-93, 72), (-86, 73), (-84, 80), (-92, 82)])]).buffer(3.2).buffer(-3.2).buffer(-1.0).buffer(1.0)
+    put(6, yard.difference(yard.buffer(-0.55)))
+    put(0, yard)
     put(8, LineString([AX1, AX2]).buffer(1.35, cap_style='flat'))
-    put(6, disc(11.2).difference(disc(10.7)).intersection(Polygon([FLAG, pol(FLAG, 40, 10), pol(FLAG, 40, 75), pol(FLAG, 40, 150)])))
-    put(0, disc(10.9).intersection(Polygon([FLAG, pol(FLAG, 40, 10), pol(FLAG, 40, 75), pol(FLAG, 40, 150)])))
-    put(0, disc(7.2))
     for ln, w, c in ((TERR, 2.3, 3), (PATH, 1.6, 8), (ZIG, 1.0, 8), (ZIG2, 1.0, 8), ([(-37.4, 105.6), (-29.6, 100.4), (-15.4, 108.4)], 1.3, 3), ([(-81.6, 115), (-78.8, 121.6), (-79.4, 126.4)], 1.2, 3)):
         put(c, LineString(ln).buffer(w, cap_style='flat', join_style='mitre'))
     cu = ((CAS[1][0] - CAS[0][0]), (CAS[1][1] - CAS[0][1])); cl = math.hypot(*cu); cu = (cu[0] / cl, cu[1] / cl)
@@ -189,6 +187,19 @@ def tints(D, blocked, land):
         r.pop('s', None)
         put(3, LineString(p).buffer(r['w'] / 2, cap_style='flat'))
     return out
+
+
+def bezier(P, n=6):
+    """通過這些點的平滑曲線（Catmull-Rom）"""
+    out = []
+    for i in range(len(P) - 1):
+        a, b, c, d = P[max(0, i - 1)], P[i], P[i + 1], P[min(len(P) - 1, i + 2)]
+        k = min(1.0, math.dist(b, c) / max(0.1, math.dist(a, b), math.dist(c, d)))       # 長短差很多的地方收斂一點，才不會打結
+        for j in range(n):
+            t = j / n
+            m0, m1 = [(c[e] - a[e]) / 2 * k for e in (0, 1)], [(d[e] - b[e]) / 2 * k for e in (0, 1)]
+            out.append(tuple((2 * t ** 3 - 3 * t * t + 1) * b[e] + (t ** 3 - 2 * t * t + t) * m0[e] + (3 * t * t - 2 * t ** 3) * c[e] + (t ** 3 - t * t) * m1[e] for e in (0, 1)))
+    return out + [P[-1]]
 
 
 def frange(a, b, s):

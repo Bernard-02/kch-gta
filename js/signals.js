@@ -39,6 +39,13 @@ export function buildSignals(scene, world, D) {
     const cyl = (r0, r1, len, cx, cy, cz) => { const g = new THREE.CylinderGeometry(r1, r0, len, 9); g.translate(cx, cy, cz); return g; };
     const arm = Math.abs(s.a), sd = s.a < 0 ? -1 : 1, tall = arm > 3.8;   // a < 0：燈桿在分隔島上，橫臂往左邊伸（海唇街 China Street 口）
     put(cyl(0.2, 0.2, 0.16, 0, 0.08, 0), 0x6f7476, base);
+    if (s.c) { // 彎臂的（貓家族雕像兩側，2026-02 街景）：燈桿上面彎過去伸到路中間，桿子中段另外一組、底下一個行人燈箱
+      const T = [[0, 0], [0, 5.3], [0.12, 6.0], [0.5, 6.62], [1.05, 6.95], [1.7, 7.05], [arm, 7.2]], up = new THREE.Vector3(0, 1, 0);
+      for (let i = 0; i < T.length - 1; i++) { const a = new THREE.Vector3(sd * T[i][0], T[i][1], 0), b = new THREE.Vector3(sd * T[i + 1][0], T[i + 1][1], 0), d = b.clone().sub(a), r = i ? 0.075 - i * 0.005 : 0.095, g = new THREE.CylinderGeometry(i ? r - 0.004 : 0.075, r, d.length() + 0.03, 8); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize())); const m = a.add(b).multiplyScalar(0.5); g.translate(m.x, m.y, m.z); put(g, 0x9aa0a2, base); }
+      head(base, 0, 3.35, 0.1, s); head(base, s.a - 0.25 * sd, 6.62, 0.1, s);
+      const box = new THREE.BoxGeometry(0.28, 0.5, 0.2); box.translate(sd * -0.02, 2.3, -0.16); put(box, BLACK, base); const man = new THREE.BoxGeometry(0.1, 0.17, 0.02); man.translate(0, 2.41, -0.27); put(man, 0xd8281c, base);
+      world.addCircle(x, z, 0.16); return;
+    }
     put(cyl(0.085, 0.065, tall ? 6.0 : 3.9, 0, tall ? 3.0 : 1.95, 0), POLE, base);
     head(base, 0, 3.0, 0.1, s);
     if (tall) { // 伸到路上的橫臂

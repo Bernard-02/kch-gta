@@ -257,7 +257,7 @@ export default function build(site, kit) {
 
   // ================================================================ 正門門廊：伸到車道邊的大平板
   {
-    const { G, w } = EW, X0 = 2.5, X1 = 17.0, Z1 = 7.4, Y0 = 4.6, Y1 = 6.45, SY = 4.95;
+    const { G, w } = EW, X0 = 2.0, X1 = 18.6, Z1 = 7.8, Y0 = 4.6, Y1 = 6.45, SY = 4.95;
     const at = (x, z) => { const t = x / w, dx = (EW.b[0] - EW.a[0]) / w, dz = (EW.b[1] - EW.a[1]) / w; return [EW.a[0] + (EW.b[0] - EW.a[0]) * t - dz * z, EW.a[1] + (EW.b[1] - EW.a[1]) * t + dx * z]; };
     G.box(P, X0, X1, Y0, Y1, 0, Z1, white, 'flr'); G.box(P, X0 + 0.3, X1 - 0.3, Y0, SY, 0, Z1 - 0.3, white, '', 3); // 簷板
     { const i0 = X0 + 0.3, i1 = X1 - 0.3, zi = Z1 - 0.3, g = (a, b, c, d, k) => fan(P, [a, b, c, d].map((p) => G.p(...p)), white, k); // 簷板底緣和往裡的側面
@@ -267,7 +267,7 @@ export default function build(site, kit) {
     fan(A, [G.p(X0, Y1 - 0.12, Z1), G.p(X1, Y1 - 0.12, Z1), G.p(X1, Y1 - 0.12, 0), G.p(X0, Y1 - 0.12, 0)], roofC);
     G.box(P, X0 - 0.12, X1 + 0.12, Y1 - 0.28, Y1 + 0.04, Z1 - 0.3, Z1 + 0.12, white, 'fblrtd'); G.box(P, X0 - 0.12, X0 + 0.3, Y1 - 0.28, Y1 + 0.04, 0, Z1 - 0.3, white, 'lrtd'); G.box(P, X1 - 0.3, X1 + 0.12, Y1 - 0.28, Y1 + 0.04, 0, Z1 - 0.3, white, 'lrtd');
     G.box(P, X0 - 0.06, X1 + 0.06, Y0, Y0 + 0.14, Z1, Z1 + 0.06, white, 'flrt'); G.box(P, X0 - 0.06, X0, Y0, Y0 + 0.14, 0, Z1, white, 'lt'); G.box(P, X1, X1 + 0.06, Y0, Y0 + 0.14, 0, Z1, white, 'rt');
-    word(G, 'Grand Margherita Hotel', X1 - 1.7, 5.3, 0.56, Z1 + 0.16, metal, true);
+    word(G, 'Grand Margherita Hotel', 15.4, 5.3, 0.56, Z1 + 0.16, metal, true);
     // 玻璃大門：兩根白柱把開口分成三段，中間是門
     const [a, b, h] = OP, pr = [[6.2, 7.2], [11.3, 12.2]], z = -GD;
     panel(CU, G, a, b, 0.13, h, z + 0.02, curtainUV(0, 8, 0, 1.55, 1, 1.55), C('#3a464a')); G.box(Q, a, b, h - 0.55, h, z, z + 0.7, C('#3b3936'), 'fd', 0); G.box(n, a, b, 2.75, 2.87, z + 0.02, z + 0.14, C('#8c908e'), 'ftd', 0);

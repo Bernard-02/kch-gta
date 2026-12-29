@@ -95,6 +95,7 @@ import bazaarE1 from './lm/bazaar_e1.js';
 import bazaarE2 from './lm/bazaar_e2.js';
 import bazaarW1 from './lm/bazaar_w1.js';
 import bazaarMedian from './lm/bazaar_median.js';
+import tarStreet from './lm/tar_street.js';
 import courtYard from './lm/court_yard.js';
 import cimbRow from './lm/cimb_row.js';
 import bemBuilding from './lm/bem_building.js';
@@ -173,7 +174,7 @@ export const LANDMARKS = {
   '#98992': { build: plazaTents, face: { to: [-409.4, 68.6], exact: true }, keep: [-6.4, 38.6, 20.1, 25.5] },
   // 第 24 版：自己沿著 Google 街景找出來的（使用者 2026-12-28：「你不能自己找哪裏缺了補上去嗎」）
   'UTC Kuching (Urban Transformation Centre)': { build: utc, face: { to: [325.5, -300], exact: true }, keep: [-46, -34, 48, 56] },
-  'Wisma Bukit Mata Kuching': { build: wismaBukitMata, face: { to: [370, -240] }, keep: [-38, 38, 13, 17] },
+  'Wisma Bukit Mata Kuching': { build: wismaBukitMata, face: { to: [365.3, -238.1] }, keep: [-38, 38, 13, 17] },
   'Wisma Hasil': { build: wismaHasil, face: { to: [328.4, -395.9], exact: true }, keep: [-9, 9, 15, 21], at: [298, -315] },
   'Riverside Shopping Complex': { build: riversideMain, face: { to: [254.5, -148.4], exact: true }, keep: [-38, -6, 24, 44] },   // 飯店主樓＋商場＋西邊的停車樓
   '#3011': { build: gateway, face: { to: [355.25, 500], exact: true } },      // Gateway Kuching、華商大廈、SEGi：在玩家走得到的範圍南邊外面，是天際線
@@ -233,6 +234,7 @@ export const PROPS = {
   memorial: { build: brookeMemorial, size: 10, face: { to: [-464.3, 68], exact: true }, keep: 4 },              // 舊法院前的布洛克紀念碑
   wawasan: { build: wawasan, size: 4 },   // Jalan Wawasan 爬坡段的擋土牆、欄杆、有頂的斜坡走廊（位置和高度照 terrain.json 的 win）
   'bazaar-median': { build: bazaarMedian, size: 4 },   // 海唇街分隔島：花盆、T 字路燈、電線、路名牌（座標寫在檔案裡）
+  'tar-street': { build: tarStreet, size: 4 },   // 貓家族雕像到 Riverside Majestic：分隔島的花槽和燈、廣場的花圃、銀行前的欄杆和灌木、Grand Margherita 前面的棕櫚和白球燈（座標寫在檔案裡）
   'court-yard': { build: courtYard, size: 4 },   // 舊法庭前庭和東側草地：石墩、樹籬、綠燈柱、立體字、蒲公英燈、i 牌（座標寫在檔案裡）
   'bukit-mata': { build: bukitMata, size: 4 },   // Jalan Bukit Mata 下坡：欄杆、壽山亭停車場的小屋和圍籬、坡上的灌木、坡底的黑白路墩、松樹、竹子（座標寫在檔案裡）
   'abell-street': { build: abellStreet, size: 4 },   // 貓柱安全島的綠籬、石板路、路口的欄杆（座標寫在檔案裡）

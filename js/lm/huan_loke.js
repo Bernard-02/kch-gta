@@ -7,14 +7,16 @@ import { C, Frame, shade, WHITE, PARTS, partUV, wall, panel, fan, box, rod, disc
 import { TJ, face, rnd, wallSeg } from './tj_lane.js';
 
 export default function build(site, kit) {
-  const o = TJ.p(-45, 0, -59.6), H = new Frame(o[0], o[2], -TJ.tx, -TJ.tz, -TJ.nx, -TJ.nz);
+  const o = TJ.p(-44, 0, -59.6), H = new Frame(o[0], o[2], -TJ.tx, -TJ.tz, -TJ.nx, -TJ.nz);
   const P = site.K('plaster'), Q = site.K('prop'), n = site.N('prop'), TL = site.K('tile'), A = site.K('awn'), S = site.K('lsign'), LW = site.K('lwall');
-  const red = shade(C('#a5433a'), 1.45), redD = shade(red, 0.72), redP = C('#9c3a32'), yel = C('#d9a640'), yelD = C('#b98a30'), white = C('#d6d1c7'), dark = C('#1f1c1a'), zinc = C('#a33b34'), zinc2 = C('#b06a5e');
-  const xl = (z) => 0.3015 * z, xr = (z) => 10 + 0.25 * z, xm = (z) => (xl(z) + xr(z)) / 2, ZB = -19.9, ZC = -22.4, RZ = -7.0, RY = 9.85, EY = 6.75, NY = 5.85;
+  const red = shade(C('#8f4a43'), 1.32), redD = shade(red, 0.72), redP = C('#9c3a32'), yel = C('#d9a640'), yelD = C('#b98a30'), white = C('#d6d1c7'), dark = C('#1f1c1a'), zinc = C('#a33b34'), zinc2 = C('#b06a5e');
+  const xl = (z) => 0.2513 * z, xr = (z) => 11 + 0.25 * z, xm = (z) => (xl(z) + xr(z)) / 2, ZB = -19.9, ZC = -22.4, RZ = -7.0, RY = 9.85, EY = 6.75, NY = 5.85;
   const edge = (a, b) => { const w = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / w, uz = (b[1] - a[1]) / w, p = H.p(a[0], 0, a[1]); return { w, G: new Frame(p[0], p[2], H.tx * ux + H.nx * uz, H.tz * ux + H.nz * uz, -H.tx * uz + H.nx * ux, -H.tz * uz + H.nz * ux) }; };
   const roofY = (z, zb, yb) => (z > RZ ? RY + (EY - RY) * (z - RZ) / -RZ : RY + (yb - RY) * (z - RZ) / (zb - RZ));
   const poly = (B, G, pts, z, col, k = 1, uv = false) => { let ar = 0; pts.forEach((p, i) => { const e = pts[(i + 1) % pts.length]; ar += p[0] * e[1] - e[0] * p[1]; }); const q = ar < 0 ? pts.slice().reverse() : pts; fan(B, q.map(([x, y]) => G.p(x, y, z)), col, k, uv ? q.map(([x, y]) => [x / 3, y / 3]) : null); };
 
+  // 一塊碎片：從中心切成三角形，邊緣一尖一凹（掉漆、黴斑都用它）
+  const chip = (B, G2, x, y, r, seed, z, col, k, sx = 1.2) => { const m = 8, q = []; for (let i = 0; i < m; i++) { const t = i * 2 * Math.PI / m + rnd(i, seed + 9) * 0.5, e = r * (i % 2 ? 0.3 + 0.35 * rnd(i, seed) : 0.75 + 0.7 * rnd(i, seed)); q.push([x + Math.cos(t) * e * sx, Math.max(0.02, y + Math.sin(t) * e)]); } for (let i = 0; i < m; i++) { const a = q[i], b = q[(i + 1) % m]; fan(B, [G2.p(x, y, z), G2.p(a[0], a[1], z), G2.p(b[0], b[1], z)], col, k); } };
   // ================================================================ 朝車道的山牆：s = 沿著牆從後面（北）往前面（南）
   const W = edge([xl(ZB), ZB], [0, 0]), G = W.G, L = W.w, sz = (z) => (z - ZB) / -ZB * L, ridge = sz(RZ);
   const WINS = [ // s 範圍、窗台、窗頂、框的顏色、雨遮離窗多高、百葉往外開
@@ -26,7 +28,7 @@ export default function build(site, kit) {
   poly(P, G, [[0, 5.35], [L, 5.35], [L, EY], [ridge, RY], [0, NY]], 0, red, 1, true);
   G.box(P, 0, L, 5.3, 5.46, 0, 0.14, redD, 'ftd'); G.box(P, 0, L, -0.4, 0.35, 0, 0.03, shade(red, 0.55), 'ft');   // 牆上一道水平的磚線（以前隔壁屋頂留下來的）、發黑的牆腳
   { // ---- 自己設計的壁畫：色塊、太陽、咖啡杯、三道蒸氣
-    const M = site.K('prop'), cr = C('#d8c7a8'), oc = C('#c98f3f'), te = C('#5f8580'), rs = C('#c4695a'), dk = C('#5a2822'), z1 = 0.014, z2 = 0.028, z3 = 0.042, z4 = 0.056;
+    const M = site.K('prop'), cr = C('#c4b49c'), oc = C('#b08552'), te = C('#6b7f7a'), rs = C('#a8665a'), dk = C('#53302b'), z1 = 0.014, z2 = 0.028, z3 = 0.042, z4 = 0.056;
     const roof = (s) => (s < ridge ? NY + (RY - NY) * s / ridge : RY + (EY - RY) * (s - ridge) / (L - ridge)) - 0.12;
     const clip = (pts) => pts.map(([x, y]) => [x, Math.min(y, roof(x))]);
     for (const [a, b, sk, col, k] of [[5.9, 7.0, 1.6, rs, 0.95], [8.6, 9.5, 1.6, oc, 0.85], [16.6, 17.6, -1.2, rs, 1.0], [19.75, 20.6, -0.5, te, 0.9]]) { poly(M, G, [[a, 0.38], [b, 0.38], [b + sk * 0.55, 5.28], [a + sk * 0.55, 5.28]], z1, col, k); poly(M, G, clip([[a + sk * 0.57, 5.48], [b + sk * 0.57, 5.48], [b + sk, 9], [a + sk, 9]]), z1, col, k * 0.95); }
@@ -43,8 +45,8 @@ export default function build(site, kit) {
     [[-0.55, 0.25], [0.05, 0.32], [0.6, 0.24]].forEach(([dx, w0], j) => { const f = (t) => { const y = by + 2.45 + t * (3.5 + 0.35 * j), x = cx + dx + Math.sin(t * 6.2 + j * 1.3) * 0.32 * (0.4 + t); return [x, y, w0 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.88)) + 0.02]; }; for (let i = 0; i < 14; i++) { const p = f(i / 14), q = f((i + 1) / 14); if (p[1] < 5.5 && q[1] > 5.28) continue; if (q[1] > roof(q[0])) break; poly(M, G, [[p[0] - p[2], p[1]], [p[0] + p[2], p[1]], [q[0] + q[2], q[1]], [q[0] - q[2], q[1]]], z3, cr, 0.82 + 0.02 * i); } });
   }
   { // ---- 掉漆、黴斑、裂縫
-    const blob = (B, x, y, r, seed, z, col, k, sx = 1) => { const m = 9, q = []; for (let i = 0; i < m; i++) { const t = i * 2 * Math.PI / m, e = r * (0.55 + 0.6 * rnd(i, seed)); q.push([x + Math.cos(t) * e * sx, y + Math.sin(t) * e]); } poly(B, G, q, z, col, k); };
-    for (let i = 0; i < 46; i++) { const s = 8.6 * Math.pow(rnd(i, 1), 0.9), y = 0.45 + 2.3 * Math.pow(rnd(i, 2), 1.5); if (WINS.some((q) => s > q[0] - 0.4 && s < q[1] + 0.4 && y > q[2] - 0.4 && y < q[3] + 0.4)) continue; blob(n, s, y, 0.1 + 0.26 * rnd(i, 3), i + 60, 0.012, white, 0.8 + 0.25 * rnd(i, 4), 1.3); }
+    const blob = (B, x, y, r, seed, z, col, k, sx = 1) => { chip(B, G, x, y, r, seed, z, col, k, sx); };
+    for (let c = 0; c < 26; c++) { const s0 = 9.2 * Math.pow(rnd(c, 1), 0.85), y0 = 0.5 + 2.1 * Math.pow(rnd(c, 2), 1.4), m = 9 + Math.floor(8 * rnd(c, 5)); for (let i = 0; i < m; i++) { const a = i * 2.4, d = 0.1 * Math.sqrt(i) * (1 + rnd(i, c)), s = s0 + Math.cos(a) * d * 1.5, y = y0 + Math.sin(a) * d; if (s < 0.1 || s > L - 0.2 || y < 0.36 || WINS.some((q) => s > q[0] - 0.3 && s < q[1] + 0.3 && y > q[2] - 0.3 && y < q[3] + 0.3)) continue; blob(n, s, y, 0.05 + 0.15 * Math.pow(rnd(i, c + 3), 2), i + c * 31, 0.012, white, 0.72 + 0.3 * rnd(i, c + 4), 1.25); } }
     for (let i = 0; i < 16; i++) blob(n, 0.6 + 19.6 * rnd(i, 21), 5.7 + 2.2 * rnd(i, 22) * (1 - Math.abs(rnd(i, 21) - 0.66)), 0.07 + 0.12 * rnd(i, 23), i + 120, 0.095, i % 3 ? C('#3b2a26') : white, 0.9);
     for (const [s0, y0, m] of [[3.1, 5.25, 9], [5.2, 2.9, 7], [16.2, 4.9, 8]]) { let a = [s0, y0]; for (let i = 0; i < m; i++) { const b = [a[0] + (rnd(i, s0 * 10) - 0.4) * 0.35, a[1] - 0.12 - 0.22 * rnd(i, s0 * 7)]; rod(n, G.p(a[0], a[1], 0.012), G.p(b[0], b[1], 0.012), 0.009, 0.007, C('#4a1f1b'), { seg: 3 }); a = b; } }
     const lf = site.N('leaf'), su = partUV(PARTS.SHRUB); for (const [s, y, r] of [[16.6, 5.46, 0.3], [14.2, 5.46, 0.22], [18.2, 5.46, 0.34], [9.0, 5.46, 0.2], [15.5, 2.2, 0.32], [12.9, 0.1, 0.3], [17.3, 0.05, 0.26], [6.5, 0.05, 0.3], [2.2, 0.05, 0.24]]) for (const d of [-0.12, 0.12]) lf.quad(G.p(s - r, y - 0.04, 0.08 + d * 0.3), G.p(s + r, y - 0.04, 0.12 - d * 0.3), G.p(s + r, y + r * 1.3, 0.22 - d), G.p(s - r, y + r * 1.3, 0.2 + d), su, WHITE, [0.7, 0.7, 1, 1], [G.nx, 0.4, G.nz]); // 牆縫裡長出來的草
@@ -60,15 +62,15 @@ export default function build(site, kit) {
   // 冷氣、電箱、碟形天線、水管
   G.box(Q, 11.0, 11.75, 0.35 + 1.0, 1.85, 0.05, 0.33, C('#cfccc2'), 'flrtd', 0); disc(n, G, 11.3, 1.6, 0.2, 0.345, C('#3a3b3a'), { seg: 12 }); disc(n, G, 11.3, 1.6, 0.05, 0.36, C('#9a9a92'), { seg: 6 });
   G.box(Q, 19.5, 20.0, 1.15, 1.95, 0, 0.24, C('#8d918e'), 'flrtd', 0); G.box(n, 19.56, 19.94, 1.22, 1.88, 0.24, 0.255, C('#a5a9a5'), 'f', 0); G.box(n, 19.63, 19.87, 1.5, 1.78, 0.255, 0.27, C('#2f3331'), 'f', 0); rod(n, G.p(19.75, 1.95, 0.05), G.p(19.75, 5.3, 0.05), 0.025, 0.025, C('#7e7b74'), { seg: 4 });
-  { const c = G.p(1.5, 4.55, 0.55), u = [G.tx, 0, G.tz], q = []; rod(n, G.p(1.5, 3.7, 0.02), G.p(1.5, 4.4, 0.45), 0.03, 0.03, C('#5c5f60'), { seg: 5 }); for (let i = 0; i < 14; i++) { const t = i * Math.PI / 7, a = Math.cos(t) * 0.42, b = Math.sin(t) * 0.42; q.push([c[0] + u[0] * a - G.nx * b * 0.75, c[1] + b * 0.66, c[2] + u[2] * a - G.nz * b * 0.75]); } fan(A, q, C('#a9adae')); }
+  { const c = G.p(1.5, 4.55, 0.55), u = [G.tx, 0, G.tz], q = []; rod(n, G.p(1.5, 3.7, 0.02), G.p(1.5, 4.4, 0.45), 0.03, 0.03, C('#5c5f60'), { seg: 5 }); for (let i = 0; i < 14; i++) { const t = i * Math.PI / 7, a = Math.cos(t) * 0.33, b = Math.sin(t) * 0.33; q.push([c[0] + u[0] * a - G.nx * b * 0.75, c[1] + b * 0.66, c[2] + u[2] * a - G.nz * b * 0.75]); } fan(A, q, C('#a9adae')); }
   rod(Q, G.p(0.18, 0, 0.07), G.p(0.18, NY - 0.1, 0.07), 0.05, 0.05, shade(redP, 0.9), { seg: 6 });
 
   // ================================================================ 正面（朝浮羅岸）
-  const PL = [[0, 0.85], [4.7, 5.3], [9.35, 10]], arcs = [[0.8, 4.55], [5.5, 9.2]], FD = 1.75;
-  wall(P, H, 0, 10, 2.6, EY + 0.1, arcs.map(([a, b]) => ({ x0: a, x1: b, y0: 4.1, y1: 6.15, arch: true })), red, { depth: 0.2, seg: 14 });
+  const PL = [[0, 0.85], [5.2, 5.8], [10.35, 11]], arcs = [[0.95, 4.85], [6.15, 10.05]], FD = 1.75;
+  wall(P, H, 0, 11, 2.6, EY + 0.1, arcs.map(([a, b]) => ({ x0: a, x1: b, y0: 4.1, y1: 6.15, arch: true })), red, { depth: 0.2, seg: 14 });
   for (const [a, b] of PL) { H.box(P, a, b, -0.4, 2.6, -0.5, 0, red, 'fblr'); H.box(P, a - 0.02, b + 0.02, -0.4, 0.55, -0.52, 0.03, shade(red, 0.6), 'fblrt'); const c = H.p((a + b) / 2, 0, -0.25); kit.world.addCircle(c[0], c[2], (b - a) / 2 + 0.05); }
-  H.box(P, 0, 10, 2.55, 2.6, -FD, -0.0, shade(red, 0.6), 'd');
-  for (let i = 0; i < 9; i++) { const x = 0.12 + 0.6 * rnd(i, 71), y = 0.6 + 5.4 * rnd(i, 72), q = [], m = 8, r = 0.09 + 0.18 * rnd(i, 73); for (let j = 0; j < m; j++) { const t = j * 2 * Math.PI / m, e = r * (0.6 + 0.6 * rnd(j, i + 80)); q.push([Math.max(0.02, x + Math.cos(t) * e * 0.7), y + Math.sin(t) * e * 1.7]); } poly(n, H, q, 0.034, white, 0.95); }
+  H.box(P, 0, 11, 2.55, 2.6, -FD, -0.0, shade(red, 0.6), 'd');
+  for (let i = 0; i < 70; i++) { const c = i % 7, a = i * 2.4, x = 0.2 + 0.5 * rnd(c, 71) + Math.cos(a) * 0.05 * Math.sqrt(i / 7), y = 0.7 + 5.2 * rnd(c, 72) + Math.sin(a) * 0.14 * Math.sqrt(i / 7), rr = 0.04 + 0.09 * rnd(i, 73); if (x < 0.13 || x > 0.72) continue; chip(n, H, x, y, Math.min(rr, x - 0.02, 0.84 - x), i + 80, 0.034, white, 0.85 + 0.2 * rnd(i, 74), 0.7); }
   for (const [a, b] of arcs) {
     const cx = (a + b) / 2, r = (b - a) / 2, sy = 6.15 - r, z = -0.19, hw = (y) => (y <= sy ? r : Math.sqrt(Math.max(0, r * r - (y - sy) ** 2)));
     hood(P, H, cx, sy, r, 0.22, 0.07, redD, { seg: 14 }); H.box(P, a - 0.22, a, 4.1, sy, 0, 0.07, redD, 'flrd'); H.box(P, b, b + 0.22, 4.1, sy, 0, 0.07, redD, 'flrd');
@@ -78,15 +80,15 @@ export default function build(site, kit) {
     for (const d of [-1, 1]) { const p = d < 0 ? cx - 0.66 : cx + 0.02, q = p + 0.64, t = Math.min(5.92, sy + Math.sqrt(r * r - 0.68 * 0.68) - 0.1); panel(Q, H, p, q, 4.22, t, -0.1, null, C('#47535a')); for (const x of [p, q - 0.08]) H.box(Q, x, x + 0.08, 4.2, t, -0.1, -0.02, yel, 'flr', 0); H.box(n, (p + q) / 2 - 0.018, (p + q) / 2 + 0.018, 4.2, t - 0.45, -0.1, -0.05, yel, 'flr', 0); for (const y of [4.2, 4.55, 4.9, 5.25, t - 0.45, t - 0.08]) H.box(n, p, q, y, y + (y === 4.2 || y > t - 0.1 ? 0.08 : 0.035), -0.1, -0.04, yel, 'ftd', 0); rod(n, H.p(p + 0.08, t - 0.42, -0.06), H.p(q - 0.08, t - 0.08, -0.06), 0.016, 0.016, yel, { seg: 3 }); rod(n, H.p(q - 0.08, t - 0.42, -0.06), H.p(p + 0.08, t - 0.08, -0.06), 0.016, 0.016, yel, { seg: 3 }); }
   }
   // 招牌：中間是店名，兩邊原本是飲料廣告，留素面
-  H.box(Q, 0.3, 9.85, 2.82, 3.95, 0.02, 0.2, C('#dfe1df'), 'flrtd', 0); H.box(n, 0.3, 9.85, 3.9, 3.95, 0.2, 0.22, C('#a9adab'), 'ftd', 0); H.box(n, 0.3, 9.85, 2.82, 2.86, 0.2, 0.22, C('#a9adab'), 'ftd', 0);
+  H.box(Q, 0.3, 10.8, 2.82, 3.95, 0.02, 0.2, C('#dfe1df'), 'flrtd', 0); H.box(n, 0.3, 10.8, 3.9, 3.95, 0.2, 0.22, C('#a9adab'), 'ftd', 0); H.box(n, 0.3, 10.8, 2.82, 2.86, 0.2, 0.22, C('#a9adab'), 'ftd', 0);
   { const uv = kit.art(430, 124, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#e4e6e4'); g.addColorStop(0.5, '#c9cbcb'); g.addColorStop(1, '#e4e6e4'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillStyle = '#d2564e'; c.font = '700 60px "Noto Serif TC","Songti TC","PMingLiU","Noto Serif CJK TC","Noto Sans TC","PingFang TC",serif'; [...'歡樂茶室'].forEach((t, i) => c.fillText(t, w * (0.17 + 0.22 * i), h * 0.31)); c.fillStyle = '#2c4aa0'; c.font = '700 46px "Barlow Condensed","Arial Narrow",Arial,sans-serif'; const m = c.measureText('HUAN LOKE CAFE').width; c.save(); c.translate(w / 2, h * 0.79); c.scale(w * 0.9 / m, 1); c.fillText('HUAN LOKE CAFE', 0, 0); c.restore(); });
-    panel(S, H, 1.55, 5.3, 2.87, 3.9, 0.215, uv, WHITE, 1.12); }
-  sheet(H, -0.15, 10.1, 2.83, 0.03, 2.32, 1.3, zinc, 0.2); H.box(Q, -0.15, 10.1, 2.27, 2.33, 1.26, 1.3, shade(zinc, 0.7), 'fbd', 0); for (const x of [0.4, 4.95, 9.6]) rod(n, H.p(x, 2.05, 0.02), H.p(x, 2.34, 1.15), 0.02, 0.02, C('#5a2f2a'), { seg: 4 });
+    panel(S, H, 1.75, 5.5, 2.87, 3.9, 0.215, uv, WHITE, 1.12); }
+  sheet(H, -0.15, 11.05, 2.83, 0.03, 2.32, 1.3, zinc, 0.2); H.box(Q, -0.15, 11.05, 2.27, 2.33, 1.26, 1.3, shade(zinc, 0.7), 'fbd', 0); for (const x of [0.4, 5.5, 10.6]) rod(n, H.p(x, 2.05, 0.02), H.p(x, 2.34, 1.15), 0.02, 0.02, C('#5a2f2a'), { seg: 4 });
   // 騎樓：地板、後面的鐵柵門和鐵捲門
-  { const fl = [[0.02, 0], [9.98, 0], [xr(-FD) - 0.02, -FD], [xl(-FD) + 0.02, -FD]]; face(site.K('floor'), fl.map((p) => H.p(p[0], 0.14, p[1])), [0, 1, 0], C('#b3b1aa'), 1, fl.map((p) => [p[0] / 2.4, p[1] / 2.4])); H.box(LW, 0, 10, -0.3, 0.14, -0.2, 0.0, shade(C('#8d8a82'), 1.3), 'f'); if (kit.world.addArcade) kit.world.addArcade(fl.map((p) => { const q = H.p(p[0], 0, p[1]); return [q[0], q[2]]; }), (kit.baseY || 0) + 0.14);
-    const x0 = xl(-FD), x1 = xr(-FD), F = edge([x0, -FD], [x1, -FD]).G, w = x1 - x0; panel(Q, F, 0, w, 0.14, 2.6, -0.25, null, dark); panel(site.K('shutter'), F, 5.6, 9.6, 0.14, 2.45, 0.02, [0.02, 0.05, 0.48, 0.95]); F.box(P, 5.0, 5.6, 0, 2.6, -0.2, 0.08, red, 'flr'); F.box(P, 9.6, w, 0, 2.6, -0.2, 0.06, red, 'fl'); F.box(P, 0, 0.75, 0, 2.6, -0.2, 0.06, red, 'fr');
-    const gt = partUV(PARTS.GATE), PA = site.K('partsA'); for (let i = 0; i < 4; i++) panel(PA, F, 0.75 + i * 1.0625, 0.75 + (i + 1) * 1.0625, 0.14, 2.6, 0.02, gt, C('#8f8f8c')); F.box(Q, 0.75, 5.0, 2.45, 2.6, -0.02, 0.06, C('#4a4a48'), 'fd', 0);
+  { const fl = [[0.02, 0], [10.98, 0], [xr(-FD) - 0.02, -FD], [xl(-FD) + 0.02, -FD]]; face(site.K('floor'), fl.map((p) => H.p(p[0], 0.14, p[1])), [0, 1, 0], C('#b3b1aa'), 1, fl.map((p) => [p[0] / 2.4, p[1] / 2.4])); H.box(LW, 0, 11, -0.3, 0.14, -0.2, 0.0, shade(C('#8d8a82'), 1.3), 'f'); if (kit.world.addArcade) kit.world.addArcade(fl.map((p) => { const q = H.p(p[0], 0, p[1]); return [q[0], q[2]]; }), (kit.baseY || 0) + 0.14);
+    const x0 = xl(-FD), x1 = xr(-FD), F = edge([x0, -FD], [x1, -FD]).G, w = x1 - x0; panel(Q, F, 0, w, 0.14, 2.6, -0.25, null, dark); panel(site.K('shutter'), F, 6.2, 10.4, 0.14, 2.45, 0.02, [0.02, 0.05, 0.48, 0.95]); F.box(P, 5.5, 6.2, 0, 2.6, -0.2, 0.08, red, 'flr'); F.box(P, 10.4, w, 0, 2.6, -0.2, 0.06, red, 'fl'); F.box(P, 0, 0.75, 0, 2.6, -0.2, 0.06, red, 'fr');
+    const gt = partUV(PARTS.GATE), PA = site.K('partsA'); for (let i = 0; i < 4; i++) panel(PA, F, 0.75 + i * 1.1875, 0.75 + (i + 1) * 1.1875, 0.14, 2.6, 0.02, gt, C('#8f8f8c')); F.box(Q, 0.75, 5.5, 2.45, 2.6, -0.02, 0.06, C('#4a4a48'), 'fd', 0);
     for (const [x, f] of [[(z) => xl(z) + 0.02, 1], [(z) => xr(z) - 0.02, -1]]) face(P, [H.p(x(0), 0, 0), H.p(x(-FD), 0, -FD), H.p(x(-FD), 2.6, -FD), H.p(x(0), 2.6, 0)], [H.tx * f, 0, H.tz * f], red, 0.7, [[0, 0], [0.6, 0], [0.6, 0.9], [0, 0.9]]);
     const p = (x, z) => H.p(x, 0, z), s = (a, b) => kit.world.addSeg(a[0], a[2], b[0], b[2], true); s(p(x0, -FD), p(x1, -FD)); }
   // 紅磚盆、門口的磚
@@ -105,15 +107,15 @@ export default function build(site, kit) {
   for (const [z0, y0, z1, y1] of [[0.75, EY + 0.13 + sl * 0.75, RZ, RY + 0.13], [RZ, RY + 0.13, ZB - 0.45, NY + 0.13 - 0.45 * (RY - NY) / (RZ - ZB)]]) face(A, [H.p(xlo(z0), y0 - 0.2, z0), H.p(xlo(z0), y0 + 0.01, z0), H.p(xlo(z1), y1 + 0.01, z1), H.p(xlo(z1), y1 - 0.2, z1)], [-H.tx, 0, -H.tz], shade(redP, 0.75)); // 山牆邊的封簷板
   rod(Q, H.p(xlo(RZ), RY + 0.17, RZ), H.p(xro(RZ), RY + 0.17, RZ), 0.09, 0.09, shade(redP, 0.8), { seg: 5 });
   // 東邊的山牆（高出隔壁屋頂的那一截看得到）、後牆
-  { const e = edge([10, 0], [xr(ZC), ZC]), f = (z) => -z / -ZC * e.w; poly(P, e.G, [[0, 0], [e.w, 0], [e.w, NY], [f(RZ), RY], [0, EY]], 0, red, 0.9, true); }
+  { const e = edge([11, 0], [xr(ZC), ZC]), f = (z) => -z / -ZC * e.w; poly(P, e.G, [[0, 0], [e.w, 0], [e.w, NY], [f(RZ), RY], [0, EY]], 0, red, 0.9, true); }
   { const e = edge([xm(ZB), ZB], [xl(ZB), ZB]); wall(P, e.G, 0, e.w, -0.3, NY + 0.05, [], red, { k: 0.85 }); const g = edge([xr(ZC), ZC], [xm(ZC), ZC]); wall(P, g.G, 0, g.w, -0.3, NY + 0.05, [{ x0: 1.0, x1: 2.0, y0: 3.4, y1: 4.6 }, { x0: 3.0, x1: 4.0, y0: 3.4, y1: 4.6 }], red, { depth: 0.15, k: 0.85 }); for (const x of [1, 3]) { panel(site.K('parts'), g.G, x, x + 1, 3.4, 4.6, -0.14, partUV(PARTS.LOUVRE), C('#7a5a48')); } g.G.box(Q, 1.6, 2.55, 0, 2.1, 0, 0.04, C('#5a6468'), 'flrt', 0); const k = edge([xm(ZC), ZC], [xm(ZB), ZB]); wall(P, k.G, 0, k.w, -0.3, NY, [], red, { k: 0.8 }); }
   {
-    const p = [[-6, ZB], [-7.05, -23.3], [-2.4, -23.3], [-2.1, ZC]], a = edge(p[1], p[0]), b = edge(p[2], p[1]), Y1 = 4.5, Y0 = 3.45, y = (z) => Y1 + (Y0 - Y1) * (z - ZB) / (-23.3 - ZB), ew = shade(red, 0.96);
-    poly(P, a.G, [[0, -0.3], [a.w, -0.3], [a.w, Y1], [0, Y0]], 0, ew, 1, true); poly(P, b.G, [[0, -0.3], [b.w, -0.3], [b.w, Y0], [0, Y0]], 0, ew, 0.95, true); { const c = edge([-2.1, ZC], p[2]); poly(P, c.G, [[0, -0.3], [c.w, -0.3], [c.w, Y0], [0, Y0 + 0.2]], 0, ew, 0.8, true); }
-    for (const [G2, w] of [[a.G, a.w], [b.G, b.w]]) { G2.box(P, 0, w, Y0 - 0.42, Y0 - 0.32, 0, 0.06, redD, 'ftd'); for (let i = 0; i < 26; i++) { const x = 0.15 + (w - 0.3) * rnd(i, w * 9), yy = 0.3 + 2.4 * rnd(i, w * 5), m = 8, r = 0.1 + 0.24 * rnd(i, 7), q = []; for (let j = 0; j < m; j++) { const t = j * 2 * Math.PI / m, e = r * (0.55 + 0.6 * rnd(j, i + w)); q.push([Math.min(w - 0.03, Math.max(0.03, x + Math.cos(t) * e * 1.3)), yy + Math.sin(t) * e]); } poly(n, G2, q, 0.012, white, 0.8 + 0.25 * rnd(i, 8)); } }
+    const p = [[-5, ZB], [-6.05, -23.3], [-1.4, -23.3], [-1.1, ZC]], a = edge(p[1], p[0]), b = edge(p[2], p[1]), Y1 = 4.5, Y0 = 3.45, y = (z) => Y1 + (Y0 - Y1) * (z - ZB) / (-23.3 - ZB), ew = shade(red, 0.96);
+    poly(P, a.G, [[0, -0.3], [a.w, -0.3], [a.w, Y1], [0, Y0]], 0, ew, 1, true); poly(P, b.G, [[0, -0.3], [b.w, -0.3], [b.w, Y0], [0, Y0]], 0, ew, 0.95, true); { const c = edge([-1.1, ZC], p[2]); poly(P, c.G, [[0, -0.3], [c.w, -0.3], [c.w, Y0], [0, Y0 + 0.2]], 0, ew, 0.8, true); }
+    for (const [G2, w] of [[a.G, a.w], [b.G, b.w]]) { G2.box(P, 0, w, Y0 - 0.42, Y0 - 0.32, 0, 0.06, redD, 'ftd'); for (let i = 0; i < 190; i++) { const c = Math.floor(i / 13), a = i * 2.4, d = 0.13 * Math.sqrt(i % 13) * (1 + rnd(i, 3)), x = 0.15 + (w - 0.3) * rnd(c, w * 9) + Math.cos(a) * d * 1.5, yy = 0.45 + 2.1 * rnd(c, w * 5) + Math.sin(a) * d, r = 0.04 + 0.15 * Math.pow(rnd(i, 7), 2); if (x < 0.2 || x > w - 0.2 || yy < 0.1 || yy > 2.8) continue; chip(n, G2, x, yy, Math.min(r, x - 0.02, w - 0.02 - x), i + Math.round(w * 7), 0.012, white, 0.72 + 0.3 * rnd(i, 8), 1.0); } }
     panel(site.N('parts'), a.G, 0.9, 1.45, 1.75, 2.3, 0.02, partUV(PARTS.VENT), C('#7a4a42')); a.G.box(n, 2.2, 2.6, 2.75, 3.0, -0.01, 0.02, dark, 'f', 0); b.G.box(Q, 0.6, 1.5, 0, 2.05, 0, 0.04, C('#4f5a5e'), 'flrt', 0);
-    const over = 0.35; face(TL, [H.p(-7.05 - 0.4, Y0 + 0.06, -23.3 - over), H.p(-2.3, Y0 + 0.06, -23.3 - over), H.p(-1.0, Y1 + 0.12, ZB), H.p(-6.25, Y1 + 0.12, ZB)], [0, 1, 0], r1, 0.95, [[0, 0], [2, 0], [2, 1.5], [0, 1.5]]); face(A, [H.p(-7.45, Y0 - 0.06, -23.65), H.p(-2.3, Y0 - 0.06, -23.65), H.p(-2.3, Y0 + 0.055, -23.65), H.p(-7.45, Y0 + 0.055, -23.65)], [-H.nx, 0, -H.nz], shade(redP, 0.6)); face(A, [H.p(-7.45, Y0 - 0.06, -23.65), H.p(-6.25, Y1, ZB), H.p(-6.25, Y1 + 0.11, ZB), H.p(-7.45, Y0 + 0.05, -23.65)], [-H.tx, 0, -H.tz], shade(redP, 0.6)); void y;
+    const over = 0.35; face(TL, [H.p(-6.45, Y0 + 0.06, -23.3 - over), H.p(-1.3, Y0 + 0.06, -23.3 - over), H.p(0.0, Y1 + 0.12, ZB), H.p(-5.25, Y1 + 0.12, ZB)], [0, 1, 0], r1, 0.95, [[0, 0], [2, 0], [2, 1.5], [0, 1.5]]); face(A, [H.p(-6.45, Y0 - 0.06, -23.65), H.p(-1.3, Y0 - 0.06, -23.65), H.p(-1.3, Y0 + 0.055, -23.65), H.p(-6.45, Y0 + 0.055, -23.65)], [-H.nx, 0, -H.nz], shade(redP, 0.6)); face(A, [H.p(-6.45, Y0 - 0.06, -23.65), H.p(-5.25, Y1, ZB), H.p(-5.25, Y1 + 0.11, ZB), H.p(-6.45, Y0 + 0.05, -23.65)], [-H.tx, 0, -H.tz], shade(redP, 0.6)); void y;
   }
   // 碰撞：一圈牆
-  { const q = [[0, 0], [-6, ZB], [-7.05, -23.3], [-2.4, -23.3], [-2.1, ZC], [xr(ZC), ZC], [10, 0]]; wallSeg(kit, H, q, true); }
+  { const q = [[0, 0], [-5, ZB], [-6.05, -23.3], [-1.4, -23.3], [-1.1, ZC], [xr(ZC), ZC], [11, 0]]; wallSeg(kit, H, q, true); }
 }

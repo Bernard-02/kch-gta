@@ -251,7 +251,7 @@ export default function build(site, kit) {
   }
 
   // ================================================================ 東端（跟正面一樣的直大窗、柱廊）和屋頂
-  const CS = 15.6, RS = 15.2, U0 = 6.5, U1 = 14.2, SB = 5.6, TF = 0.45, SZ1 = -25.65, EX = -24.7, SF = -54.05; // 南翼：女兒牆頂、屋頂、樓上大窗、一二樓交界、走廊和露台的地板；南牆、東牆、最南面的牆
+  const CS = 15.6, RS = 15.2, U0 = 6.5, U1 = 14.2, SB = 5.6, TF = 0.45, SZ1 = -25.65, EX = -24.7, SF = -54.05, stoneS = paint('#aaa196', 1.62), stoneSH = shade(stoneS, 1.06), stoneSL = shade(stoneS, 0.88), jointS = C('#94897c'); // 南翼：女兒牆頂、屋頂、樓上大窗、一二樓交界、走廊和露台的地板；南牆、東牆、最南面的牆
   {
     const Q = [[-75.6, SZ1], [-78, -22.9], [-74.2, -10.4], [-64.2, -10.4], [-64.2, FZ]];
     Q.slice(0, -1).forEach((a, i) => {
@@ -273,7 +273,7 @@ export default function build(site, kit) {
   }
 
   // ================================================================ 南面：沿車道、後巷的大窗牆
-  const stones = (G, x0, x1, y0, y1, z = 0.015) => { const ys = seq(y0 + 1.3, y1 - 0.25, 1.3); jh(G, x0, x1, ys, z); if (x1 - x0 > 0.95) ys.forEach((y, i) => { if (i % 2) jv(G, [x0 + (x1 - x0) * (0.32 + 0.36 * ((i >> 1) % 2))], y, Math.min(y1, y + 1.3), z); }); };
+  const stones = (G, x0, x1, y0, y1, z = 0.015, jc = jointS) => { const ys = seq(y0 + 1.3, y1 - 0.25, 1.3); for (const y of ys) panel(n, G, x0, x1, y - 0.017, y + 0.017, z, null, jc); if (x1 - x0 > 0.95) ys.forEach((y, i) => { if (i % 2) { const x = x0 + (x1 - x0) * (0.32 + 0.36 * ((i >> 1) % 2)); panel(n, G, x - 0.015, x + 0.015, y, Math.min(y1, y + 1.3), z, null, jc); } }); };
   // 一樓的大窗：下面兩片大玻璃、上面四排矮的（vent：上面改成百葉）
   const low = (G, a, b, y0, y1, z, tint, id, vent) => {
     const w = b - a, m = w > 2.4 ? 2 : 1, H = y1 - y0, ym = y0 + H * 0.55, qs = [a + w * 0.2, b - w * 0.2];
@@ -285,19 +285,19 @@ export default function build(site, kit) {
   };
   // bays：{ a, b 窗的左右, lo: [窗台, 窗頂]（沒有 = 一樓是別的東西）, vent, v: [底下通風百葉的下、上] }；hole：一樓牆上另外的洞；from：一樓牆從哪裡開始
   const bigWall = (p0, p1, bays, o = {}) => {
-    const { G, w } = edge(p0, p1), RZ = -0.2, mg = (q) => (q.b - q.a > 2 ? 0.42 : 0), rec = bays.map((q) => ({ x0: q.a - mg(q), x1: q.b + mg(q), q })), pier = [];
-    wall(P, G, 0, w, SB, CS - 0.4, rec.map((r) => ({ x0: r.x0, x1: r.x1, y0: SB, y1: 14.75 })), stone, { depth: 0.2 });
-    wall(P, G, o.from || 0, w, B0, SB, [...rec.filter((r) => r.q.lo).map((r) => ({ x0: r.x0, x1: r.x1, y0: B0, y1: SB })), ...(o.hole || [])], stone, { depth: 0.2 });
+    const { G, w } = edge(p0, p1), RZ = -0.2, mg = (q) => (q.b - q.a > 2 ? 0.42 : 0), sc = o.col || stoneS, rec = bays.map((q) => ({ x0: q.a - mg(q), x1: q.b + mg(q), q })), pier = [];
+    wall(P, G, 0, w, SB, CS - 0.4, rec.map((r) => ({ x0: r.x0, x1: r.x1, y0: SB, y1: 14.75 })), sc, { depth: 0.2 });
+    wall(P, G, o.from || 0, w, B0, SB, [...rec.filter((r) => r.q.lo).map((r) => ({ x0: r.x0, x1: r.x1, y0: B0, y1: SB })), ...(o.hole || [])], sc, { depth: 0.2 });
     rec.forEach((r, i) => {
       const { a, b, lo, vent, v } = r.q, cx = (a + b) / 2, id = (o.id || 0) + i;
-      wall(P, G, r.x0, r.x1, SB, 14.75, [{ x0: a, x1: b, y0: U0, y1: U1 }], stone, { z: RZ, depth: 0.22, k: 0.96 }); tall(G, a, b, U0, U1, RZ - 0.2, rnd(id, 7) > 0.45 ? gPale : C('#c3cccb'), id);
-      if (lo) { wall(P, G, r.x0, r.x1, B0, SB, [{ x0: a, x1: b, y0: lo[0], y1: lo[1] }], stone, { z: RZ, depth: 0.22, k: 0.96 }); low(G, a, b, ...lo, RZ - 0.2, vent ? C('#8fa09e') : rnd(id, 9) > 0.4 ? C('#aab6b6') : gMid, id, vent); G.box(n, a - 0.05, b + 0.05, lo[0] - 0.1, lo[0], RZ, RZ + 0.07, stoneHi, 'ftd', 0); }
+      wall(P, G, r.x0, r.x1, SB, 14.75, [{ x0: a, x1: b, y0: U0, y1: U1 }], sc, { z: RZ, depth: 0.22, k: 0.96 }); tall(G, a, b, U0, U1, RZ - 0.2, rnd(id, 7) > 0.45 ? gPale : C('#c3cccb'), id);
+      if (lo) { wall(P, G, r.x0, r.x1, B0, SB, [{ x0: a, x1: b, y0: lo[0], y1: lo[1] }], sc, { z: RZ, depth: 0.22, k: 0.96 }); low(G, a, b, ...lo, RZ - 0.2, vent ? C('#8fa09e') : rnd(id, 9) > 0.4 ? C('#aab6b6') : gMid, id, vent); G.box(n, a - 0.05, b + 0.05, lo[0] - 0.1, lo[0], RZ, RZ + 0.07, (o.col ? stoneHi : stoneSH), 'ftd', 0); }
       if (b - a > 2) for (const [y0, y1] of [[lo ? lo[1] : SB, U0], [U1, 15.05]]) G.box(n, cx - 0.045, cx + 0.045, y0, y1, RZ, RZ + 0.1, metalLo, 'flr', 0);
       if (v) { G.box(n, a, b, ...v, RZ, RZ + 0.03, C('#2a2d2e'), 'f', 0); for (const y of seq(v[0] + 0.04, v[1] - 0.04, 0.11)) G.box(n, a, b, y, y + 0.055, RZ + 0.03, RZ + 0.07, metalLo, 'ftd', 0); G.box(n, cx - 0.03, cx + 0.03, ...v, RZ + 0.03, RZ + 0.09, metalLo, 'flr', 0); }
     });
     let px = 0; for (const r of [...rec, { x0: w }]) { pier.push([px, r.x0]); px = r.x1; }
     for (const [a, b] of pier) if (b - a > 0.3) { stones(G, a, b, SB - 0.1, CS - 0.4); if (b > (o.from || 0) + 0.2) stones(G, Math.max(a, o.from || 0), b, 0, SB); }
-    jh(G, o.from || 0, w, [SB]); G.box(P, 0, w, CS - 0.42, CS, -0.42, 0.1, stoneHi, o.cap || 'fbtd');
+    jh(G, o.from || 0, w, [SB]); G.box(P, 0, w, CS - 0.42, CS, -0.42, 0.1, (o.col ? stoneHi : stoneSH), o.cap || 'fbtd');
     return { G, w };
   };
   const B0 = -0.6;
@@ -306,14 +306,14 @@ export default function build(site, kit) {
     const bays = [{ a: 0.7, b: 2.0 }, { a: 4.45, b: 8.05, lo: [1.55, 5.0] }, { a: 9.7, b: 13.4, lo: [2.75, 5.0] }, { a: 15.6, b: 19.3, lo: [1.6, 5.3], vent: 1, v: [0.42, 0.8] }, { a: 21.4, b: 25.1, lo: [1.6, 5.3], vent: 1, v: [0.42, 0.8] }, { a: 28.9, b: 32.8, lo: [1.6, 5.3], vent: 1, v: [0.42, 0.8] }, { a: 36.4, b: 40.4, lo: [1.6, 5.3], vent: 1 }, { a: 43.4, b: 48.2, lo: [1.6, 5.3], vent: 1 }];
     const { G, w } = bigWall([EX, SZ1], [-75.6, SZ1], bays, { hole: [{ x0: 0.85, x1: 3.85, y0: B0, y1: 2.35 }], id: 60 });
     small(G, 0.7, 2.0, 3.15, 5.0, 0.02, gMid, 2, 3);
-    for (const x of [27.9, 41.5]) G.box(P, x - 1.2, x + 1.2, CS, CP, -0.42, 0.02, stone, 'fblr'); G.box(P, 39.3, w, CS - 0.05, CP, -0.4, 0.05, stoneHi, 'fbtl');
+    G.box(P, 24.8, w, CS - 0.05, CP - 0.4, -0.38, 0.03, stoneS, 'fbl'); G.box(P, 24.75, w, CP - 0.4, CP, -0.42, 0.12, stoneSH, 'fbtdl'); // 主樓東邊：跟北邊的屋頂一樣高，高起來的那一截女兒牆
     // 雙開的白鐵門（送貨）
     G.box(n, 9.75, 13.35, 0, 2.55, -0.2, -0.17, C('#b9bcb8'), 'ftlr', 0); for (const [a, b] of [[10.35, 11.45], [11.6, 12.7]]) G.box(n, a, b, 0.05, 2.25, -0.17, -0.13, C('#d3d0c6'), 'flrt', 0); jv(G, [11.52], 0.05, 2.25, -0.12);
     // 往地下停車場的門洞：樑、限高牌、裡面一截暗的隧道
     const gz = -5, dk = C('#26282a'), hole = edge([EX - 0.85, SZ1], [EX - 3.85, SZ1]).G;
-    for (const [x, f] of [[0, 1], [3, -1]]) face(n, [hole.p(x, -0.3, 0), hole.p(x, -0.3, gz), hole.p(x, 2.35, gz), hole.p(x, 2.35, 0)], [hole.tx * f, 0, hole.tz * f], dk, [1.4, 0.5, 0.5, 1.4]);
-    panel(n, hole, 0, 3, -0.3, 2.35, gz, null, dk, 0.45); face(n, [hole.p(0, 2.35, 0), hole.p(3, 2.35, 0), hole.p(3, 2.35, gz), hole.p(0, 2.35, gz)], [0, -1, 0], dk, [1, 1, 0.4, 0.4]); face(n, [hole.p(0, -0.14, 0), hole.p(3, -0.14, 0), hole.p(3, -0.14, gz), hole.p(0, -0.14, gz)], [0, 1, 0], dk, [1.5, 1.5, 0.5, 0.5]);
-    G.box(S, 0.7, 4.0, 2.35, 2.85, 0, 0.55, metal, 'fblrtd', 0, 1, blank4);
+    for (const [x, f] of [[0, 1], [3, -1]]) face(n, [hole.p(x, -0.3, -0.2), hole.p(x, -0.3, gz), hole.p(x, 2.35, gz), hole.p(x, 2.35, -0.2)], [hole.tx * f, 0, hole.tz * f], dk, [1.4, 0.5, 0.5, 1.4]);
+    panel(n, hole, 0, 3, -0.3, 2.35, gz, null, dk, 0.45); face(n, [hole.p(0, 2.35, -0.2), hole.p(3, 2.35, -0.2), hole.p(3, 2.35, gz), hole.p(0, 2.35, gz)], [0, -1, 0], dk, [1, 1, 0.4, 0.4]); face(n, [hole.p(0, -0.14, 0), hole.p(3, -0.14, 0), hole.p(3, -0.14, gz), hole.p(0, -0.14, gz)], [0, 1, 0], dk, [1.5, 1.5, 0.5, 0.5]);
+    G.box(S, 0.7, 4.0, 2.37, 2.87, 0, 0.55, metal, 'fblrtd', 0, 1, blank4);
     { const uv = kit.label('B1', { w: 0.9, h: 0.36, bg: '#f0c419', fg: '#1b1b1b' }); panel(ns, G, 1.95, 2.75, 2.42, 2.78, 0.565, uv); }
     for (let i = 0; i < 10; i++) G.box(n, 0.95 + i * 0.28, 0.95 + (i + 1) * 0.28, 2.02, 2.16, 0.2, 0.26, i % 2 ? C('#e8b81c') : C('#1f1f1f'), 'fblrtd', 0); for (const x of [1.1, 3.6]) rod(n, G.p(x, 2.14, 0.23), G.p(x, 2.36, 0.23), 0.012, 0.012, metalLo, { seg: 3 });
     seg([EX, SZ1], [EX - 0.85, SZ1]); seg([EX - 0.85, SZ1], [EX - 0.85, SZ1 + 4]); seg([EX - 3.85, SZ1 + 4], [EX - 3.85, SZ1]); seg([EX - 0.85, SZ1 + 4], [EX - 3.85, SZ1 + 4]); seg([EX - 3.85, SZ1], [-75.6, SZ1]);
@@ -321,25 +321,25 @@ export default function build(site, kit) {
   {
     // ---- 南翼的東牆（朝車道）：最南邊一格是走廊的側口，往北三格大窗，底下是通風百葉（斜坡旁邊看得到）
     const { G, w } = bigWall([EX, SF], [EX, SZ1], [{ a: 1.35, b: 2.95 }, { a: 5.3, b: 11.0, lo: [1.3, 5.0] }, { a: 13.75, b: 19.3, lo: [1.45, 5.0], v: [0.12, 1.0] }, { a: 22.3, b: 26.9, lo: [1.45, 5.0], v: [0.12, 1.0] }], { from: 2.95, id: 80 });
-    small(G, 1.35, 2.95, 3.9, SB - 0.05, -0.4, gMid, 2, 3); G.box(P, 1.35, 2.95, SB - 0.06, SB, -0.4, -0.2, stone, 'fd');
-    G.box(P, 2.95, 3.6, B0, SB, -0.7, -0.001, stone, 'lb'); seg([EX, SF + 2.95], [EX, SZ1]);
+    small(G, 1.35, 2.95, 3.9, SB - 0.05, -0.4, gMid, 2, 3); G.box(P, 1.35, 2.95, SB - 0.06, SB, -0.4, -0.2, stoneS, 'fd');
+    G.box(P, 2.95, 3.6, B0, SB, -0.7, -0.001, stoneS, 'lb'); seg([EX, SF + 2.95], [EX, SZ1]);
     for (const [x, y] of [[4.1, 3.2], [12.4, 3.1], [20.8, 3.1]]) { G.box(n, x - 0.17, x + 0.17, y, y + 0.24, 0, 0.26, metal, 'fblrtd', 0); }
   }
   {
     // ---- 西南角那一段：西牆、朝南的小側牆（上面有平簷）
-    const { G } = bigWall([-2.1, -43.5], [-2.1, SF], [{ a: 1.5, b: 5.6, lo: [1.2, 5.0] }, { a: 7.6, b: 9.2 }], { hole: [{ x0: 7.6, x1: 10.55, y0: B0, y1: SB }], id: 90 });
-    small(G, 7.6, 9.2, 3.9, SB - 0.05, -0.4, gMid, 2, 3); G.box(P, 6.95, 7.6, B0, SB, -0.7, -0.001, stone, 'rb'); seg([-2.1, -43.5], [-2.1, SF + 2.95]);
-    const e = edge([SX2, -43.5], [-2.1, -43.5]); wall(P, e.G, 0, e.w, SB, CS - 0.4, [{ x0: 0.5, x1: 2.1, y0: U0, y1: U1 }], stone, { depth: 0.35 }); tall(e.G, 0.5, 2.1, U0, U1, -0.33, gPale, 95); wall(P, e.G, 0, e.w, B0, SB, [{ x0: 0.5, x1: 2.1, y0: 1.2, y1: 4.8 }], stone, { depth: 0.35 }); low(e.G, 0.5, 2.1, 1.2, 4.8, -0.33, gMid, 96);
-    coping(e.G, 0, e.w, CS); e.G.box(P, 0, e.w, CS, 18.75, -1.1, -0.1, stone, 'fblr'); for (const y of seq(16.1, 18.4, 0.3)) e.G.box(n, 0.45, 2.15, y, y + 0.14, -0.1, -0.02, metalLo, 'ftd', 0); eave(e.G, -0.9, e.w + 0.3, 18.75, 0.9, 2.0); seg([SX2, -43.5], [-2.1, -43.5]);
+    const { G } = bigWall([-2.1, -43.5], [-2.1, SF], [{ a: 1.5, b: 5.6, lo: [1.2, 5.0] }, { a: 7.6, b: 9.2 }], { hole: [{ x0: 7.6, x1: 10.55, y0: B0, y1: SB }], id: 90, col: stone });
+    small(G, 7.6, 9.2, 3.9, SB - 0.05, -0.4, gMid, 2, 3); G.box(P, 6.95, 7.6, B0, SB, -0.7, -0.2, stone, 'rb'); seg([-2.1, -43.5], [-2.1, SF + 2.95]);
+    const e = edge([SX2, -43.5], [-2.1, -43.5]); wall(P, e.G, 0, e.w, SB, CS - 0.4, [{ x0: 0.5, x1: 2.1, y0: U0, y1: U1 }], stoneS, { depth: 0.35 }); tall(e.G, 0.5, 2.1, U0, U1, -0.33, gPale, 95); wall(P, e.G, 0, e.w, B0, SB, [{ x0: 0.5, x1: 2.1, y0: 1.2, y1: 4.8 }], stoneS, { depth: 0.35 }); low(e.G, 0.5, 2.1, 1.2, 4.8, -0.33, gMid, 96);
+    coping(e.G, 0, e.w, CS); e.G.box(P, 0, e.w, CS, 18.75, -1.1, -0.1, stoneS, 'fblr'); for (const y of seq(16.1, 18.4, 0.3)) e.G.box(n, 0.45, 2.15, y, y + 0.14, -0.1, -0.02, metalLo, 'ftd', 0); eave(e.G, -0.9, e.w + 0.3, 18.75, 0.9, 2.0); seg([SX2, -43.5], [-2.1, -43.5]);
     for (const y of [3.3]) G.box(n, 6.3, 6.64, y, y + 0.24, 0, 0.26, metal, 'fblrtd', 0);
   }
   // ---- 最南面：柱子落地、後面退進去的走廊
   const southFace = (X0, X1, ups, piers) => { // ups：樓上的窗（跟底下的門洞同寬）；piers：柱子
     const { G, w } = edge([X0, SF], [X1, SF]);
-    wall(P, G, 0, w, SB, CS - 0.4, ups.map(([a, b]) => ({ x0: a, x1: b, y0: SB, y1: 14.75 })), stone, { depth: 0.2 });
-    ups.forEach(([a, b], i) => { wall(P, G, a, b, SB, 14.75, [{ x0: a + 0.06, x1: b - 0.06, y0: U0, y1: U1 }], stone, { z: -0.2, depth: 0.2, k: 0.96 }); tall(G, a + 0.06, b - 0.06, U0, U1, -0.38, i % 2 ? gPale : gMid, 100 + i + X0); G.box(n, (a + b) / 2 - 0.045, (a + b) / 2 + 0.045, SB, U0, -0.2, -0.1, metalLo, 'flr', 0); G.box(P, a, b, SB - 0.12, SB, -1.05, -0.2, stone, 'fdb'); small(G, a, b, 3.9, SB - 0.12, -0.42, gDark, b - a > 2 ? 4 : 2, 3); });
-    for (const [a, b, d] of piers) { G.box(P, a, b, B0, SB, -(d || 1.05), 0, stone, 'fblr'); stones(G, a, b, 0, SB); G.box(np, a - 0.02, b + 0.02, B0, 0.75, -(d || 1.05) - 0.04, 0.05, stoneLo, 'fblrt'); site.solid(X0 - b, X0 - a, SF - (0), SF + (d || 1.05), undefined, undefined, T); G.box(n, (a + b) / 2 - 0.17, (a + b) / 2 + 0.17, 3.15, 3.39, 0, 0.27, metal, 'fblrtd', 0); }
-    let px = 0; for (const [a, b] of [...ups, [w, w]]) { if (a - px > 0.3) stones(G, px, a, SB - 0.1, CS - 0.4); px = b; } jh(G, 0, w, [SB]); G.box(P, 0, w, CS - 0.42, CS, -0.42, 0.1, stoneHi, 'fbtdlr');
+    wall(P, G, 0, w, SB, CS - 0.4, ups.map(([a, b]) => ({ x0: a, x1: b, y0: SB, y1: 14.75 })), stoneS, { depth: 0.2 });
+    ups.forEach(([a, b], i) => { wall(P, G, a, b, SB, 14.75, [{ x0: a + 0.06, x1: b - 0.06, y0: U0, y1: U1 }], stoneS, { z: -0.2, depth: 0.2, k: 0.96 }); tall(G, a + 0.06, b - 0.06, U0, U1, -0.38, i % 2 ? gPale : gMid, 100 + i + X0); G.box(n, (a + b) / 2 - 0.045, (a + b) / 2 + 0.045, SB, U0, -0.2, -0.1, metalLo, 'flr', 0); G.box(P, a, b, SB - 0.12, SB, -1.05, -0.2, stoneS, 'fdb'); small(G, a, b, 3.9, SB - 0.12, -0.42, gDark, b - a > 2 ? 4 : 2, 3); });
+    for (const [a, b, d] of piers) { G.box(P, a, b, B0, SB, -(d || 1.05), 0, stoneS, 'fblr'); stones(G, a, b, 0, SB); G.box(np, a - 0.02, b + 0.02, B0, 0.75, -(d || 1.05) - 0.04, 0.05, stoneSL, 'fblrt'); site.solid(X0 - b, X0 - a, SF - (0), SF + (d || 1.05), undefined, undefined, T); G.box(n, (a + b) / 2 - 0.17, (a + b) / 2 + 0.17, 3.15, 3.39, 0, 0.27, metal, 'fblrtd', 0); }
+    let px = 0; for (const [a, b] of [...ups, [w, w]]) { if (a - px > 0.3) stones(G, px, a, SB - 0.1, CS - 0.4); px = b; } jh(G, 0, w, [SB]); G.box(P, 0, w, CS - 0.42, CS, -0.42, 0.1, stoneSH, 'fbtdlr');
     return G;
   };
   southFace(-2.1, -9.45, [[1.4, 2.8], [4.4, 7.2]], [[0, 1.4, 1.35], [2.8, 4.4]]);
@@ -348,11 +348,11 @@ export default function build(site, kit) {
     // ---- 走廊：地板（深淺相間的石板帶）、天花、後牆的店面和大門、門牌 18、紅燈籠
     const BZ = -50.5, fl = tileC, poly = [[-2.1, BZ], [-2.1, SF], [-9.45, SF], [-9.45, -53.0], [-18.75, -53.0], [-18.75, SF], [EX, SF], [EX, BZ]];
     flatPoly(P, T, poly, TF, fl); for (const x of seq(-23.6, -2.6, 2.1)) flatPoly(n, T, [[x, BZ + -0.35], [x + 0.5, BZ - 0.35], [x + 0.5, -52.7], [x, -52.7]], TF + 0.014, C('#5c5e5d')); flatPoly(n, T, [[EX + 0.2, -52.75], [-2.3, -52.75], [-2.3, -52.95], [EX + 0.2, -52.95]], TF + 0.014, C('#5c5e5d'));
-    for (const [a, b] of [[[-9.45, SF], [-9.45, -53.0]], [[-9.45, -53.0], [-18.75, -53.0]], [[-18.75, -53.0], [-18.75, SF]], [[-2.1, SF], [-9.45, SF]], [[-18.75, SF], [-23.4, SF]]]) { const e = edge(a, b); e.G.box(P, 0, e.w, B0, TF, -0.3, 0, stoneLo, 'f'); if (a[1] === b[1]) { e.G.box(P, 0, e.w, B0, 0.23, 0, 0.32, tileC, 'flrt'); } }
-    { const e = edge([-2.1, SF + 2.95], [-2.1, SF + 1.35]); e.G.box(P, 0, e.w, B0, TF, -0.3, 0, stoneLo, 'f'); e.G.box(P, 0, e.w, B0, 0.23, 0, 0.32, tileC, 'flrt'); }
+    for (const [a, b] of [[[-9.45, SF], [-9.45, -53.0]], [[-9.45, -53.0], [-18.75, -53.0]], [[-18.75, -53.0], [-18.75, SF]], [[-2.1, SF], [-9.45, SF]], [[-18.75, SF], [-23.4, SF]]]) { const e = edge(a, b); e.G.box(P, 0, e.w, B0, TF, -0.3, 0, stoneSL, 'f'); if (a[1] === b[1]) { e.G.box(P, 0, e.w, B0, 0.23, 0, 0.32, tileC, 'flrt'); } }
+    { const e = edge([-2.1, SF + 2.95], [-2.1, SF + 1.35]); e.G.box(P, 0, e.w, B0, TF, -0.3, 0, stoneSL, 'f'); e.G.box(P, 0, e.w, B0, 0.23, 0, 0.32, tileC, 'flrt'); }
     flat(P, [[-2.1, BZ], [-2.1, SF + 0.4], [-9.45, SF + 0.4], [-9.45, BZ]], 3.92, white, 0.8, true); flat(P, [[-18.75, BZ], [-18.75, SF + 0.4], [EX, SF + 0.4], [EX, BZ]], 3.92, white, 0.8, true);
-    const { G, w } = edge([-2.1, BZ], [EX, BZ]), g = (X) => -2.1 - X; plain(G, 0, w, 3.0, 5.0, 0, stoneLo); panel(GL, G, 0, w, TF, 3.0, -0.12, null, gDark, 1.2);
-    for (const [a, b] of [[-2.1, -3.0], [-6.2, -7.1], [-9.2, -10.9], [-17.2, -18.7], [-21.0, -22.0], [-24.0, EX]]) { G.box(P, g(a), g(b), 0, 3.05, -0.2, 0.18, stone, 'flr'); jh(G, g(a), g(b), [1.4, 2.3], 0.195); }
+    const { G, w } = edge([-2.1, BZ], [EX, BZ]), g = (X) => -2.1 - X; plain(G, 0, w, 3.0, 5.0, 0, stoneSL); panel(GL, G, 0, w, TF, 3.0, -0.12, null, gDark, 1.2);
+    for (const [a, b] of [[-2.1, -3.0], [-6.2, -7.1], [-9.2, -10.9], [-17.2, -18.7], [-21.0, -22.0], [-23.9, EX]]) { G.box(P, g(a), g(b), 0, 3.05, -0.2, 0.18, stoneS, 'flr'); jh(G, g(a), g(b), [1.4, 2.3], 0.195); }
     G.box(n, 0, w, 2.9, 3.05, -0.12, 0.06, metalLo, 'fd', 0); for (const X of [-4.6, -8.1, -11.0, -12.5, -14.0, -15.5, -17.1, -19.9, -23]) G.box(n, g(X) - 0.05, g(X) + 0.05, TF, 2.95, -0.12, 0.02, frame, 'flr', 0); G.box(n, g(-11), g(-17.1), 2.45, 2.55, -0.12, 0.04, frame, 'ftd', 0); G.box(n, 0, w, TF, TF + 0.25, -0.12, 0, dark, 'ft', 0);
     for (const X of [-13.85, -14.15]) G.box(n, g(X) - 0.025, g(X) + 0.025, 1.2, 1.9, 0, 0.07, C('#d8c089'), 'flrtb', 0);
     { const uv = kit.art(64, 44, (c, W, H) => { c.fillStyle = '#a89c8f'; c.fillRect(0, 0, W, H); c.font = '700 40px Georgia, "Times New Roman", serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#6d5a35'; c.fillText('18', W / 2 + 1.5, H / 2 + 3.5); c.fillStyle = '#c9a95a'; c.fillText('18', W / 2, H / 2 + 2); }); panel(ns, G, g(-9.7), g(-10.4), 2.35, 2.83, 0.2, uv, WHITE, 1.35); }
@@ -361,15 +361,15 @@ export default function build(site, kit) {
   }
   // ---- 入口塔樓：兩根灰柱、中間整面橫格柵的玻璃、TUN JUGAH、底下可以開車進去
   {
-    const xa = -9.6, xb = -18.6, zs = -58.6, { G, w } = edge([xa, zs], [xb, zs]), cw = 2.35, d = 1.2, top = 19.35, a = cw, b = w - cw, m = w / 2, lit = C('#c3c9ce');
+    const xa = -9.6, xb = -18.6, zs = -58.6, { G, w } = edge([xa, zs], [xb, zs]), cw = 2.35, d = 1.2, top = 18.3, a = cw, b = w - cw, m = w / 2, lit = paint('#b7bcc2', 1.62), slab = (H, x0, x1, y0, y1, z0, z1, col, f) => H.box(P, x0, x1, y0, y1, z0, z1, col, f), jg = C('#8b9097'), jh = (H, x0, x1, ys, z = 0.013) => { for (const y of ys) panel(n, H, x0, x1, y - 0.016, y + 0.016, z, null, jg); }, jv = (H, xs, y0, y1, z = 0.013) => { for (const x of xs) panel(n, H, x - 0.014, x + 0.014, y0, y1, z, null, jg); };
     for (const [p, q] of [[0, cw], [b, w]]) {
-      mbox(G, p, q, -0.6, top, -d, 0, lit, 'fblr'); jh(G, p, q, seq(1.25, top - 0.4, 1.5)); seq(1.25, top - 0.4, 1.5).forEach((y, i) => { if (i % 2) jv(G, [p + (q - p) * (i % 4 === 1 ? 0.35 : 0.65)], y, y + 1.5); });
+      slab(G, p, q, -0.6, top, -d, 0, lit, 'fblr'); jh(G, p, q, seq(1.25, top - 0.4, 1.5)); seq(1.25, top - 0.4, 1.5).forEach((y, i) => { if (i % 2) jv(G, [p + (q - p) * (i % 4 === 1 ? 0.35 : 0.65)], y, y + 1.5); });
       for (const X of [xa - p, xa - q]) { const f = X === xa - p ? 1 : -1, e = f > 0 ? edge([X, zs + d], [X, zs]) : edge([X, zs], [X, zs + d]); jh(e.G, 0, e.w, seq(1.25, top - 0.4, 1.5)); }
       site.solid(xa - q, xa - p, zs, zs + d, undefined, undefined, T); G.box(n, (p + q) / 2 - 0.19, (p + q) / 2 + 0.19, 3.1, 3.38, 0, 0.3, metal, 'fblrtd', 0);
     }
     const fins = (H, x0, x1, y0, y1, z, st2 = 0.46) => { panel(GL, H, x0, x1, y0, y1, z, null, C('#56676c'), 1.1); for (const y of seq(y0 + 0.12, y1 - 0.1, st2)) mbox(H, x0, x1, y, y + 0.1, z, z + 0.22, metal, 'ftd', n); };
-    fins(G, a, b, 6.1, 18.3, -0.42); mbox(G, m - 0.13, m + 0.13, 3.5, 18.3, -0.45, -0.1, lit, 'flrd');
-    mbox(G, a, b, 4.35, 6.1, -0.5, -0.14, white, 'ftd'); panel(GL, G, a, b, 3.5, 4.35, -0.4, null, gDark, 1.3); for (const y of [3.5, 3.9, 4.28]) G.box(n, a, b, y, y + 0.08, -0.4, -0.25, frame, 'fd', 0); mbox(G, a, b, 18.3, top, -0.5, -0.12, metal, 'fd');
+    fins(G, a, b, 6.1, 17.25, -0.42); slab(G, m - 0.13, m + 0.13, 3.5, 17.25, -0.45, -0.1, lit, 'flrd');
+    slab(G, a, b, 4.35, 6.1, -0.5, -0.14, shade(lit, 1.12), 'ftd'); panel(GL, G, a, b, 3.5, 4.35, -0.4, null, gDark, 1.3); for (const y of [3.5, 3.9, 4.28]) G.box(n, a, b, y, y + 0.08, -0.4, -0.25, frame, 'fd', 0); mbox(G, a, b, 17.25, top, -0.5, -0.12, metal, 'fd');
     // 金色立體字
     { const stem = (x, k = 0.17) => [[x, 0], [x + k, 0], [x + k, 1], [x, 1]], bar = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
       const bend = (cx, cy, rx, ry, a0, a1, k, ex = 0.5) => { const q = []; for (let i = 0; i < k; i++) { const f = (t, o) => { const r = (a0 + (a1 - a0) * t) * RAD, c = Math.cos(r), s0 = Math.sin(r), th = 0.05 + 0.055 * Math.abs(c) ** ex; return [cx + c * (rx + o * th), cy + s0 * (ry + o * 0.055)]; }; q.push([f(i / k, 1), f((i + 1) / k, 1), f((i + 1) / k, -1), f(i / k, -1)]); } return q; };
@@ -386,20 +386,20 @@ export default function build(site, kit) {
       const au = C('#c39a45'), auD = C('#8a6a2c');
       for (const c of word) { if (c === ' ') { x += 0.55 * hh * kx; continue; } for (const q0 of LT[c][1]) { let ar = 0; q0.forEach((p, i) => { const e = q0[(i + 1) % q0.length]; ar += p[0] * e[1] - e[0] * p[1]; }); const q = (ar < 0 ? q0.slice().reverse() : q0).map(([u, v]) => [x + u * hh * kx, y0 + v * hh]); fan(n, q.map(([u, v]) => G.p(u, v, -0.05)), au, 1.25); q.forEach((p, i) => { const e = q[(i + 1) % q.length]; fan(n, [G.p(p[0], p[1], -0.05), G.p(p[0], p[1], -0.14), G.p(e[0], e[1], -0.14), G.p(e[0], e[1], -0.05)], auD); }); } x += (LT[c][0] + 0.05) * hh * kx; } }
     // 兩側：灰板的樑、上面整面格柵玻璃
-    for (const [p, q] of [[[xb, zs + d], [xb, SF]], [[xa, SF], [xa, zs + d]]]) { const e = edge(p, q); mbox(e.G, 0, e.w, 3.5, 5.1, -0.35, -0.02, lit, 'fd'); jh(e.G, 0, e.w, [4.3], -0.005); fins(e.G, 0, e.w, 5.1, 18.3, -0.25); mbox(e.G, e.w / 2 - 0.08, e.w / 2 + 0.08, 5.1, 18.3, -0.25, 0, lit, 'flr'); mbox(e.G, 0, e.w, 18.3, top, -0.3, -0.02, metal, 'fd'); }
+    for (const [p, q] of [[[xb, zs + d], [xb, SF]], [[xa, SF], [xa, zs + d]]]) { const e = edge(p, q); slab(e.G, 0, e.w, 3.5, 5.1, -0.35, -0.02, lit, 'fd'); jh(e.G, 0, e.w, [4.3], -0.005); fins(e.G, 0, e.w, 5.1, 17.25, -0.25); slab(e.G, e.w / 2 - 0.08, e.w / 2 + 0.08, 5.1, 17.25, -0.25, 0, lit, 'flr'); mbox(e.G, 0, e.w, 17.25, top, -0.3, -0.02, metal, 'fd'); }
     // 門廊的天花（嵌燈）、跟走廊天花中間的一道小立面
-    flat(S, [[xa, zs + 0.1], [xb, zs + 0.1], [xb, -53.0], [xb, -50.5], [xa, -50.5], [xa, -53.0]], 3.5, white, 0.82, true); for (const [x, f] of [[-9.45, 1], [-18.75, -1]]) face(P, [T.p(x, 3.45, -50.5), T.p(x, 3.45, SF), T.p(x, 3.95, SF), T.p(x, 3.95, -50.5)], [T.tx * f, 0, T.tz * f], white, 0.8);
-    for (const X of [-11.4, -14.1, -16.8]) for (const z of [-55.0, -57.0]) { const q = []; for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5; q.push(T.p(X + Math.cos(t) * 0.16, 3.487, z + Math.sin(t) * 0.16)); } face(n, q, [0, -1, 0], C('#fff3d2'), 1.6); }
+    flat(S, [[xa, zs + 0.1], [xb, zs + 0.1], [xb, -53.0], [xb, -50.5], [xa, -50.5], [xa, -53.0]], 3.48, white, 0.82, true); for (const [x, f] of [[-9.45, 1], [-18.75, -1]]) face(P, [T.p(x, 3.45, -50.5), T.p(x, 3.45, SF), T.p(x, 3.95, SF), T.p(x, 3.95, -50.5)], [T.tx * f, 0, T.tz * f], white, 0.8);
+    for (const X of [-11.4, -14.1, -16.8]) for (const z of [-55.0, -57.0]) { const q = []; for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5; q.push(T.p(X + Math.cos(t) * 0.16, 3.465, z + Math.sin(t) * 0.16)); } face(n, q, [0, -1, 0], C('#fff3d2'), 1.6); }
     // 屋頂上一圈百葉和石柱，撐著微微拱起的大屋簷
-    { const cz0 = -38.4, cz1 = SF - 0.1, Y1 = 19.9; for (const [p, q] of [[[-10.0, cz0], [-10.0, cz1]], [[-19.0, cz1], [-19.0, cz0]], [[-19.0, cz0], [-10.0, cz0]]]) { const e = edge(p, q); mbox(e.G, 0, e.w, RS, Y1, -0.2, 0, metalLo, 'f'); for (const y of seq(16.2, 19.3, 0.34)) mbox(e.G, 0.3, e.w - 0.3, y, y + 0.16, 0, 0.09, metal, 'ftd', n); }
-      for (const X of [-20.1, -8.95]) for (let i = 0; i < 5; i++) { const z = -40 - i * 3.4; box(P, T, X - 0.33, X + 0.33, RS, 19.5, z - 0.33, z + 0.33, stone, 'fblr'); }
-      const X0 = -8.1, X1 = -21.0, z0 = -60.9, z1 = -37.2, K = 10, yt = (u) => 19.85 + 0.95 * (1 - (2 * u - 1) ** 2), th = 0.5, nb = blank;
+    { const cz0 = -38.4, cz1 = SF - 0.1, Y1 = 18.85; for (const [p, q] of [[[-10.0, cz0], [-10.0, cz1]], [[-19.0, cz1], [-19.0, cz0]], [[-19.0, cz0], [-10.0, cz0]]]) { const e = edge(p, q); mbox(e.G, 0, e.w, RS, Y1, -0.2, 0, metalLo, 'f'); for (const y of seq(16.2, 18.3, 0.34)) mbox(e.G, 0.3, e.w - 0.3, y, y + 0.16, 0, 0.09, metal, 'ftd', n); }
+      for (const X of [-20.1, -8.95]) for (let i = 0; i < 5; i++) { const z = -40 - i * 3.4; box(P, T, X - 0.33, X + 0.33, RS, 18.45, z - 0.33, z + 0.33, stoneS, 'fblr'); }
+      const X0 = -8.1, X1 = -21.0, z0 = -60.9, z1 = -37.2, K = 10, yt = (u) => 18.8 + 0.95 * (1 - (2 * u - 1) ** 2), th = 0.5, nb = blank;
       for (let i = 0; i < K; i++) { const u = i / K, v = (i + 1) / K, xu = X0 + (X1 - X0) * u, xv = X0 + (X1 - X0) * v, q4 = (y0, y1, z) => [T.p(xu, y0 + yt(u), z), T.p(xv, y0 + yt(v), z), T.p(xv, y1 + yt(v), z), T.p(xu, y1 + yt(u), z)], nn = [nb, nb, nb, nb];
         face(S, [T.p(xu, yt(u), z0), T.p(xv, yt(v), z0), T.p(xv, yt(v), z1), T.p(xu, yt(u), z1)], [0, 1, 0], roofC, 1.02, nn); face(S, [T.p(xu, yt(u) - th, z0), T.p(xv, yt(v) - th, z0), T.p(xv, yt(v) - th, z1), T.p(xu, yt(u) - th, z1)], [0, -1, 0], metalLo, 0.72, nn);
         face(S, q4(-th, 0, z0), [-T.nx, 0, -T.nz], metal, 0.95, nn); face(S, q4(-th, 0, z1), [T.nx, 0, T.nz], metal, 0.95, nn); face(S, q4(-0.16, -0.06, z0 - 0.02), [-T.nx, 0, -T.nz], metalLo, 0.8, nn); }
-      for (const [X, f] of [[X0, 1], [X1, -1]]) face(S, [T.p(X, 19.85 - th, z0), T.p(X, 19.85 - th, z1), T.p(X, 19.85, z1), T.p(X, 19.85, z0)], [T.tx * f, 0, T.tz * f], metal, 0.95, [nb, nb, nb, nb]);
+      for (const [X, f] of [[X0, 1], [X1, -1]]) face(S, [T.p(X, 18.8 - th, z0), T.p(X, 18.8 - th, z1), T.p(X, 18.8, z1), T.p(X, 18.8, z0)], [T.tx * f, 0, T.tz * f], metal, 0.95, [nb, nb, nb, nb]);
       // 簷下的肋
-      for (const z of seq(z0 + 1.2, SF, 1.75)) T.box(S, X1 + 0.5, X0 - 0.5, 19.0, 19.42, z - 0.07, z + 0.07, metalLo, 'fblrd', 0, 0.8, blank4); }
+      for (const z of seq(z0 + 1.2, SF, 1.75)) T.box(S, X1 + 0.5, X0 - 0.5, 17.95, 18.37, z - 0.07, z + 0.07, metalLo, 'fblrd', 0, 0.8, blank4); }
     // 屋簷底下露出來的塔頂
     flat(A, [[xa, SF], [xa, zs], [xb, zs], [xb, SF]], top, roofC);
     // 島上兩盆尖尖的盆栽
@@ -447,8 +447,8 @@ export default function build(site, kit) {
     // ---- 西面、轉角的花槽
     planter(kit, T, [[SX2, -35.3], [1.25, -35.3], [1.7, -36.2], [1.82, -38.5], [1.75, -42.4], [1.05, -43.4], [SX2, -43.4]], 0.7, 0.32, 21, { open: [6], den: 14 });
     ribbon(K2, T, [[SX2 + 0.02, -34.2], [2.0, -34.2]], 0.22, -0.3, 0.98, C('#8f8f90')); wallSeg(kit, T, [[SX2, -34.2], [2.0, -34.2]], false, -1, 1.2); rails(np2, T, [[SX2 + 0.1, -35.15], [1.9, -35.15]], 0.35, 0.6);
-    const P2 = [[2.02, -20.7], [3.8, -20.5], [4.1, -17.4], [4.35, -12.5], [4.2, -9.4], [3.6, -8.7], [2.02, -8.7]]; planter(kit, T, P2, 0.7, 0, 31, { open: [6] }); [[3.0, -19.6, 1.8], [2.9, -18.2, 2.1], [3.1, -14.7, 1.9], [2.9, -13.3, 2.2], [3.3, -12.3, 1.7], [3.0, -9.9, 1.9]].forEach(([x, z, h], i) => ladyPalm(kit, T, x, z, 0.6, 0.85, h, 30 + i, 20));
-    const PE = Array.from({ length: 16 }, (_, i) => [-2.95 + 1.5 * Math.cos(i * Math.PI / 8), -58.55 + 1.65 * Math.sin(i * Math.PI / 8)]); planter(kit, T, PE, 0.72, 0, 51); [[-2.4, -57.8], [-3.6, -57.9], [-2.4, -59.3], [-3.5, -59.3], [-2.95, -58.5]].forEach(([x, z], i) => ladyPalm(kit, T, x, z, 0.62, 0.95, 1.55 + 0.2 * (i % 3), 60 + i, 22));
+    const DG = { r: 0.95, g: 1.1, b: 0.8 }, P2 = [[2.02, -20.7], [3.8, -20.5], [4.1, -17.4], [4.35, -12.5], [4.2, -9.4], [3.6, -8.7], [2.02, -8.7]]; planter(kit, T, P2, 0.7, 0.5, 31, { open: [6], den: 16, tint: DG }); [[3.0, -19.6, 1.8], [2.9, -18.2, 2.1], [3.1, -14.7, 1.9], [2.9, -13.3, 2.2], [3.3, -12.3, 1.7], [3.0, -9.9, 1.9]].forEach(([x, z, h], i) => ladyPalm(kit, T, x, z, 0.6, 0.85, h, 30 + i, 20));
+    const PE = Array.from({ length: 16 }, (_, i) => [-2.95 + 1.5 * Math.cos(i * Math.PI / 8), -58.55 + 1.65 * Math.sin(i * Math.PI / 8)]); planter(kit, T, PE, 0.72, 0.55, 51, { den: 26, side: 9, tint: DG }); [[-2.4, -57.8], [-3.6, -57.9], [-2.4, -59.3], [-3.5, -59.3], [-2.95, -58.5]].forEach(([x, z], i) => ladyPalm(kit, T, x, z, 0.62, 0.95, 1.55 + 0.2 * (i % 3), 60 + i, 22));
     { const X = 1.6, z = -33.0, uv = kit.label('B1', { w: 0.7, h: 0.3, bg: '#e9e6df', fg: '#b3231c' }), o = T.p(X, 0, z), H = new Frame(o[0], o[2], -T.tx, -T.tz, -T.nx, -T.nz); H.box(np2, -0.36, 0.36, 1.35, 1.7, -0.02, 0, C('#c9c7c0'), 'blrtd', 0); panel(ns, H, -0.34, 0.34, 1.37, 1.68, 0.012, uv); cyl(np2, T, X, z + 0.05, 0.03, 0.03, 0, 1.6, metalLo, { seg: 5, m: 0 }); }
   }
 
@@ -532,24 +532,24 @@ export default function build(site, kit) {
       const a = B.n[i] * T.tx + B.n[i + 2] * T.tz, b = B.n[i] * T.nx + B.n[i + 2] * T.nz, u = a / kx, v = B.n[i + 1] / ky, w = b / kz, l = Math.hypot(u, v, w) || 1; B.n[i] = (T.tx * u + T.nx * w) / l; B.n[i + 1] = v / l; B.n[i + 2] = (T.tz * u + T.nz * w) / l;
     } });
     // ---- 南面（朝浮羅岸）：左邊五欄、右邊五欄對開的小方窗，中間一條金色玻璃＋一條橫線玻璃，左上角兩組凹進去的陽台窗
-    const XW = -12.7, XE = -49.7, TP = 48.9, N8 = 8, FH2 = 3.95, yc = (k) => 17.2 + FH2 * k, { G, w } = edge([XW, SZ1], [XE, SZ1]), cL = [1.9, 5.0, 7.5, 10.4, 13.0], cR = [21.6, 24.3, 27.2, 30.1, 32.9], sA = 15.2, sB = 19.7, hw = 0.8, dk = C('#4a4c4b');
+    const XW = -12.7, XE = -49.7, TP = 48.9, N8 = 8, FH2 = 3.95, yc = (k) => 17.2 + FH2 * k, { G, w } = edge([XW, SZ1], [XE, SZ1]), cL = [1.9, 5.0, 7.5, 10.4, 13.0], cR = [21.6, 24.3, 27.2, 30.1, 32.9], sA = 15.2, sB = 19.7, hw = 0.8, dk = C('#4a4c4b'), js2 = (a, b, ys) => { for (const y of ys) panel(n, G, a, b, y - 0.016, y + 0.016, 0.015, null, jointS); }, jv2 = (xs, a, b) => { for (const x of xs) panel(n, G, x - 0.015, x + 0.015, a, b, 0.015, null, jointS); };
     const win = (x, y, z, tint) => { panel(GL, G, x - hw, x + hw, y - 1.0, y + 1.0, z, null, tint, 0.85 + 0.35 * rnd(x * 3.1, y)); for (const d of [-hw + 0.05, 0, hw - 0.05]) G.box(n, x + d - 0.045, x + d + 0.045, y - 1.0, y + 1.0, z, z + 0.09, frame, 'flr', 0); for (const d of [-1.0, 0.92]) G.box(n, x - hw, x + hw, y + d, y + d + 0.08, z, z + 0.09, frame, 'fd', 0); };
     for (let k = 0; k < N8; k++) {
       const y0 = k ? yc(k) - 1.95 : CS - 0.1, y1 = k === N8 - 1 ? TP : yc(k) + 2.0, y = yc(k), deep = k > 4;
       const hl = deep ? [{ x0: cL[0] - hw, x1: cL[0] + hw, y0: y - 1, y1: y + 1 }, { x0: cL[1] - hw - 0.2, x1: cL[2] + hw + 0.2, y0: y - 1.2, y1: y + 1.25 }, { x0: cL[3] - hw - 0.2, x1: cL[4] + hw + 0.2, y0: y - 1.2, y1: y + 1.25 }] : cL.map((x) => ({ x0: x - hw, x1: x + hw, y0: y - 1, y1: y + 1 }));
-      wall(P, G, 0, sA, y0, y1, hl, stone, { depth: deep ? 0.5 : 0.24 }); wall(P, G, sB, w, y0, y1, cR.map((x) => ({ x0: x - hw, x1: x + hw, y0: y - 1, y1: y + 1 })), stone, { depth: 0.24 });
+      wall(P, G, 0, sA, y0, y1, hl, stoneS, { depth: deep ? 0.5 : 0.24 }); wall(P, G, sB, w, y0, y1, cR.map((x) => ({ x0: x - hw, x1: x + hw, y0: y - 1, y1: y + 1 })), stoneS, { depth: 0.24 });
       if (deep) for (const [a, b] of [[cL[1], cL[2]], [cL[3], cL[4]]]) panel(P, G, a - hw - 0.2, b + hw + 0.2, y - 1.2, y + 1.25, -0.5, null, dk);
       cL.forEach((x, i) => win(x, y, deep && i ? -0.48 : -0.22, rnd(i, k + 5) > 0.35 ? C('#cdb98a') : C('#a9a08c'))); cR.forEach((x, i) => win(x, y, -0.22, rnd(i + 9, k) > 0.55 ? C('#8b9596') : C('#4f585b')));
-      jh(G, 0, sA, [y0, y - 1.02, y + 1.02].filter((v) => v > CS)); jh(G, sB, w, [y0, y - 1.02, y + 1.02].filter((v) => v > CS)); jv(G, [3.45, 9.0, 14.3, 20.5, 25.75, 31.5, 34.9], y0, y1);
+      js2(0, sA, [y0, y - 1.02, y + 1.02].filter((v) => v > CS)); js2(sB, w, [y0, y - 1.02, y + 1.02].filter((v) => v > CS)); jv2([3.45, 9.0, 14.3, 20.5, 25.75, 31.5, 34.9], y0, y1);
       // 中間的玻璃直帶
       const m = (sA + sB) / 2 - 0.15, yt = Math.min(y1, 47.4); for (let j = 0; j < 3; j++) { const a = y0 + (yt - y0) * j / 3, b = y0 + (yt - y0) * (j + 1) / 3; for (let q = 0; q < 2; q++) panel(GL, G, sA + (m - sA) * q / 2, sA + (m - sA) * (q + 1) / 2, a, b, -0.28, null, C('#c9b27c'), 0.75 + 0.5 * rnd(k * 3 + j, q)); panel(GL, G, m, sB, a, b, -0.32, null, C('#454d50'), 0.9 + 0.4 * rnd(k + j, 4)); G.box(n, sA, m, a - 0.03, a + 0.03, -0.28, -0.22, C('#d9d3c0'), 'fd', 0); }
       for (const v of seq(y0 + 0.2, yt, 0.42)) G.box(n, m, sB, v, v + 0.07, -0.32, -0.2, frame, 'ftd', 0);
     }
-    { const m = (sA + sB) / 2 - 0.15; mbox(G, m - 0.12, m + 0.12, CS - 0.1, 47.4, -0.35, 0.05, metal, 'flr'); for (const x of [sA + 0.05, (sA + m) / 2, sB - 0.05]) mbox(G, x - 0.05, x + 0.05, CS - 0.1, 47.4, -0.32, -0.16, metal, 'flr', n); G.box(P, sA, sB, 47.4, TP, -0.34, 0, stone, 'fd'); for (const [x, f] of [[sA, 1], [sB, -1]]) face(P, [G.p(x, CS - 0.1, -0.34), G.p(x, CS - 0.1, 0), G.p(x, 47.4, 0), G.p(x, 47.4, -0.34)], [G.tx * f, 0, G.tz * f], stone, 0.8); }
-    mbox(G, -0.05, w + 0.05, TP - 0.12, TP + 0.2, -0.5, 0.15, metal, 'fbtd'); G.box(P, 0, w, CS - 0.1, CS + 0.2, 0, 0.12, stoneHi, 'ftdlr');
+    { const m = (sA + sB) / 2 - 0.15; mbox(G, m - 0.12, m + 0.12, CS - 0.1, 47.4, -0.35, 0.05, metal, 'flr'); for (const x of [sA + 0.05, (sA + m) / 2, sB - 0.05]) mbox(G, x - 0.05, x + 0.05, CS - 0.1, 47.4, -0.32, -0.16, metal, 'flr', n); G.box(P, sA, sB, 47.4, TP, -0.34, 0, stoneS, 'fd'); for (const [x, f] of [[sA, 1], [sB, -1]]) face(P, [G.p(x, CS - 0.1, -0.34), G.p(x, CS - 0.1, 0), G.p(x, 47.4, 0), G.p(x, 47.4, -0.34)], [G.tx * f, 0, G.tz * f], stoneS, 0.8); }
+    mbox(G, -0.05, w + 0.05, TP - 0.12, TP + 0.2, -0.5, 0.15, metal, 'fbtd'); G.box(P, 0, w, CS - 0.1, CS + 0.2, 0, 0.12, stoneSH, 'ftdlr');
     { const e = edge([XW, -20.8], [XW, SZ1]); plain(e.G, 0, e.w, RS - 0.2, RF + 0.1); }
     // 兩邊牆角一疊一疊往外伸的小凸窗
-    for (const [X, f] of [[XW, 1], [XE, -1]]) for (let k = 0; k < N8; k++) { const y = yc(k), a = f > 0 ? X : X - 1.2, b = f > 0 ? X + 1.2 : X; box(P, T, a, b, y - 1.75, y - 0.7, SZ1 + 0.35, SZ1 + 2.6, stone, f > 0 ? 'fbrtd' : 'fbltd', 3); box(GL, T, a + (f > 0 ? 0 : 0.12), b - (f > 0 ? 0.12 : 0), y - 0.7, y + 1.1, SZ1 + 0.47, SZ1 + 2.48, gDark, f > 0 ? 'fbr' : 'fbl', 0, 1.2); T.box(S, a - (f > 0 ? 0 : 0.06), b + (f > 0 ? 0.06 : 0), y + 1.1, y + 1.3, SZ1 + 0.3, SZ1 + 2.65, metal, f > 0 ? 'fbrtd' : 'fbltd', 0, 1, blank4); }
+    for (const [X, f] of [[XW, 1], [XE, -1]]) for (let k = 0; k < N8; k++) { const y = yc(k), a = f > 0 ? X : X - 1.2, b = f > 0 ? X + 1.2 : X; box(P, T, a, b, y - 1.75, y - 0.7, SZ1 + 0.35, SZ1 + 2.6, stoneS, f > 0 ? 'fbrtd' : 'fbltd', 3); box(GL, T, a + (f > 0 ? 0 : 0.12), b - (f > 0 ? 0.12 : 0), y - 0.7, y + 1.1, SZ1 + 0.47, SZ1 + 2.48, gDark, f > 0 ? 'fbr' : 'fbl', 0, 1.2); T.box(S, a - (f > 0 ? 0 : 0.06), b + (f > 0 ? 0.06 : 0), y + 1.1, y + 1.3, SZ1 + 0.3, SZ1 + 2.65, metal, f > 0 ? 'fbrtd' : 'fbltd', 0, 1, blank4); }
   }
 
   [P, np].forEach((B, j) => { for (let i = mark[j]; i < B.u.length; i++) B.u[i] *= 0.0008; });

@@ -63,7 +63,7 @@ export function planter(kit, F, poly, h, H, seed, o = {}) {
 }
 // 修剪過、但毛毛的綠籬：外形照多邊形、表面插滿小葉叢
 export function hedgeMass(kit, F, poly, y0, y1, seed, o = {}) {
-  const c = F.p(poly[0][0], 0, poly[0][1]), HG = kit.core.get(c[0], c[2], 'hedge'), LF = kit.fine.get(c[0], c[2], 'leaf'), su = partUV(PARTS.SHRUB), n = poly.length, s = signed(poly) > 0 ? -1 : 1, top = shrink(poly, 0.1), ym = y1 - 0.1, tint = o.tint || WHITE;
+  const c = F.p(poly[0][0], 0, poly[0][1]), HG = kit.core.get(c[0], c[2], 'hedge'), LF = kit.fine.get(c[0], c[2], 'leaf'), su = partUV(PARTS.SHRUB), n = poly.length, s = signed(poly) > 0 ? -1 : 1, top = shrink(poly, 0.1), ym = y1 - 0.1, tint = o.tint || { r: 1.45, g: 1.55, b: 1.05 };
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n, a = poly[i], b = poly[j], ex = b[0] - a[0], ez = b[1] - a[1], L = Math.hypot(ex, ez), out = dir(F, -ez * s, ex * s), v = (ym - y0) / 0.8;
     face(HG, [F.p(a[0], y0, a[1]), F.p(b[0], y0, b[1]), F.p(b[0], ym, b[1]), F.p(a[0], ym, a[1])], out, tint, [0.55, 0.55, 0.95, 0.95], [[0, 0], [L / 0.8, 0], [L / 0.8, v], [0, v]]);
@@ -133,8 +133,8 @@ export default function build(site, kit) {
 
   // ================================================================ 綠色拱頂的停車說明牌（字太小看不清，畫成短線條）
   {
-    const zc = -58.95, xa = -37.55, xb = -38.95, o = at(xa, zc), W = xa - xb, G = new Frame(o[0], o[2], -F.tx, -F.tz, -F.nx, -F.nz), Q = K(xa, zc, 'prop'), n = N(xa, zc, 'prop'), g = C('#1f6a45'), wh = C('#eef0ea');
-    pole(xa, zc, 3.05); pole(xb, zc, 3.05);
+    const PH = 0.3, zc = -58.95, xa = -37.55, xb = -38.95, o = at(xa, zc), W = xa - xb, G = new Frame(o[0], o[2], -F.tx, -F.tz, -F.nx, -F.nz), Q = K(xa, zc, 'prop'), n = N(xa, zc, 'prop'), g = C('#1f6a45'), wh = C('#eef0ea');
+    pole(xa, zc, 3.05 + PH); pole(xb, zc, 3.05 + PH); { const p0 = G.p.bind(G); G.p = (x, y, z) => p0(x, y + PH, z); }
     const shape = (d, z, col, k, back) => { const x0 = 0.08 + d, x1 = W - 0.08 - d, r = (x1 - x0) / 2 - 0.2, cx = W / 2, P = [[x0, 1.42 + d], [x1, 1.42 + d], [x1, 3.02 - d * 0.5], [cx + r, 3.02 - d * 0.5]]; for (let i = 1; i < 12; i++) { const t = Math.PI * i / 12; P.push([cx + Math.cos(t) * r, 3.02 - d * 0.5 + Math.sin(t) * r * 0.98]); } P.push([cx - r, 3.02 - d * 0.5], [x0, 3.02 - d * 0.5]); const q = P.map(([a, b]) => G.p(a, b, z)); fan(Q, back ? q.reverse() : q, col, k); };
     shape(0, 0.05, wh, 1); shape(0.03, 0.064, g, 1.05); shape(0, 0.02, C('#8f9594'), 0.9, true); G.box(Q, 0.08, W - 0.08, 1.42, 3.02, 0.02, 0.05, wh, 'lrd', 0);
     // P：白框、深色底、白字
@@ -149,9 +149,9 @@ export default function build(site, kit) {
   }
   // 草地上的紅色消防栓、柏油小路、碎石、轉角的三道水泥階
   { const x = -36.9, z = -50.7, Q = K(x, z, 'prop'), r = C('#b3231e'); cyl(Q, F, x, z, 0.08, 0.08, -0.1, 0.5, r, { seg: 8, m: 0 }); ball(Q, F, x, 0.52, z, 0.1, 0.09, 0.1, r, 8, 5); F.box(Q, x - 0.16, x + 0.16, 0.34, 0.44, z - 0.05, z + 0.05, r, 'fblrtd', 0); post(x, z, 0.14); }
-  { const Q = K(-39, -59, 'prop'); flatPoly(Q, F, [[-34.6, -61.15], [-36.4, -61.2], [-45.0, -59.75], [-44.35, -57.45], [-34.7, -57.45]], 0.022, C('#77756f'), 1.05);
-    flatPoly(Q, F, [[-34.95, -57.45], [-37.6, -57.45], [-37.9, -56.2], [-37.2, -54.6], [-36.3, -53.2], [-35.2, -53.0]], 0.026, C('#a5a197'), 1.05);
-    const n = N(-36, -56, 'prop'); for (let i = 0; i < 150; i++) { const x = -34.9 - 2.8 * rnd(i, 1), z = -57.5 + 4.4 * rnd(i, 2), s = 0.03 + 0.05 * rnd(i, 3), a = rnd(i, 4) * 3, k = 0.75 + 0.5 * rnd(i, 5), p = at(x, z), G = new Frame(p[0], p[2], Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a)); if (x < -37.6 + (z + 57.5) * 0.45) continue; G.box(n, -s, s, 0, s * 1.2, -s * 0.7, s * 0.7, shade(C('#a8a399'), k), 'fblrt', 0); }
+  { const Q = K(-39, -59, 'prop'); flatPoly(Q, F, [[-34.6, -61.15], [-36.4, -61.2], [-45.0, -59.75], [-44.35, -57.45], [-34.7, -57.45]], 0.022, C('#5b5954'), 1.05);
+    flatPoly(Q, F, [[-34.95, -57.45], [-37.6, -57.45], [-37.9, -56.2], [-37.2, -54.6], [-36.3, -53.2], [-35.2, -53.0]], 0.026, C('#8c887e'), 1.0);
+    const n = N(-36, -56, 'prop'); for (let i = 0; i < 260; i++) { const x = -34.9 - 2.8 * rnd(i, 1), z = -57.5 + 4.4 * rnd(i, 2), s = 0.014 + 0.026 * rnd(i, 3), a = rnd(i, 4) * 3, k = 0.75 + 0.5 * rnd(i, 5), p = at(x, z), G = new Frame(p[0], p[2], Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a)); if (x < -37.6 + (z + 57.5) * 0.45) continue; G.box(n, -s, s, 0, s * 1.2, -s * 0.7, s * 0.7, shade(C('#9a958a'), k), 'fblrt', 0); }
     for (let i = 0; i < 3; i++) { const z = -60.55 - i * 0.62, x0 = -44.7 + i * 0.1, x1 = -41.9 + i * 0.25; F.box(Q, x0, x1, 0, 0.1 - i * 0.025, z - 0.2, z + 0.2, C('#84827a'), 'fblrt', 0); } }
 
   // ================================================================ 斜坡和車道中間：矮牆欄杆、長花槽（種著兩棵樹）
@@ -187,7 +187,7 @@ export default function build(site, kit) {
       const o = at(xa, zf), L = xa - xb, G = new Frame(o[0], o[2], -F.tx, -F.tz, F.nx, F.nz), Q = K(xa, zf, 'plaster'), p = K(xa, zf, 'prop'), n = N(xa, zf, 'prop'), cc = shade(C(col), 1.25), d = zf - Z; // G：站在巷子裡面對它，x 往左；z 朝巷子
       const Gf = new Frame(at(xb, zf)[0], at(xb, zf)[2], F.tx, F.tz, F.nx, F.nz); // x 往右
       Gf.box(Q, 0, L, -0.3, h, -d, 0, cc, 'flr', 3); void G;
-      Gf.box(p, 0, L, -0.3, 0.28, 0, 0.03, shade(cc, 0.5), 'ft', 0);
+      Gf.box(p, 0, L, -0.3, 0.28, 0, 0.015, shade(cc, 0.5), 'ft', 0);
       // 披簷：後面高前面低，伸出去六十公分，一條一條的鋅板
       const y1 = h + 0.75, y0 = h - 0.05, m = Math.round(L / 0.42), rc = C(rf), out = 0.55;
       for (let j = 0; j < m; j++) { const a = L * j / m, b = L * (j + 1) / m, c = (a + b) / 2, k = 0.86 + 0.3 * rnd(j, i + 40); fan(K(xa, zf, 'awn'), [Gf.p(a, y0, out), Gf.p(c, y0 + 0.05, out), Gf.p(c, y1 + 0.05, -d), Gf.p(a, y1, -d)], rc, k); fan(K(xa, zf, 'awn'), [Gf.p(c, y0 + 0.05, out), Gf.p(b, y0, out), Gf.p(b, y1, -d), Gf.p(c, y1 + 0.05, -d)], rc, k * 0.82); }

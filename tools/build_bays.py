@@ -155,6 +155,8 @@ for b in out:
     if any(R['u']) or any(R['us']): nb += 1
     for k, v in R.items():
         if any(v): b[k] = v
+for b in out:                                                     # 浮羅岸 #13586 朝 Tun Jugah 後巷的那一面是店的背後，不是店面（矮棚在 js/lm/tj_lane.js）
+    if b['id'] == 13586: q = un(b['p']); b['us'] = [1 if q[(i + 1) % len(q)][0] < q[i][0] - 3 else 0 for i in range(len(q))]      # 外框是逆時針：往西走的邊 = 朝北
 json.dump(D, open(K, 'w'), ensure_ascii=False, separators=(',', ':'))
 print('；'.join(log))
 print(f'店屋：{nb} 棟、{nu} 間照實際的寬度（平均 {sum(W) / max(1, len(W)):.2f} 公尺）')

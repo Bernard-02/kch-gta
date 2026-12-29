@@ -13,10 +13,24 @@ from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 THREE_LOCAL = '/home/claude/kr-test/package/build/three.min.js'
 
+# 跟 GitHub Pages 一樣，文字檔壓縮過再送
+SERVE = '''
+import http.server as h, gzip, os, sys
+class H(h.SimpleHTTPRequestHandler):
+    memo = {}
+    def do_GET(self):
+        p = self.translate_path(self.path)
+        if os.path.isdir(p): p = os.path.join(p, 'index.html')
+        if not p.endswith(('.js', '.json', '.html')) or not os.path.isfile(p): return super().do_GET()
+        d = H.memo.get(p) or H.memo.setdefault(p, gzip.compress(open(p, 'rb').read(), 6))
+        self.send_response(200); self.send_header('Content-Type', self.guess_type(p)); self.send_header('Content-Encoding', 'gzip'); self.send_header('Content-Length', str(len(d))); self.end_headers(); self.wfile.write(d)
+h.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+'''
+
 
 async def main(a):
     sk = socket.socket(); sk.bind(('127.0.0.1', 0)); port = sk.getsockname()[1]; sk.close()
-    srv = subprocess.Popen([sys.executable, '-c', f'import http.server as h;h.ThreadingHTTPServer(("127.0.0.1",{port}),h.SimpleHTTPRequestHandler).serve_forever()'], cwd=a.root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    srv = subprocess.Popen([sys.executable, '-c', SERVE, str(port)], cwd=a.root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.8)
     try:
         async with async_playwright() as p:

@@ -37,6 +37,7 @@ async def main(steps, vw=1280, vh=720):
                 elif 'fonts.g' in u: await r.abort()
                 else: await r.continue_()
             await page.route('**/*', route)
+            if os.environ.get('KR_WAIT') == '0': await page.add_init_script('window.KR_HOLD = new Promise((ok) => { window.KR_GO = ok; });')   # 停在「只有起點附近」；步驟裡呼叫 KR_GO() 才繼續補
             await page.goto(f'http://127.0.0.1:{PORT}/' + os.environ.get('KR_PATH', 'index.html'))
             await page.wait_for_function('window.__kr || !document.getElementById("fatal").hidden', timeout=60000)
             if not await page.evaluate('!!window.__kr'):

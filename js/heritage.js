@@ -255,7 +255,7 @@ export const PROPS = {
 
 // 自己登記「踩得到的高度」（world.addGround：台階、平台、亭子的地板）的地標。高度是函數，背景工人交不過來，所以畫面那邊開始前會把這幾個再跑一次、只收高度（js/world.js 的 stepOn）。
 // 新的地標用了 addGround 就把名字（或 PROPS 的種類）加進來；忘了加也會動，只是進遊戲以後才補、主控台會提醒
-export const STEP_ON = new Set(['Tua Pek Kong Temple', 'Plaza Aurora', 'Sarawak Plaza', '#86966', '#86967', '#92012', '#92013', '#92014', '#92015', '#94288', '#90369',
+export const STEP_ON = new Set(['majestic-front', 'ibu-pertiwi', 'dun-front', 'Tua Pek Kong Temple', 'Plaza Aurora', 'Sarawak Plaza', '#86966', '#86967', '#92012', '#92013', '#92014', '#92015', '#94288', '#90369',
   'wf-jetty', 'wf-tower', 'wf-round', 'wf-toilet', 'wf-chinese-pavilion', 'wf-busstop', 'wf-pergola', 'wf-pergola-long', 'memorial', 'wawasan']);
 
 const inPoly = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };

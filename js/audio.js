@@ -1,17 +1,16 @@
 // 聲音：用 Web Audio 合成引擎聲和喇叭，不需要音檔
 export function createAudio() {
   let ctx = null, master, eng1, eng2, engGain, filter, hornGain, horn1, horn2;
-  let muted = false;
-  try { muted = localStorage.getItem('kr-muted') === '1'; } catch (e) { /* 沒有儲存空間也能玩 */ }
+  let vol = 0.7;   // 選項的音量（0～1），0 就是關
 
   function start() {
-    if (ctx || muted) return;
+    if (ctx || !vol) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = 0.5;
+      master.gain.value = vol * 0.72;
       master.connect(ctx.destination);
       filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
@@ -33,13 +32,8 @@ export function createAudio() {
 
   return {
     start,
-    get muted() { return muted; },
-    toggle() {
-      muted = !muted;
-      try { localStorage.setItem('kr-muted', muted ? '1' : '0'); } catch (e) { /* 忽略 */ }
-      if (muted && ctx) { ctx.close(); ctx = null; } else start();
-      return muted;
-    },
+    get volume() { return vol; },
+    set volume(v) { vol = v; if (ctx) master.gain.setTargetAtTime(v * 0.72, ctx.currentTime, 0.05); },
     // kind: 'scooter' | 'car' | null；speed01: 0~1；throttle: 0~1
     engine(kind, speed01, throttle, horn) {
       if (!ctx) return;

@@ -1929,35 +1929,35 @@ shopRoofs(b, poly, H, inner, parapet);
     const g = c.getContext('2d');
     const X = (x) => x + HX, Y = (y) => HZ - y;
     const path = (pts, close) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); if (close) g.closePath(); };
-    g.fillStyle = '#e9e4d6'; g.fillRect(0, 0, c.width, c.height);
-    path(NORTH.concat([[NORTH[NORTH.length - 1][0], FAR], [NORTH[0][0], FAR]]), true); g.fillStyle = '#d4e4c4'; g.fill();
-    path(waterPoly, true); g.fillStyle = '#86b8cf'; g.fill();
-    for (const d of DECKS) { path(d.p, true); g.fillStyle = '#c8b08a'; g.fill(); for (const h of d.h) { path(h, true); g.fillStyle = '#86b8cf'; g.fill(); } }
-    { const box = (a, b, w) => { path([a, b]); g.lineCap = 'butt'; g.strokeStyle = '#c8b08a'; g.lineWidth = w; g.stroke(); }; for (const f of river.floats) box(f.pa, f.pb, 3.5); for (const j of river.jet) box([j.p.x, j.p.y], [j.c[0] + (j.c[0] - j.p.x) * 0.55, j.c[1] + (j.c[1] - j.p.y) * 0.55], 8); } // 河濱的浮動碼頭、碼頭亭
-    g.fillStyle = '#bcd9a8';
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
+    path(NORTH.concat([[NORTH[NORTH.length - 1][0], FAR], [NORTH[0][0], FAR]]), true); g.fillStyle = '#dde8da'; g.fill();
+    path(waterPoly, true); g.fillStyle = '#a9cbdc'; g.fill();
+    for (const d of DECKS) { path(d.p, true); g.fillStyle = '#dcd6c8'; g.fill(); for (const h of d.h) { path(h, true); g.fillStyle = '#a9cbdc'; g.fill(); } }
+    { const box = (a, b, w) => { path([a, b]); g.lineCap = 'butt'; g.strokeStyle = '#dcd6c8'; g.lineWidth = w; g.stroke(); }; for (const f of river.floats) box(f.pa, f.pb, 3.5); for (const j of river.jet) box([j.p.x, j.p.y], [j.c[0] + (j.c[0] - j.p.x) * 0.55, j.c[1] + (j.c[1] - j.p.y) * 0.55], 8); } // 河濱的浮動碼頭、碼頭亭
+    g.fillStyle = '#dde8da';
     for (const p of D.parks) { path(unflat(p.p), true); g.fill(); }
     g.lineCap = g.lineJoin = 'round';
-    g.strokeStyle = '#d9b89f';
+    g.strokeStyle = '#e2dcd2';
     for (const r of D.peds) { const line = unflat(r.p); if (r.hidden) continue; path(line); g.lineWidth = Math.max(1.5, r.w); g.stroke(); }
-    g.strokeStyle = '#8f949a';
-    for (const r of D.roads) { path(unflat(r.p)); g.lineWidth = r.w + 2; g.stroke(); }
     g.strokeStyle = '#ffffff';
+    for (const r of D.roads) { path(unflat(r.p)); g.lineWidth = r.w + 2; g.stroke(); }
+    g.strokeStyle = '#aeb5bb';
     for (const r of D.roads) { path(unflat(r.p)); g.lineWidth = r.w; g.stroke(); }
     if (D.surf) { // 路口補上的柏油也畫進去
       const V = D.surf.v, I = D.surf.i;
-      g.fillStyle = '#ffffff'; g.beginPath();
+      g.fillStyle = '#aeb5bb'; g.beginPath();
       for (let i = 0; i < I.length; i += 3) { g.moveTo(X(V[I[i] * 2]), Y(V[I[i] * 2 + 1])); g.lineTo(X(V[I[i + 1] * 2]), Y(V[I[i + 1] * 2 + 1])); g.lineTo(X(V[I[i + 2] * 2]), Y(V[I[i + 2] * 2 + 1])); g.closePath(); }
       g.fill();
     }
     for (const b of D.buildings) {
       path(unflat(b.p), true);
-      g.fillStyle = { heritage: '#d9cbb0', temple: '#d88a7a', mosque: '#cfd8d2', modern: '#b9c0c8' }[b.k] || '#d9b08f';
+      g.fillStyle = { heritage: '#e6dfd0', temple: '#ecc9c0', mosque: '#dfe6e1' }[b.k] || '#eceeef';
       g.fill();
     }
-    g.fillStyle = '#a8946a';
+    g.fillStyle = '#e2dcd2';
     for (const [x, y] of D.houses) g.fillRect(X(x) - 3, Y(y) - 3, 6, 6);
-    if (dun) { path(unflat(dun.p), true); g.fillStyle = '#e0a11b'; g.fill(); }
-    path(unflat(D.bridge.p)); g.strokeStyle = '#e0a11b'; g.lineWidth = 4; g.stroke();
+    if (dun) { path(unflat(dun.p), true); g.fillStyle = '#d9b45a'; g.fill(); }
+    path(unflat(D.bridge.p)); g.strokeStyle = '#d9b45a'; g.lineWidth = 4; g.stroke();
     world.minimap = c;
   }
 

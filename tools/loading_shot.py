@@ -316,6 +316,7 @@ async def run(jobs, quick, default):
                 elif 'fonts.g' in u: await r.abort()
                 else: await r.continue_()
             await page.route('**/*', route)
+            await page.add_init_script('window.KR_AUTO = true')   # 不要停在開始畫面
             await page.goto(f'http://127.0.0.1:{port}/index.html')
             await page.wait_for_function('window.__kr || !document.getElementById("fatal").hidden', timeout=300000)
             await page.evaluate('() => window.__kr && (__kr.dbg.paused = true, __kr.world.allReady)')   # 等遠的也補完再拍
@@ -323,6 +324,7 @@ async def run(jobs, quick, default):
             await page.evaluate('async () => { __kr.dbg.paused = true; if (document.fonts) await document.fonts.ready; }')
             print('studio', await page.evaluate(STUDIO), flush=True)
             for name, preset in jobs:
+                if preset.get('shoot'): fn = preset.pop('shoot'); await fn(page, name); print(name, flush=True); continue   # tools/cover.py 借用
                 t, look, s = time.time(), LOOKS[preset['look']], 0.5 if quick else SS
                 url = await page.evaluate('([p, l, w, h, q]) => photo(p, l, w, h, q)', [preset, look, int(W * s), int(H * s), quick])
                 img = cv2.imdecode(np.frombuffer(base64.b64decode(url.split(',', 1)[1]), np.uint8), cv2.IMREAD_COLOR)

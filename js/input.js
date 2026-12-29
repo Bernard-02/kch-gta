@@ -3,7 +3,7 @@ import { clamp } from './util.js';
 
 export function createInput(ui) {
   const keys = new Set();
-  const held = { b: false, c: false };
+  const held = { b: false, c: false, h: false };
   const edge = { action: false, jump: false, reset: false, look: false };
   const look = { dx: 0, dy: 0, zoom: 0, last: -10 };
   const stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
@@ -11,7 +11,7 @@ export function createInput(ui) {
   let touchMode = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   const now = () => performance.now() / 1000;
   const listeners = [];
-  const input = { onFirstGesture: null, onTouchMode: null };
+  const input = { onFirstGesture: null, onTouchMode: null, enabled: true };   // enabled：開著頁面的時候鍵盤留給頁面用
   let gestured = false;
   const gesture = () => { if (!gestured) { gestured = true; input.onFirstGesture && input.onFirstGesture(); } };
 
@@ -25,7 +25,7 @@ export function createInput(ui) {
   const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyF', 'KeyE', 'KeyH', 'KeyR', 'KeyC'];
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!GAME_KEYS.includes(e.code)) return;
+    if (!GAME_KEYS.includes(e.code) || !input.enabled) return;
     e.preventDefault();
     gesture();
     if (!e.repeat) {
@@ -37,7 +37,7 @@ export function createInput(ui) {
     keys.add(e.code);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
-  window.addEventListener('blur', () => { keys.clear(); held.b = held.c = false; });
+  window.addEventListener('blur', () => { keys.clear(); held.b = held.c = held.h = false; });
 
   // ---- 指標（滑鼠 / 觸控）----
   const zone = ui.zone;
@@ -49,9 +49,7 @@ export function createInput(ui) {
     try { zone.setPointerCapture(e.pointerId); } catch (err) { /* 沒差 */ }
     if (touch && e.clientX < window.innerWidth * 0.5 && stick.id === null) {
       stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; stick.x = stick.y = 0;
-      ui.stick.hidden = false;
-      ui.stick.style.left = e.clientX + 'px';
-      ui.stick.style.top = e.clientY + 'px';
+      ui.stick.style.left = e.clientX + 'px'; ui.stick.style.bottom = window.innerHeight - e.clientY - 62 + 'px';   // 搖桿平常停在左下角，手指按哪裡就跳到哪裡
       ui.knob.style.transform = 'translate(-50%,-50%)';
     } else if (lookId === null) {
       lookId = e.pointerId; lx = e.clientX; ly = e.clientY;
@@ -72,7 +70,7 @@ export function createInput(ui) {
     }
   });
   const release = (e) => {
-    if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; ui.stick.hidden = true; }
+    if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; ui.stick.style.left = ui.stick.style.bottom = ui.knob.style.transform = ''; }
     if (e.pointerId === lookId) lookId = null;
   };
   zone.addEventListener('pointerup', release);
@@ -96,6 +94,7 @@ export function createInput(ui) {
   bindButton(ui.btnAct, () => { edge.action = true; });
   bindButton(ui.btnB, () => { held.b = true; }, () => { held.b = false; });
   bindButton(ui.btnC, () => { held.c = true; edge.jump = true; }, () => { held.c = false; });
+  bindButton(ui.btnH, () => { held.h = true; }, () => { held.h = false; });
 
   // 每一格讀一次
   input.read = () => {
@@ -110,8 +109,8 @@ export function createInput(ui) {
     const out = {
       mx: clamp(mx, -1, 1), my: clamp(my, -1, 1),
       sprint: k('ShiftLeft') || k('ShiftRight') || held.b,
-      handbrake: k('Space') || held.b,
-      horn: k('KeyH') || held.c,
+      handbrake: k('Space'), gas: held.c, brake: held.b,   // 手機：開車時大的那顆是油門、旁邊是煞車（main.js 的 tick 只在車上用）
+      horn: k('KeyH') || held.h,
       action: edge.action, jump: edge.jump, reset: edge.reset, look: edge.look,
       lookDX: look.dx, lookDY: look.dy, zoom: look.zoom,
       sinceLook: lookId !== null ? 0 : now() - look.last,

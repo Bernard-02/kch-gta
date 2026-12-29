@@ -1,4 +1,4 @@
-# 古晉狂飆（Kuching Rush）— 交接說明
+# Flight to Kuching／貓城一日遊（第 36 版以前叫「古晉狂飆」）— 交接說明
 
 給接手這個專案的任何 agent 看。動手前先讀完。
 
@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 36 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 37 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -419,6 +419,18 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - **封面**：`river-gold`（`--focus` .307）。
 - 沒做：商標（金拱門、吉祥物）、壁畫、州徽只用自己的色塊或純文字；PANSAR、celcomdigi 那一帶還是一般店屋。
 - 檢查：破洞 0／80、剔除 14 個視角 0 差異、海唇街、Jalan TAR、銀行和飯店停車場、Siam 便道開車都通。
+
+## 第 37 版做了什麼（2026-12-29）
+使用者看過 A～G 七個方向以後定案：旅遊雜誌的簡約感、照片留著、開始畫面用「雜誌封面」、**整個介面只用一種字**、手機一律橫屏；名字改成 **Flight to Kuching／貓城一日遊**（定位：像 GTA 的城市自由走，但不是犯罪，是體驗古晉生活）。設計稿在 Artifact「古晉狂飆 UI 方向」G 那一排。任務和時鐘先不做（使用者 2026-12-29），畫面上不放假數字。
+- **字**：英文數字 Imbue、中文思源宋體（`tools/fonts.py`，中文只裝有用到的字）。**介面加了新的字要重跑 `python3 -I tools/fonts.py`**。CSS 裡 `--fh` 是標題和數字、`--f` 是跟中文排在一起的（Imbue 放大 1.32 倍）。街上的路牌照舊用 Barlow，那是照實物。
+- **介面**：`index.html`（版面和樣式）、`js/ui.js`（狀態只有一個：`body[data-page]`＝load、cover、fly、play、pause、options、help、look、bye）、`js/i18n.js`（繁中、簡中、English、Bahasa Melayu，四種都要寫；街名地名的繁轉簡是 fonts.py 產生的）。沒有外框、沒有色塊；整個介面只有「你在這裡」那一點是紅的。
+- **開始畫面**：`tools/cover.py` 拍（`loading.jpg` 照片、`cover_front.webp` 去掉天空的前景，疊在 KUCHING 前面）。載入時底下是「正在降落古晉」和從 10,000 m 往下掉的高度（`tools/boot.js`），好了換成選單。蓋著開始畫面時遊戲不畫，背景補建會比較快。
+- **開場**：`js/flight.js`，從封面照片同一個位置（`FROM`，要跟 cover.py 一致）沿著河飛到海唇街，9.5 秒，可以跳過；「繼續旅程」是從上空降下來。系統設了「減少動態」就不飛。起點搬到 (-250, 99.9) 面向東（`build_map.py` 的 spawns[0]），才會順著飛進來。
+- **存進度**：localStorage 的 `kr-trip`（位置、騎著或開著的車）、`kr-settings`、`kr-lang`、`kr-seen`（看過的抵達卡）。
+- **抵達卡**：`i18n.js` 的 `PLACES`，第一次走到時出現 6 秒，照片也是 cover.py 拍的。要加新地點：PLACES 加一筆、cover.py 的 SHOTS 加一筆、build.py 的 LATER 加檔名。
+- **手機**：左搖桿、右下油門／煞車／喇叭／下車（走路時是跳／跑／上車）；直著拿會出現「請把手機橫過來」。
+- **退出遊戲**：瀏覽器不准網頁關掉分頁，所以是存好進度、停在道別的畫面。
+- 測試：`tools/shot.py` 會設 `KR_AUTO` 直接進遊戲；`KR_MENU=1` 才停在開始畫面。拍照要藏介面就藏 `#hud,#card,#btnPause`。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0.5. 坡度的後續：使用者看過之後哪裡的坡不對，在 `tools/build_terrain.py` 調（哪一條路要更陡／更平、哪一塊要整平）；Hilton 靠山那一側的擋土牆；斜坡店屋門口的樓梯。

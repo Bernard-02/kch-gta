@@ -582,6 +582,8 @@ spawns = []
 start = None
 got = park_spot('Jalan Main Bazaar', 0.42, 'scooter')
 if got:
+    # 第 37 版：起點搬到靠河的車道邊、順著車流往東（開場鏡頭從空拍沿著河飛過來，正好落在主角背後；右邊就是整排店屋）
+    got[0].update(x=-250.0, y=-99.9, h=1.1)
     spawns.append(got[0])
     u = got[1]
     line_of_start = unflat(got[2]['p'])

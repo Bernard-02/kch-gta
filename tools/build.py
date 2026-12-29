@@ -19,7 +19,7 @@ n, docs_mode = sys.argv[1], '--docs' in sys.argv[2:]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 dist, tmp = os.path.join(root, 'dist'), os.path.join(root, 'dist.tmp')
 ESB = os.environ.get('KR_ESBUILD', '/home/claude/esb/node_modules/.bin/esbuild')
-LATER = {'hero_body.jpg', 'hero_head.jpg', 'hero_hair.png', 'loading.jpg'}   # 不用一開始就下載的：造型 A 的貼圖（換過去才載）；載入畫面的照片是 <img> 自己載
+LATER = {'hero_body.jpg', 'hero_head.jpg', 'hero_hair.png', 'loading.jpg', 'cover_front.webp', 'imbue.woff2', 'krserif.woff2', 'card_bazaar.jpg', 'card_bridge.jpg', 'card_cats.jpg'}   # 不用一開始就下載的：造型 A 的貼圖（換過去才載）、抵達卡（走到才載）；開始畫面的照片和字型是網頁自己載
 tag = lambda b: hashlib.sha256(b).hexdigest()[:10]
 for d in (dist, tmp): shutil.rmtree(d, ignore_errors=True)
 os.makedirs(dist + '/g'); os.makedirs(dist + '/d')
@@ -53,10 +53,11 @@ html = open(os.path.join(root, 'index.html'), encoding='utf-8').read()
 three = re.search(r'<script src="(https://cdn\.jsdelivr\.net/npm/three@[^"]+)"', html).group(1)
 boot = open(os.path.join(root, 'tools/boot.js'), encoding='utf-8').read()
 boot = subprocess.run([ESB, '--minify', '--charset=utf8', '--target=es2020', '--loader=js'], input=boot.replace('F = FILES,', 'F = ' + json.dumps(FILES, separators=(',', ':')) + ',').replace('APP_JS', json.dumps(app)).replace('WORKER_JS', json.dumps(worker)).replace('THREE_JS', json.dumps(three)), capture_output=True, text=True, check=True).stdout.strip()
-for a in ('src="js/main.js"', 'src="js/data/loading.jpg"', '>開發版<', '<script src="https://cdn.jsdelivr.net/npm/three@'): assert html.count(a) == 1, a
+for a in ('src="js/main.js"', 'src="js/data/loading.jpg"', 'src="js/data/cover_front.webp"', '>開發版<', '<script src="https://cdn.jsdelivr.net/npm/three@'): assert html.count(a) == 1, a
 html, k = re.subn(r'<!--boot：.*?-->', lambda m: f'<script>{boot}</script>\n<link rel="preload" as="script" href="{three}">\n<link rel="modulepreload" href="{app}">', html)
 assert k == 1
-html = html.replace('src="js/main.js"', f'src="{app}"').replace('src="js/data/loading.jpg"', f'src="{FILES["loading.jpg"][0]}"').replace('>開發版<', f'>第 {n} 版<')
+html = re.sub(r'js/data/([\w.-]+)', lambda m: FILES[m[1]][0], html)   # 網頁直接用到的照片、字型：換成帶指紋的檔名
+html = html.replace('src="js/main.js"', f'src="{app}"').replace('>開發版<', f'>v{n}<')
 open(os.path.join(dist, 'index.html'), 'w', encoding='utf-8').write(html)
 shutil.rmtree(tmp, ignore_errors=True)
 print(f'第 {n} 版：程式 {len(code) / 1e6:.2f} MB、一開始要下載的資料 {sum(v[1] for v in FILES.values() if v[2]) / 1e6:.2f} MB（{sum(1 for v in FILES.values() if v[2])} 個檔案）')

@@ -3,196 +3,229 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>古晉狂飆</title>
-<meta name="claude:search" content="古晉狂飆（Kuching Rush）試玩版，瀏覽器裡的 3D 開放世界遊戲原型。在照真實地圖生成的古晉老城區裡走路、跑步，騎 kapcai 摩托車，或把路邊停的車開走（迷你小車、掀背車、房車、七人座、休旅車、皮卡），逛海唇街、亞答街、砂拉越河濱和達魯哈納橋。有小地圖和街名顯示，支援鍵盤滑鼠和手機觸控。類似 GTA 的城市駕駛遊戲。">
+<title>Flight to Kuching</title>
+<meta name="claude:search" content="Flight to Kuching（貓城一日遊），瀏覽器裡的 3D 開放世界遊戲。從空中飛進古晉，降落在海唇街，在照真實地圖做的老城區裡走路、跑步，騎 kapcai 摩托車，或把路邊停的車開走，逛海唇街、亞答街、砂拉越河濱和黃金橋。有暫停、選項、四種語言，支援鍵盤滑鼠和手機橫屏。沒有犯罪內容，是體驗城市生活的遊戲。">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="js/data/imbue.woff2">
 <!--boot：正式版在這裡塞 tools/boot.js（同時開始下載全部的檔案）-->
 <style>
-/* 版面：全螢幕 3D 畫面，上面疊一層 HUD。HUD 的語彙取自古晉的街名路牌（綠底白邊、一頭是圓的、黃色郵遞區號；使用者 2026-12-28 給的實拍）和車牌（黑底白字） */
-:root{--plate:#0d1012;--ink:#f4f4ee;--sign:#07794f;--sign-pc:#ffc42e;--accent:#ffd21f;--alert:#d8322a;--glass:rgba(13,16,18,.72);--line:rgba(244,244,238,.28);
-  --f-num:"Barlow Condensed","Arial Narrow",sans-serif;--f-ui:"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC",system-ui,sans-serif;color-scheme:dark}
-html,body{height:100%;margin:0;overflow:hidden;background:#8fc4ea;color:var(--ink);font:14px/1.5 var(--f-ui);
+/* 介面（第 37 版重做，使用者 2026-12-29 選的「雜誌封面」）：旅遊雜誌的感覺——照片滿版、沒有外框和色塊、整個遊戲只用一種字。
+   英文和數字 Imbue，中文思源宋體（Imbue 沒有中文字）。FH = 標題、數字用的大小；F = 跟中文排在一起的（Imbue 同字級看起來小很多，所以放大 1.32 倍） */
+@font-face{font-family:FH;src:url(js/data/imbue.woff2) format("woff2");font-weight:100 900;font-display:block}
+@font-face{font-family:F;src:url(js/data/imbue.woff2) format("woff2");font-weight:100 900;font-display:block;size-adjust:132%}
+@font-face{font-family:KRS;src:url(js/data/krserif.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--ink:#18211d;--w:#fff;--red:#c4261d;--zh:KRS,"Noto Serif TC","Noto Serif SC","Songti TC","Songti SC",serif;--f:F,var(--zh);--fh:FH,var(--zh);
+  --l:max(40px,env(safe-area-inset-left,0px));--r:max(40px,env(safe-area-inset-right,0px));--t:max(24px,env(safe-area-inset-top,0px));--b:max(34px,env(safe-area-inset-bottom,0px));color-scheme:dark}
+@media (max-height:480px){:root{--l:max(24px,env(safe-area-inset-left,0px));--r:max(24px,env(safe-area-inset-right,0px));--t:max(12px,env(safe-area-inset-top,0px));--b:max(20px,env(safe-area-inset-bottom,0px))}}
+html,body{height:100%;margin:0;overflow:hidden;background:#b9a797;color:var(--w);font:500 18px/1.4 var(--f);-webkit-font-smoothing:antialiased;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-button{font:inherit;color:inherit}
-button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;text-align:left;cursor:pointer;touch-action:manipulation}
+button:focus{outline:none}
+button:focus-visible{outline:2px solid currentColor;outline-offset:5px;border-radius:2px}
+.fh{font-family:var(--fh)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body data-mode="foot">
-
-<style>
 #view,#zone{position:fixed;inset:0;width:100%;height:100%;display:block}
 #zone{touch-action:none;cursor:grab}
 #zone:active{cursor:grabbing}
-#fatal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;text-align:center;font-size:16px;background:var(--plate);color:var(--ink);font-weight:500;line-height:1.7}
-/* 載入畫面：照片是遊戲自己拍的（tools/loading_shot.py → js/data/loading.jpg）。--focus：州議會在照片的左右哪裡，裁切時對準它（重拍後照工具印出來的數字改） */
-#loading{--focus:.307;--h:100vh;position:fixed;inset:0;z-index:19;overflow:hidden;background:linear-gradient(#a8968c,#e0b284 52%,#6d5a4a 72%,#1b1714);color:#fff}
-#loading .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%}
-/* 比 16:9 窄的螢幕會裁掉左右：把州議會移到畫面正中間（照片寬 = 高 × 16/9），但不超出照片邊緣 */
-@media (max-aspect-ratio:16/9){#loading .pic{object-position:clamp(100vw - var(--h) * 16 / 9,50vw - var(--focus) * var(--h) * 16 / 9,0px) 50%}}
-#loading::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(13,16,18,0) 52%,rgba(13,16,18,.42) 76%,rgba(13,16,18,.86))}
-#loading .card{position:absolute;z-index:1;left:max(clamp(20px,4.5vw,72px),env(safe-area-inset-left,0px));bottom:max(clamp(20px,6vh,60px),calc(env(safe-area-inset-bottom,0px) + 16px));width:min(340px,calc(100vw - 40px))}
-#loading .sign{display:inline-block;border-radius:8px 999px 999px 8px;padding:4px;box-shadow:0 3px 0 rgba(0,0,0,.3)}
-#loading .sign-in{border-width:4px;border-radius:5px 999px 999px 5px;padding:9px 58px 10px 22px}
-#loading .name{font-size:clamp(34px,4vw,50px);line-height:1.12;font-weight:900;letter-spacing:.06em;color:#fff;white-space:nowrap}
-#loading .sign p{font-size:clamp(17px,1.9vw,23px);font-weight:700;letter-spacing:.2em;margin-top:3px}
-#loading .say{margin:18px 0 9px;font-size:15px;font-weight:700;letter-spacing:.04em;text-shadow:0 1px 4px rgba(0,0,0,.6)}
-#loading .bar{height:4px;border-radius:2px;background:rgba(255,255,255,.26);overflow:hidden}
-#loading .bar i{display:block;width:100%;height:100%;border-radius:2px;background:var(--accent);transform:scaleX(.02);transform-origin:0 50%;transition:transform .35s ease-out;will-change:transform}
-/* 收掉時淡出：main.js 只加 hidden。一加上去就不再擋點擊 */
-#loading[hidden]{display:block!important;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .5s ease,visibility 0s .5s}
-/* 直的手機：照片放上面大約四分之三（州議會才放得下），下緣融進深色 */
-@media (max-aspect-ratio:3/4){
-  #loading{--h:76vh;background:linear-gradient(#a8968c,#e0b284 40%,#6d5a4a 62%,#1b1714 76%)}
-  #loading .pic{height:76%;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
-  #loading::after{background:linear-gradient(rgba(13,16,18,0) 50%,rgba(13,16,18,.5) 72%,rgba(13,16,18,.7))}
-  #loading .card{bottom:max(56px,calc(env(safe-area-inset-bottom,0px) + 40px))}
-}
-@media (max-height:480px){
-  #loading .sign-in{padding:6px 40px 7px 16px}
-  #loading .name{font-size:30px}
-  #loading .sign p{font-size:15px}
-  #loading .say{margin:11px 0 7px;font-size:14px}
-  #loading .card{width:260px}
-}
+#fatal{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;text-align:center;font-size:18px;line-height:1.7;background:var(--ink)}
+
+/* ---------- 開始畫面＝載入畫面。照片：tools/cover.py。W、H 是畫面的寬和高 */
+#loading{--W:100vw;--H:100vh;position:fixed;inset:0;z-index:19;overflow:hidden;overflow:clip;background:linear-gradient(#8d99ae,#cbb3a4 45%,#6c7263 60%,#4d5350);container-type:size;transition:opacity 1.1s ease,visibility 0s 1.1s}
+@supports (width:1cqw){#loading>*{--W:100cqw;--H:100cqh}}
+#loading .pic{position:absolute;top:0;left:50%;width:max(var(--W),var(--H)*1.7778);height:max(var(--H),var(--W)*.5625);transform:translateX(-50%);max-width:none}
+#loading img{display:block;width:100%;height:auto;max-width:none}
+#loading .shade{position:absolute;inset:0;background:linear-gradient(transparent 58%,rgba(8,16,14,.66))}
+#loading .ttl{position:absolute;margin:0;left:calc(var(--W)*.113);right:calc(var(--W)*.113);top:calc(var(--H)*.028);color:var(--ink);font-weight:500}
+@media (min-aspect-ratio:19/10){#loading .ttl{left:calc(var(--W)*.145);right:calc(var(--W)*.145)}}
+#loading .ttl .up{display:flex;justify-content:space-between;align-items:baseline;font-size:min(calc(var(--W)*.037),calc(var(--H)*.069));line-height:1}
+#loading .ttl .up span:last-child{font:600 min(calc(var(--W)*.021),calc(var(--H)*.044))/1 var(--f);letter-spacing:.1em;margin-right:-.1em}
+html:lang(en) #loading .ttl .up span:last-child,html:lang(ms) #loading .ttl .up span:last-child{font:inherit;letter-spacing:0;margin:0}
+#loading .big{display:flex;justify-content:space-between;font-size:min(calc(var(--W)*.2875),calc(var(--H)*.528));line-height:.72;margin-top:.075em;height:.72em;font-variation-settings:"opsz" 100}
+#loading .foot{position:absolute;left:var(--l);right:var(--r);bottom:var(--b);display:grid;place-items:center;text-shadow:0 1px 14px rgba(0,0,0,.45)}
+#loading .foot>*{grid-area:1/1}
+#loading .bar-in{width:min(440px,62vw);transition:opacity .5s}
+#loading .bar-in p{margin:0 0 9px;display:flex;justify-content:space-between;align-items:baseline;font-size:19px}
+#loading .alt{font:500 27px/1 var(--fh);min-width:4.4em;text-align:right}
+#loading .bar{height:1.5px;background:rgba(255,255,255,.32)}
+#loading .bar i{display:block;height:100%;background:var(--w);transform:scaleX(.02);transform-origin:0 50%;transition:transform .35s ease-out;will-change:transform}
+#loading .menu{display:flex;flex-wrap:wrap;justify-content:center;gap:0 clamp(22px,4cqw,52px);transition:opacity .7s .25s}
+#loading .menu button{height:48px;font-size:20px;letter-spacing:.05em;white-space:nowrap;opacity:.92}
+#loading .menu button:first-child{font-weight:700}
+#loading .menu button:hover{opacity:1;text-decoration:underline;text-underline-offset:.35em;text-decoration-thickness:1px}
+#loading:not(.ready) .menu{opacity:0;visibility:hidden}
+#loading.ready .bar-in{opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s}
+#loading .bye{text-align:center;font-size:18px;line-height:1.6}
+#loading .bye b{display:block;font-size:30px;font-weight:600}
+#loading .bye button{height:48px;text-decoration:underline;text-underline-offset:.35em}
+#loading .ttl,#loading .front{transition:opacity .55s}
+#loading.away .ttl,#loading.away .front,#loading.away .foot{opacity:0;transition:opacity .5s}
+#loading.under .ttl,#loading.under .foot{opacity:0;transition:opacity .25s}
+#loading[hidden]{display:block!important;visibility:hidden;opacity:0;pointer-events:none}
+@media (max-height:480px){#loading .menu button{font-size:17px}#loading .bar-in p{font-size:16px}#loading .alt{font-size:23px}}
 </style>
-<canvas id="view" aria-label="古晉狂飆遊戲畫面"></canvas>
+</head>
+<body data-mode="foot" data-page="load">
+<canvas id="view" aria-label="Flight to Kuching"></canvas>
 <div id="zone"></div>
 <div id="loading">
-  <img class="pic" src="js/data/loading.jpg" alt="" decoding="async" fetchpriority="high" draggable="false" onerror="this.remove()">
-  <div class="card">
-    <div class="sign"><div class="sign-in"><div class="name">古晉狂飆</div><p>Kuching Rush</p></div></div>
-    <p class="say" role="status">載入古晉老城區中…</p>
-    <div class="bar" aria-hidden="true"><i></i></div>
+  <div class="pic"><img src="js/data/loading.jpg" alt="" decoding="async" fetchpriority="high" draggable="false" onerror="this.remove()"></div>
+  <h1 class="ttl fh" aria-label="Flight to Kuching"><span class="up" aria-hidden="true"><span>Flight to</span><span data-t="sub">貓城一日遊</span></span><span class="big" aria-hidden="true"><span>K</span><span>U</span><span>C</span><span>H</span><span>I</span><span>N</span><span>G</span></span></h1>
+  <div class="pic front"><img src="js/data/cover_front.webp" alt="" decoding="async" fetchpriority="high" draggable="false" onerror="this.remove()"></div>
+  <div class="shade"></div>
+  <div class="foot">
+    <div class="bar-in"><p><span class="say" role="status" data-t="landing">正在降落古晉</span><span class="alt" aria-hidden="true"></span></p><div class="bar" aria-hidden="true"><i></i></div></div>
+    <nav class="menu" id="menu"></nav>
+    <div class="bye" id="bye" hidden><b data-t="byeT"></b><span data-t="byeS"></span><br><button type="button" id="btnHome" data-t="home"></button></div>
   </div>
 </div>
 <div id="fatal" hidden></div>
 
 <style>
-.top{position:fixed;z-index:5;top:max(12px,env(safe-area-inset-top,0px));left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));
-  display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
-.sign{background:var(--sign);border-radius:6px 999px 999px 6px;padding:2px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
-.sign-in{border:3px solid #f2f4f0;border-radius:4px 999px 999px 4px;padding:5px 34px 6px 12px}
-.sign h1{margin:0;font-size:21px;line-height:1.15;font-weight:900;letter-spacing:.06em;color:#fff}
-.sign p{white-space:nowrap;margin:1px 0 0;font:500 12px/1.2 var(--f-num);letter-spacing:.14em;text-transform:uppercase;color:#e6f4ec}
-.sign p span,#streetPc{color:var(--sign-pc)}
-.tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;pointer-events:auto}
-.tools button{white-space:nowrap;background:var(--glass);border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:13px;font-weight:600;cursor:pointer;min-height:34px}
-.tools button:hover{border-color:var(--ink)}
-body.touch .tools{flex-wrap:nowrap}
-body.touch .tools button{padding:6px 8px;font-size:12px}
-body.touch .sign h1{font-size:19px}
-body.touch .sign p{font-size:11px;letter-spacing:.1em}
-.sign{flex:none}
-</style>
-<header class="top">
-  <div class="sign"><div class="sign-in">
-    <h1>古晉狂飆</h1>
-    <p>Kuching Rush · 老城區試玩 · <span id="build">開發版</span></p>
-  </div></div>
-  <div class="tools">
-    <button type="button" id="btnHelp">說明</button>
-    <button type="button" id="btnSound" aria-pressed="true">聲音：開</button>
-    <button type="button" id="btnReset">重來</button>
-  </div>
-</header>
-
-<style>
-#help{position:fixed;z-index:6;right:max(12px,env(safe-area-inset-right,0px));top:max(56px,calc(env(safe-area-inset-top,0px) + 56px));width:min(264px,calc(100vw - 24px));
-  background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:8px 12px 10px}
-#help.closed{display:none}
-#help h2{margin:6px 0 1px;font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--accent)}
-#help h2:first-child{margin-top:0}
-#help dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:0 10px;font-size:12.5px;line-height:1.45}
-#help dt{font:700 13.5px/1.45 var(--f-num);letter-spacing:.04em;white-space:nowrap}
-#help dd{margin:0;color:#d7d8d2}
-#help .for-touch{display:none}
-#btnLook{width:100%;min-height:36px;margin-top:10px;background:rgba(244,244,238,.1);border:1px solid var(--line);border-radius:7px;font-size:13px;font-weight:700;cursor:pointer}
-#btnLook:hover{border-color:var(--ink)}
-body.touch #btnLook{min-height:44px}
-body.touch #help .for-touch{display:block}
-body.touch #help .for-keys{display:none}
-</style>
-<section id="help" class="closed" aria-label="操作說明">
-  <div class="for-keys">
-    <h2>走路</h2>
-    <dl><dt>W A S D</dt><dd>移動</dd><dt>SHIFT</dt><dd>跑</dd><dt>空白鍵</dt><dd>跳（路邊的路墩要跳才上得去）</dd><dt>F</dt><dd>上車、下車</dd></dl>
-    <h2>騎車、開車</h2>
-    <dl><dt>W / S</dt><dd>油門／煞車、倒車</dd><dt>A / D</dt><dd>轉向</dd><dt>空白鍵</dt><dd>手煞車（甩尾）</dd><dt>H</dt><dd>喇叭</dd></dl>
-    <h2>其他</h2>
-    <dl><dt>滑鼠拖曳</dt><dd>轉視角</dd><dt>滾輪</dt><dd>拉近、拉遠</dd><dt>C</dt><dd>換角色</dd><dt>R</dt><dd>回到海唇街起點</dd></dl>
-  </div>
-  <div class="for-touch">
-    <h2>手機操作</h2>
-    <dl><dt>左半邊拖曳</dt><dd>移動；開車時往上是油門、往下是煞車</dd><dt>右半邊拖曳</dt><dd>轉視角</dd><dt>右下按鈕</dt><dd>上下車、跑／手煞車、跳／喇叭</dd></dl>
-  </div>
-  <button type="button" id="btnLook">換角色</button>
-  <p style="margin:10px 0 0;font-size:11px;line-height:1.5;opacity:.7">地圖資料：© OpenStreetMap contributors（ODbL）。人物模型與動作：Microsoft Rocketbox（MIT 授權）。樹：以 ez-tree（MIT 授權）生成枝幹，樹皮貼圖來自 Poly Haven（CC0）。路邊停的車和摩托車都可以開走。</p>
-</section>
-
-<style>
-#speed{position:fixed;z-index:5;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));
-  background:var(--plate);border:2px solid #d9d9d4;border-radius:7px;padding:2px 14px 4px;display:flex;align-items:baseline;gap:7px;box-shadow:0 2px 0 rgba(0,0,0,.3)}
-#speed b{font:700 56px/1 var(--f-num);font-variant-numeric:tabular-nums;min-width:1.55em;text-align:right;letter-spacing:.01em}
-#speed span{font:500 15px/1 var(--f-num);letter-spacing:.12em;color:#c9cac4}
+/* ---------- 遊戲中 */
+#hud{position:fixed;inset:0;z-index:5;pointer-events:none;transition:opacity .8s;text-shadow:0 1px 12px rgba(0,0,0,.5)}
+#hud::before,#hud::after{content:"";position:absolute;left:0;right:0;z-index:-1}
+#hud::before{top:0;height:24%;background:linear-gradient(rgba(6,12,10,.36),transparent)}
+#hud::after{bottom:0;height:36%;background:linear-gradient(transparent,rgba(6,12,10,.56))}
+body:not([data-page="play"]) #hud{opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+#where{position:absolute;left:var(--l);bottom:var(--b);display:flex;align-items:flex-end;gap:22px}
+#minimap{width:148px;height:148px;border-radius:50%;background:#fff;box-shadow:0 1px 14px rgba(0,0,0,.28)}
+#street{padding-bottom:2px}
+#place{font-size:18px;line-height:1.3;margin-bottom:5px}
+#streetName{font:500 62px/.95 var(--fh);white-space:nowrap}
+#streetZh{font-size:20px;line-height:1.2;letter-spacing:.14em;margin-top:7px}
+#streetName.long{font-size:42px}
+#place:empty,#streetName:empty,#streetZh:empty{display:none}
+#speed{position:absolute;right:var(--r);bottom:calc(var(--b) - 6px);display:flex;align-items:baseline;gap:12px;font-family:var(--fh)}
+#speed b{font-size:168px;line-height:.78;font-weight:500;text-align:right;font-variation-settings:"opsz" 100}
+#speed b i{display:inline-block;width:.4em;text-align:center;font-style:normal}
+#speed span{font-size:30px;line-height:1}
 body[data-mode="foot"] #speed{display:none}
-body.touch #speed{top:max(78px,calc(env(safe-area-inset-top,0px) + 78px));bottom:auto;left:max(12px,env(safe-area-inset-left,0px));right:auto;padding:1px 10px 3px}
-body.touch #speed b{font-size:40px}
-#prompt{position:fixed;z-index:5;left:50%;bottom:max(22px,calc(env(safe-area-inset-bottom,0px) + 22px));transform:translateX(-50%);
-  display:flex;align-items:center;gap:9px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:6px 16px 6px 7px;font-size:15px;font-weight:700;white-space:nowrap}
-#prompt kbd{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--plate);font:700 18px/1 var(--f-num)}
-#prompt kbd.wide{width:auto;border-radius:14px;padding:0 10px;font:700 13px/1 var(--f-ui);letter-spacing:.04em}
-body.touch #prompt{display:none}
-#toast{position:fixed;z-index:6;left:50%;top:max(74px,calc(env(safe-area-inset-top,0px) + 74px));transform:translateX(-50%);max-width:calc(100vw - 32px);
-  background:var(--alert);color:#fff;border-radius:7px;padding:7px 14px;font-weight:700;text-align:center}
+#prompt{position:absolute;left:50%;bottom:calc(var(--b) + 6px);transform:translateX(-50%);display:flex;align-items:center;gap:11px;font-size:20px;white-space:nowrap}
+#prompt kbd{display:grid;place-items:center;min-width:36px;height:36px;box-sizing:border-box;border-radius:18px;background:var(--w);color:var(--ink);font:600 26px/1 var(--fh);text-shadow:none}
+#prompt kbd.wide{font:600 17px/1 var(--f);padding:0 13px}
+#hint{position:absolute;left:50%;top:calc(var(--t) + 4px);transform:translateX(-50%);font-size:18px;white-space:nowrap}
+#toast{position:absolute;left:50%;top:calc(var(--t) + 44px);transform:translateX(-50%);font-size:22px;font-weight:600;text-align:center;max-width:calc(100vw - 48px)}
+#btnPause,#btnSkip{position:fixed;z-index:6;right:calc(var(--r) - 10px);top:calc(var(--t) - 6px);height:48px;min-width:48px;display:grid;place-items:center;text-shadow:0 1px 12px rgba(0,0,0,.5)}
+#btnPause svg{filter:drop-shadow(0 0 5px rgba(0,0,0,.6))}
+body:not([data-page="play"]) #btnPause,body:not([data-page="fly"]) #btnSkip{display:none}
+#btnSkip{font-size:19px;padding:0 10px;top:auto;bottom:var(--b)}
+@media (max-width:1100px){body:not(.touch) #prompt{bottom:calc(var(--b) + 172px)}}
+/* 抵達卡 */
+#card{position:fixed;z-index:4;right:var(--r);top:50%;width:min(228px,31vh);aspect-ratio:3/4;margin-top:calc(min(304px,41.4vh)/-2);color:#fff;background:#445 center/cover;box-shadow:0 10px 40px rgba(0,0,0,.35);transition:opacity .7s,transform .9s cubic-bezier(.2,.7,.2,1);pointer-events:none}
+#card::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(10,20,40,.46),rgba(10,20,40,.28) 26%,transparent 48%)}
+#card div{position:relative;padding:6.5% 6.7%;font-size:min(228px,31vh)}
+#card p{margin:0;font:600 .062em/1.3 var(--f);letter-spacing:.06em}
+#card h2{margin:.012em 0 0;font:500 .207em/.86 var(--fh);white-space:pre}
+#card.off{opacity:0;transform:translateX(26px)}
+body:not([data-page="play"]) #card{opacity:0}
+/* 手機：橫屏 */
+#stick,#pad{position:fixed;z-index:5;display:none}
+body.touch[data-page="play"] #stick,body.touch[data-page="play"] #pad{display:block}
+#stick{left:calc(var(--l) + 74px);top:auto;bottom:calc(var(--b) + 4px);width:124px;height:124px;margin-left:-62px;box-sizing:border-box;border-radius:50%;border:1.5px solid rgba(255,255,255,.85);background:rgba(12,20,18,.2);pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:#fff;transform:translate(-50%,-50%)}
+#pad{right:var(--r);bottom:calc(var(--b) + 2px);width:230px;height:170px;pointer-events:none}
+#pad button{position:absolute;pointer-events:auto;box-sizing:border-box;border-radius:50%;border:1.5px solid rgba(255,255,255,.9);background:rgba(12,20,18,.44);font-size:15px;font-weight:600;line-height:1.05;text-align:center;touch-action:none}
+#pad button.on{background:#fff;color:var(--ink)}
+#btnC{right:0;bottom:0;width:86px;height:86px;font-size:18px!important}
+#btnB{right:102px;bottom:0;width:62px;height:62px}
+#btnAct{right:12px;bottom:102px;width:62px;height:62px}
+#btnH{right:92px;bottom:78px;width:54px;height:54px}
+#btnAct:disabled,body[data-mode="foot"] #btnH{display:none}
+#pad #btnC.nudge{background:#fff;color:var(--ink)}
+body.touch #prompt,body.touch #hint{display:none}
+body.touch #where{bottom:auto;top:var(--t);align-items:center;gap:14px}
+body.touch #minimap{width:84px;height:84px}
+body.touch #streetName{font-size:38px}
+body.touch #streetName.long{font-size:28px}
+body.touch #streetZh{font-size:15px;margin-top:3px;letter-spacing:.12em}
+body.touch #place{font-size:14px;margin-bottom:2px}
+body.touch #speed{right:auto;left:50%;transform:translateX(-50%);bottom:var(--b);gap:8px}
+body.touch #speed b{font-size:96px}
+body.touch #speed span{font-size:21px}
+@media (max-height:480px){
+  #card{right:auto;left:calc(50% + 72px);top:var(--t);margin:0;width:236px;height:104px;aspect-ratio:auto;transform:translateX(-50%);background-position:50% 74%}
+  #card.off{transform:translate(-50%,-16px)} #card::before{background:linear-gradient(90deg,rgba(10,20,40,.62),rgba(10,20,40,.2))}
+  #card div{padding:12px 15px;font-size:16px} #card p{font-size:14px} #card h2{font-size:36px;line-height:1;margin-top:3px}
+}
+@media (min-height:700px){body.touch #minimap{width:120px;height:120px}body.touch #streetName{font-size:52px}}
+#rotate{position:fixed;inset:0;z-index:30;display:none;place-items:center;align-content:center;gap:26px;background:var(--ink);font-size:23px;text-align:center}
+@media (orientation:portrait) and (pointer:coarse) and (max-width:600px){#rotate{display:grid}}
 </style>
-<div id="speed" aria-label="時速"><b id="kmh">0</b><span>KM/H</span></div>
-<div id="prompt" hidden><kbd id="promptKey">F</kbd><span id="promptText"></span></div>
-<div id="toast" role="status" hidden></div>
-<div id="hint">W A S D 移動　·　滑鼠拖曳轉視角　·　F 上車　·　右上角「說明」看全部按鍵</div>
-
-<style>
-#nav{position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:flex-start;gap:7px;pointer-events:none}
-#minimap{width:176px;height:176px;border-radius:50%;border:3px solid var(--plate);box-shadow:0 0 0 2px #d9d9d4;background:#dfe3d2}
-#street .sign-in{padding:3px 22px 4px 10px;display:flex;align-items:baseline;gap:8px}
-#street b{font:700 19px/1.2 var(--f-num);letter-spacing:.04em;color:#fff;white-space:nowrap}
-#street span{font-size:14px;font-weight:700;color:#fff;white-space:nowrap}
-#street #streetPc{font:700 16px/1.2 var(--f-num);letter-spacing:.04em;color:var(--sign-pc)}
-#street span:empty{display:none}
-#place{background:var(--accent);color:var(--plate);border-radius:6px;padding:3px 10px;font-size:13px;font-weight:800;max-width:min(320px,70vw)}
-#hint{position:fixed;z-index:5;left:50%;bottom:max(70px,calc(env(safe-area-inset-bottom,0px) + 70px));transform:translateX(-50%);max-width:calc(100vw - 32px);
-  background:var(--glass);border:1px solid var(--line);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-align:center}
-body.touch #hint{display:none}
-body.touch #nav{left:auto;bottom:auto;right:max(12px,env(safe-area-inset-right,0px));top:max(54px,calc(env(safe-area-inset-top,0px) + 54px));align-items:flex-end}
-body.touch #minimap{width:108px;height:108px}
-body.touch #street b{font-size:15px}
-body.touch #street span{font-size:12px}
-</style>
-<div id="nav">
-  <div id="place" hidden></div>
-  <div id="street" class="sign" hidden><div class="sign-in"><b id="streetName"></b><span id="streetZh"></span><span id="streetPc"></span></div></div>
-  <canvas id="minimap" width="352" height="352" aria-label="小地圖"></canvas>
+<div id="hud">
+  <div id="where">
+    <canvas id="minimap" width="296" height="296" aria-hidden="true"></canvas>
+    <div id="street"><div id="place"></div><div id="streetName"></div><div id="streetZh"></div></div>
+  </div>
+  <div id="speed"><b id="kmh"><i>0</i></b><span>km/h</span></div>
+  <div id="prompt" hidden><kbd id="promptKey">F</kbd><span id="promptText"></span></div>
+  <div id="hint" data-t="hint"></div>
+  <div id="toast" role="status" hidden></div>
 </div>
-
-<style>
-#stick{position:fixed;z-index:4;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;border:2px solid rgba(244,244,238,.55);background:rgba(13,16,18,.25);pointer-events:none}
-#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:rgba(244,244,238,.85);transform:translate(-50%,-50%)}
-#pad{position:fixed;z-index:5;right:max(14px,env(safe-area-inset-right,0px));bottom:max(18px,calc(env(safe-area-inset-bottom,0px) + 18px));width:190px;height:170px;display:none;pointer-events:none}
-body.touch #pad{display:block}
-#pad button{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(244,244,238,.7);background:var(--glass);font-size:15px;font-weight:800;touch-action:none;padding:0}
-#pad button.on{background:rgba(244,244,238,.9);color:var(--plate)}
-#btnAct{right:0;bottom:0;width:84px;height:84px;background:var(--accent)!important;color:var(--plate)!important;border-color:var(--plate)!important;font-size:17px!important}
-#btnAct:disabled{opacity:.32}
-#btnB{right:96px;bottom:4px;width:66px;height:66px}
-#btnC{right:20px;bottom:96px;width:66px;height:66px}
-#pad #btnC.nudge{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent)}
-</style>
-<div id="stick" hidden><div id="knob"></div></div>
+<div id="card" class="off" aria-live="polite"><div><p></p><h2></h2></div></div>
+<button type="button" id="btnPause" data-tl="paused"><svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true"><path d="M1 1.5h28M1 14.5h28" stroke="#fff" stroke-width="1.8"/></svg></button>
+<button type="button" id="btnSkip" data-t="skip"></button>
+<div id="stick"><div id="knob"></div></div>
 <div id="pad">
-  <button type="button" id="btnC">跳</button>
-  <button type="button" id="btnB">跑</button>
-  <button type="button" id="btnAct" disabled>上車</button>
+  <button type="button" id="btnH" data-t="horn"></button>
+  <button type="button" id="btnAct" disabled></button>
+  <button type="button" id="btnB"></button>
+  <button type="button" id="btnC"></button>
 </div>
+<div id="rotate"><svg width="92" height="92" viewBox="0 0 92 92" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><rect x="8" y="34" width="72" height="38" rx="6"/><path d="M52 22a22 22 0 0 0-30-6M30 7l-9 9 10 8" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="rotate"></span></div>
+
+<style>
+/* ---------- 頁面：暫停、選項、操作說明、換角色。遊戲畫面停在後面，蓋一層深色 */
+#pages{position:fixed;inset:0;z-index:20;background:rgba(10,17,15,.66);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#pages.cover{background:rgba(10,17,15,.72)}
+#pages.look{background:linear-gradient(90deg,rgba(10,17,15,.7),rgba(10,17,15,.1) 60%)}
+.page{box-sizing:border-box;min-height:100%;padding:calc(var(--t) + 14px) calc(var(--r) + 24px) calc(var(--b) + 6px) calc(var(--l) + 24px);display:flex;flex-direction:column;justify-content:center;gap:26px}
+.page h2{margin:0;font:600 58px/1.05 var(--f)}
+html:lang(en) .page h2,html:lang(ms) .page h2{font:500 104px/.9 var(--fh)}
+.list{display:flex;flex-direction:column;align-items:flex-start}
+.list button{min-height:50px;font-size:24px;opacity:.86}
+.list button:hover,.list button[aria-current="true"]{opacity:1;text-decoration:underline;text-underline-offset:.35em;text-decoration-thickness:1px}
+#pauseList button:first-child,.list button[aria-current="true"]{font-weight:700;opacity:1}
+.back{min-height:48px;font-size:20px;align-self:flex-start;text-decoration:underline;text-underline-offset:.35em;text-decoration-thickness:1px}
+#pPause{display:grid;grid-template-columns:minmax(240px,1fr) auto;align-items:center;justify-content:initial}
+#pPause[hidden]{display:none}
+#bigmap{width:min(560px,46vw,74vh);aspect-ratio:1;border-radius:50%;background:#fff}
+.opt{display:grid;grid-template-columns:auto minmax(0,560px);gap:0 44px;align-items:center;justify-content:start}
+.opt dt{min-height:56px;display:flex;align-items:center;font-size:20px;opacity:.74}
+.opt dd{margin:0;display:flex;flex-wrap:wrap;gap:0 30px;align-items:center;font-size:21px}
+.opt dd button{min-height:48px;opacity:.62}
+.opt dd button[aria-pressed="true"]{opacity:1;font-weight:700;text-decoration:underline;text-underline-offset:.35em;text-decoration-thickness:1.5px}
+.opt input{-webkit-appearance:none;appearance:none;width:min(300px,44vw);height:48px;margin:0;background:linear-gradient(#fff,#fff) 0 50%/100% 1.5px no-repeat;cursor:pointer}
+.opt input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:0}
+.opt input::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:0}
+.opt input:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.opt output{font:500 28px/1 var(--fh);min-width:2em}
+.keys{display:flex;flex-wrap:wrap;gap:22px 64px;align-items:flex-start;font-size:20px}
+.keys h3{margin:0 0 6px;font-size:18px;font-weight:600;opacity:.74}
+.keys dl{margin:0;display:grid;grid-template-columns:auto auto;gap:5px 20px;align-items:baseline;justify-content:start}
+.keys dt{font-weight:700;white-space:nowrap}
+.keys dd{margin:0;max-width:17em}
+.small{margin:0;font-size:13.5px;line-height:1.6;opacity:.72;max-width:62em}
+body.touch .for-keys,body:not(.touch) .for-touch{display:none}
+#pLook .list button{font-size:28px;min-height:58px}
+@media (max-height:480px){
+  .page{gap:8px;padding:calc(var(--t) + 6px) calc(var(--r) + 22px) calc(var(--b) + 2px) calc(var(--l) + 22px)}
+  .page h2{font-size:34px} html:lang(en) .page h2,html:lang(ms) .page h2{font-size:48px}
+  .list button{min-height:44px;font-size:19px} #pLook .list button{font-size:22px;min-height:46px}
+  #pPause .list{display:grid;grid-template-columns:auto auto;gap:0 40px;justify-content:start}
+  .opt dt{min-height:44px;font-size:17px}.opt dd{font-size:18px;gap:0 24px}.opt dd button,.opt input{min-height:44px;height:44px}
+  .back{font-size:18px;min-height:44px}.keys{gap:14px 40px;font-size:16px}
+}
+</style>
+<section id="pages" hidden>
+  <div class="page" id="pPause" hidden><div><h2 data-t="paused"></h2><div class="list" id="pauseList" style="margin-top:18px"></div></div><canvas id="bigmap" width="1120" height="1120" aria-hidden="true"></canvas></div>
+  <div class="page" id="pOptions" hidden><h2 data-t="options"></h2><dl class="opt" id="optList"></dl><button type="button" class="back" data-t="back"></button></div>
+  <div class="page" id="pHelp" hidden><h2 data-t="help"></h2>
+    <div class="keys for-keys" id="keyList"></div>
+    <div class="keys for-touch"><dl><dt data-t="tLeft"></dt><dd data-t="tLeftS"></dd><dt data-t="tRight"></dt><dd data-t="hDrag"></dd><dt data-t="tBtn"></dt><dd data-t="tBtnS"></dd></dl></div>
+    <button type="button" class="back" data-t="back"></button>
+    <p class="small"><span data-t="credit"></span> <span id="build" class="fh">開發版</span></p></div>
+  <div class="page" id="pLook" hidden><h2 data-t="look"></h2><p id="lookNote" style="margin:0;max-width:16em" data-t="lookCar" hidden></p><div class="list" id="lookList"></div><button type="button" class="back" data-t="back"></button></div>
+</section>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script type="module" src="js/main.js"></script>

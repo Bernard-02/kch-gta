@@ -28,9 +28,9 @@ export const ART = {
     g.fillStyle = '#f5c518'; g.beginPath(); g.arc(W * 0.19, H * 0.285, H * 0.2, 0, 7); g.fill(); g.fillStyle = '#1b2a6b'; g.beginPath(); g.arc(W * 0.222, H * 0.285, H * 0.172, 0, 7); g.fill();
     g.fillStyle = '#f5c518'; starPath(g, W * 0.325, H * 0.285, H * 0.155, H * 0.08, 14);
   },
-  sw: (g, W, H) => {   // 砂拉越：黃底、紅黑兩道斜帶、中間九角星
+  sw: (g, W, H) => {   // 砂拉越：黃底、上黑下紅兩道斜帶（2026-07 空拍的大旗）、中間九角星
     g.fillStyle = '#f2c200'; g.fillRect(0, 0, W, H); const tri = (c, p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y]) => g.lineTo(x * W, y * H)); g.fill(); };
-    tri('#c8202c', [[0, 0], [0.17, 0], [1, 0.84], [1, 1]]); tri('#17171a', [[0, 0], [1, 1], [0.83, 1], [0, 0.16]]);
+    tri('#17171a', [[0, 0], [0.17, 0], [1, 0.84], [1, 1]]); tri('#c8202c', [[0, 0], [1, 1], [0.83, 1], [0, 0.16]]);
     g.fillStyle = '#f2c200'; starPath(g, W / 2, H / 2, H * 0.2, H * 0.1, 9, -Math.PI / 2);
   },
 };
@@ -81,7 +81,7 @@ vec3 flagAt(float l, float s) {
   for (int i = 0; i < 6; i++) {
     float q = (float(i) + 0.5) * dl, u = q / W, g = smoothstep(0.0, 0.22, u); w = mix(gW0, gW1, u);
     float phi = mix(a0, a1, u) + w * 0.2 * g * sin(5.2 * u - 4.6 * t + ph + 0.8 * s);
-    fp = 6.2832 * (1.9 * u + 1.2 * s) + ph + 0.35 * sin(0.5 * t + ph);                                              // 直立的桿子：垂下來時繞著桿子摺
+    fp = 6.2832 * (1.7 * u + 0.1 * s) + ph + 0.35 * sin(0.5 * t + ph);      // 直立的桿子：垂下來時一道一道直的摺痕，貼著桿子
     float be = g * (up * (1.0 - 0.8 * w) * 1.05 * fPrm.w * sin(fp) + (0.12 + 0.5 * w) * sin(6.6 * u - 5.3 * t + 1.7 * s + ph * 1.3));
     T = vec3(0.0, -cos(phi), sin(phi)); vec3 B = normalize(mix(vec3(1.0, 0.0, 0.0), vec3(sn, -c, 0.0), w));
     p += normalize(T * cos(be) + B * sin(be)) * dl;
@@ -91,7 +91,7 @@ vec3 flagAt(float l, float s) {
   p.x += span * ((s - 0.62) * (J0 - 1.0) + J2 / k * sin(2.0 * a));
   p += vec3(0.0, T.z, -T.y) * (-span * 2.0 * J1 / k * cos(a));
   kFold = (-J1 * 1.7 * cos(a) + up * (1.0 - w) * 0.8 * cos(fp)) * smoothstep(0.05, 0.3, l);
-  p.z *= side; kFold *= side;
+  p.z += up * 0.04; p.z *= side; kFold *= side;
   if (up > 0.5) { float r = 0.4 * sin(0.19 * t + ph), cr = cos(r), sr = sin(r); p.xz = vec2(cr * p.x - sr * p.z, sr * p.x + cr * p.z); }                                                                        // 風向慢慢轉
   return p;
 }

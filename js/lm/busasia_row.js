@@ -1,11 +1,12 @@
 // Jalan Abell 南側、Jalan Chan Chin Ann 轉角的一整排店屋（OSM #97917），從西往東三段：
 // 西：Wisma Yew Pheng（幼蘋樓，BusAsia 在樓下；三層、平頂）。北面和西端面是一根根直的白色鰭片，每扇窗下面一台冷氣外機，西端面南段一片磚紅色面磚；
 //     轉角是圓的、也貼面磚，掛一塊紅色大看板，樓下一整圈黑色長招牌掛在雨庇上；屋頂上有一間紅瓦深出簷的小屋。
-// 中：四間沒整修過、發黑的水泥框架，每格凸出一個深色玻璃箱、底下白色花台；樓下黑色圓拱遮雨棚。
+// 中：四間沒整修過、發黑的水泥框架，每格凸出一個深色玻璃箱、底下白色花台（最西邊那間二樓是開放的陽台、黑鐵欄杆）；樓下是 RJ Cafe：黑色圓拱遮雨棚、白底黑字的長招牌、門口盆栽（2026-02 街景，第 36 版重對過）。
 // 東：Wisma Ho Ho Lim，紅屋頂的白色殖民風拱廊：四間、每間一個扁拱，樓上黑百葉配紅色圓頂遮陽棚、花磚孔的白欄板陽台；正中間窄拱、招牌、三角山牆。
 // 後面（南）是停車場那一側：後牆、冷氣、水管、後門。
 // 參考：/home/claude/refs/abell/user1、user3（使用者）、ab_97917_*.jpg（西 2024、北 2018、東段 2024、西南 2026）、sat_junction.jpg（屋頂）。招牌照 2026-02 的樣子。看板的圖案是自己畫的，商標一律不畫，只寫字。
 import { C, LIME, paint, shade, wall, panel, cyl, disc, fan, rod, hipRoof, PARTS, partUV, Frame } from '../lmkit.js';
+import { fig } from './bazaar_median.js';
 
 // ---------------------------------------------------------------- 立體字：每一筆 [x0, y0, x1, y1]，格子高 10、y 向上。w 是字寬
 export const STROKES = {
@@ -260,6 +261,13 @@ export default function build(site, kit) {
     for (let i = 0; i <= n4; i++) { const x = XC + g * i, a = i === 0 ? x : x - 0.34, b = i === n4 ? x : x + 0.34; bx(O, F, a, b, 3.75, top - 0.16, zc, ZF + 0.1, conc, 'flr', 0.97); for (let y = 4.75; y < 11.3; y += 0.8) { panel(T.nO, F, a, b, y, y + 0.035, ZF + 0.112, null, conc, 0.55); if (i < n4) bx(T.nO, F, b, b + 0.012, y, y + 0.035, zc, ZF + 0.1, conc, 'r', 0.6); } }
     for (let i = 0; i < n4; i++) for (const [y0, y1] of [[4.4, 7.2], [7.9, 10.95]]) {
       const a = XC + g * i + 0.34, b = XC + g * (i + 1) - 0.34, x0 = a + 0.75, x1 = a + 3.75, z1 = 10.05, up = y0 > 5 ? 1 : 0, ys = y0 + 0.72, yt = y1 - 0.12;
+      if (i === 3 && !up) {   // 開放的陽台：深色的裡面、兩支吊扇、黑鐵欄杆（一格一格的方框花樣）
+        const zb2 = 7.4, iron = C('#24272a'); wall(O, F, a - 0.34, b + 0.34, y0, y1, [{ x0: a + 0.3, x1: a + 1.5, y0: y0 + 0.02, y1: y0 + 2.2 }, { x0: a + 2.1, x1: b - 0.3, y0: y0 + 0.75, y1: y0 + 2.2 }], C('#6d6459'), { z: zb2, depth: 0.1, k: 0.7 }); win(F, a + 0.3, a + 1.5, y0 + 0.02, y0 + 2.2, zb2 - 0.09, { n: 2, fr: cr, gl: dark }); win(F, a + 2.1, b - 0.3, y0 + 0.75, y0 + 2.2, zb2 - 0.09, { n: 3, fr: cr, gl: dark });
+        fan(O, [F.p(a - 0.34, y0, ZF), F.p(b + 0.34, y0, ZF), F.p(b + 0.34, y0, zb2), F.p(a - 0.34, y0, zb2)], conc, 0.6); fan(O, [F.p(a - 0.34, y1, zb2), F.p(b + 0.34, y1, zb2), F.p(b + 0.34, y1, ZF), F.p(a - 0.34, y1, ZF)], conc, 0.45); for (const [x, q] of [[a - 0.34, [ZF, zb2]], [b + 0.34, [zb2, ZF]]]) fan(O, [F.p(x, y0, q[0]), F.p(x, y0, q[1]), F.p(x, y1, q[1]), F.p(x, y1, q[0])], C('#8a8074'), 0.6, [[0, 0], [1, 0], [1, 1], [0, 1]]);   // 兩側的牆，面朝陽台裡面
+        for (const x of [a + 1.3, a + 3.6]) { rod(nQ, F.p(x, y1, 9), F.p(x, y1 - 0.45, 9), 0.02, 0.02, iron, { seg: 4 }); for (let k = 0; k < 3; k++) { const t = k * 2.094 + x, c = Math.cos(t), s = Math.sin(t); fan(T.nA, [F.p(x + c * 0.1 - s * 0.06, y1 - 0.45, 9 + s * 0.1 + c * 0.06), F.p(x + c * 0.62 - s * 0.06, y1 - 0.45, 9 + s * 0.62 + c * 0.06), F.p(x + c * 0.62 + s * 0.06, y1 - 0.45, 9 + s * 0.62 - c * 0.06), F.p(x + c * 0.1 + s * 0.06, y1 - 0.45, 9 + s * 0.1 - c * 0.06)], C('#5a4a3c')); } }
+        const zr2 = ZF - 0.12, m = 16, w1 = (b - a) / m; for (const y of [y0 + 0.08, y0 + 0.98]) bx(Q, F, a, b, y, y + 0.05, zr2 - 0.025, zr2 + 0.025, iron, 'fbtd'); for (let k = 0; k <= m; k++) bx(Q, F, a + w1 * k - 0.014, a + w1 * k + 0.014, y0, y0 + 1.0, zr2 - 0.014, zr2 + 0.014, iron, 'fblr'); for (let k = 0; k < m; k++) { const v = k % 2 ? 0.3 : 0.5; for (const y of [y0 + v, y0 + v + 0.24]) bx(nQ, F, a + w1 * k + 0.014, a + w1 * (k + 1) - 0.014, y, y + 0.025, zr2 - 0.01, zr2 + 0.01, iron, 'fbtd'); }
+        continue;
+      }
       wall(O, F, a, b, y0, y1, [{ x0: a + 0.08, x1: b - 0.08, y0: ys, y1: yt }], conc, { z: zc, depth: 0.1, k: 0.8 }); win(F, a + 0.08, b - 0.08, ys, yt, zc - 0.08, { n: 3, fr: cr, gl: dark, t: 0.07 });
       { const e = edge([x1, z1], [x1, zc]); win(F, x0, x1, ys, yt, z1, { n: 4, fr: cr, gl: dark, tr: 0.62, t: 0.07 }); win(e.G, 0, e.w, ys, yt, 0, { n: 1, fr: cr, gl: dark, tr: 0.62, t: 0.06 }); const l = edge([x0, zc], [x0, z1]); win(l.G, 0, l.w, ys, yt, 0, { n: 1, fr: cr, gl: dark, tr: 0.62, t: 0.06 }); bx(Q, F, x0, x1, yt, yt + 0.06, zc, z1 + 0.04, cr, 'ftlr'); }
       const j = (i * 3 + up) % 4, u = x0 + (x1 - x0) * j / 4, v = u + (x1 - x0) / 4; fan(T.nA, [F.p(u, ys + 0.55, z1 + 0.42), F.p(v, ys + 0.55, z1 + 0.42), F.p(v, ys + 1.15, z1 + 0.05), F.p(u, ys + 1.15, z1 + 0.05)], C('#4a5a64')); // 推開的一扇
@@ -267,10 +275,23 @@ export default function build(site, kit) {
       if ((i + up) % 2) ac(F, a + 0.4, y0 + 0.12, zc + 0.3, 0.9);
     }
     for (const [i, y] of [[1, 7.55], [2, 11.3], [3, 7.55], [3, 11.3]]) rod(nQ, F.p(XC + g * i, y - 0.5, ZF + 0.1), F.p(XC + g * i - 0.5, y, ZF + 1.35), 0.035, 0.035, C('#4a4d4e'), { seg: 4 }); // 以前掛招牌的鐵臂
-    // 樓下：黑色圓拱遮雨棚、白招牌、最西邊一間是整片黑簷板
-    bx(Q, F, XC + g * 3 + 0.05, XB - 0.05, 3.75, 4.75, ZF + 0.1, ZF + 0.16, C('#34373c'), 'flrtd');
-    for (let i = 0; i < n4; i++) { const a = XC + g * i + 0.1, b = XC + g * (i + 1) - 0.1; T.awning(F, a, b, 3.78, 1.0, 0.95, ZF + 0.11, black, { ribs: 5, seg: 4, skirt: 0.16 }); if (i) T.sign(F, (a + b) / 2 - 0.55, (a + b) / 2 + 0.55, 2.86, 3.3, ZF + 1.0, '#2a2c2f', (q, W, H, t) => t('RJ', 0.5, 0.54, 0.95, '#f0f0ee', { wt: 800 }), { d: 0.13, px: 40, f: 'lrtd' }); }
-    T.sign(F, XC + g * 0.95, XC + g * 2.95, 3.85, 5.0, ZF + 0.12, '#eceef0', (q, W, H, t) => { t('RJ CAFE', 0.5, 0.53, 0.72, '#4a3a30'); }, { d: 0.14, px: 48 });
+    // 樓下：四間都是黑色圓拱遮雨棚（東邊三間棚子上印白色的 RJ），中間兩間上面一塊白底黑框的長招牌
+    const AY = 3.62, AH = 0.95, AR = 1.0, AZ = ZF + 0.11, RJ = [[6, [[0, 0, 0, 10], [0, 10, 4.4, 10], [4.4, 10, 5.8, 8.6], [5.8, 8.6, 5.8, 6.4], [5.8, 6.4, 4.4, 5], [4.4, 5, 0, 5], [2.8, 5, 6, 0]]], [4.6, [[4.6, 10, 4.6, 2], [4.6, 2, 3.2, 0], [3.2, 0, 1.2, 0], [1.2, 0, 0, 1.6]]]];
+    const onAwn = (x, v) => { const t = Math.PI / 2 * v; return F.p(x, AY - AH + Math.sin(t) * (AH + 0.014), AZ + Math.cos(t) * (AR + 0.014)); };   // 棚面上的點：v 0 = 前緣、1 = 靠牆
+    for (let i = 0; i < n4; i++) { const a = XC + g * i + 0.1, b = XC + g * (i + 1) - 0.1; T.awning(F, a, b, AY, AR, AH, AZ, black, { ribs: 5, seg: 6, skirt: 0.12 });
+      if (i < 3) { let x = (a + b) / 2 - 0.32; for (const [w, st] of RJ) { for (const [p, q, r, s2] of st) { const cut = Math.max(1, Math.round(Math.abs(s2 - q) / 3.4)); for (let k = 0; k < cut; k++) { const X = (u, v) => x + (u + v * 0.22) * 0.052, V = (v) => 0.3 + v * 0.04, u0 = p + (r - p) * k / cut, v0 = q + (s2 - q) * k / cut, u1 = p + (r - p) * (k + 1) / cut, v1 = q + (s2 - q) * (k + 1) / cut, l = Math.hypot(u1 - u0, v1 - v0) || 1, nx = -(v1 - v0) / l * 0.75, ny = (u1 - u0) / l * 0.6, P4 = [[u0 - nx, v0 - ny], [u1 - nx, v1 - ny], [u1 + nx, v1 + ny], [u0 + nx, v0 + ny]].map(([u, v]) => onAwn(X(u, v), V(v))); fan(T.nA, P4, C('#e9e9e6'), 1.1); } } x += (w + 1.4) * 0.052; } } }
+    { const x0 = XC + g + 0.02, x1 = XC + g * 3 - 0.02, y0 = 3.68, y1 = 4.96, z = ZF + 0.12, xm = x0 + 4.2, frame = (q, W, H, l, r) => { q.fillStyle = '#24272b'; const t = H * 0.032, m = H * 0.045; q.fillRect(l ? m : 0, m, W - (l ? m : 0) - (r ? m : 0), t); q.fillRect(l ? m : 0, H - m - t, W - (l ? m : 0) - (r ? m : 0), t); if (l) q.fillRect(m, m, t, H - 2 * m); if (r) q.fillRect(W - m - t, m, t, H - 2 * m); };
+      T.sign(F, x0, xm, y0, y1, z, '#eef0f2', (q, W, H) => frame(q, W, H, 1, 0), { d: 0.14, px: 40, f: 'ltd' });
+      T.sign(F, xm, x1, y0, y1, z, '#eef0f2', (q, W, H, t) => { frame(q, W, H, 0, 1); q.fillStyle = '#eef0f2'; q.fillRect(0, 0, W * 0.47, H); q.textBaseline = 'middle'; q.textAlign = 'left'; q.fillStyle = '#1c1e21'; q.font = `900 ${H * 1.4}px Georgia, "Noto Serif", serif`; q.fillText('RJ', W * 0.012, H * 0.56); const cx = W * 0.022 + q.measureText('RJ').width; q.font = `italic 700 ${H * 0.72}px "Segoe Script", "Brush Script MT", "Comic Sans MS", cursive`; let s = H * 0.86; q.font = `italic 800 ${s}px "Segoe Script", "Brush Script MT", "Comic Sans MS", cursive`; while (q.measureText('Cafe').width > W * 0.24) { s -= 1; q.font = `italic 800 ${s}px "Segoe Script", "Brush Script MT", "Comic Sans MS", cursive`; } q.lineWidth = H * 0.02; q.strokeStyle = '#1c1e21'; q.strokeText('Cafe', cx, H * 0.45); q.fillText('Cafe', cx, H * 0.45);
+        const c = (x, y, w, h) => q.fillRect(W * x, H * y, W * w, H * h); c(0.755, 0.36, 0.12, 0.05); c(0.77, 0.36, 0.012, 0.42); c(0.85, 0.36, 0.012, 0.42); for (const [x, m] of [[0.7, 1], [0.93, -1]]) { c(x - 0.006, 0.2, 0.012, 0.6); c(m > 0 ? x : x - 0.036, 0.5, 0.036, 0.05); c(m > 0 ? x + 0.028 : x - 0.036, 0.5, 0.01, 0.3); c(m > 0 ? x + 0.004 : x - 0.012, 0.22, 0.01, 0.2); } void t; }, { d: 0.14, px: 88, f: 'rtd' }); }
+    // 門口：柱子旁邊的大盆栽、騎樓裡的白色小櫃檯
+    let sd = 5; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    const potC = C('#8a4a32'), lf = [C('#3d5a2c'), C('#4a6b33'), C('#33502a')];
+    [[XC - 0.05, 0.42, 3.5], [XC + 0.75, 0.5, 1.7], [XC + g - 0.42, 0.45, 2.1], [XC + g + 0.3, 0.55, 1.7], [XC + g * 3 - 0.45, 0.5, 2.2], [XC + g * 3 + 0.55, 0.5, 1.9]].forEach(([x, dz, hh], i) => {
+      const z = ZF + dz, r = 0.24; cyl(Q, F, x, z, 0.2, 0.29, 0.02, 0.46, potC, { seg: 10, m: 0 }); cyl(Q, F, x, z, 0.31, 0.31, 0.42, 0.5, shade(potC, 1.15), { seg: 10, m: 0, top: true }); site.post(x, z, 0.3);
+      const m = Math.round(20 + hh * 17); for (let k = 0; k < 4; k++) { const t = k * 1.7 + i, o = 0.1 + 0.16 * rnd(); rod(nQ, F.p(x + Math.cos(t) * 0.06, 0.46, z + Math.sin(t) * 0.06), F.p(x + Math.cos(t) * o, hh * (0.75 + 0.2 * rnd()), z + Math.sin(t) * o * 0.8), 0.02, 0.01, C('#5d5040'), { seg: 4 }); }
+      for (let k = 0; k < m; k++) { const t = k * 2.4 + i, y = 0.62 + (hh - 0.7) * (k + 0.5) / m, q = (hh > 3 ? 0.3 : 0.5) * Math.sin(Math.PI * Math.min(0.9, 0.25 + 0.7 * (k + 0.5) / m)) * (0.35 + 0.65 * rnd()); fig(T.nA, F.p(x + Math.cos(t) * q, y, z + Math.sin(t) * q * (Math.sin(t) < 0 ? 0.35 : 1)), t, 0.1 + 0.8 * rnd(), 0.32 + 0.14 * rnd(), 0.11, lf[k % 3], 0.75 + 0.5 * rnd()); } });
+    { const x = XC + g * 2 - 0.75, z = ZF - 0.95; bx(Q, F, x, x + 1.45, FLO, 1.08, z - 0.45, z, C('#eceeec'), 'fblrt'); bx(Q, F, x - 0.03, x + 1.48, 1.08, 1.13, z - 0.48, z + 0.03, C('#2a2c2f'), 'fblrtd'); panel(S, F, x + 0.2, x + 1.25, 0.45, 0.85, z + 0.013, T.art(1.05, 0.4, '#eceeec', (q, W, H, t) => t('RJ Cafe', 0.5, 0.52, 0.72, '#2a2c2f', { f: 'serif' }), 60)); site.solid(x, x + 1.45, z - 0.45, z); }
     const zi = 8.2; for (let i = 0; i < n4; i++) {
       const a = XC + g * i, h = [{ x0: a + 0.5, x1: a + 3.2, y0: FLO, y1: 2.75 }, { x0: a + 3.6, x1: a + g - 0.45, y0: i % 2 ? FLO : 0.8, y1: 2.75 }], z = zi - 0.15;
       wall(P, F, a, a + g, -0.8, 3.4, h, C('#4a4540'), { z: zi, depth: 0.16 });

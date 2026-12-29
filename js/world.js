@@ -679,6 +679,7 @@ export async function createWorld(scene) {
     const gIsle = new Batch(), cem = new Batch(), gSlate = new Batch(), gRose = new Batch(), gOcta = new Batch(), gCourt = new Batch(), gGrey = new Batch(), gWave = new Batch();
     if (D.pave) {
       const B = D.pave.brick; tris(ped, B.v, B.i, 0.026, (x, y, k) => { const c = Math.cos(B.a[k]), s = Math.sin(B.a[k]); return [(x * c + y * s) / 3.2, (y * c - x * s) / 3.2]; });
+      const DK = D.brickDark && unflat(D.brickDark); if (DK) for (let k = 0; k < ped.p.length / 3; k++) if (inPoly(DK, ped.p[k * 3], -ped.p[k * 3 + 2])) { ped.c[k * 3] *= 0.5; ped.c[k * 3 + 1] *= 0.45; ped.c[k * 3 + 2] *= 0.6; }   // 這一帶的紅磚比較深、偏暗紅（tools/build_map.py 的 BRICK_DARK）
       tris(gIsle, D.pave.green.v, D.pave.green.i, 0.02, (x, y) => [x / 9, y / 9]); tris(cem, D.pave.cement.v, D.pave.cement.i, 0.02, (x, y) => [x / 5, y / 5]);
       gIsle.c.fill(0.93);
       // 跟著路彎的鋪面（t：沿路幾公尺、離中線幾公尺）：浮羅岸的墨綠石板和粉紅地磚、Bukit Mata 的八角磚（收邊那一圈借紅磚的貼圖，磚轉九十度）
@@ -850,7 +851,7 @@ const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length -
     if (km) km.receiveShadow = true;
     add(lip, MT.weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 'ground', 0.9));
     add(gIsle, layer(grassTex, 1.2)); add(cem, layer(yard.map, 1.2, 0xe9e6de, { normalMap: yard.normalMap, roughness: 0.9 }));
-    add(ped, layer(brickTex, 2, 0xffffff, { normalMap: brick.normalMap, roughness: 0.86 }));
+    add(ped, layer(brickTex, 2, 0xffffff, { vertexColors: true, normalMap: brick.normalMap, roughness: 0.86 }));
     add(gSlate, layer(slate.map, 2, 0xffffff, { normalMap: slate.normalMap, roughness: 0.8 })); add(gRose, layer(rose.map, 2, 0xffffff, { roughness: 0.85 })); add(gOcta, layer(octa.map, 2, 0xffffff, { normalMap: octa.normalMap, roughness: 0.88 }));
     add(gCourt, layer(courtT.map, 2, 0xffffff, { normalMap: courtT.normalMap, roughness: 0.82 })); add(gGrey, layer(greyT.map, 2, 0xffffff, { normalMap: greyT.normalMap, roughness: 0.88 }));
     add(lipTop, layer(null, 2.4, 0xffffff, { vertexColors: true }, 0.75));
@@ -1039,9 +1040,9 @@ const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length -
   for (const pz of D.plazas || []) lmk.cover(pz);
   for (const p of D.pois) if (p.k === 'cat' || p.k === 'memorial') lmk.prop(p.k === 'memorial' ? 'memorial' : p.col ? 'cat-column' : 'cat-family', p.x, p.y);
   lmk.prop('astana-landing', -424.5, 345.6);
-  lmk.prop('abell-street', 549.7, -365.1, { to: [549.7, -300], exact: true });
+  world.D = D; lmk.prop('abell-street', 549.7, -365.1, { to: [549.7, -300], exact: true });
   lmk.prop('bukit-mata', -88, -270, { to: [-88, -100], exact: true });
-  world.D = D; lmk.prop('bazaar-median', -342, -44, { to: [-342, 100], exact: true }); lmk.prop('court-yard', -460, 20, { to: [-460, 100], exact: true });
+  lmk.prop('bazaar-median', -342, -44, { to: [-342, 100], exact: true }); lmk.prop('court-yard', -460, 20, { to: [-460, 100], exact: true });
   lmk.prop('wawasan', -262, -238, { to: [-262, -100], exact: true });
   for (const q of river.props) lmk.prop(q.k, q.x, q.y, { to: q.to, exact: true }); // 河濱的檔口、碼頭亭、白塔…（位置在 js/riverside.js）
   if (D.special.dun) { const d = D.special.dun; world.dunBuilt = lmk.prop('dun', d.x, d.y, d.f && { to: [d.x + d.f[0] * 100, d.y + d.f[1] * 100], exact: true }); } // 州議會：第 22 版起是地標等級的模型（js/lm/dun.js），landmarks.js 裡舊的那一個不蓋了 // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡

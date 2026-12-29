@@ -5,7 +5,7 @@
 
 --net：模擬一般的網路（來回 150 毫秒、下載 20 Mbps）；沒給就是本機直接讀。
 --again：先開一次（下載、存進瀏覽器），量的是第二次打開。
-印出：請求數、下載量、每個階段的時間（performance.mark 的 kr:*）、最花時間的函數（自己的時間）。
+印出：請求數、下載量、每個階段的時間（performance.mark 的 kr:*）、進遊戲以後多久全部補完（第 36 版起遠的在背景補）、最花時間的函數（自己的時間；只算畫面那條執行緒，不含背景工人）。
 這台測試機沒有顯示卡，著色器編譯和畫圖用 CPU 模擬，會比真的電腦慢很多：只比較前後兩版的「程式計算」和「下載」。
 """
 import argparse, asyncio, collections, json, os, socket, subprocess, sys, time
@@ -40,6 +40,9 @@ async def main(a):
             if a.prof: json.dump(prof, open(a.prof, 'w'))
             R = await page.evaluate('''() => ({ m: performance.getEntriesByType('mark').filter(m => m.name.startsWith('kr:')).map(m => [m.name.slice(3), Math.round(m.startTime)]), r: performance.getEntriesByType('resource').map(r => [r.name.split('/').pop(), Math.round(r.startTime), Math.round(r.responseEnd), r.encodedBodySize]) })''')
             print(f'全部 {t1 - t0:.1f} 秒；{len(R["r"])} 個請求、{sum(r[3] for r in R["r"]) / 1e6:.1f} MB；最後一個下載完在 {max(r[2] for r in R["r"]) / 1000:.1f} 秒')
+            await page.evaluate('() => { __kr.dbg.paused = true; }')
+            bg = await page.evaluate('() => __kr.world.allReady && Promise.race([__kr.world.allReady.then(() => __kr.world.stage.log), new Promise((ok) => setTimeout(() => ok(null), 180000))])')
+            if bg: print(f"背景補完：進遊戲後 {bg['all'] / 1000:.1f} 秒（分 {bg['slices']} 段，最長的一段 {bg['longest'][0]} 毫秒：{bg['longest'][1]}）；工人蓋起點附近 {bg['near']['ms'][0]} 毫秒、蓋全部 {bg.get('full', {'ms': [0]})['ms'][0]} 毫秒")
             js = [r for r in R['r'] if r[0].endswith('.js')]; print(f'程式檔 {len(js)} 個，{min(r[1] for r in js)}～{max(r[2] for r in js)} 毫秒')
             print('階段：', ' '.join(f'{n}={t}' for n, t in R['m']))
             N = {n['id']: n for n in prof['nodes']}; own = collections.Counter(); par = {k: n['id'] for n in prof['nodes'] for k in n.get('children', [])}; tot = collections.Counter()

@@ -219,6 +219,7 @@ export const signUV = (i, vertical) => {
 // 真實店名的招牌圖集：2048×4096，每塊 292×45（跟上面的橫匾差不多的長寬比），7 欄 91 列＝637 家。畫的時候照 DW×DH 的座標畫、再縮進格子
 const RS = 2048, RSH = 4096, RW = 292, RH = 45, RCOLS = 7, RCAP = RCOLS * Math.floor(RSH / RH), DW = 341, DH = 52;
 export const realSignUV = (k) => { const x = (k % RCOLS) * RW, y = Math.floor(k / RCOLS) * RH; return [(x + 1.5) / RS, 1 - (y + RH - 1.5) / RSH, (x + RW - 1.5) / RS, 1 - (y + 1.5) / RSH]; };
+export const realSignRows = () => Math.ceil((SHOPS.length - REAL0) / RCOLS) * RH + 128;   // 用到第幾列（多留一點給縮小版）
 export function makeRealSignAtlas() {
   const latin = '"Barlow Condensed", "Arial Narrow", "Roboto Condensed", "Noto Sans TC", "PingFang TC", sans-serif';
   const serif = '"Noto Serif TC", "Songti TC", "PMingLiU", "Noto Serif CJK TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif';

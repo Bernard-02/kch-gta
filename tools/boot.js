@@ -1,4 +1,4 @@
-// 正式版的 index.html 最前面那一段（build.py 塞進去，FILES 換成檔案清單）：頁面一打開就同時開始下載全部的檔案、畫出真的進度。
+// 正式版的 index.html 最前面那一段（build.py 塞進去，FILES、APP_JS、WORKER_JS 換成檔案清單和程式的檔名）：頁面一打開就同時開始下載全部的檔案、畫出真的進度。
 // 檔名帶內容的指紋，下載過的存進瀏覽器的 Cache Storage：下一次、下一版，沒改過的檔案直接拿來用。不能存的環境（無痕、嵌在別的頁面）就照常下載。
 (function () {
   var F = FILES, base = document.baseURI, jobs = {}, total = 0, got = 0, build = 0, say = '', done = false, hits = 0;
@@ -37,8 +37,15 @@
   for (var f in F) if (F[f][2]) total += F[f][1];
   for (var g in F) if (F[g][2]) { jobs[g] = pull(g); jobs[g].catch(function () {}); }
   document.addEventListener('DOMContentLoaded', paint);
+  // 兩個背景工人（js/crew.js）也現在就開：等程式下載好才開的話，會晚半秒開工。crew.js 會來接手；條件跟那邊的 can 一樣
+  var app = new URL(APP_JS, base).href, worker = new URL(WORKER_JS, base).href, team = [], can = typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function' && !/[?&]solo\b/.test(location.search);
+  try { if (sessionStorage.getItem('kr-solo')) can = false; } catch (e) { /* 不能存也沒關係 */ }
+  try {
+    if (can) for (var i = 0; i < 2; i++) (function () { var w = new Worker(worker + '#' + encodeURIComponent(JSON.stringify([THREE_JS, app])), { type: 'module' }); w.box = []; w.onmessage = function (e) { w.box.push(e.data); }; w.onerror = function (e) { w.bad = e.message || '?'; }; team.push(w); })();
+  } catch (e) { /* 開不起來：crew.js 會再試、再不行就一條執行緒做 */ }
   window.KR_LOAD = {
     url: url,
+    app: app, worker: worker, team: team, // 背景工人（js/crew.js）載入同一份程式
     get: function (f) { return jobs[f] || (F[f] ? (jobs[f] = pull(f)) : null); },
     step: function (k, text) { build = k; if (text) say = text; paint(); },
     // 進到遊戲以後：清掉舊版本留下來的檔案、放掉下載的那一份

@@ -18,7 +18,7 @@ export function planStreets(scene, world, D, o) {
   // 這些都是照平地畫的（y 只有 0.03、0.05 這種「離地多高」），放進場景時 world.js 的 add() 會把它們蓋到地勢上。
   // 立體的小東西（花槽、垃圾桶、配電箱、盆栽）也是照平地蓋，蓋完用 lift 抬到腳下的地面（world.lvl）；貼地的底往下多伸 15 公分，斜坡上低的那一側才不會懸空。
   const apron = new Batch(), decal = { walk: new Batch(), road: new Batch() }, shade = { walk: new Batch(), road: new Batch() };
-  const free = (x, z, r) => !world.keepOut(x, z, r) && !world.resolveCircle(x, z, r, null).hit;
+  const free = (x, z, r) => !world.resolveCircle(x, z, r, null).hit && !world.keepOut(x, z, r);
   const keep = (x, z, r) => Math.hypot(x - world.start.x, z - world.start.z) > r && !world.spawns.some((s) => Math.hypot(s.x - x, s.z - z) < r);
   // 平鋪在地上的一塊：中心、沿著 (ux,uz) 的長、垂直方向的寬
   const lay = (pair, x, z, ux, uz, len, wid, uv, col = W1, y = 0.05) => {

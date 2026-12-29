@@ -1,4 +1,5 @@
 # 用法：python3 kr.py steps.json   steps = [[name, js], ...]；每一步執行 js 後截圖（name 為空就不截）
+# 第 36 版起遊戲先蓋起點附近、其他的在背景補：這裡會等全部補完（__kr.world.allReady）才開始第一步。要拍「剛進遊戲、還沒補完」的樣子就設 KR_WAIT=0
 import asyncio, json, sys, subprocess, time, os
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,6 +42,7 @@ async def main(steps, vw=1280, vh=720):
             if not await page.evaluate('!!window.__kr'):
                 print('FATAL: ' + await page.inner_text('#fatal'))
             else:
+                if os.environ.get('KR_WAIT') != '0': await page.evaluate('() => { __kr.dbg.paused = true; return __kr.world.allReady && Promise.race([__kr.world.allReady, new Promise((ok, no) => setTimeout(() => no(new Error("等了三分鐘還沒補完")), 180000))]); }')
                 await page.evaluate('''() => { const k = __kr; k.dbg.paused = true;
                   window.sim = (fake, secs) => { k.dbg.fake = fake || {}; const n = Math.round(secs*60); for (let i=0;i<n;i++) k.tick(1/60); k.render(); const p=k.player, v=p.vehicle; return {x:+p.x.toFixed(1), y:+p.y.toFixed(2), z:+p.z.toFixed(1), veh: v? v.kind:null, kmh: v? Math.round(v.speedKmh):null}; };
                   window.look = (px,py,pz, lx,ly,lz) => { k.camera.position.set(px,py,pz); k.camera.lookAt(lx,ly,lz); k.render(); return 1; };

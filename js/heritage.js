@@ -241,13 +241,18 @@ export const PROPS = {
   dun: { build: dun, size: 160, face: { to: [-251.7, 177.4], exact: true }, keep: 84 },  // 砂拉越州議會大廈（北岸）：金色傘形屋頂、九角星平面，蓋在河邊的草丘上，正面朝西南對著河（world.js 會照地圖資料的 special.dun.f 給正確的方向）。keep：這個半徑裡不放路燈護柱
 };
 
+// 自己登記「踩得到的高度」（world.addGround：台階、平台、亭子的地板）的地標。高度是函數，背景工人交不過來，所以畫面那邊開始前會把這幾個再跑一次、只收高度（js/world.js 的 stepOn）。
+// 新的地標用了 addGround 就把名字（或 PROPS 的種類）加進來；忘了加也會動，只是進遊戲以後才補、主控台會提醒
+export const STEP_ON = new Set(['Tua Pek Kong Temple', 'Plaza Aurora', 'Sarawak Plaza', '#86966', '#86967', '#92012', '#92013', '#92014', '#92015', '#94288', '#90369',
+  'wf-jetty', 'wf-tower', 'wf-round', 'wf-toilet', 'wf-chinese-pavilion', 'wf-busstop', 'wf-pergola', 'wf-pergola-long', 'memorial', 'wawasan']);
+
 const inPoly = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 
 export function createLandmarks(world, env) {
   const kit = createKit(world, env);
   // 自己登記了「踩得到的高度」（world.addGround）的地標：畫面那邊要照這份清單再跑一次它的 build（不收幾何），才拿得到那幾個函數（js/stage.js）
   kit.grounds = [];
-  const ground0 = world.addGround, mine = (who, f) => { world.addGround = (g) => { if (!kit.grounds.includes(who)) kit.grounds.push(who); ground0(g); }; try { return f(); } finally { world.addGround = ground0; } };
+  const ground0 = world.addGround, mine = (who, f) => { world.addGround = (g) => { if (!kit.grounds.includes(who)) kit.grounds.push(who); ground0?.(g); }; try { return f(); } finally { world.addGround = ground0; } };
   // 地勢：地標都是照「地面在 y = 0」蓋的，蓋完整棟抬到場地的高度（kit.baseY；碰撞的高度範圍、走得上去的地板也照它）。
   // 建築：坐在外框上最低的那一點（高的那一側埋進坡裡；坡腳的幾個地標在 tools/build_terrain.py 的 PADS 整平過，所以大多是 0）。
   // 不是建築的（雕像、州議會）：中心點的高度。
@@ -255,6 +260,7 @@ export function createLandmarks(world, env) {
   const raised = (base, f) => { kit.baseY = base; lift.begin(); try { return f(); } finally { lift.end(base); kit.baseY = 0; } };
   return {
     kit,
+    stepOn: (b) => STEP_ON.has(b.n) || STEP_ON.has('#' + b.id),
     has: (b) => !!((b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id]),
     // 擋得住視線的部分（給 cull.js）：[高度, 外框往內縮幾公尺]；沒有列的（開放的、形狀跟外框差很多的）不算
     solid: (b) => SOLID[b.n] || SOLID['#' + b.id],

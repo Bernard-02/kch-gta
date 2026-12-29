@@ -2,12 +2,13 @@
 import { signOf } from './roadsigns.js';
 import { clamp, damp, dampAngle } from './util.js';
 import { createWorld, GRAVITY } from './world.js';
+import { hire, serve } from './crew.js';
 import { setupRenderer } from './env.js';
 import { createCharacter, loadHero } from './character.js';
 import { createScooter, createCar } from './vehicles.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
-import { step } from './asset.js';
+import { step, stepShare } from './asset.js';
 
 const $ = (id) => document.getElementById(id);
 const THREE = window.THREE;
@@ -21,6 +22,7 @@ function fatal(msg) {
 async function start(saved) {
   if (!THREE) return fatal('3D 函式庫沒有載入成功，請重新整理頁面再試一次。');
   if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
+  const crew = hire(saved && typeof saved.x === 'number' ? { x: saved.x, y: -saved.z } : null); // 背景工人先開工（js/crew.js）
 
   // ---------- 畫面 ----------
   const canvas = $('view');
@@ -38,29 +40,26 @@ async function start(saved) {
   const scene = new THREE.Scene();
   setupRenderer(renderer, scene);
   const camera = new THREE.PerspectiveCamera(58, 1, 0.15, 6000);
-  let world, heroData;
-  try {
-    [world, heroData] = await Promise.all([createWorld(scene), loadHero()]);
-  } catch (e) {
-    console.error(e);
-    return fatal('古晉的地圖資料沒有載入成功，請重新整理頁面再試一次。');
-  }
-  world.cull.attach(scene, renderer); // 只畫看得到的東西
-  const BX = world.bounds.hx, BZ = world.bounds.hz;
-
+  Object.assign(crew, { renderer, camera });
+  canvas.addEventListener('webglcontextrestored', () => window.location.reload()); // 手機把顯示卡的記憶體收走過：重新載入最乾淨
+  let world, char, vehicles = [];
   // 車子照地圖資料停在各條街上；前兩台就在出生點旁邊
   const CAR_ORDER = ['hatch', 'pickup', 'sedan', 'suv', 'mpv', 'mini'];
   let carN = 0;
-  const vehicles = world.spawns.map((sp) => {
-    const v = sp.kind === 'car' ? createCar(carN ? sp.color : 0xf2f1ec, CAR_ORDER[carN++ % CAR_ORDER.length]) : createScooter();
-    v.home = sp;
-    scene.add(v.group);
-    return v;
-  });
+  crew.early = (spawns) => { vehicles = spawns.map((s) => { const v = s.k === 'car' ? createCar(carN ? s.c : 0xf2f1ec, CAR_ORDER[carN++ % CAR_ORDER.length]) : createScooter(); scene.add(v.group); return v; }); };
+  try {
+    const hero = loadHero().then((data) => { char = createCharacter(data); scene.add(char.root); });
+    [world] = await Promise.all([createWorld(scene, crew), hero]);
+  } catch (e) {
+    console.error(e);
+    if (e && e.crew) return window.location.reload(); // 工人開不起來：改用一條執行緒重來一次
+    return fatal('古晉的地圖資料沒有載入成功，請重新整理頁面再試一次。');
+  }
+  const BX = world.bounds.hx, BZ = world.bounds.hz;
+
+  vehicles.forEach((v, i) => { v.home = world.spawns[i]; });
   world.vehicles = vehicles;
 
-  const char = createCharacter(heroData);
-  scene.add(char.root);
   // 主角的兩種造型（A = 原本的人物，B = 使用者的模型），記住上次選的；瀏覽器不給存就每次從 B 開始
   const LOOK_KEY = 'kr-look-3'; // 換成第二版、第四版模型時改過名字：之前留在 A 的選擇不算，第一次打開一律先看到新角色
   let savedLook = null;
@@ -401,10 +400,16 @@ async function start(saved) {
   }
   resize();
   tick(1 / 60);
+  crew.opened = true; stepShare(1);
   await step(0.95, '準備畫面…');
   // 先把所有材質的著色器編譯好（還在載入畫面時做），免得玩到一半第一次看到某種材質時卡一下
-  try { renderer.compile(scene, camera); } catch (e) { /* 編譯失敗不影響遊戲，照常畫 */ }
+  const link = world.stage.link;
+  link.start(scene);
+  for (const t0 = performance.now(); !link.ready() && performance.now() - t0 < 20000;) await new Promise((ok) => setTimeout(ok, 8));
+  await link.finish();
+  performance.mark?.('kr:96');
   renderer.render(scene, camera);
+  performance.mark?.('kr:97');
   $('loading').hidden = true;
   window.KR_LOAD?.end();
 
@@ -417,8 +422,8 @@ async function start(saved) {
     if (dbg.paused || dt <= 0) return;
     tick(dt);
     renderer.render(scene, camera);
-    // 跑得太慢的裝置自動降畫質：先關陰影，再降解析度（最多降兩次）
-    if (perf.level < 3 && (perf.n += 1) > 20) {
+    // 跑得太慢的裝置自動降畫質：先關陰影，再降解析度（最多降兩次）。背景還在補建的時候不算
+    if (perf.level < 3 && world.allReady.done && (perf.n += 1) > 20) {
       perf.t += dt;
       if (perf.n >= 110) {
         const fps = (perf.n - 20) / perf.t;
@@ -432,6 +437,9 @@ async function start(saved) {
     }
   }
   requestAnimationFrame(frame);
+  crew.onBroken = () => { if (!world.allReady.done) window.location.reload(); };
+  // 第一格真的出現在螢幕上以後，其他的在背景補完
+  requestAnimationFrame(() => requestAnimationFrame(() => world.stage.rest(() => dbg.paused).catch((e) => { console.error(e); if (e && e.crew) window.location.reload(); })));
 
   // 頁面更新時記住位置
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) {
@@ -441,7 +449,10 @@ async function start(saved) {
   window.__kr = { dbg, player, cam, camera, scene, renderer, vehicles, world, char, tick, resetAll, render: () => renderer.render(scene, camera) };
 }
 
+if (window.KR_WORKER) serve(); // 這一份是背景工人在跑
+else {
 const hot = window.claude && window.claude.hot;
 const boot = (d) => start(d).catch((e) => { console.error(e); fatal('遊戲啟動失敗，請重新整理頁面再試一次。'); });
 if (hot && hot.ready) hot.ready(boot);
 else boot((hot && hot.data) || {});
+}

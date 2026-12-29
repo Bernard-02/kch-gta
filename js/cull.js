@@ -47,6 +47,7 @@ export function createCuller(world) {
   };
   // 切好的一個網格 → 登記用的那一筆（還沒加進去畫）。背景補建的先做好、傳上顯示卡，再用 swap 一次換上去
   const ready = cull.ready = (mesh, cut, o = {}) => ({ mesh, parent: o.parent || mesh.parent, attrs: mesh.geometry.attributes, index: new THREE.BufferAttribute(cut.index, 1), max: o.max || 0, cast: mesh.castShadow, pool: [], items: cut.items, runs: [], n: 0, sruns: [], sn: 0 });
+  cull.open = (S) => { S.bytes = S.index.array.byteLength; for (const k in S.attrs) S.bytes += S.attrs[k].array.byteLength; return slot(S, 0); };   // 先把第一個網格做出來（可以先傳上顯示卡）
   const add2 = (S) => { for (const i of S.items) items.push(i); src.push(S); slot(S, 0); };
   // 一次換一批：拿掉 out（登記過的那幾筆）、放進 list；blocks：擋得住視線的房子整份換掉。網格自己由呼叫的人整組（Group）加進、移出場景
   cull.swap = (out, list, blocks) => {

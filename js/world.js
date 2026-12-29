@@ -8,11 +8,12 @@ import { loadCars, loadCarSizes, carMaterials, PLATES, CAR_TYPES, parkType, park
 import { makeFacadeAtlas, makeShopAtlas, makeSignAtlas, makeRealSignAtlas, addRealShops, makeUpperAtlas, CELL, cellUV, FH } from './facade.js';
 import * as MT from './materials.js';
 import { LIGHT, skyMaterial } from './env.js';
-import { createLandmarks } from './heritage.js';
+import { createLandmarks, STEP_ON } from './heritage.js';
 import { curtainTexture } from './lmkit.js';
 import { createShophouses, GH, Frame, lift } from './shophouse.js';
 import { planStreets, putStreets } from './street.js';
 import { buildLandmarks } from './landmarks.js';
+import { buildStreetSigns } from './roadsigns.js';
 import { createTerrain } from './terrain.js';
 import { createBridge, buildBridge } from './bridge.js';
 import { planRiverside, buildRiverside } from './riverside.js';
@@ -90,7 +91,7 @@ export class Nil {
   get count() { return 0; }
   quad() {} tri() {} flat() {}
 }
-const NIL = Object.assign(new Float32Array(0), { push: () => 0 });   // 長度永遠是 0；寫進去的都不留
+const NIL = Object.defineProperties(new Float32Array(0), { push: { value: () => 0 }, length: { get: () => 0, set() {} } });   // 長度永遠是 0；寫進去的都不留
 const NO_BATCH = new Nil();
 
 const unflat = (f) => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; };
@@ -307,9 +308,10 @@ export async function createWorld(scene, job) {
   let circles = []; // [x, z, r]
   let segGrid = new Map(), circGrid = new Map();
   let shut = live; // live：碰撞整份由 geo 那邊給（setHits），自己蓋東西的時候登記的不算，不然會重複。全部補完才打開
+  const mine = [];  // live 自己登記的（橋、號誌、牌坊）：先蓋起點附近的那一輪沒有蓋這幾樣，碰撞從這裡補
   const key = (cx, cz) => cx * 4096 + cz;
   function addSeg(ax, az, bx, bz, tall, y0, y1) {
-    if (shut) return;
+    if (shut) return void mine.push([addSeg, ax, az, bx, bz, tall, y0, y1]);
     const id = segs.length;
     segs.push([ax, az, bx, bz, +tall || 0, y0, y1]); // tall：0 矮的、1 高牆、2 騎樓柱線（只擋車；鏡頭比天花板高時也擋）
     const x0 = Math.floor(Math.min(ax, bx) / CS), x1 = Math.floor(Math.max(ax, bx) / CS);
@@ -322,7 +324,7 @@ export async function createWorld(scene, job) {
     }
   }
   function addCircle(x, z, r) {
-    if (shut) return -1;
+    if (shut) { mine.push([addCircle, x, z, r]); return -1; }
     const id = circles.length;
     circles.push([x, z, r]);
     // 圓蓋到的每一格都要登記：只登記圓心那一格的話，站在隔壁格的人會查不到它，直接走進去
@@ -343,12 +345,11 @@ export async function createWorld(scene, job) {
     const A = [[], [], new Map(), new Map(), false], into = (f) => { const now = hits(); use(A); f(); use(now); }, v = h.segs, c = h.circles, N = 400, nil = (q) => (Number.isNaN(q) ? undefined : q);
     for (let i = 0; i < v.length; i += 7 * N) { into(() => { for (let j = i; j < Math.min(v.length, i + 7 * N); j += 7) addSeg(v[j], v[j + 1], v[j + 2], v[j + 3], v[j + 4], nil(v[j + 5]), nil(v[j + 6])); }); if (pause) await pause(); }
     for (let i = 0; i < c.length; i += 3 * N) { into(() => { for (let j = i; j < Math.min(c.length, i + 3 * N); j += 3) addCircle(c[j], c[j + 1], c[j + 2]); }); if (pause) await pause(); }
-    return () => { A[4] = !last; use(A); };
+    return () => { if (!last) into(() => { for (const [f, ...a] of mine) f(...a); }); else mine.length = 0; A[4] = !last; use(A); };
   };
   // 地標可以登記自己的地面高度（走得上去的平台、樓梯）和「街道小物不要放在這裡」的範圍
   const extraGround = [], keepOuts = [];
   world.addGround = (f) => extraGround.push(f);
-  world.setGround = (list) => { extraGround.length = 0; extraGround.push(...list); };
   world.addKeepOut = (f) => keepOuts.push(f);
   world.keepOut = (x, z, r = 0) => keepOuts.some((f) => f(x, z, r));
   // 只畫附近、而且看得到的實例（路燈、護柱、欄杆、燈籠…）：list = [x, z, 矩陣]；r：多遠以內才畫；r0：比這近的不畫（近的另外用細的那一份）
@@ -576,7 +577,7 @@ export async function createWorld(scene, job) {
       if (total < 6) return;
       const at = (s, off) => { let i = 1; while (i < line.length - 1 && S[i] < s) i++; const a = line[i - 1], b = line[i], L = S[i] - S[i - 1] || 1, t = (s - S[i - 1]) / L, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L; return [a[0] + (b[0] - a[0]) * t + uy * off, a[1] + (b[1] - a[1]) * t - ux * off, ux, uy]; };   // off：往右（順著行車方向）
       const crossed = (p) => { const k = roadGrid.get(key(Math.floor(p[0] / SG), Math.floor(-p[1] / SG))); return !!k && k.some((id) => { const q = roadSegs[id]; if (q[5] === ri || q[4] < 5) return false; const dx = q[2] - q[0], dz = q[3] - q[1], L2 = dx * dx + dz * dz || 1, t = clamp(((p[0] - q[0]) * dx + (-p[1] - q[1]) * dz) / L2, 0, 1); return Math.hypot(p[0] - q[0] - dx * t, -p[1] - q[1] - dz * t) < q[4] / 2 - 0.6 && Math.abs(dx * p[3] + dz * p[2]) / Math.sqrt(L2) > 0.34; }); };
-      const bar = (s0, s1, off, w) => { const p = at(s0, off), q = at(s1, off); if (crossed(p) || crossed(q)) return; const c = (o, d) => [o[0] + o[3] * d, MARK_Y, -(o[1] - o[2] * d)]; marks.quad(c(p, w / 2), c(q, w / 2), c(q, -w / 2), c(p, -w / 2), null, null, up); };
+      const bar = (s0, s1, off, w) => { const p = at(s0, off), q = at(s1, off); if (marks.nil || !inReach(p[0], p[1], 60) || crossed(p) || crossed(q)) return; const c = (o, d) => [o[0] + o[3] * d, MARK_Y, -(o[1] - o[2] * d)]; marks.quad(c(p, w / 2), c(q, w / 2), c(q, -w / 2), c(p, -w / 2), null, null, up); };
       for (let k = 1; k < n; k++) {
         const off = (k - n / 2) * lw + pk / 2, D2 = r.dbl && r.dbl[0] === k ? r.dbl : null;
         for (let s = 3; s + 3 < total; s += 9) if (!D2 || s + 3 < D2[1] || s > D2[2]) bar(s, s + 3, off, 0.16);
@@ -739,7 +740,8 @@ export async function createWorld(scene, job) {
       turn(gCourt, D.pave.court, 9.6); turn(gGrey, D.pave.grey, 1.6); if (D.pave.wave) { const P = D.pave.wave; tris(gWave, P.v, P.i, 0.03, (x, y, k) => [P.t[k * 2] / 10.24, P.t[k * 2 + 1] / 10.24]); }
     }
     const isles = D.parks.filter((p) => p.i).map((p) => unflat(p.p));
-    world.addKeepOut((x, z) => isles.some((p) => inPoly(p, x, -z)));
+    const isleBox = isles.map((p) => { const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; });
+    world.addKeepOut((x, z) => isles.some((p, i) => { const b = isleBox[i]; return x >= b[0] && x <= b[1] && -z >= b[2] && -z <= b[3] && inPoly(p, x, -z); }));
     if (!D.pave || !D.kerbs) D.roads.forEach((r, ri) => {   // 舊的地圖檔才需要（鋪面、路緣石都已經算好的就不用一段一段問）
       if (r.w < 5.4 || r.t === 'service' || r.t === 'track') return;
       const line = unflat(r.p);
@@ -1085,10 +1087,11 @@ const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length -
   const boxes = D.buildings.map((b) => { const p = unflat(b.p), xs = p.map((q) => q[0]), ys = p.map((q) => q[1]); return { b, p, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
   const isParty = (x, y, self) => boxes.some((q) => q.b !== self && q.b.k !== 'roof' && x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1 && inPoly(q.p, x, y));
   const shops = createShophouses(world, { isParty, inPoly, realBy });
-  const lmk = createLandmarks(world, { core: shops.core, fine: shops.fine }); // 照真實外觀蓋的地標（js/heritage.js）
-  if (geo) { // 州議會在河對面，一開始就看得到：不管多遠都先蓋真的
-  const prop = lmk.prop; lmk.prop = (k, x, y, o) => (k === 'dun' || inReach(x, y)) && prop(k, x, y, o);
-  for (const pz of D.plazas || []) if (unflat(pz.p).some((q) => inReach(q[0], q[1]))) lmk.cover(pz);
+  if (job.near) { const all = shops.fine.get; shops.fine.get = function (x, z, n) { return inReach(x, -z, -20) ? all.call(this, x, z, n) : NO_BATCH; }; }   // 只在近處畫的小零件：遠的先不做
+  const lmk = createLandmarks(world, live ? { core: NO_CHUNK, fine: NO_CHUNK } : { core: shops.core, fine: shops.fine, atlasH: job.near ? 2560 : 4096 }); // 照真實外觀蓋的地標（js/heritage.js）
+  const prop = lmk.prop; lmk.prop = (k, x, y, o) => (live ? STEP_ON.has(k) : k === 'dun' || inReach(x, y)) && prop(k, x, y, o);   // 州議會在河對面，一開始就看得到：不管多遠都先蓋真的
+  const props = () => {
+  if (geo) for (const pz of D.plazas || []) if (unflat(pz.p).some((q) => inReach(q[0], q[1]))) lmk.cover(pz);
   for (const p of D.pois) if (p.k === 'cat' || p.k === 'memorial') lmk.prop(p.k === 'memorial' ? 'memorial' : p.col ? 'cat-column' : 'cat-family', p.x, p.y);
   lmk.prop('astana-landing', -424.5, 345.6);
   lmk.prop('abell-street', 549.7, -365.1, { to: [549.7, -300], exact: true });
@@ -1097,7 +1100,11 @@ const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length -
   lmk.prop('wawasan', -262, -238, { to: [-262, -100], exact: true });
   for (const q of river.props) lmk.prop(q.k, q.x, q.y, { to: q.to, exact: true }); // 河濱的檔口、碼頭亭、白塔…（位置在 js/riverside.js）
   if (D.special.dun) { const d = D.special.dun; world.dunBuilt = lmk.prop('dun', d.x, d.y, d.f && { to: [d.x + d.f[0] * 100, d.y + d.f[1] * 100], exact: true }); } // 州議會：第 22 版起是地標等級的模型（js/lm/dun.js），landmarks.js 裡舊的那一個不蓋了 // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡
-  }
+  };
+  if (geo) props();
+  // live：走得上去的那幾個地標跑一次，只收高度（幾何、碰撞都不收）
+  const stepOn = (more) => { const { addSeg: a, addCircle: b, addArcade: c } = world, nop = () => {}; Object.assign(world, { addSeg: nop, addCircle: nop, addArcade: nop }); try { if (more) for (const q of more) q.kind ? prop(q.kind, q.x, q.y, q.face) : lmk.build(D.buildings.find((v) => v.id === q.id), unflat(D.buildings.find((v) => v.id === q.id).p)); else { props(); for (const q of D.buildings) if (lmk.stepOn(q)) lmk.build(q, unflat(q.p)); } } finally { Object.assign(world, { addSeg: a, addCircle: b, addArcade: c }); } };
+  if (live) world.dunBuilt = !!D.special.dun;
   // 河邊的涼亭：瓦頂、木天花板、樑和方柱
   function shelter(poly, H, rf) {
     const cen = centroid(poly), B = shops.core.get(cen[0], -cen[1], 'trim'), cream = COL('#d9d0bd'), wood = COL('#8a6246'), n = poly.length;
@@ -1222,7 +1229,7 @@ shopRoofs(b, poly, H, inner, parapet);
   // 圍籬外面的背景（js/backdrop.js）
   const outline = (P, y) => { const o = P.concat([[P[P.length - 1][0], y], [P[0][0], y]]); if (area2(o) < 0) o.reverse(); return o; };
   const bd = planBackdrop({ HX, HY: HZ, south: outline(SOUTH, -FAR), north: outline(NORTH, FAR), boxes, inPoly, clear: [[-530, -370, 330, 500], [-880, -700, -540, -392]] });   // clear：總督府、博物館前面不要種樹、不要蓋房子
-  if (geo) {
+  if (geo && !job.near) {
     const r = buildBackdrop(bd, { Batch, COL, addWalls, addRoof, roofB, tileB, TR, lift, south: outline(SOUTH, -FAR), HX, HY: HZ, siteOf: (p) => siteOf(p, false), setSite: (v) => { SITE = v; }, wallCols: PAL.shop, roofCols: PAL.shopRoof, modernCols: PAL.modern });
     add(r.green, new THREE.MeshStandardMaterial({ map: grassTex, vertexColors: true, roughness: 0.95 }));
     add(r.street, new THREE.MeshStandardMaterial({ map: asphaltTex, vertexColors: true, roughness: 0.95 }));
@@ -1805,7 +1812,7 @@ shopRoofs(b, poly, H, inner, parapet);
 
   // ------------------------------------------------------------ 路燈
   await step(0.78, '立路燈…');
-  world.lamps = [];
+  world.lamps = []; world.inReach = inReach;
   if (geo) {
     // 八角底座 → 收細的鍍鋅燈桿 → 往路中央彎出去的燈臂 → LED 燈頭（底下是發亮的燈罩）
     const G = (g, x = 0, y = 0, z = 0) => { g.translate(x, y, z); return g; };
@@ -1846,7 +1853,7 @@ shopRoofs(b, poly, H, inner, parapet);
           const off = (r.w / 2 + 1.0) * flip;
           const x = a[0] + ux * d - uy * off, z = -(a[1] + uy * d + ux * off);
           // 燈臂朝向路中央
-          if (Math.abs(x) < HX - 3 && Math.abs(z) < HZ - 3 && inReach(x, -z, -20) && world.roadDist(x, z) > 0.7 && !world.keepOut(x, z, 0.5) && !world.resolveCircle(x, z, 0.5, null).hit) {
+          if (Math.abs(x) < HX - 3 && Math.abs(z) < HZ - 3 && inReach(x, -z, -20) && world.roadDist(x, z) > 0.7 && !world.resolveCircle(x, z, 0.5, null).hit && !world.keepOut(x, z, 0.5)) {
             spots.push([x, z, Math.atan2(-ux * flip, uy * flip)]);
             addCircle(x, z, 0.16);
           }
@@ -1867,8 +1874,9 @@ shopRoofs(b, poly, H, inner, parapet);
   // ------------------------------------------------------------ 地標
   // 橋、船、號誌：live 做；geo 那邊也跑一遍（放進 skip，不留東西），只要它們的碰撞
   const own = live ? scene : skip, lmEnv = { Batch, addWalls, addRoof, roofB, wallB, unflat, centroid, offsetPoly, COL, CELL, cellUV, domes, streetNames };
-  if (live) buildBoats(scene, world); else buildLandmarks(own, world, D, lmEnv);
-  buildBridge(own, world, bridge, MT.weather(std({ map: plasterT.map, roughness: 0.92, envMapIntensity: 1.5 }), 'wall', 0.85));
+  if (live) { buildBoats(scene, world); for (const b of D.buildings) if (b.k === 'mosque' && !lmk.has(b)) { const p = unflat(b.p), c = centroid(p); if (area2(p) > 300) domes.push([c[0], 8.4 + siteOf(p, inWater(c[0], c[1])).ref, -c[1], Math.min(11, Math.sqrt(area2(p)) * 0.2)]); } buildLandmarks(scene, world, D, lmEnv); }
+  else if (job.near) buildStreetSigns(skip, world, D); else buildLandmarks(own, world, D, lmEnv);
+  if (!job.near) buildBridge(own, world, bridge, MT.weather(std({ map: plasterT.map, roughness: 0.92, envMapIntensity: 1.5 }), 'wall', 0.85));
   if (geo) {
   const wm = add(wallB, MT.weather(new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.88 }), 'wall', 0.8), true);
   const rm = add(roofB, MT.weather(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 'wall', 0.7), true);
@@ -1898,7 +1906,7 @@ shopRoofs(b, poly, H, inner, parapet);
     }
     if (mm) mm.receiveShadow = true;
   }
-  buildSignals(own, world, D);
+  if (!job.near) buildSignals(own, world, D);
 
   await step(0.9, '畫小地圖…');
   // ------------------------------------------------------------ 小地圖底圖（1 px = 1 m，北朝上）
@@ -1941,15 +1949,15 @@ shopRoofs(b, poly, H, inner, parapet);
   }
 
   // 蓋好的東西交出去：js/pack.js 打包、js/stage.js 收
-  if (geo) { shops.core.map.clear(); shops.fine.map.clear(); return { world, statics, near, bag: bag.list, hits: hits(), arcs: shops.arcs(), blocks: cull.occ, domes, makeAtlas: lmk.makeAtlas, drawAtlas: lmk.kit.drawAtlas, grounds: lmk.kit.grounds }; }
+  if (geo) { shops.core.map.clear(); shops.fine.map.clear(); return { world, statics, near, bag: bag.list, hits: hits(), arcs: shops.arcs(), blocks: cull.occ, makeAtlas: lmk.makeAtlas, drawAtlas: lmk.kit.drawAtlas, grounds: lmk.kit.grounds.filter((q) => !(q.kind ? STEP_ON.has(q.kind) : lmk.stepOn(D.buildings.find((b) => b.id === q.id)))) }; }
 
   // ------------------------------------------------------------ 收（live）
   // 地面切塊、登記（cull.js）
   { const t0 = performance.now(); for (const m of statics) cull.add(m); cull.stat.ms = Math.round(performance.now() - t0); }
-  const stage = createStage(scene, world, { job, shops, putCars, putStreets: (w, sc, pause) => putStreets(sc, w, { shadeTex }, pause), lmkOf: (w) => createLandmarks(w, { core: NO_CHUNK, fine: NO_CHUNK }), D, unflat, layer, shopMats });
+  await carsReady; job.early?.(D.spawns);   // 主角旁邊的車先做好，等工人的時候著色器就可以先編
+  const samples = () => { const g = new THREE.Group(), M = once('carM', () => carMaterials()), q = once('car-hatch-2', () => parkedCarGeometry('hatch', 2)); q.rest.setAttribute('aPlate', new THREE.InstancedBufferAttribute(new Float32Array(1), 1)); for (const k of ['paint', 'rest', 'glass']) if (q[k]) { const m = new THREE.InstancedMesh(q[k], M[k], 1); if (k === 'paint') m.setColorAt(0, new THREE.Color(1, 1, 1)); m.castShadow = true; g.add(m); } return g; };   // 停著的車的樣品：只拿來先編著色器
+  const stage = createStage(scene, world, { samples, job, shops, putCars, putStreets: (w, sc, pause) => putStreets(sc, w, { shadeTex }, pause), stepOn, D, unflat, layer, shopMats });
   await stage.first();                      // 起點附近的（或整座城市：沒有工人的瀏覽器）
-  domes.push(...stage.domes);
-  buildLandmarks(scene, world, D, lmEnv);
   await stage.open();
   world.stage = stage; world.allReady = stage.allReady;
   world.texMs = Math.round(MT.timing.total);
@@ -1958,7 +1966,7 @@ shopRoofs(b, poly, H, inner, parapet);
     world.time += dt;
     for (const f of world.anim) f(world.time, dt);
     if (world.ripple) world.ripple.offset.set((world.ripple.offset.x + dt * 0.012) % 1, (world.ripple.offset.y + dt * 0.02) % 1);
-    if (world.updateShade) world.updateShade(movers);
+    world.movers = movers; if (world.updateShade) world.updateShade(movers);
   };
   world.resetCones = () => {};
   return world;

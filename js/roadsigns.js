@@ -91,12 +91,16 @@ function face(g, name, d, flip) {
 
 // 路口的轉角，牌子順著街的方向指。全部的牌面畫在同一張圖上、合併成一個網格
 export function buildStreetSigns(scene, world, D) {
+  if (world.bag === null) return;      // 路牌要避開東西（碰撞），在背景工人那邊擺（world.js 的 geo），這邊不用再做
+  scene = world.bag || scene;
   const byName = new Map();
   for (const r of D.roads) {
     if (!r.n) continue;
     const cur = byName.get(r.n);
     if (!cur || r.p.length > cur.p.length) byName.set(r.n, r);
   }
+  // 先蓋起點附近的時候（world.inReach）：只做附近那幾條街的
+  if (world.inReach) for (const n of [...byName.keys()]) if (!D.roads.some((r) => r.n === n && r.p.some((v, i) => !(i & 1) && world.inReach(v, r.p[i + 1])))) byName.delete(n);
   const names = [...byName.keys()], cell = (i) => [(i % COLS) * W, Math.floor(i / COLS) * H], rows = Math.ceil(names.length * 2 / COLS);
   const TW = COLS * W, TH = rows * H;
   const tex = canvasTexture(TW, TH, (g) => names.forEach((n, k) => [false, true].forEach((flip, e) => {
@@ -125,7 +129,7 @@ export function buildStreetSigns(scene, world, D) {
     world.addCircle(x, z, 0.12);
   };
   // 每條街放兩支（五百公尺以上的放四支）：從最長的那一段開始，試每一段的兩頭；路口那一點有東西擋著就往裡面退、或換到對面
-  const free = (x, y) => !(Math.abs(x) > D.hx - 4 || Math.abs(y) > D.hy - 4 || world.keepOut(x, -y, 0.6) || world.resolveCircle(x, -y, 0.6, null).hit || world.roadDist(x, -y) < 0.35 || poles.some((q) => Math.hypot(q[0] - x, q[2] + y) < 1.2));
+  const free = (x, y) => !(Math.abs(x) > D.hx - 4 || Math.abs(y) > D.hy - 4 || world.resolveCircle(x, -y, 0.6, null).hit || world.roadDist(x, -y) < 0.35 || world.keepOut(x, -y, 0.6) || poles.some((q) => Math.hypot(q[0] - x, q[2] + y) < 1.2));
   const SPOTS = [0.9, 2.2, 4].flatMap((off) => [5, 9, 14].flatMap((t) => [[t, 1, off], [t, -1, off]]));
   const runs = new Map(); // 街名 → [[總長, 中心線, 路寬]…]
   for (const r of D.roads) if (r.n) { const l = []; for (let i = 0; i < r.p.length; i += 2) l.push([r.p[i], r.p[i + 1]]); let len = 0; for (let i = 1; i < l.length; i++) len += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]); if (!runs.has(r.n)) runs.set(r.n, []); runs.get(r.n).push([len, l, r.w]); }

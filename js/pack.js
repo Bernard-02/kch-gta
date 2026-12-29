@@ -42,7 +42,7 @@ export function createPacker() {
     const geo = (g) => { let i = geoId.get(g); if (i === undefined) { i = geos.push({ a: attrs(g), x: g.index ? give(g.index.array) : null, r: g.groups.length ? g.groups : null }) - 1; geoId.set(g, i); } return i; };
     const cityMesh = (m, max) => { // 不會動的大網格：順便切塊
       const g = m.geometry, cut = cutPieces(g.attributes.position.array, g.index.array); move.push(cut.index.buffer);
-      return { m: mat(m.material), a: attrs(g), x: cut.index, it: cut.items, max, c: m.castShadow, r: m.receiveShadow, o: m.renderOrder, n: m.name };
+      return { m: mat(m.material), a: attrs(g), x: cut.index, it: give(Float32Array.from(cut.items.flatMap((i) => [i.start, i.count, i.x0, i.x1, i.y0, i.y1, i.z0, i.z1]))), max, c: m.castShadow, r: m.receiveShadow, o: m.renderOrder, n: m.name };
     };
     const near = new Map(out.world.insts.map((q) => [q.im, q]));
     const thing = (o) => {
@@ -58,12 +58,13 @@ export function createPacker() {
     const flags = out.flags || null;
     const msg = {
       city: [...out.statics.map((m) => cityMesh(m, 0)), ...out.near.map((m) => cityMesh(m, 85))], things: out.bag.map(thing), geos, tex,
-      hits: { segs: S, circles: C }, arcs: out.arcs, blocks: out.blocks, grounds: out.grounds, domes: out.domes, flags,
+      hits: { segs: S, circles: C }, arcs: out.arcs.map((q) => q.length).concat(NaN, ...out.arcs), blocks: out.blocks, grounds: out.grounds, flags,
       parked: w.parked, lamps: w.lamps,
       // 其他查得到的東西（測試、介面用）
       info: { start: w.start, spawns: w.spawns, dunBuilt: w.dunBuilt, shopStats: w.shopStats, lmAtlas: w.lmAtlas, streetSigns: w.streetSigns, backdrop: w.backdrop, railStat: w.railStat, riverStat: w.riverStat, lmProps: w.lmProps, drapeLog: w.drapeLog },
-      frames, bays: (w.shopBays || []).map(({ F, w: bw, id, h, y }) => ({ F: { ax: F.ax, az: F.az, tx: F.tx, tz: F.tz, nx: F.nx, nz: F.nz }, w: bw, id, h, y })),
+      frames, bays: give(Float64Array.from((w.shopBays || []).flatMap(({ F, w: bw, id, h, y = 0 }) => [F.ax, F.az, F.tx, F.tz, F.nx, F.nz, bw, id, h, y]))),
     };
+    msg.arcs = give(Float64Array.from(msg.arcs));
     return [msg, [...new Set(move)]];
   };
 }
@@ -94,6 +95,10 @@ export function createShelf(findTex) {
   };
   return shelf;
 }
+// 收到的整排數字 → 原本的樣子
+export const readPieces = (f) => { const o = []; for (let i = 0; i < f.length; i += 8) o.push({ start: f[i], count: f[i + 1], x0: f[i + 2], x1: f[i + 3], y0: f[i + 4], y1: f[i + 5], z0: f[i + 6], z1: f[i + 7], v: true, far: false, s: false }); return o; };
+export const readArcs = (f) => { const n = f.findIndex(Number.isNaN), o = []; for (let i = 0, k = n + 1; i < n; k += f[i++]) o.push([...f.subarray(k, k + f[i])]); return o; };
+export const readBays = (f) => { const o = []; for (let i = 0; i < f.length; i += 10) o.push({ F: { ax: f[i], az: f[i + 1], tx: f[i + 2], tz: f[i + 3], nx: f[i + 4], nz: f[i + 5] }, w: f[i + 6], id: f[i + 7], h: f[i + 8], y: f[i + 9] }); return o; };
 // 一包像素 → 貼圖（跟畫布做的貼圖一樣：上下顛倒、有縮小版）
 export function pixelTexture({ w, h, data }) {
   const t = new THREE.DataTexture(data && new Uint8Array(data.buffer, data.byteOffset, data.byteLength), w, h, THREE.RGBAFormat, THREE.UnsignedByteType);

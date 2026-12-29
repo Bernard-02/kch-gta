@@ -44,9 +44,13 @@ export async function fonts() {
 }
 
 // 載入畫面：k = 蓋城市做到哪裡（0～1）。讓瀏覽器有空把進度畫出來再繼續（分頁在背景時不等）
+// 背景工人蓋城市的時候（js/crew.js）：畫面這邊自己的工作只佔前面三成（own = 0.3，只報到「鋪馬路」），後面照工人回報的進度走
+let own = 1;
+export const stepShare = (v) => { own = v; };
 export async function step(k, text) {
+  if (window.KR_WORKER) return void self.postMessage({ step: k, text });
   performance.mark?.('kr:' + Math.round(k * 100));
   if (!L) return;
-  L.step(k, text);
+  if (own === 1 || k < 0.2) L.step(k * own, text);
   await new Promise((ok) => { const t = setTimeout(ok, 60); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); ok(); }, 0)); });
 }

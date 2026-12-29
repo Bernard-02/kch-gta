@@ -3,6 +3,7 @@
 
   dist/index.html          最前面塞了 tools/boot.js：頁面一打開就同時開始下載下面全部的檔案，畫出真的進度
   dist/g/app-<指紋>.js     全部的程式（js/main.js 和它用到的）用 esbuild 併成一個檔案
+  dist/g/worker-<指紋>.js  背景工人的開頭（js/worker.js，幾行；它再載入同一份 app）
   dist/d/<名字>-<指紋>.*   js/data/ 的地圖、模型、貼圖、字型
 
 檔名裡的指紋是照內容算的：內容沒變、檔名就不變，瀏覽器下載過的不用再下載（boot.js 存在 Cache Storage 裡）。第 32 版以前每一版整個資料夾換名字、
@@ -32,6 +33,10 @@ if used & untracked: sys.exit('這些檔案程式有用到、但還沒 git add�
 code = open(tmp + '/app.js', 'rb').read()
 app = f'g/app-{tag(code)}.js'
 open(os.path.join(dist, app), 'wb').write(code)
+if 'js/worker.js' in untracked: sys.exit('js/worker.js 還沒 git add')
+wcode = subprocess.run([ESB, '--minify', '--charset=utf8', '--target=es2020', '--format=esm', '--loader=js'], input=open(os.path.join(root, 'js/worker.js'), encoding='utf-8').read(), capture_output=True, text=True, check=True).stdout.encode()
+worker = f'g/worker-{tag(wcode)}.js'
+open(os.path.join(dist, worker), 'wb').write(wcode)
 
 # 資料
 FILES = {}
@@ -44,11 +49,11 @@ for p in sorted(glob.glob(os.path.join(root, 'js/data/*'))):
     FILES[f] = [out, len(b), 0 if f in LATER else 1]
 
 # 網頁
-boot = open(os.path.join(root, 'tools/boot.js'), encoding='utf-8').read()
-boot = subprocess.run([ESB, '--minify', '--charset=utf8', '--target=es2020', '--loader=js'], input=boot.replace('F = FILES,', 'F = ' + json.dumps(FILES, separators=(',', ':')) + ','), capture_output=True, text=True, check=True).stdout.strip()
 html = open(os.path.join(root, 'index.html'), encoding='utf-8').read()
-for a in ('src="js/main.js"', 'src="js/data/loading.jpg"', '>開發版<', '<script src="https://cdn.jsdelivr.net/npm/three@'): assert html.count(a) == 1, a
 three = re.search(r'<script src="(https://cdn\.jsdelivr\.net/npm/three@[^"]+)"', html).group(1)
+boot = open(os.path.join(root, 'tools/boot.js'), encoding='utf-8').read()
+boot = subprocess.run([ESB, '--minify', '--charset=utf8', '--target=es2020', '--loader=js'], input=boot.replace('F = FILES,', 'F = ' + json.dumps(FILES, separators=(',', ':')) + ',').replace('APP_JS', json.dumps(app)).replace('WORKER_JS', json.dumps(worker)).replace('THREE_JS', json.dumps(three)), capture_output=True, text=True, check=True).stdout.strip()
+for a in ('src="js/main.js"', 'src="js/data/loading.jpg"', '>開發版<', '<script src="https://cdn.jsdelivr.net/npm/three@'): assert html.count(a) == 1, a
 html, k = re.subn(r'<!--boot：.*?-->', lambda m: f'<script>{boot}</script>\n<link rel="preload" as="script" href="{three}">\n<link rel="modulepreload" href="{app}">', html)
 assert k == 1
 html = html.replace('src="js/main.js"', f'src="{app}"').replace('src="js/data/loading.jpg"', f'src="{FILES["loading.jpg"][0]}"').replace('>開發版<', f'>第 {n} 版<')

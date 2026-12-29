@@ -1211,7 +1211,7 @@ no_park += [[x, y, 6.0] for x, y in ((566, -371), (575, -372), (584, -373), (593
 
 # ---- 第 36 版：貓家族雕像到 Riverside Majestic（TAR 那一段的草地、花圃、停車場、樹）
 _bk = SLine(_cr(T_BANK))
-_off2 = lambda l, d: list(l.offset_curve(d, join_style=2).coords)             # noqa: E731
+_off2 = lambda l, d: list((lambda g: max(getattr(g, 'geoms', [g]), key=lambda q: q.length))(l.offset_curve(d, join_style=2)).coords)             # noqa: E731
 _hi, _ho = _off2(_bk, -2.9), _off2(_bk, -5.6)                                 # 銀行前面：路緣石 → 紅磚人行道 → 一條 2.7 公尺寬的灌木花圃 → 停車場
 BANK_LOT = SPoly([(312.4, -203.4), (309.8, -208.2), (302.2, -219.2), (297.4, -220.6), (297.0, -229.0), (299.6, -232.6), (312, -226.4), (325.4, -219.8), (345.0, -255.0), (361.6, -291.0), (367.0, -291.6), (371.4, -289.4), (367.9, -279.4), (370.0, -276.8), (374.6, -276.4), (372.0, -271.0)] + [q for q in _ho[::-1] if q[1] < -208.5] + [(325.4, -207.4), (320.6, -206.8)]).buffer(0)
 if BANK_LOT.geom_type != 'Polygon': BANK_LOT = max(BANK_LOT.geoms, key=lambda g: g.area)
@@ -1220,12 +1220,13 @@ _bed = SPoly(_hi + _ho[::-1]).buffer(0).difference(SPoly([(325.2, -205.6), (326.
 for g in getattr(_bed, 'geoms', [_bed]):
     if g.area > 3: parks.append({'p': flat([(round(x, 2), round(y, 2)) for x, y in g.simplify(0.05).exterior.coords[:-1]]), 'n': '', 'w': 0, 'h': [], 'g': 1, 'i': 1})
 # 停車格：靠花圃那一排斜的（車頭朝馬路、偏北）；北邊那塊：靠花圃一排、靠 Majestic 東牆一排、靠銀行北牆一排
-_bc = SLine(_off2(_bk, -8.3))
+_bc = SLine(_off2(_bk, -7.95))
 _pt = lambda y: min((q for q in (_bc.interpolate(k * 0.5) for k in range(int(_bc.length * 2)))), key=lambda q: abs(q.y - y))    # noqa: E731
 for _y0, _y1 in ((-212.5, -232.0), (-232.5, -248.0), (-248.5, -264.0)):
     _p, _q = _pt(_y0), _pt(_y1); lot_rows.append({'a': [round(_p.x, 2), round(_p.y, 2)], 'b': [round(_q.x, 2), round(_q.y, 2)], 'd': [0.342, 0.94], 'pitch': 3.55, 'len': 4.8, 'f': 86})
 lot_rows.append({'a': [313.6, -207.4], 'b': [306.0, -218.2], 'd': [-0.819, 0.574], 'pitch': 2.6, 'len': 4.8, 'f': 85})
 lot_rows.append({'a': [319.2, -220.6], 'b': [302.6, -229.0], 'd': [0.454, -0.891], 'pitch': 2.6, 'len': 4.8, 'f': 75})
+lot_rows.append({'a': [387.0, -181.0], 'b': [399.6, -176.9], 'd': [0.951, 0.309], 'pitch': 6.2, 'len': 2.0, 'f': 100, 'par': 1})      # 飯店門廊東邊，順著車道停兩台
 # 路邊順著停的車（街景：Majestic 前面從車道口一路停到圓屋，沒有格線）
 for _p, _q in (((255.6, -163.2), (234.6, -156.6)), ((271.0, -166.7), (257.0, -163.5)), ((297.6, -179.6), (280.0, -169.9))):
     _l = math.dist(_p, _q); lot_rows.append({'a': list(_p), 'b': list(_q), 'd': [round((_q[0] - _p[0]) / _l, 4), round((_q[1] - _p[1]) / _l, 4)], 'pitch': 5.9, 'len': 2.0, 'f': 84, 'par': 1})

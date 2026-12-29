@@ -9,7 +9,7 @@ import { ground, leaf } from './bazaar_median.js';
 const TAU = Math.PI * 2, rnd = (i, j = 0) => { const v = Math.sin(i * 127.1 + j * 311.7 + 5.1) * 43758.5453; return v - Math.floor(v); };
 const PLANTERS = [212.5, 221.5, 231, 248, 257.5, 275.5, 285, 303.5, 312.5];                                   // 細長分隔島上的灰石花槽（東座標；北座標照島的中線）
 const LAMPS = [[209.6, 0], [238.6, 0], [267.0, 0], [295.4, 0], [322.4, 0]];                              // 島上的雙臂燈桿（影子的位置：衛星圖）
-const LAMPS2 = [[338.3, -193.9, 0.9, -0.4, 1], [357.7, -189.9, 0.95, -0.3, 0], [336.6, -215.7, 0.46, -0.89, 0], [351.4, -247.2, 0.46, -0.89, 0], [387.0, -197.2, 0.97, -0.22, 0]];   // 其他的：東, 北, 路的方向, 是不是灰色的
+const LAMPS2 = [[338.3, -193.9, 0.9, -0.4, 1], [357.7, -189.9, 0.95, -0.3, 0], [337.1, -215.6, 0.46, -0.89, 0], [352.8, -247.6, 0.46, -0.89, 0], [387.0, -197.2, 0.97, -0.22, 0]];   // 其他的：東, 北, 路的方向, 是不是灰色的
 
 // 折線：沿線 s 公尺的點、方向、往左 off
 export const track = (f) => {
@@ -26,8 +26,8 @@ export function shrubs(kit) {
   const { w, V, K, N, lv, at } = ground(kit);
   const su = partUV(PARTS.SHRUB);
   return (x, y, r, h, id, o = {}) => {
-    const Q = K(x, y, 'hedge'), CD = N(x, y, 'leaf'), LF = N(x, y, 'awn'), y0 = lv(x, y) + (o.lift || 0), tn = o.tint || WHITE, sg = r > 0.75 ? 12 : 10, amp = o.amp ?? 0.13;
-    const prof = o.lift ? [[0.02, 0], [0.62, 0.1], [0.96, 0.36], [1, 0.56], [0.82, 0.83], [0.42, 0.97], [0, 1]] : o.cone ? [[0.86, 0], [1, 0.16], [0.86, 0.42], [0.55, 0.72], [0.24, 0.94], [0, 1]] : [[0.88, 0], [1.02, 0.28], [0.97, 0.55], [0.76, 0.8], [0.42, 0.96], [0, 1]];
+    const Q = K(x, y, 'hedge'), CD = N(x, y, 'leaf'), LF = N(x, y, 'awn'), y0 = lv(x, y) + (o.lift || 0), vv = 0.62 + 0.3 * rnd(id, 90), t0 = o.tint || WHITE, tn = { r: t0.r * vv * (0.92 + 0.2 * rnd(id, 91)), g: t0.g * vv, b: t0.b * vv }, sg = r > 0.75 ? 16 : 13, amp = o.amp ?? 0.13;
+    const prof = o.lift ? [[0.02, 0], [0.62, 0.1], [0.96, 0.36], [1, 0.56], [0.82, 0.83], [0.42, 0.97], [0, 1]] : o.cone ? [[0.86, 0], [1, 0.16], [0.86, 0.42], [0.55, 0.72], [0.24, 0.94], [0, 1]] : [[0.86, 0], [0.99, 0.16], [1.02, 0.36], [0.95, 0.58], [0.78, 0.78], [0.5, 0.93], [0.24, 0.985], [0, 1]];
     const m = prof.length, bump = (i, j) => 1 + amp * (Math.sin(id + i * 2 + j * 1.7) * 0.6 + (rnd(id * 17 + (i % sg), j) - 0.5) * 1.1);
     const at3 = (i, j) => { const a = TAU * (i % sg) / sg + id, [q, t] = prof[j], n = j === m - 1 ? 1 : bump(i % sg, j); return [x + Math.cos(a) * r * q * n, y0 + h * t * (j ? 0.95 + 0.1 * rnd(id * 7 + (j === m - 1 ? 0 : i % sg), j + 20) : 1) - (j || o.lift ? 0 : 0.12), -y + Math.sin(a) * r * q * n]; };
     const run = [0]; for (let j = 1; j < m; j++) run.push(run[j - 1] + Math.hypot((prof[j][0] - prof[j - 1][0]) * r, (prof[j][1] - prof[j - 1][1]) * h));
@@ -36,8 +36,8 @@ export function shrubs(kit) {
     for (let j = 0; j < m - 1; j++) for (let i = 0; i < sg; i++) { const a = s0 + j * (sg + 1) + i, b = a + sg + 1; Q.i.push(a + 1, a, b); if (j < m - 2) Q.i.push(a + 1, b, b + 1); }
     // 表面：一片片小樹叢貼片（輪廓才不會是平滑的球）、細葉片、花
     const on = (v, a) => { let j = 1; while (j < m - 1 && prof[j][1] < v) j++; const p0 = prof[j - 1], p1 = prof[j], t = (v - p0[1]) / (p1[1] - p0[1] || 1), q = (p0[0] + (p1[0] - p0[0]) * t) * r; return [x + Math.cos(a) * q, y0 + h * v * 0.97, -y + Math.sin(a) * q]; };
-    const cards = Math.round((o.dense || 9) * r * (r + h) * 1.1);
-    for (let i = 0; i < cards; i++) { const v = 0.1 + 0.86 * rnd(i, id + 60), a = i * 2.39996 + id * 1.3, b = on(v, a), e = 0.17 + 0.1 * rnd(i, id + 61), c = Math.cos(a), d = Math.sin(a), out = 0.06 + 0.12 * (1 - v), k = (0.55 + 0.6 * v) * (0.8 + 0.4 * rnd(i, id + 62)); CD.quad([b[0] + d * e, b[1] - e * 0.7, b[2] - c * e], [b[0] - d * e, b[1] - e * 0.7, b[2] + c * e], [b[0] - d * e + c * out, b[1] + e, b[2] + c * e + d * out], [b[0] + d * e + c * out, b[1] + e, b[2] - c * e + d * out], su, tn, [k * 0.8, k * 0.8, k * 1.1, k * 1.1], [c * 0.6, 0.8, d * 0.6]); }
+    const cards = Math.round((o.dense || 30) * r * (r + h) * 1.1), ct = { r: tn.r * 3.3, g: tn.g * 1.85, b: tn.b * 2.5 }, big = o.loose ? 1.45 : 1;
+    for (let i = 0; i < cards; i++) { const v = 0.1 + 0.86 * rnd(i, id + 60), a = i * 2.39996 + id * 1.3, b = on(v, a), e = (0.11 + 0.08 * rnd(i, id + 61)) * big, c = Math.cos(a), d = Math.sin(a), out = (0.09 + 0.12 * (1 - v)) * big, k = (0.55 + 0.6 * v) * (0.8 + 0.4 * rnd(i, id + 62)); CD.quad([b[0] + d * e, b[1] - e * 0.7, b[2] - c * e], [b[0] - d * e, b[1] - e * 0.7, b[2] + c * e], [b[0] - d * e + c * out, b[1] + e, b[2] + c * e + d * out], [b[0] + d * e + c * out, b[1] + e, b[2] - c * e + d * out], su, ct, [k * 0.8, k * 0.8, k * 1.1, k * 1.1], [c * 0.6, 0.8, d * 0.6]); }
     if (o.fl) for (let i = 0; i < Math.round(16 * r * (r + h)); i++) { const b = on(0.25 + 0.73 * rnd(i, id), i * 2.39996 + id + 1); ball(LF, at(b[0], -b[2]), 0, b[1] + 0.03, 0, 0.055 + 0.03 * rnd(i, 8), 0.045, 0.055 + 0.03 * rnd(i, 9), o.fl[i % o.fl.length], 5, 2); }
     if (o.lift) rod(K(x, y, 'prop'), V(x, y, -0.1), V(x, y, o.lift + 0.15), 0.05, 0.04, C('#6a5a45'), { seg: 5 });
     if (!o.free) w.addCircle(x, -y, Math.max(0.12, o.lift ? 0.14 : r * 0.8));
@@ -108,15 +108,15 @@ export default function build(site, kit) {
   // 西北那塊：開花的矮灌木、三棵圓球小樹、一棵黃綠葉的樹
   for (const [i, x, y, r, h, t, fl] of [[1, 334.7, -193.9, 0.62, 0.7, 0], [2, 335.9, -194.9, 0.75, 0.85, 1, PK], [3, 337.3, -194.0, 0.8, 0.95, 0], [4, 337.4, -196.2, 0.85, 1.0, 0], [5, 338.9, -195.3, 0.78, 0.9, 2], [6, 338.7, -198.1, 0.8, 0.95, 1, PK], [7, 340.4, -196.3, 0.8, 0.92, 0], [8, 340.2, -198.0, 0.62, 0.75, 2, IX], [9, 336.4, -193.4, 0.5, 0.6, 1, IX]]) bush(x, y, r, h, i * 7 + 1, { tint: [{ r: 0.55, g: 0.64, b: 0.55 }, { r: 0.7, g: 0.78, b: 0.62 }, { r: 1.05, g: 0.95, b: 0.5 }][t], fl });
   for (const [i, x, y, r] of [[1, 336.8, -195.3, 0.62], [2, 339.4, -196.8, 0.7], [3, 339.0, -199.2, 0.6]]) bush(x, y, r, r * 1.75, i * 13 + 60, { lift: 0.75, amp: 0.07, tint: { r: 0.52, g: 0.62, b: 0.52 } });
-  bush(341.3, -196.6, 0.75, 1.7, 131, { lift: 1.1, amp: 0.22, tint: { r: 1.2, g: 1.05, b: 0.45 }, dense: 16 });
+  bush(341.3, -196.6, 0.75, 1.7, 131, { lift: 1.1, amp: 0.22, tint: { r: 1.2, g: 1.05, b: 0.45 }, dense: 26 });
   // 東尖：前面整排變葉木、紅朱蕉，後面一棵大林投、一棵小盆景樹；邊上一圈深色石頭
-  pandan(359.6, -204.0, 2.3, 1.75, 3);
-  { let id = 200; for (const [x, y, k] of [[358.4, -201.9, 0], [359.5, -202.3, 1], [360.6, -202.7, 0], [361.7, -203.1, 1], [362.8, -203.4, 0], [358.1, -203.0, 1], [361.0, -203.8, 1], [362.2, -204.4, 0], [361.0, -205.2, 1], [359.6, -206.0, 0], [358.5, -206.4, 1], [358.2, -204.9, 0]]) { id += 7; strappy(x, y, k ? 0.5 : 0.62, 44, k ? YEL : RED, id, 0.055, 1.1); } }
-  bush(357.9, -205.7, 0.55, 0.85, 301, { lift: 0.9, amp: 0.25, tint: { r: 0.5, g: 0.6, b: 0.5 } });
-  for (let i = 0; i < 9; i++) { const t = i / 8, x = 358.0 + 6.0 * t, y = -201.25 - 2.25 * t; ball(K(x, y, 'prop'), at(x, y), 0, lv(x, y) + 0.08, 0, 0.36, 0.2, 0.2, C(i % 2 ? '#4a3f40' : '#5a4c4c'), 6, 3); }
+  { let id = 200; for (const [x, y, k] of [[358.4, -201.9, 0], [359.5, -202.3, 1], [360.6, -202.7, 0], [361.7, -203.1, 1], [362.8, -203.4, 0], [358.1, -203.0, 1], [361.0, -203.8, 1], [362.2, -204.4, 0], [361.0, -205.2, 1], [359.6, -206.0, 0], [358.5, -206.4, 1], [358.2, -204.9, 0]]) { id += 7; strappy(x, y, k ? 0.46 : 0.54, 46, k ? YEL : RED, id, 0.055, 1.1); } }
+  bush(358.5, -206.8, 0.5, 0.75, 301, { lift: 0.55, amp: 0.25, tint: { r: 0.5, g: 0.6, b: 0.5 } });
+  for (let i = 0; i < 20; i++) { const t = i / 19, x = 357.9 + 6.2 * t, y = -201.2 - 2.3 * t; ball(K(x, y, 'prop'), at(x, y), 0, lv(x, y) + 0.05, 0, 0.17 + 0.06 * rnd(i, 3), 0.13 + 0.08 * rnd(i, 4), 0.14, shade(C(i % 2 ? '#3a3233' : '#4a3f40'), 0.75), 5, 2); }
   // 南尖：黃葉、紅朱蕉、兩叢圓丘
   { let id = 330; for (const [x, y, k] of [[347.6, -213.7, 0], [348.9, -213.9, 1], [350.2, -214.1, 0], [351.6, -214.3, 1], [352.4, -214.6, 0], [348.6, -215.3, 1], [351.4, -215.8, 1], [350.3, -217.5, 0], [349.5, -216.9, 1]]) { id += 5; strappy(x, y, k ? 0.5 : 0.6, 40, k ? YEL : RED, id, 0.055, 1.0); } }
-  bush(350.0, -215.6, 0.75, 0.95, 380, { tint: { r: 0.9, g: 0.85, b: 0.5 } });
+  pandan(351.6, -215.0, 2.3, 1.7, 3);                                                                  // 街景裡貓的左邊那棵大的在南尖，不擋住貓
+  bush(349.4, -215.9, 0.6, 0.8, 380, { tint: { r: 0.9, g: 0.85, b: 0.5 } });
 
   // ================================================================ 銀行前面：沿路緣石的銀灰直條欄杆，中間一個缺口
   {
@@ -129,17 +129,19 @@ export default function build(site, kit) {
         w.addSeg(p.x, -p.y, q.x, -q.y, false, lv(p.x, p.y) + (kit.baseY || 0) - 1, lv(p.x, p.y) + (kit.baseY || 0) + 1.5); });
     }
     // 花圃：圓球、圓丘、黃綠葉（金露花）、紅褐色的方籬。o：離路緣石多遠（2.9～5.6 是花圃）
-    const TN = [{ r: 0.55, g: 0.66, b: 0.58 }, { r: 0.72, g: 0.8, b: 0.66 }, { r: 1.2, g: 1.05, b: 0.5 }, { r: 0.85, g: 0.86, b: 0.6 }], put = (x, y, r, h, id, o) => { if (!w.sunk(x, -y)) bush(x, y, r, h, id, o); };
-    const skip = [bank.near(325.6, -200.2), bank.near(331.8, -205.6)];                                        // 往停車場的水泥小路
-    let id = 500; for (let s = bank.near(324.2, -199.2); s < bank.len - 1.2; s += 0) {
-      const u = rnd(id, 1), v = rnd(id, 2), r = 0.62 + 0.5 * u, far = s < sX, k = far ? 0.25 : 0; id++;
-      if (s > skip[0] - 0.4 && s < skip[1] - 1.6) { s = skip[1] - 1.5; continue; }
+    const TN = [{ r: 0.56, g: 0.68, b: 0.6 }, { r: 0.7, g: 0.8, b: 0.62 }, { r: 1.45, g: 1.2, b: 0.5 }], put = (x, y, r, h, id, o) => { if (!w.sunk(x, -y)) bush(x, y, r, h, id, o); };
+    const skip = [bank.near(326.0, -200.4), bank.near(333.6, -208.2)];                                        // 往停車場的水泥小路
+    let id = 500; for (let s = bank.near(324.2, -199.2); s < bank.len - 1.2;) {
+      const u = rnd(id, 1), v = rnd(id, 2), far = s < sX, kd = [0, 1, 2, 0, 3, 1, 2, 0, 1, 3][Math.floor(rnd(id, 3) * 10)]; id++;
+      if (s > skip[0] - 0.8 && s < skip[1]) { s = skip[1] + 0.05; continue; }
       const bx = s > bank.near(349.0, -236.4) && s < bank.near(350.8, -240.4);                                // 這一段是紅褐色的方籬（下面另外做）
-      if (!bx) { const p = bank.at(s, -(3.75 + 0.2 * v)); put(p.x, p.y, r + k * 0.4, (r + k) * (1.15 + 0.4 * v), id, { tint: TN[Math.floor(rnd(id, 3) * 4)], fl: far && v < 0.45 ? IX : null }); }
-      const q = bank.at(s + r * 0.7, -(5.0 + 0.15 * v)); if (v < 0.8) put(q.x, q.y, 0.55 + 0.25 * v + k * 0.5, 0.75 + 0.35 * u + k, id + 900, { tint: TN[Math.floor(rnd(id, 4) * 4)] });
+      // 前排：0 修圓的深綠球、1 蓬鬆的灌木、2 黃綠葉叢、3 開紅花的矮叢
+      const r = [0.62 + 0.5 * u, 0.7 + 0.35 * u, 0.6 + 0.35 * u, 0.6 + 0.2 * u][kd] + (far ? 0.2 : 0), h = [1.25, 1.1, 0.95, 0.75][kd] * r * (0.9 + 0.35 * v);
+      if (!bx) { const p = bank.at(s, -(3.75 + 0.25 * v)); put(p.x, p.y, r, h, id, kd === 0 ? { tint: TN[0], amp: 0.07 } : { tint: TN[kd === 3 ? 1 : kd], amp: 0.24, loose: 1, fl: kd === 3 ? IX : null }); }
+      const k2 = Math.floor(rnd(id, 5) * 3), q = bank.at(s + r * 0.7, -(5.0 + 0.15 * v)); if (v < 0.85) put(q.x, q.y, 0.5 + 0.3 * v + (far ? 0.35 : 0), 0.85 + 0.45 * u + (far ? 0.5 : 0), id + 900, { tint: TN[k2], amp: k2 ? 0.24 : 0.09, loose: k2 });
       s += r * 1.5 + 0.12;
     }
-    { const p = bank.at(bank.near(345.0, -229.4), -4.4); put(p.x, p.y, 1.0, 2.3, 801, { cone: 1, tint: TN[0] }); const q = bank.at(bank.near(343.2, -225.7), -4.5); put(q.x, q.y, 1.25, 2.0, 802, { tint: TN[0] }); const t = bank.at(bank.near(340.2, -220.0), -4.4); put(t.x, t.y, 1.1, 1.7, 803, { tint: TN[2] }); }
+    { const p = bank.at(bank.near(345.0, -229.4), -4.4); put(p.x, p.y, 1.0, 2.3, 801, { cone: 1, tint: TN[0] }); const q = bank.at(bank.near(343.2, -225.7), -4.5); put(q.x, q.y, 1.25, 2.0, 802, { tint: TN[0] }); const t = bank.at(bank.near(340.2, -220.0), -4.4); put(t.x, t.y, 1.1, 1.6, 803, { tint: TN[2], amp: 0.22, loose: 1 }); }
     { // 紅褐色的方籬
       const a = bank.at(bank.near(349.0, -236.6), -3.7), b = bank.at(bank.near(350.8, -240.2), -3.7), L = Math.hypot(b.x - a.x, b.y - a.y), F = fr(a.x, a.y, (b.x - a.x) / L, (b.y - a.y) / L), g = lv(a.x, a.y), H = K(a.x, a.y, 'hedge'), tn = { r: 1.55, g: 0.66, b: 0.6 }, m = 7;
       for (let i = 0; i < m; i++) { const x0 = L * i / m, x1 = L * (i + 1) / m, j = (k, q) => 0.04 * (rnd(k, q) - 0.5), y1 = (k) => g + 0.95 + j(k, 5), z = 0.5; const f = (P, uv, k) => fan(H, P.map((p) => F.p(...p)), tn, k, uv), U = (x) => x / 0.8;
@@ -159,9 +161,14 @@ export default function build(site, kit) {
 
   // ================================================================ Grand Margherita 前面
   { // 一排羅比親王海棗：矮矮的褐色樹幹、細羽狀葉往外彎
-    const pf = partUV(PARTS.FROND), FT = { r: 1.75, g: 1.8, b: 1.35 };
+    const pf = partUV(PARTS.FROND), FT = { r: 2.5, g: 2.3, b: 1.6 };
     const frond = (B, p, a, len, e0, k, dr, wd) => { const c = Math.cos(a), s = Math.sin(a), v = [0, 0.34, 0.67, 1], d = len / 3; let o = p, el = e0; for (let q = 0; q < 3; q++) { const n = [o[0] + c * Math.cos(el) * d, o[1] + Math.sin(el) * d, o[2] + s * Math.cos(el) * d], u0 = pf[1] + (pf[3] - pf[1]) * v[q], u1 = pf[1] + (pf[3] - pf[1]) * v[q + 1], y = wd * 0.35; B.quad([o[0] - s * wd, o[1] - y, o[2] + c * wd], [o[0] + s * wd, o[1] - y, o[2] - c * wd], [n[0] + s * wd, n[1] - y, n[2] - c * wd], [n[0] - s * wd, n[1] - y, n[2] + c * wd], [pf[0], u0, pf[2], u1], FT, [k * 0.8, k * 0.8, k * 1.08, k * 1.08], [0, 1, 0]); o = n; el -= dr; } };
-    const palm = (x, y, h, id) => { const Q = K(x, y, 'prop'), B = K(x, y, 'leaf'), le = (rnd(id, 1) - 0.5) * 0.3, top = V(x + le, y, h), tc = C('#6b5640'); cyl(Q, at(x, y), 0, 0, 0.12, 0.09, lv(x, y) - 0.1, lv(x, y) + h * 0.55, tc, { seg: 7, m: 0 }); rod(Q, V(x, y, h * 0.5), top, 0.095, 0.13, tc, { seg: 7 }); for (let i = 0; i < 34; i++) { const t = i / 34; frond(B, [top[0], top[1] + 0.02, top[2]], i * 2.4 + id, 1.35 + 0.35 * rnd(i, id), -0.1 + 1.45 * t, 0.7 + 0.35 * rnd(i, id + 2), 0.5 + 0.12 * (1 - t), 0.3); } w.addCircle(x, -y, 0.2); };
+    const palm = (x, y, h, id) => { const Q = K(x, y, 'prop'), B = K(x, y, 'leaf'), top = V(x, y, h), tc = C('#6b5640'); const nr = Math.round(h / 0.085), pr = [[0.15, lv(x, y) - 0.1]]; for (let i = 0; i <= nr; i++) { const t = i / nr, b = 0.085 + 0.05 * t + 0.03 * (1 - t) ** 3, y1 = lv(x, y) + h * t; pr.push([b + 0.028 + 0.012 * rnd(i, id), y1], [b, y1 + 0.03]); } lathe(Q, at(x, y), 0, 0, pr, tc, { seg: 8, k: (j) => (j % 2 ? 1.1 : 0.55) }); for (let i = 0; i < 14; i++) { const a = i * 2.4, z = h * (0.72 + 0.26 * i / 14), c = Math.cos(a), d = Math.sin(a), p = V(x, y, z); rod(N(x, y, 'prop'), [p[0] + c * 0.1, p[1], p[2] + d * 0.1], [p[0] + c * 0.2, p[1] + 0.12, p[2] + d * 0.2], 0.022, 0.012, C('#8a7350'), { seg: 3 }); } for (let i = 0; i < 18; i++) { const t = i / 18; frond(B, [top[0], top[1] + 0.02, top[2]], i * 2.4 + id, 1.3 + 0.3 * rnd(i, id), -0.2 + 1.5 * t, 0.7 + 0.4 * rnd(i, id + 2), 0.66 + 0.16 * (1 - t), 0.13); }
+      const LN = N(x, y, 'awn'), ol = [C('#63803a'), C('#76903f'), C('#547034')]; for (let i = 0; i < 28; i++) {
+        const t = i / 28, a = i * 2.4 + id + 0.7, len = 1.35 + 0.4 * rnd(i, id + 6), c = Math.cos(a), d = Math.sin(a), n = 5, kc = 0.72 + 0.4 * t + 0.2 * rnd(i, id + 7), cl = ol[i % 3]; let o = [top[0], top[1] + 0.03, top[2]], el = -0.1 + 1.45 * t;
+        for (let q = 0; q < n; q++) { const L = len / n, e = [o[0] + c * Math.cos(el) * L, o[1] + Math.sin(el) * L, o[2] + d * Math.cos(el) * L]; fan(LN, [[o[0] - d * 0.012, o[1], o[2] + c * 0.012], [o[0] + d * 0.012, o[1], o[2] - c * 0.012], e], cl, kc * 1.1);
+          for (let g = q ? 0 : 1; g < 3; g++) for (const sd of [-1, 1]) { const f = g / 3, p = [0, 1, 2].map((u) => o[u] + (e[u] - o[u]) * f), wl = 0.3 * Math.sin(Math.PI * (0.18 + 0.72 * (q + f) / n)), b = 0.016; fan(LN, [[p[0] - c * b, p[1], p[2] - d * b], [p[0] + c * b, p[1], p[2] + d * b], [p[0] + c * wl * 0.55 - d * sd * wl, p[1] + Math.sin(el) * wl * 0.4 - wl * 0.38, p[2] + d * wl * 0.55 + c * sd * wl]], cl, kc * (0.85 + 0.3 * rnd(g + q * 3, i + sd))); }
+          o = e; el -= 0.36 + 0.14 * rnd(i, id + 8); } } w.addCircle(x, -y, 0.2); };
     for (let i = 0; i < 10; i++) { const t = i / 9; palm(357.2 + 13.2 * t, -185.5 - 3.9 * t + 0.25 * (rnd(i, 3) - 0.5), 1.15 + 0.5 * rnd(i, 4), i * 3 + 1); }
     for (const [i, x, y] of [[0, 376.6, -191.1], [1, 379.4, -191.9], [2, 383.0, -192.4]]) palm(x, y, 1.0 + 0.3 * i, 71 + i);
     pandan(359.6, -188.3, 2.6, 1.7, 9); { const fu = partUV(PARTS.FAN), B = K(375.4, -190.4, 'leaf'); for (let i = 0; i < 26; i++) { const a = i * 2.4, e = 0.15 + 1.25 * (i / 26), l = 1.5 + 0.3 * rnd(i, 5), c = Math.cos(a), d = Math.sin(a), p = V(375.4, -190.4, 0.25), q = [p[0] + c * Math.cos(e) * l * 0.55, p[1] + Math.sin(e) * l * 0.75, p[2] + d * Math.cos(e) * l * 0.55], w0 = 0.62, u = [Math.cos(e - 0.5) * c, Math.sin(e - 0.5), Math.cos(e - 0.5) * d]; rod(N(375.4, -190.4, 'prop'), p, q, 0.014, 0.01, C('#7f8f52'), { seg: 3 }); B.quad([q[0] + d * w0, q[1], q[2] - c * w0], [q[0] - d * w0, q[1], q[2] + c * w0], [q[0] - d * w0 + u[0] * 1.1, q[1] + u[1] * 1.1, q[2] + c * w0 + u[2] * 1.1], [q[0] + d * w0 + u[0] * 1.1, q[1] + u[1] * 1.1, q[2] - c * w0 + u[2] * 1.1], fu, { r: 1.4, g: 1.45, b: 1.1 }, [0.75, 0.75, 1.1, 1.1], [0, 1, 0]); } w.addCircle(375.4, 190.4, 0.5); }                                                // 右邊一大叢扇葉的

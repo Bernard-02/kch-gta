@@ -162,8 +162,8 @@ export default function build(site, kit) {
     const l = E([XS, Z1], [CL, Z1]), r = E([CR, Z1], [X, Z1]);
     pier(l, 0, 0.75); bay(l, 0.75, l.w - 0.45, LO, UP); pier(l, l.w - 0.45, l.w); pier(r, 0, 0.45); bay(r, 0.45, r.w - 0.75, LO, UP); pier(r, r.w - 0.75, r.w);
     for (const e of [l, r]) { e.G.box(P, 0, e.w, 5.66, 5.82, 0, 0.75, white, 'ftdlr'); }
-    panel(S, r.G, 1.6, r.w - 0.9, 4.72, 5.36, 0.02, kit.label('QUALITY CONCRETE HOLDINGS BERHAD', { w: r.w - 2.5, h: 0.64, bg: '#eceeed', fg: '#23272b', px: 62 }));                          // 素面招牌板
-    const rr = E([XF, ZE], [XE, ZE]); { const a = 27.0 - XF, b = 36.0 - XF, y0 = EB + 0.12, y1 = ET - 0.1; rr.G.box(nw, a, b, y0, y1, 0, 0.14, paint('#d9dcdc', 1.3), 'ftdlr'); panel(S, rr.G, a + 0.06, b - 0.06, y0 + 0.05, y1 - 0.05, 0.155, kit.label('QUALITY CONCRETE HOLDINGS BERHAD', { w: 8.88, h: y1 - y0 - 0.1, bg: '#d8dbdb', fg: '#23272b', px: 62 })); }
+    panel(S, r.G, 1.6, r.w - 0.9, 4.72, 5.36, 0.02, kit.label('QUALITY CONCRETE HOLDINGS BERHAD', { w: r.w - 2.5, h: 0.64, bg: '#eceeed', fg: '#23272b', px: 62 }), shade({ r: 1, g: 1, b: 1 }, 1.6));                          // 素面招牌板
+    const rr = E([XF, ZE], [XE, ZE]); { const a = 27.0 - XF, b = 36.0 - XF, y0 = EB + 0.12, y1 = ET - 0.1; rr.G.box(nw, a, b, y0, y1, 0, 0.14, paint('#d9dcdc', 1.3), 'ftdlr'); panel(S, rr.G, a + 0.06, b - 0.06, y0 + 0.05, y1 - 0.05, 0.155, kit.label('QUALITY CONCRETE HOLDINGS BERHAD', { w: 8.88, h: y1 - y0 - 0.1, bg: '#d8dbdb', fg: '#23272b', px: 62 }), shade({ r: 1, g: 1, b: 1 }, 1.7)); }
     { const G = r.G, a = r.w - 2.35, b = r.w - 0.95; G.box(nw, a, b, 1.15, 4.35, -0.36, -0.05, paint('#e9ebea', 1.5), 'flrt'); G.box(n, a + 0.1, b - 0.1, 3.95, 4.2, -0.05, -0.02, C('#5a2a2a'), 'fblrtd', 0); G.box(n, a - 0.12, a - 0.02, 1.15, 4.35, -0.35, -0.02, white, 'flr', 0); }   // 白色門板、上面一條深紅小牌
     // 門口的矮牆花台和樹籬
     for (const [a, b] of [[-37, -33.6], [-16.4, -10.4], [7.4, 13.2], [30.0, 37]]) { box(P, F, a, b, -1.5, 1.05, 11.9, 12.5, white, 'fblrt'); { const HG = site.K('hedge'), m = Math.max(2, Math.round((b - a) / 0.6)), z0 = 11.72, z1 = 12.42, H = (i) => 1.62 + 0.22 * rnd(i, a), X = (i) => a + 0.12 + (b - a - 0.24) * i / m; for (let i = 0; i < m; i++) { if (rnd(i, a + 3) < 0.12) continue; const x0 = X(i), x1 = X(i + 1), h = H(i), u0 = x0 / 0.8, u1 = x1 / 0.8, q = (p, uv, k) => fan(HG, p.map((v) => F.p(...v)), { r: 0.85, g: 0.95, b: 0.85 }, k, uv); q([[x0, 1.02, z1], [x1, 1.02, z1], [x1, h, z1 - 0.06], [x0, h, z1 - 0.06]], [[u0, 0], [u1, 0], [u1, 0.8], [u0, 0.8]], [0.6, 0.6, 1.05, 1.05]); q([[x0, h, z1 - 0.06], [x1, h, z1 - 0.06], [x1, h, z0], [x0, h, z0]], [[u0, 0], [u1, 0], [u1, 0.9], [u0, 0.9]], 1.15); q([[x1, 1.02, z0], [x0, 1.02, z0], [x0, h, z0], [x1, h, z0]], [[u1, 0], [u0, 0], [u0, 0.8], [u1, 0.8]], 0.7); q([[x0, 1.02, z0], [x0, 1.02, z1], [x0, h, z1 - 0.06], [x0, h, z0]], [[0, 0], [0.9, 0], [0.9, 0.8], [0, 0.8]], 0.8); q([[x1, 1.02, z1], [x1, 1.02, z0], [x1, h, z0], [x1, h, z1 - 0.06]], [[0, 0], [0.9, 0], [0.9, 0.8], [0, 0.8]], 0.8); } } site.solid(a, b, 11.9, 12.5); }
@@ -208,6 +208,7 @@ export default function build(site, kit) {
       skyline(P, e.G, st, -0.42, 0, white, { back: true });
       // 往裡第二片（退後 1.3 公尺的那一片只有兩頭）：從斜的角度看得到前後兩道翹角
       for (const f of [0, 1]) { const q = horn.slice(0, 7).map(([x, t, b]) => (f ? [L - x, t - 0.1, b] : [x, t - 0.1, b])); skyline(P, e.G, f ? q.reverse() : q, -1.75, -1.3, white, { back: true }); }
+      for (const f of [0, 1]) { const q = horn.slice(1, 7).map(([x, t, b]) => (f ? [L - x - 0.22, t - 0.22, b + 0.12] : [x + 0.22, t - 0.22, b + 0.12])); skyline(P, e.G, f ? q.reverse() : q, -1.32, -0.4, white); }   // 前後兩片中間填實（往裡凹一點）
       const a = x0 + 1.4, b = x1 - 1.4;                                                                                              // 兩側往牆邊收的簷板、頂板、底板
       for (const [p, q] of [[[a, Z1 - 0.6], [a, CZ - 0.42]], [[b, CZ - 0.42], [b, Z1 - 0.6]]]) { const s1 = E(p, q), s2 = E(q, p); face(P, s1.G, 0, s1.w, CB, CT, white, 0, 0.95); face(P, s2.G, 0, s2.w, CB, CT, white, -0.3, 0.7); fan(P, [s1.G.p(0, CT, 0), s1.G.p(s1.w, CT, 0), s1.G.p(s1.w, CT, -0.3), s1.G.p(0, CT, -0.3)], white, 0.97); fan(P, [s1.G.p(0, CB, -0.3), s1.G.p(s1.w, CB, -0.3), s1.G.p(s1.w, CB, 0), s1.G.p(0, CB, 0)], white, 0.55); }
       flat(P, [[a + 0.3, CZ - 0.42], [b - 0.3, CZ - 0.42], [b - 0.3, Z1 - 0.6], [a + 0.3, Z1 - 0.6]], 6.85, soff, 0.9);
@@ -219,7 +220,8 @@ export default function build(site, kit) {
     }
     // 中間那座：深藍招牌，字偏左
     const [x0, x1] = blocks[1], e = E([x0, CZ], [x1, CZ]), a = 1.7, b = x1 - x0 - 1.7, y0 = CB + 0.08, y1 = CT + 0.12;
-    e.G.box(GL, a, b, y0, y1, 0, 0.2, navy, 'flrtd', 0); panel(S, e.G, a + 0.9, a + 8.4, y0 + 0.16, y1 - 0.16, 0.215, kit.label('standard chartered', { w: 7.5, h: y1 - y0 - 0.32, bg: '#1d2f52', fg: '#f3f5f7', px: 62 }));
+    const W0 = b - a, H0 = y1 - y0, uv = kit.art(W0 * 52, H0 * 52, (c, W, H) => { c.fillStyle = '#1d2f5a'; c.fillRect(0, 0, W, H); c.fillStyle = '#f3f5f7'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `600 ${H * 0.62}px "Barlow Condensed", "Arial Narrow", sans-serif`; c.fillText('standard chartered', W * 0.42, H * 0.5, W * 0.62); });
+    e.G.box(Q, a, b, y0, y1, 0, 0.2, C('#1d2f5a'), 'lrtd', 0); panel(S, e.G, a, b, y0, y1, 0.2, uv, shade({ r: 1, g: 1, b: 1 }, 1.25));
   }
   [P, nw].forEach((B, i) => { for (let k = u0[i]; k < B.u.length; k++) B.u[k] *= 0.0008; });
 

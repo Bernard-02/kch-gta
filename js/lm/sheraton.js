@@ -257,14 +257,10 @@ export default function build(site, kit) {
   }
 
   // ---- 門前：旗桿和旗子、花台
-  const stripe = (x, z, y, w, h, off, col) => fan(na, [F.p(x, y, z + off), F.p(x + w, y - 0.12 * w, z + off), F.p(x + w, y + h - 0.12 * w, z + off), F.p(x, y + h, z + off)], col);
-  const red = C('#c4202c'), wht = C('#f2f2ee'), navy = C('#1d2f7a'), gold = C('#f2c21b'), blk = C('#17181a');
+  const gold = C('#f2c21b');
   [-18.4, -16.4, -14.4].forEach((x, i) => {
     const z = 13.7; cyl(Q, F, x, z, 0.07, 0.045, 0.45, 9.4, C('#e4e6e4'), { seg: 6, m: 0 }); cyl(n, F, x, z, 0.1, 0.1, 9.4, 9.55, gold, { seg: 6, m: 0, top: true, bottom: true });
-    const fx = x + 0.06, y = 8.1, H = 1.1, W = 1.75;
-    if (i === 1) { for (let q = 0; q < 8; q++) stripe(fx, z, y + H * q / 8, W, H / 8, 0, q % 2 ? red : wht); for (const o of [-0.015, 0.015]) { stripe(fx, z, y + H * 0.45, W * 0.5, H * 0.55, o, navy); stripe(fx + 0.3, z, y + H * 0.6, 0.3, 0.3, o * 2, gold); } }      // 國旗
-    else if (i === 0) { stripe(fx, z, y, W, H, 0, gold); for (const o of [-0.015, 0.015]) { const p = (u, v, d = 0) => F.p(fx + u * W, y + v * H - 0.12 * u * W, z + o + d); fan(na, [p(0, 0.5), p(0, 1), p(1, 0.25), p(1, 0), p(0.75, 0)], red); fan(na, [p(0, 0.75, o), p(0, 1, o), p(0.3, 1, o), p(1, 0.25, o), p(1, 0, o)], blk); } } // 砂拉越州旗
-    else stripe(fx, z, y, W, H, 0, wht);
+    kit.flags.add({ at: F.p(x, 0.45, z), dir: [0, 1, 0], len: 8.95, top: 0.15, h: 1.0, w: 1.9, art: ['sw', 'my', '#f2f2ee'][i], pole: false });   // 砂拉越、馬來西亞、素白
   });
   box(nw, F, -19.4, -13.4, 0, 0.45, 13.1, 14.3, shade(grey, 1.3), 'fblrt'); site.solid(-19.4, -13.4, 13.1, 14.3);
   const bush = (x, z, s, i) => cyl(n, F, x, z, 0.5 * s, 0.32 * s, 0.4, 0.4 + 0.7 * s, C(['#3f6b34', '#4f7d3a', '#355c2e'][i % 3]), { seg: 7, m: 0, top: true, k0: 0.7 });

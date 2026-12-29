@@ -16,6 +16,7 @@ const MT = await import('../js/materials.js');
 const { Chunks } = await import('../js/shophouse.js');
 const { createLandmarks, LANDMARKS } = await import('../js/heritage.js');
 const { curtainTexture } = await import('../js/lmkit.js');
+const { buildFlags } = await import('../js/flags.js'), { WIND } = await import('../js/cloth.js');
 THREE.ColorManagement.legacyMode = false; // 跟 main.js 一樣：模組都載入之後才打開（光線的顏色就是這樣調的）
 const q = new URLSearchParams(location.search), name = q.get('name') || Object.keys(LANDMARKS)[0];
 const D = await (await fetch('../js/data/kuching.json')).json();
@@ -64,6 +65,7 @@ const mats = {
   glass: std({ roughness: 0.14, metalness: 0.5, envMapIntensity: 1.5 }),
 };
 const meshes = [...core.flush(scene, mats, {}), ...fine.flush(scene, mats, {})];
+WIND.value = +q.get('t') || 0; buildFlags(scene, world, lm.kit.flags);   // 旗子（t=秒數：看風吹到哪裡）
 let tris = 0; const box = new THREE.Box3();
 for (const m of meshes) { tris += m.geometry.index.count / 3; m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox); }
 

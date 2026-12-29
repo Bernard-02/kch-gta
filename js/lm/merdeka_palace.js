@@ -192,8 +192,8 @@ export default function build(site, kit) {
       for (const x of [a + 2, b - 2]) panel(S, { face: (B, p, q, r, s, z, uv, col, k) => fan(B, [[p, r], [p, s], [q, s], [q, r]].map(([u, v]) => F.p(x0 + u, 4.585, FZ + v)), col, 2.6, [0, 0, 0, 0].map(() => [uv[0], uv[1]])) }, x - 0.6, x + 0.6, 2.4, 2.8, 0, blankUV(kit), C('#fff0d0')); // 天花板的燈
     }
     site.floor(x0, x1, FZ, ZF, F); site.seg(x0, FZ, x1, FZ, undefined, undefined, F); site.seg(x0, ZF, x0, FZ, undefined, undefined, F); site.seg(x1, FZ, x1, ZF, undefined, undefined, F);
-    // 斜插的旗子（素面）
-    [[1, '#f1f1ee'], [2, '#2f4c9c'], [3, '#d8b92c'], [4, '#b8323a']].forEach(([i, c]) => { const x = xs[i], a = G.p(x, 4.3, 0.1), b = G.p(x, 7.9, 1.9); G.box(n, x - 0.22, x + 0.22, 3.9, 4.5, 0.1, 0.3, steel, 'flrtd', 0); rod(n, a, b, 0.045, 0.035, steel, { seg: 5 }); const q = (t, d, y) => G.p(x + d, 4.3 + 3.6 * t - y, 0.1 + 1.8 * t), cl = paint(c, 1.35), L = [[[0.66, 0.03, 0], [0.66, 0.75, 0.85], [0.98, 0.85, 0.85], [0.98, 0.03, 0]], [[0.66, 0.75, 0.85], [0.66, 1.2, 1.25], [0.98, 1.4, 1.1], [0.98, 0.85, 0.85]]]; L.forEach((v, m) => { const w = v.map((t) => q(...t)); fan(np, w, cl, m ? 0.86 : 1); fan(np, w.reverse(), cl, m ? 0.8 : 0.72); }); });
+    // 斜插的旗子（素面；真的布，見 js/flags.js）
+    [[1, '#f1f1ee'], [2, '#2f4c9c'], [3, '#d8b92c'], [4, '#b8323a']].forEach(([i, c]) => { const x = xs[i], a = G.p(x, 4.3, 0.1), b = G.p(x, 7.9, 1.9); G.box(n, x - 0.22, x + 0.22, 3.9, 4.5, 0.1, 0.3, steel, 'flrtd', 0); rod(n, a, b, 0.045, 0.035, steel, { seg: 5 }); kit.flags.add({ at: a, dir: b.map((v, k) => v - a[k]), len: 4.02, top: 0.08, h: 1.25, w: 2.1, art: c, pole: false }); });
   }
   // 一樓的店面：灰藍牆、上面一條深色橫窗、白色橫板、下面一扇一扇有淺綠石框的門
   const shops = (g, a, b, cs) => {

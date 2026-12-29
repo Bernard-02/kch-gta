@@ -18,6 +18,7 @@
 import { Frame } from './shophouse.js';
 import { PARTS, partUV } from './materials.js';
 import { canvasTexture } from './util.js';
+import { flagSet } from './flags.js';
 const THREE = window.THREE;
 
 export { Frame, PARTS, partUV };
@@ -387,5 +388,6 @@ export function createKit(world, env) {
     });
   }
   const kit = { world, core: env.core, fine: env.fine, art, label, makeAtlas, site: (b, poly, face) => new Site(kit, b, poly, face), atlasUse: () => ({ cells: cells.length, rows: top, of: AH, full }) };
+  kit.flags = flagSet(kit, rod, C);   // 會垂、會飄的旗子：kit.flags.add({...})，用法見 js/flags.js 開頭
   return kit;
 }

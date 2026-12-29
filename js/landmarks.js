@@ -1,7 +1,7 @@
 // 古晉地標：州議會大廈、達魯哈納橋、貓雕像、亞答街牌坊、大旗桿、路牌等
 import { mat, rod, canvasTexture } from './util.js';
 import { buildStreetSigns } from './roadsigns.js';
-import { WIND, bigFlag, hangLampBanners } from './cloth.js';
+import { WIND, bigFlag } from './cloth.js';
 const THREE = window.THREE;
 
 function taperRod(a, b, r0, r1, material, seg = 10) {
@@ -205,8 +205,7 @@ export function buildLandmarks(scene, world, D, api) {
     }
   }
 
-  // ---------- 旗子：燈桿旗，以及推動所有旗子的風 ----------
-  hangLampBanners(scene, world);
+  // ---------- 推動所有旗子的風（店家的旗在 flags.js）----------
   world.anim.push((t) => { WIND.value = t; });
 
   // ---------- 街名路牌（綠色，js/roadsigns.js）----------

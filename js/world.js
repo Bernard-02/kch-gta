@@ -13,6 +13,7 @@ import { curtainTexture } from './lmkit.js';
 import { createShophouses, GH, Frame, lift } from './shophouse.js';
 import { dressStreets } from './street.js';
 import { buildLandmarks } from './landmarks.js';
+import { buildFlags } from './flags.js';
 import { createTerrain } from './terrain.js';
 import { createBridge, buildBridge } from './bridge.js';
 import { planRiverside, buildRiverside } from './riverside.js';
@@ -1744,9 +1745,6 @@ shopRoofs(b, poly, H, inner, parapet);
       [new THREE.TubeGeometry(armPath, 10, 0.045, 6), STEEL],
       [G(headGeo, 2.6, 8.99, 0), DARK],
       [G(new THREE.BoxGeometry(0.78, 0.03, 0.26), 2.62, 8.925, 0), 0xfff1c2],
-      // 燈桿上的旗座（旗子是會飄的布，在 cloth.js）
-      [G(new THREE.BoxGeometry(0.5, 0.03, 0.03), -0.28, 5.6, 0), DARK],
-      [G(new THREE.BoxGeometry(0.5, 0.03, 0.03), -0.28, 4.3, 0), DARK],
     ]);
     const spots = [];
     world.lamps = spots;
@@ -1779,13 +1777,14 @@ shopRoofs(b, poly, H, inner, parapet);
     im.castShadow = true;
     im.frustumCulled = false;
     scene.add(im);
-    for (const sp of spots) sp[3] = world.lvl(sp[0], sp[1]); // 燈桿腳下的高度（旗子也要用）
+    for (const sp of spots) sp[3] = world.lvl(sp[0], sp[1]); // 燈桿腳下的高度
     nearInst(im, spots.map(([x, z, rot, y]) => { dummy.position.set(x, y, z); dummy.rotation.set(0, rot, 0); dummy.updateMatrix(); return [x, z, dummy.matrix.clone()]; }), 300);
   }
 
   // ------------------------------------------------------------ 地標
   await step(0.82, '蓋橋、擺小東西…');
   buildLandmarks(scene, world, D, { Batch, addWalls, addRoof, roofB, wallB, unflat, centroid, offsetPoly, COL, CELL, cellUV, domes, streetNames });
+  buildFlags(scene, world, lmk.kit.flags);   // 店家、飯店的旗：地標模組用 kit.flags.add() 登記的，一次蓋好（js/flags.js）
   buildBoats(scene, world);
   buildBridge(scene, world, bridge, MT.weather(std({ map: plasterT.map, roughness: 0.92, envMapIntensity: 1.5 }), 'wall', 0.85));
 

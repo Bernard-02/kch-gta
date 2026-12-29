@@ -37,8 +37,8 @@ export default function build(site, kit) {
   const O = [292.05, -200.43], U = [-0.97656, 0.21525];                       // 資料座標：高樓東北角、往西的方向
   const F = new Frame(O[0], -O[1], U[0], -U[1], U[1], U[0]);
   // ---- 高度
-  const LO = -1, OPEN = 3.1, YN = 4.6, YG = 6.7, YW = 12.6, YR = 14.2, PAR = 17.0, DECK = 15.9;  // 裙樓：門廳口、深藍板、玻璃、白牆、長縫、欄板
-  const MD = 18.9, MT = 19.8, WT = 17.4;                                                          // 商場屋頂、女兒牆；停車樓
+  const LO = -1, DK = 1.1, OPEN = 3.35, YN = 4.85, YG = 6.9, YW = 12.6, YR = 14.2, PAR = 17.0, DECK = 15.9;  // 裙樓：平台地面（第 36 版：前面是架高的停車平台，majestic_front.js）、門廳口、深藍板、玻璃、白牆、長縫、欄板
+  const MD = 18.9, MT = 21.2, WT = 17.4, BC0 = 3.3, BC1 = 4.35;                                                          // 商場屋頂、女兒牆；停車樓；酒店門口的藍色雨遮
   const TB = 22.4, FH = 2.95, NF = 15, YS = TB + 2.0, YC = YS + FH * (NF - 1) + 2.0, R = 4, TT = YC + R, TP = TT + 0.5; // 高樓：底、層高、層數、玻璃圓角、頂
   const L = 48, DP = 19.5, XE = 7.3, XW = 41;
 
@@ -102,7 +102,7 @@ export default function build(site, kit) {
     }
     g.fillStyle = '#f3f5f7'; g.fillRect(0, BH + 2, AW, AH); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     const put = (t, font, y, w) => { g.font = font; const k = Math.min(1.5, w / g.measureText(t).width); g.save(); g.translate(AW / 2, y); g.scale(k, 1); g.fillStyle = 'rgba(60,66,80,0.35)'; g.fillText(t, 1.5, 1.5); g.fillStyle = '#1f2a4d'; g.fillText(t, 0, 0); g.restore(); };
-    put('Riverside', '700 46px "Barlow Condensed", "Arial Narrow", Arial, sans-serif', BH + 38, 250); put('Shopping Complex', '700 21px "Barlow Condensed", "Arial Narrow", Arial, sans-serif', BH + 60, 235);
+    put('Riverside', '700 46px "Barlow Condensed", "Arial Narrow", Arial, sans-serif', BH + 38, 250); put('shopping complex', '700 22px "Barlow Condensed", "Arial Narrow", Arial, sans-serif', BH + 60, 235);
   });
   const au = (x) => art[0] + (art[2] - art[0]) * x / AW, av = (y) => art[3] - (art[3] - art[1]) * y / AH;
   const uvBelt = (cnt) => [au(1), av(BH - 0.5), au(1 + (AW / PN) * cnt), av(0.5)], uvText = [au(170), av(AH - 1), au(470), av(BH + 3)], blank = [au(20), av(AH - 20), au(20.1), av(AH - 20.1)];
@@ -177,14 +177,21 @@ export default function build(site, kit) {
     { const e = edge([K0[0] - 0.6, K0[1] - 0.6], o1[0]); plain(e.G, 0, e.w, YG, YW, white, 0, 0.9); const f = edge([K0[0] - 0.6, K0[1] - 0.6], o2[0]); plain(f.G, 0, f.w, YR, PAR, white, 0, 0.9); const m = PW.length - 1; for (const [p, q] of [[o2[0], RC[0]], [RC[m], o2[m]]]) { const g = edge(p, q); plain(g.G, 0, g.w, YW, YR, white, 0, 0.8); } for (const [p, y0, y1] of [[o1[m], YG, YW], [o2[m], YR, PAR]]) { const g = edge(p, off(PW, -0.3)[m]); plain(g.G, 0, g.w, y0, y1, white, 0, 0.9); } }
   }
   { // 玻璃盒子：左半是咖啡色玻璃夾深藍帶，右半是整片藍綠玻璃
-    const rows = [[OPEN, 4.6, 1], [4.6, 7.2, 0], [7.2, 8.6, 1], [8.6, 11, 0], [11, 12.2, 1], [12.2, 14.8, 0]], top = [C0, V7, V8], ot = off(top, 0.15);
-    for (const [ps, cs, th, m] of [[PC, [brown, navy], 0, 5], [PD, [teal, navy], 0.38, 9]]) strip(ps, (G, w) => {
+    const rows = [[OPEN, YN, 1], [YN, 7.3, 0], [7.3, 8.65, 1], [8.65, 11, 0], [11, 12.3, 1], [12.3, 14.8, 0]], top = [C0, V7, V8], ot = off(top, 0.15);
+    for (const [ps, cs, th, m] of [[PC, [C('#4f86b4'), navy], 0, 8], [PD, [C('#6a9db8'), navy], 0, 16]]) strip(ps, (G, w) => {
       rows.forEach(([a, b, d], j) => { const lo = d && j ? a + th : a, hi = d && j ? b - th : b, a1 = !d && j > 1 ? a - th : a, b1 = !d && j < 5 ? b + (j > 0 ? th : 0) : b; if (d) plain(G, 0, w, lo, hi, cs[1], 0, 0.9 + 0.15 * rnd(j, m), GL); else for (let q = 0; q < m; q++) glz(G, w * q / m, w * (q + 1) / m, a1, b1, 0, cs[0], 0.85 + 0.35 * rnd(q + m, j), 1); });
       for (let q = 1; q < m; q++) G.box(ng, w * q / m - 0.035, w * q / m + 0.035, OPEN, 14.8, 0, 0.06, C('#4d555c'), 'flr', 0);
     });
+    strip(PD, (G) => { // 玻璃面上的大圓窗：外圈灰綠、裡面亮藍，窗框的直線照樣穿過去
+      const cx = 8.0, cy = 8.95, ro = 3.85, ri = 2.5, m = 40, at = (a, r, z) => G.p(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z);
+      for (let i = 0; i < m; i++) { const a = i / m * Math.PI * 2, b = (i + 1) / m * Math.PI * 2; fan(GL, [at(a, ri, 0.09), at(a, ro, 0.09), at(b, ro, 0.09), at(b, ri, 0.09)], C('#7d9c98'), 0.95); fan(ng, [at(a, ro, 0.105), at(a, ro + 0.09, 0.105), at(b, ro + 0.09, 0.105), at(b, ro, 0.105)], mull, 0.9); fan(ng, [at(a, ri - 0.05, 0.105), at(a, ri + 0.03, 0.105), at(b, ri + 0.03, 0.105), at(b, ri - 0.05, 0.105)], mull, 0.8); }
+      fan(GL, Array.from({ length: m }, (_, i) => at(i / m * Math.PI * 2, ri, 0.075)), C('#79b6dc'), 1.15);
+      const w = Math.hypot(PD[1][0] - PD[0][0], PD[1][1] - PD[0][1]); for (let q = 1; q < 16; q++) { const x = w * q / 16, d = Math.abs(x - cx); if (d < ro) { const h = Math.sqrt(ro * ro - d * d); panel(ng, G, x - 0.03, x + 0.03, cy - h, cy + h, 0.12, null, C('#4d555c')); } }
+      for (const y of [7.3, 11]) { const h = Math.sqrt(ro * ro - (y - cy) ** 2); panel(ng, G, cx - h, cx + h, y - 0.025, y + 0.025, 0.121, null, C('#4d555c')); }
+    });
     F.box(Q, V7[0] - 0.12, V7[0] + 0.12, OPEN, 14.8, V7[1] - 0.12, V7[1] + 0.07, C('#5a626a'), 'flr', 0);
     walls(P, ot, 14.8, PAR + 0.6, white); ledge(P, ot, off(top, -0.3), 14.8, white, 0.6, true); ledge(P, ot, off(top, -0.2), PAR + 0.6, white); strip(off(top, -0.2).reverse(), (G, w) => plain(G, 0, w, DECK, PAR + 0.6, white, 0, 0.85));
-    strip(off(PD, 0.17), (G) => panel(S, G, 1.2, 8.7, 15.3, 17.15, 0, uvText, signK));
+    strip(off(PD, 0.17), (G) => panel(S, G, 4.3, 12.1, 15.15, 17.3, 0, uvText, signK));
     { const e = edge(off(top, -0.4)[0], ot[0]); plain(e.G, 0, e.w, 14.8, PAR + 0.6, white, 0, 0.9); }
     // 右端：接到停車樓的斜面
     const e = edge(V8, V9), G = e.G; plain(G, 0, e.w, LO, PAR + 0.6); for (const [a, b] of [[5, 7], [8.8, 10.8], [12.4, 14.4]]) { panel(GL, G, 1.2, e.w - 0.8, a, b, 0.04, null, cave); }
@@ -192,34 +199,34 @@ export default function build(site, kit) {
   // ---- 底層：凹進去的車道門廳
   {
     const IN = off(RIM, -6.5), poly = [...RIM, [V8[0], IN[3][1]], IN[2], IN[1], IN[0]];
-    flat(P, off(poly, -0.06, true), 0.14, paint('#b9b2a4', 1.15));
-    strip(RIM, (G, w) => { for (let x = 1.2; x < w; x += 1.2) fan(n, [G.p(x - 0.015, 0.153, -0.35), G.p(x + 0.015, 0.153, -0.35), G.p(x + 0.015, 0.153, -6.3), G.p(x - 0.015, 0.153, -6.3)], C('#8d877b')); fan(np, [G.p(0, 0.15, -0.35), G.p(w, 0.15, -0.35), G.p(w, 0.15, -0.95), G.p(0, 0.15, -0.95)], paint('#7d776d', 1.2)); });
-    strip(RIM, (G, w) => { G.box(P, 0, w, LO, 0.14, -0.3, 0, pale, 'f'); }); flat(P, poly, OPEN, paint('#e9e3d6', 1.55), 1.25, true);
+    flat(P, off(poly, -0.06, true), DK + 0.03, paint('#b9b2a4', 1.15));
+    strip(RIM, (G, w) => { for (let x = 1.2; x < w; x += 1.2) fan(n, [G.p(x - 0.015, DK + 0.044, -0.35), G.p(x + 0.015, DK + 0.044, -0.35), G.p(x + 0.015, DK + 0.044, -6.3), G.p(x - 0.015, DK + 0.044, -6.3)], C('#8d877b')); fan(np, [G.p(0, DK + 0.043, -0.35), G.p(w, DK + 0.043, -0.35), G.p(w, DK + 0.043, -0.95), G.p(0, DK + 0.043, -0.95)], paint('#7d776d', 1.2)); });
+    strip(RIM, (G, w) => { G.box(P, 0, w, LO, DK + 0.03, -0.3, 0, pale, 'f'); }); flat(P, poly, OPEN, paint('#e9e3d6', 1.55), 1.25, true);
     IN[3] = [V8[0] - 0.3, IN[3][1]];
     strip(IN, (G, w, i) => { // 大廳：石材牆、銅框玻璃門
       const m = Math.max(2, Math.round(w / 4.4)), bw = w / m;
-      for (let q = 0; q < m; q++) { const x = bw * q; G.box(P, x, x + 0.9, 0, OPEN, -0.14, 0, beige, 'flr'); glz(G, x + 0.9, x + bw, 0.1, 2.75, -0.12, C('#59605f'), 0.9 + 0.3 * rnd(q, i), 3); G.box(P, x + 0.9, x + bw, 2.75, OPEN, -0.14, 0, wood, 'fd'); G.box(n, x + 0.9, x + bw, 2.68, 2.78, -0.12, 0.05, C('#8a6a3c'), 'ftd', 0); for (const f of [0.33, 0.66]) { const c = x + 0.9 + (bw - 0.9) * f; G.box(n, c - 0.04, c + 0.04, 0.14, 2.7, -0.12, 0, C('#8a6a3c'), 'flr', 0); } }
+      for (let q = 0; q < m; q++) { const x = bw * q; G.box(P, x, x + 0.9, 0, OPEN, -0.14, 0, beige, 'flr'); glz(G, x + 0.9, x + bw, DK, OPEN - 0.2, -0.12, C('#59605f'), 0.9 + 0.3 * rnd(q, i), 3); G.box(P, x + 0.9, x + bw, OPEN - 0.2, OPEN, -0.14, 0, wood, 'fd'); G.box(n, x + 0.9, x + bw, OPEN - 0.27, OPEN - 0.17, -0.12, 0.05, C('#8a6a3c'), 'ftd', 0); for (const f of [0.33, 0.66]) { const c = x + 0.9 + (bw - 0.9) * f; G.box(n, c - 0.04, c + 0.04, DK + 0.03, OPEN - 0.25, -0.12, 0, C('#8a6a3c'), 'flr', 0); } }
       site.seg(...IN[i], ...IN[i + 1], undefined, undefined, F);
     });
     { const e = edge(K0, IN[0]); plain(e.G, 0, e.w, 0, OPEN, beige, 0, 0.9); site.seg(...K0, ...IN[0], undefined, undefined, F); }
     { const a = [V8[0] - 0.3, IN[3][1]], b = [V8[0] - 0.3, V8[1]], e = edge(b, a); plain(e.G, 0, e.w, 0, OPEN, beige); F.box(P, V8[0] - 0.3, V8[0], LO, OPEN, IN[3][1], V8[1], beige, 'fl'); site.seg(...a, ...b, undefined, undefined, F); }
     // 鏡面圓柱（底下包一圈石材）和天花板的燈
-    const col = (e, x) => { const [cx, cz] = e.at(x, -1.15); cyl(GL, F, cx, cz, 0.5, 0.5, 0.95, OPEN, C('#9a8b7c'), { seg: 10, m: 0 }); cyl(P, F, cx, cz, 0.66, 0.66, 0.1, 0.95, beige, { seg: 8, top: true }); site.post(cx, cz, 0.68, F); };
-    [[0, [3.6, 10.6, 17.4]], [1, [2.4, 8.2, 14.2]], [2, [1.6, 8.0, 14.0]]].forEach(([i, xs]) => { const e = edge(RIM[i], RIM[i + 1]); xs.forEach((x) => col(e, x)); for (let x = 2; x < e.w - 1; x += 3.4) fan(ns, [[x, -3.9], [x + 1.3, -3.9], [x + 1.3, -3.4], [x, -3.4]].map(([u, v]) => e.G.p(u, OPEN - 0.02, v)), C('#fff2d2'), 3.2, [0, 1, 2, 3].map(() => [blank[0], blank[1]])); site.floor(0, e.w, -6.5, 0, e.G); });
+    const col = (e, x, big) => { const [cx, cz] = e.at(x, big ? -0.75 : -1.15); if (big) cyl(GL, F, cx, cz, 0.62, 0.62, DK, OPEN, C('#b4b7ba'), { seg: 14, m: 0 }); else { cyl(GL, F, cx, cz, 0.5, 0.5, DK + 0.7, OPEN, C('#c3bfb8'), { seg: 14, m: 0 }); cyl(P, F, cx, cz, 0.66, 0.66, DK, DK + 0.7, beige, { seg: 8, top: true }); } site.post(cx, cz, 0.68, F); };
+    [[0, [3.6, 10.6, 17.4]], [1, [2.4, 8.2, 14.2]], [2, [0.5, 7.9, 14.6]]].forEach(([i, xs]) => { const e = edge(RIM[i], RIM[i + 1]); xs.forEach((x) => col(e, x, i === 2)); for (let x = 2; x < e.w - 1; x += 3.4) fan(ns, [[x, -3.9], [x + 1.3, -3.9], [x + 1.3, -3.4], [x, -3.4]].map(([u, v]) => e.G.p(u, OPEN - 0.02, v)), C('#fff2d2'), 3.2, [0, 1, 2, 3].map(() => [blank[0], blank[1]]));  });   // 地板的高度就是地勢（build_terrain.py 的 majestic()），不用另外登記
   }
 
   // ================================================================ 高樓底下：左邊一格一格橫窗的白牆、東端高起來的白角，後面的樓身
   const RT = 18.6, rp = [[-3.1, -5.2], [7.6, -5.2], [8.6, -5.6], [9.1, -6.5]], KX = K0[0] - 0.05, tp = TB - 0.06;
   {
-    const wins = [[5.6, 7.1], [9.6, 11.2], [13.7, 15.2]]; let y = 4.2;
+    const wins = [[5.6, 7.1], [9.6, 11.2], [13.7, 15.2]]; let y = BC1;
     const wp = [[-1.6, -5.2], ...rp.slice(1)], wi = off(wp, -0.3);
     for (const [a, b] of wins) { walls(P, wp, y, a, white); strip(wi, (G, w) => glz(G, 0, w, a, b, 0, brown, 0.9 + 0.3 * rnd(a, w), Math.max(1, Math.round(w / 1.5)))); ledge(P, wp, wi, a, white); ledge(P, wp, wi, b, white, 0.55, true); { const e = edge(wi[wi.length - 1], wp[wp.length - 1]); plain(e.G, -0.35, e.w, a, b, white, 0, 0.8); } y = b; } walls(P, wp, y, RT, white);
-    { const e = edge(rp[0], wp[0]); plain(e.G, 0, e.w, LO, tp); plain(e.G, e.w, e.w + 0.4, RT, tp); const f = edge(wp[0], [-1.6, -5.06]); plain(f.G, 0, f.w, 2.9, 4.2, tile, 0, 1, GL); F.box(P, -1.62, -1.6, 5.6, 15.2, -5.5, -5.2, white, 'r'); }
+    { const e = edge(rp[0], wp[0]); plain(e.G, 0, e.w, LO, tp); plain(e.G, e.w, e.w + 0.4, RT, tp); const f = edge(wp[0], [-1.6, -5.06]); plain(f.G, 0, f.w, BC0, BC1, tile, 0, 1, GL); F.box(P, -1.62, -1.6, 5.6, 15.2, -5.5, -5.2, white, 'r'); }
     // 右端白色的收邊牆，一路到樓底
     { const e = edge(rp[3], [KX + 0.6, -7.4]); plain(e.G, 0, e.w, LO, TB, white, 0, 0.96); }
     // 深藍的簷板、底下退進去的木板牆
-    const fp = off([[-1.6, -5.2], ...rp.slice(1)], 0.14); walls(GL, fp, 2.9, 4.2, tile); ledge(P, fp, [[-1.6, -6.6], [7.6, -6.6], [8.6, -6.6], [9.1, -6.6]], 2.9, white, 0.6, true); ledge(GL, fp, [[-1.6, -5.2], ...rp.slice(1)], 4.2, tile);
-    { const e = edge([-1.6, -6.6], [9.6, -6.6]); plain(e.G, 0, e.w, LO, 2.9, wood); for (let x = 1.2; x < 11; x += 1.2) e.G.box(n, x - 0.02, x + 0.02, 0, 2.9, 0, 0.012, C('#5b4636'), 'f', 0); const g = edge([-1.6, -5.2], [-1.6, -6.6]); plain(g.G, 0, g.w, LO, 2.9, white, 0, 0.85); site.seg(-1.6, -5.2, -1.6, -6.6, undefined, undefined, F); site.seg(-1.6, -6.6, 9.6, -6.6, undefined, undefined, F); site.seg(9.6, -6.6, ...K0, undefined, undefined, F); }
+    const fp = off([[-1.6, -5.2], ...rp.slice(1)], 0.42), fp2 = off([[-1.6, -5.2], ...rp.slice(1)], 0.12); walls(GL, fp, BC0, BC0 + 0.55, tile); strip(fp, (G, w, i) => { const e = edge(fp2[i], fp2[i + 1]); fan(GL, [G.p(0, BC0 + 0.55, 0), G.p(w, BC0 + 0.55, 0), e.G.p(e.w, BC1, 0), e.G.p(0, BC1, 0)], tile, 1.25); }); { const g = edge([-1.6, -5.2], fp[0]); fan(GL, [g.G.p(0, BC0, 0), g.G.p(g.w, BC0, 0), g.G.p(g.w, BC0 + 0.55, 0), g.G.p(0, BC1, 0)], tile, 0.8); } ledge(P, fp, [[-1.6, -6.6], [7.6, -6.6], [8.6, -6.6], [9.1, -6.6]], BC0, white, 0.6, true); ledge(GL, fp2, [[-1.6, -5.2], ...rp.slice(1)], BC1, tile);
+    { const e = edge([-1.6, -6.6], [9.6, -6.6]); plain(e.G, 0, e.w, LO, BC0, wood); for (let x = 0.7; x < 11; x += 2.4) plain(e.G, x, x + 1.1, LO, BC0, paint('#c9a980', 1.3), 0.02); for (let x = 1.2; x < 11; x += 1.2) e.G.box(n, x - 0.02, x + 0.02, 0, BC0, 0, 0.034, C('#5b4636'), 'f', 0); const g = edge([-1.6, -5.2], [-1.6, -6.6]); plain(g.G, 0, g.w, LO, BC0, white, 0, 0.85); site.seg(-1.6, -5.2, -1.6, -6.6, undefined, undefined, F); site.seg(-1.6, -6.6, 9.6, -6.6, undefined, undefined, F); site.seg(9.6, -6.6, ...K0, undefined, undefined, F); }
     // 長窗上面退一點的深色玻璃
     { const w = edge([-1.2, -6.4], [2.6, -6.4]), e = edge([2.6, -6.4], [8.8, -6.4]); plain(w.G, 0, w.w, RT, tp); glz(e.G, 0, e.w, RT, TB, 0, C('#39424a'), 0.9, 5); e.G.box(Q, 0, e.w, (RT + TB) / 2 - 0.04, (RT + TB) / 2 + 0.04, 0, 0.06, C('#8b8472'), 'ftd', 0); flat(P, [[-1.2, -5.2], ...rp.slice(1), [8.8, -6.5], [-1.2, -6.5]], RT, white); }
     // 東端的白角：比長窗那一段高，頂到高樓底下
@@ -233,7 +240,7 @@ export default function build(site, kit) {
     for (const x of [19, 25.75, 32.5, 39.25, 46]) N.G.box(P, X(x) - 0.3, X(x) + 0.3, DECK - 0.1, TB, 0, 0.35, white, 'flr');
     { const w = edge([L, -7.4], [L, -DP]); plain(w.G, 0, w.w, DECK - 0.1, TB); const s = edge([L, -DP], [0, -DP]); plain(s.G, 0, s.w, MD - 0.1, TB, white, 0, 0.92); for (let i = 0; i < 7; i++) panel(GL, s.G, 3 + i * 6, 7 + i * 6, MD + 0.4, TB - 0.7, 0.04, null, cave); const o = edge([0, -DP], [0, -14]); plain(o.G, 0, o.w, MD - 0.1, TB); }
     // 撐著高樓的大方柱：東北角那根一路落到地面，其他落在平台上
-    F.box(P, 0.5, 2.2, LO, TB, -2.2, -0.5, white, 'fblr'); site.solid(0.5, 2.2, -2.2, -0.5, undefined, undefined, F); F.box(np, 0.4, 2.3, 0, 0.9, -2.3, -0.4, C('#aeb2b6'), 'fblrt', 0);
+    F.box(P, 0.5, 2.2, LO, TB, -2.2, -0.5, white, 'fblr'); site.solid(0.5, 2.2, -2.2, -0.5, undefined, undefined, F);
     for (const x of [18, 32.5, 46]) F.box(P, x - 0.6, x + 0.6, DECK, TB, -1.9, -0.7, white, 'fblr');
   }
 
@@ -265,10 +272,16 @@ export default function build(site, kit) {
   // ================================================================ 南邊的商場：大片素白牆，屋頂有網球場
   {
     const M = [[-2.9, -14.8], [52.4, -14.8], [52, -66.6], [-1.6, -66]], [a, b, c, d] = M;
-    { const e = edge(d, a), t = (z) => (z - d[1]) * e.w / (a[1] - d[1]), bay = { x0: t(-24.6), x1: t(-15.8), y0: LO, y1: 6.6 }, w = { x0: t(-22.6), x1: t(-20.2), y0: 8.4, y1: 10.8 }; // 東面：卸貨口、一個小窗
-      wall(P, e.G, 0, e.w, LO, 7.4, [bay], white, { depth: 1.4 }); panel(Q, e.G, bay.x0, bay.x1, LO, bay.y1, -1.38, null, C('#777d82')); e.G.box(Q, bay.x0, bay.x1, 3.2, 3.5, -1.38, -1.2, steel, 'ftd', 0);
-      wall(P, e.G, 0, e.w, 7.4, 11.6, [w, { x0: t(-46), x1: t(-43.6), y0: 9, y1: 10.6 }], white, { depth: 0.4 }); panel(GL, e.G, w.x0, w.x1, w.y0, w.y1, -0.38, null, cave); panel(GL, e.G, t(-46), t(-43.6), 9, 10.6, -0.38, null, cave); plain(e.G, 0, e.w, 11.6, MT);
-      for (let x = 8; x < e.w; x += 8) panel(n, e.G, x - 0.02, x + 0.02, 7, MT, 0.013, null, C('#b7babd')); }
+    { const e = edge(d, a), t = (z) => (z - d[1]) * e.w / (a[1] - d[1]), H = (z0, z1, y0, y1) => ({ x0: t(z0), x1: t(z1), y0, y1 }); // 東面（從貓雕像看過來那一大片白牆）：三個卸貨口、三個窗，中段比較高（屋頂花園）
+      const bays = [H(-46.5, -38.6, LO, 5.3), H(-36, -28.6, LO, 5.3), H(-24.6, -15.8, LO, 6.6)], w = [H(-22.6, -20.0, 7.8, 10.1)], up = [H(-47.6, -46.6, 15.7, 17.4), H(-41.2, -37.3, 15.6, 18)];
+      wall(P, e.G, 0, e.w, LO, 7.4, bays, white, { depth: 1.4 }); bays.forEach((h) => { panel(Q, e.G, h.x0, h.x1, LO, h.y1, -1.38, null, C('#777d82')); e.G.box(Q, h.x0, h.x1, h.y1 - 1.5, h.y1 - 1.2, -1.38, -1.2, steel, 'ftd', 0); }); { const h = bays[2]; for (let x = h.x0 + 0.3; x < h.x1 - 3; x += 0.22) e.G.box(n, x, x + 0.03, 0.6, 2.5, -0.5, -0.47, dark, 'flr', 0); for (const y of [0.8, 2.4]) e.G.box(n, h.x0 + 0.2, h.x1 - 3, y, y + 0.06, -0.52, -0.45, dark, 'ftd', 0); }
+      wall(P, e.G, 0, e.w, 7.4, 11.6, w, white, { depth: 0.6 }); panel(GL, e.G, w[0].x0, w[0].x1, 7.8, 10.1, -0.58, null, cave); for (const f of [0.33, 0.66]) e.G.box(n, w[0].x0 + 2.6 * f, w[0].x0 + 2.6 * f + 0.05, 7.8, 10.1, -0.1, -0.05, steel, 'flr', 0);
+      wall(P, e.G, 0, e.w, 11.6, MT, up, white, { depth: 0.5 }); up.forEach((h) => panel(GL, e.G, h.x0, h.x1, h.y0, h.y1, -0.48, null, dark)); panel(n, e.G, up[0].x0 - 0.8, up[0].x1 + 0.9, 15, 18, 0.012, null, C('#d3d3d0'));
+      for (const y of [7.4, 14.6]) panel(n, e.G, 0, e.w, y - 0.02, y + 0.02, 0.013, null, C('#c6c9cb')); }
+    { // 屋頂花園那一段
+      const q = [[-2.67, -22.8], [7, -22.8], [7, -48.2], [-2.05, -48.2]]; roof(q, 24.7, 25.5, roofC); { const e = edge(q[3], q[0]); plain(e.G, 0, e.w, MT, 25.5); } for (const [i, j] of [[0, 1], [1, 2], [2, 3]]) { const e = edge(q[i], q[j]); plain(e.G, 0, e.w, MD, 25.5, white, 0, i === 1 ? 0.95 : 1); }
+      const v = (z) => -2.67 + (z + 22.8) * -0.0244 + 0.2; for (let i = 0; i < 6; i++) { const z0 = -23.2 - i * 4.15, z1 = z0 - 4.15; for (const y of [26, 26.5]) rod(n, F.p(v(z0), y, z0), F.p(v(z1), y, z1), 0.03, 0.03, steel, { seg: 4 }); rod(n, F.p(v(z0), 25.4, z0), F.p(v(z0), 26.5, z0), 0.03, 0.03, steel, { seg: 4 }); }
+    }
     { const e = edge(c, d), hs = [[5, 8], [19, 22], [33.5, 36]].map(([x0, x1]) => ({ x0, x1, y0: 12.4, y1: 14 })), up = [0, 1, 2, 3].map((i) => ({ x0: 1.4 + i * 4.6, x1: 5.4 + i * 4.6, y0: 16.2, y1: 18.7 })); // 南面
       plain(e.G, 0, e.w, LO, 11.6); wall(P, e.G, 0, e.w, 11.6, 15.2, hs, white, { depth: 0.3 }); hs.forEach((h) => panel(GL, e.G, h.x0, h.x1, h.y0, h.y1, -0.28, null, cave)); wall(P, e.G, 0, e.w, 15.2, MT, up, white, { depth: 0.6 }); up.forEach((h) => panel(GL, e.G, h.x0, h.x1, h.y0, h.y1, -0.58, null, dark)); for (let x = 6.7; x < e.w; x += 6.7) panel(n, e.G, x - 0.02, x + 0.02, 0, 15.8, 0.013, null, C('#b7babd')); for (const y of [7.8, 15.8]) panel(n, e.G, 0, e.w, y - 0.02, y + 0.02, 0.014, null, C('#b7babd')); }
     { const e = edge([52.4, -33], c), hs = [4, 12, 20, 28].map((x) => ({ x0: x - 1.2, x1: x + 1.2, y0: 12, y1: 14 })); plain(e.G, 0, e.w, LO, 11.2); wall(P, e.G, 0, e.w, 11.2, MT, hs, white, { depth: 0.3 }); hs.forEach((h) => panel(GL, e.G, h.x0, h.x1, h.y0, h.y1, -0.28, null, cave)); }
@@ -283,26 +296,38 @@ export default function build(site, kit) {
       fan(A, [[X0 - 0.4, y0 - 0.05, Z1 + 0.5], [X1 + 0.4, y0 - 0.05, Z1 + 0.5], [X1 + 0.4, yr, zr], [X0 - 0.4, yr, zr]].map((p) => F.p(...p)), m, 1.1); fan(A, [[X1 + 0.4, y0 - 0.05, Z0 - 0.5], [X0 - 0.4, y0 - 0.05, Z0 - 0.5], [X0 - 0.4, yr, zr], [X1 + 0.4, yr, zr]].map((p) => F.p(...p)), m);
       for (const [x, p, q] of [[X0, Z0, Z1], [X1, Z1, Z0]]) { const e = edge([x, p], [x, q]); fan(P, [e.G.p(0, MD, 0), e.G.p(e.w, MD, 0), e.G.p(e.w, y0, 0), e.G.p(e.w / 2, yr - 0.05, 0), e.G.p(0, y0, 0)], white); } }
     F.box(P, 47.6, 51, MD, 21.4, -60, -40, pale); for (let i = 0; i < 4; i++) cyl(Q, F, 49.3, -42.5 - i * 4.6, 1.3, 1.3, 21.4, 22.3, steel, { seg: 10, m: 0, top: true });
-    // 東邊屋頂花園
-    for (let i = 0; i < 6; i++) { const z = -21 - i * 4.3; (i % 2 ? palm(na, n, 1.2 + (i % 3), MD, z, 3.4 + rnd(i, 1), i, 2) : bush(n, 0.8 + rnd(i, 3), MD, z, 2.2 + rnd(i, 2), i)); }
+    // 東邊屋頂花園：從下面看得到的一排樹（左邊一棵枝葉散開的大的，往右是松柏、棕櫚、灌木）、一把白傘
+    { const X = (z) => -2.2 + (z + 22.8) * -0.0244 + 1.1, Y = 24.7;
+      const spray = (x, z, h, i) => { rod(Q, F.p(x, Y, z), F.p(x + 0.2, Y + h * 0.55, z), 0.12, 0.06, C('#6b5d48'), { seg: 5 }); for (let q = 0; q < 34; q++) { const a = q * 2.4 + i, t = 0.3 + 0.7 * rnd(q, i), r = h * 0.42 * Math.sin(Math.min(1, t * 1.15) * Math.PI) ** 0.7 * (0.6 + 0.5 * rnd(i, q)), y = Y + h * t, cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r, s2 = 0.35 + 0.3 * rnd(q + 7, i); if (q < 14) rod(n, F.p(x + 0.1, Y + h * 0.4 * t + 0.6, z), F.p(cx, y, cz), 0.04, 0.02, C('#6b5d48'), { seg: 3 }); for (let j = 0; j < 3; j++) { const b2 = a + j * 1.05, u = Math.cos(b2) * s2, w2 = Math.sin(b2) * s2; fan(j ? na : A, [F.p(cx - u, y - s2 * 0.35, cz - w2), F.p(cx + u, y - s2 * 0.1, cz + w2), F.p(cx + u * 0.6, y + s2 * 0.6, cz + w2 * 0.6), F.p(cx - u * 0.7, y + s2 * 0.45, cz - w2 * 0.7)], leafs[(q + j) % 4], 0.8 + 0.4 * rnd(q, j)); } } };
+      spray(X(-46), -46, 6.2, 1); spray(X(-41.5), -41.5, 5.4, 2); spray(X(-33), -33, 3.6, 3); spray(X(-30.6), -30.6, 4.4, 4); [-38.4, -36, -28.6].forEach((z, i) => bush(Q, X(z), Y, z, 2.2 + rnd(i, 3), i)); palm(A, Q, X(-26.5), Y, -26.5, 3.6, 5, 3); palm(na, n, X(-24), Y, -24, 2.6, 7, 3);
+      for (let i = 0; i < 9; i++) { const z = -24 - i * 2.8; bush(n, X(z) - 0.3, Y + 0.5, z, 1 + 0.5 * rnd(i, 9), i); } lathe(A, F, 4.2, -30, [[1.9, Y + 2.5], [0.05, Y + 3.2]], C('#eceeec'), { seg: 10 }); rod(n, F.p(4.2, Y, -30), F.p(4.2, Y + 3, -30), 0.04, 0.04, steel, { seg: 5 }); palm(na, n, 0.4, MD + 0.4, -19.5, 3.8, 3, 3); bush(n, 0.6, MD, -17, 2.4, 2); }
     for (const [p, q] of [[d, a], [c, d], [b, c]]) site.seg(...(p === b ? [52.4, -33] : p), ...q, undefined, undefined, F);
   }
 
   // ================================================================ 西邊的停車樓（最西邊貼著 Astana Wing）
   {
     const W = [V9, [99.9, 10.4], [102.7, -32], [62.6, -33]], hs = [[3.6, 5.1], [6.9, 8.4], [10.2, 11.7], [13.5, 15]];
-    for (const [i, x0, m] of [[0, 0.6, 6], [2, 0.8, 7]]) { // 南北兩面：一層一層的長橫縫
+    for (const [i, x0, m] of [[2, 0.8, 7]]) { // 南面：一層一層的長橫縫
       const { G, w } = edge(W[i], W[i + 1]), x1 = w - 0.6, y0 = hs[0][0], y1 = hs[3][1], Z = -1; plain(G, 0, w, LO, y0); plain(G, 0, w, y1, WT); plain(G, 0, x0, y0, y1); plain(G, x1, w, y0, y1); plain(G, x0, x1, y0, y1, cave, Z, 0.9, GL);
       for (let j = 0; j < 4; j++) { G.box(P, x0, x1, j < 3 ? hs[j][1] : y1, j < 3 ? hs[j + 1][0] : y1, Z, 0, white, j < 3 ? 'ftd' : 'd'); } G.box(P, x0, x1, y0, y0, Z, 0, white, 't'); G.box(P, x0, x0, y0, y1, Z, 0, white, 'r'); G.box(P, x1, x1, y0, y1, Z, 0, white, 'l');
       for (let q = 1; q < m; q++) { const x = x0 + (x1 - x0) * q / m; for (const [a, b] of hs) G.box(P, x - 0.3, x + 0.3, a, b, Z + 0.3, -0.25, pale, 'flr'); }
-      if (i === 0) { G.box(GL, 1, w - 1, 2.7, 3.25, 0, 0.9, tile, 'flrtd', 0); for (let q = 0; q < 6; q++) { const x = 1.6 + q * 5.9; glz(G, x, x + 4.8, 0.1, 2.65, 0.04, C('#59605f'), 0.9 + 0.3 * rnd(q, 2), 4); } }
+    }
+    { // 北面（臨街）：左右兩疊橫縫錯開半層、中間一大片白牆，最上面突出來的欄板
+      const { G, w } = edge(W[0], W[1]), L1 = [[2.5, 3.3], [4.75, 5.6], [6.95, 7.85], [9.35, 10.2], [11.65, 12.5]], L2 = [[3.5, 4.4], [5.85, 6.7], [8.2, 9.05], [10.55, 11.4], [12.9, 13.8]];
+      const Z = [[0.4, 9.4, L1], [16.6, 24.8, L2]]; plain(G, 0, w, LO, 2.2);
+      plain(G, 0, 0.4, 2.2, 15); plain(G, 9.4, 16.6, 2.2, 15); plain(G, 24.8, w, 2.2, 15); plain(G, 0, w, 15, 15.9); plain(G, 24.8, w, 15.9, 16.6); plain(G, 0.4, 24.8, 15.9, 16.6, cave, -0.6, 0.9, GL); G.box(P, 0.4, 24.8, 15.9, 15.9, -0.6, 0, white, 't');
+      for (const [x0, x1, hs] of Z) { wall(P, G, x0, x1, 2.2, 15, hs.map(([y0, y1]) => ({ x0, x1: x1 - 0.7, y0, y1 })).slice(0, 0), white, { depth: 0 }); let y = 2.2;
+        [...hs, [15, 15]].forEach(([p, q], j) => { G.box(P, x0 - 0.25, x1 + 0.15, y, p, 0, 0.42, white, 'flrtd'); if (q > p) { panel(GL, G, x0, x1, p, q, 0.014, null, cave); G.box(P, x1 - 0.7, x1, p, q, 0.014, 0.3, white, 'fl'); for (let c = x0 + 2.6; c < x1 - 1; c += 2.9) G.box(np, c, c + 0.5, p, q, 0.014, 0.1, C('#8b9094'), 'flr', 0); } y = q; void j; }); }
+      G.box(P, 0, w, 16.6, 18.5, -0.4, 0.4, white, 'flrtdb'); for (const x of [8.7, 9.1, 15.8]) G.box(n, x, x + 0.07, 4, 15, 0, 0.07, C('#b9bdbf'), 'flr', 0); for (const y of [2.35, 8.4]) for (let x = 9.6; x < 16.4; x += 1.4) { G.box(n, x, x + 1.4, y, y + 0.05, 0.02, 0.08, C('#a4a8aa'), 'ftd', 0); }
+      for (let x = 27; x < 35; x += 2.6) { G.box(n, x, x + 1.1, DK, DK + 2.1, 0, 0.03, C('#6f767b'), 'flrt', 0); }
+      // 屋頂上一排弧形的白罩子：白肋從欄板直直往上、再往後彎；肋和肋中間退進去的弧面淋得灰灰的
+      const x0 = 2.4, bay = 3.84, nb = 7, rw = 0.55, prof = (d) => { const R0 = 3.0 - d, o = [[0.35 - d, 18.4]]; for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; o.push([-2.65 + R0 * Math.cos(a), 21.2 + R0 * Math.sin(a)]); } o.push([-4.4, 21.2 + R0]); return o; }, out = prof(0), inn = prof(1.15), last = out.length - 1, grime = paint('#b3aca6', 1.2);
+      for (let i = 0; i <= nb; i++) { const a = x0 + i * bay - rw / 2, b2 = a + rw; for (let k = 0; k < last; k++) { const [p, q, r, s2] = [out[k], out[k + 1], inn[k + 1], inn[k]]; fan(P, [G.p(a, p[1], p[0]), G.p(b2, p[1], p[0]), G.p(b2, q[1], q[0]), G.p(a, q[1], q[0])], white, 1); fan(P, [G.p(b2, p[1], p[0]), G.p(b2, s2[1], s2[0]), G.p(b2, r[1], r[0]), G.p(b2, q[1], q[0])], white, 0.86); fan(P, [G.p(a, s2[1], s2[0]), G.p(a, p[1], p[0]), G.p(a, q[1], q[0]), G.p(a, r[1], r[0])], white, 0.86); } }
+      for (let i = 0; i < nb; i++) { const a = x0 + i * bay + rw / 2, b2 = a + bay - rw; for (let k = 0; k < last; k++) { const [p, q] = [inn[k], inn[k + 1]]; fan(P, [G.p(a, p[1], p[0]), G.p(b2, p[1], p[0]), G.p(b2, q[1], q[0]), G.p(a, q[1], q[0])], grime, 1.05 - 0.05 * k); } panel(GL, G, a + 0.2, b2 - 0.2, 18.55, 19.2, -0.78, null, cave); }
+      { const a = x0 - rw / 2, b2 = x0 + nb * bay + rw / 2, z = -4.4, k = edge([W[0][0], W[0][1]], [W[1][0], W[1][1]]).G; for (const [x, s2] of [[a, -1], [b2, 1]]) { const q = [k.p(x, WT - 0.8, z), k.p(x, WT - 0.8, 0.2), ...inn.map(([z1, y]) => k.p(x, y, z1)), k.p(x, inn[last][1], z)]; fan(P, s2 < 0 ? q : q.slice().reverse(), white, 0.9); } fan(P, [k.p(b2, WT - 0.8, z), k.p(a, WT - 0.8, z), k.p(a, out[last][1], z), k.p(b2, out[last][1], z)], white, 0.8); }
     }
     { const e = edge(W[1], W[2]); plain(e.G, 0, e.w, LO, WT, pale); const f = edge([62.6, -33], [52.4, -33]); plain(f.G, 0, f.w, LO, DECK + 1); fan(P, [f.G.p(0, DECK + 1, 0), f.G.p(f.w, DECK + 1, 0), f.G.p(f.w, DECK + 1, -0.35), f.G.p(0, DECK + 1, -0.35)], white); const g = edge([52.4, -32.65], [62.6, -32.65]); plain(g.G, 0, g.w, DECK, DECK + 1, white, 0, 0.85); const h = edge(W[3], W[0]); plain(h.G, 0, h.w, DECK, WT); }
     roof(W, WT - 0.8, WT);
-    for (let i = 0; i < 9; i++) { // 臨街屋頂上一排白色的拱形棚
-      const a = 64 + i * 3.95, r = 1.9, cx = a + 1.95; for (let q = 0; q < 5; q++) { const [t, u] = [q, q + 1].map((k) => Math.PI * (1 - k / 5)), p = (v, z) => F.p(cx + r * Math.cos(v), WT + 0.7 + 1.7 * Math.sin(v), z); fan(A, [p(t, 9.9), p(u, 9.9), p(u, 5.4), p(t, 5.4)], C('#eceeee'), 1.1); }
-      for (const z of [9.7, 5.6]) F.box(Q, a - 0.06, a + 0.1, WT - 0.8, WT + 0.75, z - 0.08, z + 0.08, steel, 'fblr', 0);
-    }
     F.box(P, 72, 98, WT - 0.8, 21.4, -13, 2.6, white, 'fblr'); { const r = [[72, 2.6], [98, 2.6], [98, -13], [72, -13]]; roof(r, 21, 21.4, C('#d8c8a8')); const G = edge(r[0], r[1]).G; for (let i = 0; i < 5; i++) panel(GL, G, 1.2 + i * 5, 5 + i * 5, 18.4, 20.2, 0.04, null, cave); }
     F.box(GL, 73, 90, WT - 0.8, 18.6, -23, -14, C('#7e8f8a'), 'fblrt', 0); for (let i = 0; i < 8; i++) { const x = 74 + (i % 4) * 5.6, z = i < 4 ? -25 : -29; F.box(Q, x, x + 3.6, WT - 0.8, WT + 0.9, z - 2.4, z, steel, 'fblrt', 0); }
     for (const [p, q] of [[W[0], W[1]], [W[1], W[2]], [W[2], W[3]], [W[3], [52.4, -33]], [V8, V9]]) site.seg(...p, ...q, undefined, undefined, F);

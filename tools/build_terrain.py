@@ -317,7 +317,7 @@ def majestic(D, base):
     k = smoothstep((e_isle + 2) / 4); h = deck * k + court * (1 - k)
     k = smoothstep((e_pl + 2.5) / 4.5); h = h * (1 - k) + lot * k
     h = np.where(GX < 278, 1.1, h) * ramp((GX - 208) / 22)
-    h = np.where(GX > 301, np.where(d < 2.5, 0, h), h)
+    h = np.where((side([(301.4, -140)] + list(K.coords)[1:], None) < 0) & (GX > 296) | (d < 2.5) & (GX > 296), 0, h)      # 馬路、路緣那一側是平的
     ysouth = np.array([[-226.0 if x > 236 else -212.0 for x in X] for y in Y]); w = 1 - smoothstep((GY - ysouth) / 15)     # 大樓底下慢慢接回原本的坡（看不到）
     w = np.where(GX >= 284, 1 - smoothstep((GY + 240) / 11), w)
     h = h * (1 - w) + A * w

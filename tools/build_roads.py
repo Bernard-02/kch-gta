@@ -125,7 +125,7 @@ def main(path, debug=None):
     surface = surface.difference(unary_union([cut0] + [Polygon(q).buffer(-0.45).buffer(0.45).difference(unary_union(kerbed)) for q in CUT[1:]]))
     surface = surface.difference(Polygon(STONE_ISLE).buffer(-0.35).buffer(0.35))
     if MJ:
-        surface = surface.difference(MAJ_FRONT_WALK)
+        surface = surface.difference(unary_union([MAJ_FRONT_WALK, Polygon(MJ['isle']).buffer(0)]))
     full = surface
     # 5. 車走的地面比人行道低一階，不能伸到建築底下（不然牆腳會懸空 15 公分）：扣掉建築（外推 25 公分）和北岸的甘榜屋。
     def unflat(f):

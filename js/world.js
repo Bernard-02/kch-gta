@@ -388,6 +388,8 @@ export async function createWorld(scene) {
     return m;
   };
 
+  // Riverside Majestic 前面半地下的通道比人行道低 1.9 公尺：墊底的那一片在這裡挖一個洞（連白牆裡面的店一起）
+  const pitHole = (m) => { const at = (L, x) => { let i = 0; while (i < L.length - 2 && L[i + 1][0] < x) i++; return L[i][1] + (L[i + 1][1] - L[i][1]) * (x - L[i][0]) / (L[i + 1][0] - L[i][0]); }, A = m.pit.map((p) => [p[0], p[1]]), B2 = A.map((p) => [p[0], at(m.wall, p[0]) - (p[0] < 292 && p[0] > 264 ? 3.4 : 0.1)]).reverse(); return A.concat(B2); };
   {
     const south = new Batch(), north = new Batch(), far = new Batch();
     let sp = SOUTH.concat([[SOUTH[SOUTH.length - 1][0], -FAR], [SOUTH[0][0], -FAR]]);
@@ -399,7 +401,8 @@ export async function createWorld(scene) {
     const baseS = layer(yard.map, 0, 0xffffff, { normalMap: yard.normalMap, roughness: 0.9 }), baseN = layer(grassTex, 0);
     if (TR.top > 0) for (const [B, m, poly, uvS] of [[south, baseS, sp, 8], [north, baseN, np, 9]]) {
       // 墊底的那一片：蓋到地勢上之前的原樣、放低一點
-      const g = B.build(), q = g.attributes.position;
+      const U = new Batch(); U.flat(poly, 0, uvS, undefined, B === south && D.maj ? [pitHole(D.maj)] : undefined);
+      const g = U.build(), q = g.attributes.position;
       for (let i = 0; i < q.count; i++) q.setY(i, -0.35);
       const under = new THREE.Mesh(g, m);
       under.renderOrder = -9 + 0.1; under.receiveShadow = true; under.frustumCulled = false;
@@ -1041,6 +1044,7 @@ const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length -
   lmk.prop('abell-street', 549.7, -365.1, { to: [549.7, -300], exact: true });
   lmk.prop('bukit-mata', -88, -270, { to: [-88, -100], exact: true });
   world.D = D; lmk.prop('bazaar-median', -342, -44, { to: [-342, 100], exact: true }); lmk.prop('court-yard', -460, 20, { to: [-460, 100], exact: true });
+  if (D.maj) lmk.prop('majestic-front', 250, -158, { to: [250, -100], exact: true });
   lmk.prop('wawasan', -262, -238, { to: [-262, -100], exact: true });
   for (const q of river.props) lmk.prop(q.k, q.x, q.y, { to: q.to, exact: true }); // 河濱的檔口、碼頭亭、白塔…（位置在 js/riverside.js）
   if (D.special.dun) { const d = D.special.dun; world.dunBuilt = lmk.prop('dun', d.x, d.y, d.f && { to: [d.x + d.f[0] * 100, d.y + d.f[1] * 100], exact: true }); } // 州議會：第 22 版起是地標等級的模型（js/lm/dun.js），landmarks.js 裡舊的那一個不蓋了 // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡

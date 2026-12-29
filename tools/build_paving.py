@@ -167,9 +167,11 @@ if D.get('maj'):   # Riverside Majestic 前面（第 36 版）：路緣到花圃
     gW, gE = P_([(266.3, -171.25), (274.0, -173.05), (272.85, -175.55), (266.0, -171.95)]), P_([(279.4, -175.0), (285, -177.45), (290, -180.35), (295, -183.75), (297.75, -186.05), (297.4, -187.3), (296, -187.75), (292.45, -186.7), (291.65, -185.3), (278.95, -176.9)])
     low = LineString([q for q in M['pit'] if 278.3 < q[0] < 291.5]).buffer(-1.5, single_sided=True); strip = LineString([q for q in M['wall'] if 212 < q[0] < 247]).buffer(0.75, single_sided=True)
     grass = unary_union([gW, gE, low, strip]).intersection(walk); br = b0.intersection(walk).difference(grass); rest_ = walk.difference(unary_union([br, grass]))
-    for k in ('brick', 'green', 'cement'): carve(k, walk.buffer(0.02))
+    lawn = P_([(209.7, -162.6), (221, -165.2), (232.6, -168.9), (231.4, -171.9), (224.0, -172.4), (218, -171.2), (209.4, -169.6)]).difference(unary_union([drive, bld]))            # 停車樓前面的草地
+    kerb_ = LineString(M['wall']).buffer(1.6, single_sided=False).difference(unary_union([drive, walk])).intersection(P_([(208, -150), (304, -186), (304, -194), (208, -175)]))                    # 平台欄杆腳那一條水泥邊
+    for k in ('brick', 'green', 'cement'): carve(k, unary_union([walk, lawn, kerb_]).buffer(0.02))
     carve('brick', P_([(200, -157.5), (209, -157), (250, -167.6), (288, -190), (297, -192.2), (302.5, -189), (311.9, -195.2), (311.9, -222), (285, -226), (230, -200), (200, -190)]))
-    out['brick'] += [q for q in polys(br) if q.area > 0.05]; out['green'] += [q for q in polys(grass) if q.area > 0.05]; out['cement'] += [q for q in polys(rest_) if q.area > 0.02]
+    out['brick'] += [q for q in polys(br) if q.area > 0.05]; out['green'] += [q for q in polys(grass) + polys(lawn) if q.area > 0.05]; out['cement'] += [q for q in polys(rest_) + polys(kerb_) if q.area > 0.02]
 gam = max((r for r in D['roads'] if r.get('n') == 'Jalan Gambier'), key=lambda r: r['w']); wave = Polygon([(-466.9, 35.0), (-464.0, 44.5), (-458.5, 53.0), (-474.0, 68.5), (-477.0, 65.5), (-487.0, 55.5), (-489.0, 48.0), (-475.0, 38.0)]).intersection(road.buffer(-0.02))
 bmw = [(q.buffer(-0.23), q.difference(q.buffer(-0.229)), l, w) for q, l, w in ((wk, bl, 9), (isle, il, 4))]
 D['pave'] = {'court': tri(polys(CT), 0.919), 'grey': tri(polys(grey), True), 'wave': along(wave, LineString([(-492, 65.2), (-481.4, 56.4), (-463.2, 42.4), (-450.0, 32.8)]), 14), 'slate': join(*sl), 'rose': join(*ro), 'octa': join(*[along(a, l, w, 1.5) for a, b, l, w in bmw]), 'edge': join(*[along(b, l, w, 1.5) for a, b, l, w in bmw]), 'brick': tri(out['brick'], True), 'green': tri(out['green']), 'cement': tri(out['cement'])}

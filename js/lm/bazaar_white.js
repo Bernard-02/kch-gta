@@ -3,7 +3,7 @@
 // 尺寸：五張街景（2024-09、2026-01）一起反算相機和建築（鰭片對到 1 個像素以內），再乘 1.02。海唇街 3 格、轉角 5 格、Openg 街 13 格；高的女兒牆只有轉角那 5 格。
 //   轉角不是正圓：兩頭各折 27 度、中間平一點。東邊接一段平直的（8 格、窗是方的、三樓下面一條橫板）。
 // 位置：真的那棟在 Openg 街這一側比地圖外框往內縮，所以牆線在外框裡面大約 2 公尺，照真的大小蓋，南邊留出空巷。推測的：後面、屋頂、店裡。
-import { C, paint, shade, wall, panel, cyl, fan, rod, disc } from '../lmkit.js';
+import { C, paint, shade, wall, panel, cyl, fan, rod, disc, inside } from '../lmkit.js';
 import { tools } from './atmosferah.js';
 import { mould } from './openg_grey.js';
 
@@ -117,7 +117,7 @@ export default function build(site, kit) {
     G.box(Q, 1.9, 2.75, 6.95, 7.5, 0.1, 0.42, C('#cfcdc2'), 'flrtd', 0); disc(nq, G, 2.22, 7.22, 0.2, 0.433, C('#55524c'), { seg: 8 }); rod(nq, G.p(2.0, 7.5, 0.1), G.p(2.0, 9.4, 0.05), 0.02, 0.02, C('#bdbdb8'), { seg: 4 }); rod(nq, G.p(4.0, 2.75, 0.06), G.p(4.0, -0.1, 0.06), 0.03, 0.03, C('#b98f56'), { seg: 4 }); G.box(nq, 2.6, 5.4, 2.7, 2.76, 0.08, 0.35, C('#77756d'), 'ftdlr', 0); }
   const wl = (a, b, y0, y1, c = rear) => { const e = ed(a, b); if (e.w > 0.05) { panel(W, e.G, 0, e.w, y0, y1, 0, [0, y0 / 40, e.w / 40, y1 / 40], c); e.G.box(W, 0, e.w, y1 - 0.5, y1, -0.18, -0.002, c, 'bt', 40); } return e; };
   wl(SE, X1, -1, TL); { const b = ed(X1, eb.a); wl(X1, eb.a, -1, HA); for (let i = 0; i < 3; i++) for (const y of [1.0, 4.7]) { const x = b.w * (0.2 + 0.3 * i); b.G.box(nq, x - 0.55, x + 0.55, y, y + 1.2, 0, 0.03, C('#e1e2de'), 'flrtd', 0); panel(Q, b.G, x - 0.5, x + 0.5, y + 0.05, y + 1.15, 0.045, null, C('#3a4146')); } }
-  wl(X2, M.at(0.02, ZT), HA - 0.5, TB); wl(X1, X2, HA, TL); wl(ea.a, ea.b, -1, TB, south); wl(eb.a, eb.b, -1, HA); stain(ea.G, 0, ea.w, TB - 0.004, 1.2, 0.013, south, 0.7, 0.4, 0.35, W);
+  wl(X2, M.at(0.02, ZT), HA - 0.5, TB); wl(X1, X2, HA, TL); wl(ea.a, ea.b, -1, TB, south); inside(W, ea.G, ea.w + ZG + SB, ea.w, FLO, B0[0], 0.1, white, 0.72, 300); wl(eb.a, eb.b, -1, HA); stain(ea.G, 0, ea.w, TB - 0.004, 1.2, 0.013, south, 0.7, 0.4, 0.35, W);
   // 屋頂
   const V0 = cross(OP, -DT, M, -0.1), rc = paint('#9c9b95', 1.15); flat(W, [V0, ...P.slice(4, 10).map((p, i) => V(i + 4, -0.2)), V(N, -0.1), SE], RF, rc); flat(W, [M.at(0.02, -SB - 0.1), V0, X2, M.at(0.02, ZT)], RF, rc, 0.95); flat(W, [M.at(0.02, ZT), X2, X1, eb.a], HA - 0.35, rc, 0.95);
   { const e = ed(V0, X2); e.G.box(W, 0.3, e.w, RF, RF + 0.35, -0.2, 0, soft, 'fbt', 300); }

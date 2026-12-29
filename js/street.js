@@ -50,6 +50,7 @@ export function dressStreets(scene, world, D, o) {
   function pot0(x, z, y, k, big = 1) {
     const F = new Frame(x, z, 1, 0, 0, 1), B = pr(x, z), n = 7, r0 = 0.13 * big, r1 = 0.2 * big, h = 0.32 * big, col = k % 3 ? TERRA : C('#5d6f73');
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832, p = (t, r, yy) => F.p(-Math.cos(t) * r, yy, Math.sin(t) * r); B.quad(p(a, r0, y), p(b, r0, y), p(b, r1, y + h), p(a, r1, y + h), null, col, [0.6, 0.6, 1, 1]); }
+    { const q = (i) => { const t = (i % n) / n * 6.2832; return F.p(-Math.cos(t) * r1 * 0.96, y + h - 0.025, Math.sin(t) * r1 * 0.96); }; for (const i of [1, 3, 5]) B.quad(q(0), q(i), q(i + 1), q(i + 2), null, C('#3b2c20'), null, [0, 1, 0]); }   // 盆口的土（不然從上面看進去是空的）
     shrub(x, z, y + h, 0.72 * big, 0.68 * big, k, k % 5 === 0);
     world.addCircle(x, z, 0.2 * big);
   }

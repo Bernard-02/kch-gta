@@ -1810,8 +1810,8 @@ shopRoofs(b, poly, H, inner, parapet);
       if (world.updateNear) world.updateNear(cx, cz);
     };
   }
-  if (wm) wm.frustumCulled = false;
-  if (rm) rm.frustumCulled = false;
+  if (wm) { wm.frustumCulled = false; wm.name = 'wallB'; }
+  if (rm) { rm.frustumCulled = false; rm.name = 'roofB'; } if (tm) tm.name = 'tileB'; // 名字給 tools/shell_check.py 看是哪一批
 
   {
     const markMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xf2f0e8, roughness: 0.9, side: THREE.DoubleSide });

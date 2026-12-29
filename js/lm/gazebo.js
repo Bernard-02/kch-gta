@@ -15,10 +15,10 @@ export default function build(site, kit) {
   for (let k = 0; k < n; k++) {
     const a = ((k + 0.5) / n) * Math.PI * 2, x = Math.cos(a) * (r - 0.35), z = Math.sin(a) * (r - 0.35);
     cyl(P, F, x, z, 0.17, 0.14, 0, H, post, { seg: 7 });
-    cyl(P, F, x, z, 0.26, 0.26, 0, 0.4, post, { seg: 7 });
+    cyl(P, F, x, z, 0.26, 0.26, 0, 0.4, post, { seg: 7, top: true });
     site.post(x, z, 0.22);
   }
-  cyl(P, F, 0, 0, r - 0.18, r - 0.18, H - 0.3, H, post, { seg: n });            // 一圈橫樑
+  cyl(P, F, 0, 0, r - 0.18, r - 0.18, H - 0.3, H, post, { seg: n }); cyl(P, F, 0, 0, r - 0.34, r - 0.34, H - 0.3, H, post, { seg: n, inner: true, k0: 0.7, k1: 0.7 });            // 一圈橫樑
   coneRoof(T, F, 0, 0, r + 0.9, H - 0.12, r * 0.42, roof, { seg });             // 下層屋簷
   cyl(P, F, 0, 0, r * 0.5, r * 0.5, H + r * 0.16, H + r * 0.42, post, { seg });  // 兩層中間的透氣窗
   coneRoof(T, F, 0, 0, r * 0.62, H + r * 0.36, r * 0.42, roof, { seg });        // 上層

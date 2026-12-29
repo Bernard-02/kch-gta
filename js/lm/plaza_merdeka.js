@@ -5,7 +5,7 @@
 // 西北面、東北面那一帶沒有照片，照同一套語彙簡化。租戶招牌留素面板，大廣告換成自己畫的菱形織紋。
 //
 // 平面座標（全檔都用這個，不是場地的局部座標）：原點 = 外框頂點 6（正門右邊那座小方樓的左前角），x 沿西南正面往東南、z 往外（Padang）。整棟的牆都跟這兩個方向平行。
-import { C, WHITE, paint, shade, wall, panel, cyl, fan, hood, Frame, PARTS, partUV } from '../lmkit.js';
+import { C, WHITE, paint, shade, wall, panel, cyl, fan, inside, hood, Frame, PARTS, partUV } from '../lmkit.js';
 const THREE = window.THREE;
 
 // ---------------------------------------------------------------- 立體字：[字寬, 筆畫…]，每一筆是一串 [x, y]（0～1）
@@ -248,7 +248,7 @@ export default function build(site, kit) {
     panel(CU, G, da, db, GF, 3.2, dz, [0, 0.29, 6, 1], shop, 1.5); face(G, da, db, 3.2, 4.3, paint('#c9c2b4', 1.3), dz + 0.001); for (let i = 0; i <= 6; i++) { const x = da + (db - da) * i / 6; G.box(n, x - 0.05, x + 0.05, GF, 3.2, dz, dz + 0.08, steel, 'flr', 0); } for (const x of [da + 2.75, da + 3.4]) G.box(n, x - 0.03, x + 0.03, 0.9, 1.9, dz + 0.08, dz + 0.16, C('#8b8f90'), 'flr', 0);
     rect(FL, -10.7, 0, -12.1, -1.3, GF, C('#b0a79a')); site.floor(-10.7, -0.01, -12, -1.3, F); { const f = edge([-10.7, -1.3], [0, -1.3]), l = edge([-10.7, -9.15], [-10.7, -1.3]), q = edge([0, -1.3], [0, -1.6]); for (const z of [f, l, q]) face(z.G, 0, z.w, LO, GF, slate, 0, 0.85); }
     // 雨棚：白鋼架＋綠玻璃，兩根白圓柱
-    const X0 = -11.1, X1 = -0.35, Z1 = -1.2, Z0 = -10.55, ya = 5.62, yb = 6.15; const f = [edge([X0, Z1], [X1, Z1]), edge([X1, Z1], [X1, Z0]), edge([X0, Z0], [X0, Z1])]; f.forEach((q) => { face(q.G, 0, q.w, ya, yb, white); }); for (const z of [Z1 - 0.02, -5.8]) F.box(P, X0 + 0.02, X1 - 0.02, ya - 0.08, yb - 0.04, z - 0.2, z, white, 'fbd');
+    const X0 = -11.1, X1 = -0.35, Z1 = -1.2, Z0 = -10.55, ya = 5.62, yb = 6.15; const f = [edge([X0, Z1], [X1, Z1]), edge([X1, Z1], [X1, Z0]), edge([X0, Z0], [X0, Z1])]; f.forEach((q) => { face(q.G, 0, q.w, ya, yb, white); inside(P, q.G, 0, q.w, ya, yb, 0.1, white, 0.8); }); for (const z of [Z1 - 0.02, -5.8]) F.box(P, X0 + 0.02, X1 - 0.02, ya - 0.08, yb - 0.04, z - 0.2, z, white, 'fbtd');
     rect(site.K('canopy'), X0, X1, Z0, Z1, yb, C('#7fb9ae')); for (let i = 1; i < 7; i++) { const x = X0 + (X1 - X0) * i / 7; F.box(np, x - 0.05, x + 0.05, ya + 0.05, yb - 0.02, Z0, Z1 - 0.2, white, 'dlrt'); }
     for (const x of [-9.7, -1.75]) { cyl(P, F, x, -2.7, 0.24, 0.24, GF, ya, trim, { seg: 10 }); cyl(np, F, x, -2.7, 0.34, 0.34, GF, 0.5, slate, { seg: 10, top: true }); site.post(x, -2.7, 0.3, F); }
   }

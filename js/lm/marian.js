@@ -5,7 +5,7 @@
 //
 // 平面座標（全檔都用這個，不是場地的局部座標）：x 往右（站在馬路上看，右 = 西北）、z 往外（東北，朝馬路），原點在外框頂點 7 那條邊的線上、主屋的東南牆角。
 // 主屋 x 0～16、廊屋 x −18～−2.7、泳池 x −11～−5.6。高度：y = 0 是山頂的地面（heritage.js 的 at），鋪面 PL = 0.15。
-import { C, WHITE, paint, shade, panel, fan, rod, cyl, Frame } from '../lmkit.js';
+import { C, WHITE, paint, shade, panel, fan, rod, cyl, inside, Frame } from '../lmkit.js';
 const THREE = window.THREE;
 
 export default function build(site, kit) {
@@ -77,6 +77,7 @@ export default function build(site, kit) {
   for (const side of [1, -1]) {
     const e = side > 0 ? E([WX, WZ], [WX, 4.5]) : E([0.4, 4.5], [0.4, WZ]), G = e.G, X = (z) => (side > 0 ? WZ - z : z - 4.5), prof = [WZ, RZ, vz, BZ, 4.5].map((z) => [X(z), Y(roofAt(z))]);
     for (let i = 0; i < 4; i++) { const [a, b] = side > 0 ? [prof[i], prof[i + 1]] : [prof[i + 1], prof[i]]; fan(P, [G.p(a[0], PL, 0), G.p(b[0], PL, 0), G.p(b[0], b[1], 0), G.p(a[0], a[1], 0)], white, 1, [[a[0] / 3, 0], [b[0] / 3, 0], [b[0] / 3, 3], [a[0] / 3, 3]]); }
+    { const p = X(WZ), q = X(WZ - 2.2); inside(P, G, Math.min(p, q), Math.max(p, q), PL, Y(2.75), 0.12, white, 0.72); }   // 樓下退進去那一段：側牆朝裡的一面
     const xs = [32.6, 28.8, 24.6, 20.6, 16.9, 12.6, 8.6, 4.5].map(X), lo = Math.min(...xs), hi = Math.max(...xs);
     beam(G, lo, Math.max(X(16.9), X(32.6)), Y(3.2), Y(3.65)); beam(G, Math.min(X(16.9), X(4.5)), hi, Y(3.2), Y(3.55), 0.06);
     xs.forEach((x, i) => { const z = [32.6, 28.8, 24.6, 20.6, 16.9, 12.6, 8.6, 4.5][i], c = Math.min(hi - 0.12, Math.max(lo + 0.12, x)); beam(G, c - 0.12, c + 0.12, PL, Y(Math.min(z > 16 ? 6.95 : 20, roofAt(z) - 0.05)), 0.05); });
@@ -104,7 +105,7 @@ export default function build(site, kit) {
     F.box(P, 0.2, 16, PL, Y(0), WZ - 2.2, WZ + 0.14, stone, 'flrt', 3, 1.05); F.box(P, gx0 - 0.1, gx1 + 0.1, PL, Y(0), WZ + 0.14, GZ + 0.1, stone, 'flrt', 3, 1.05); F.box(P, WX, 18.8, PL, Y(0), 27.3, 32.5, stone, 'fbrt', 3, 1.05); // 墊高的台基
     const e = E([0.4, WZ - 2.2], [WX, WZ - 2.2]); face(P, e.G, 0, e.w, PL, Y(B0), white, 0, 0.85); for (const [a, b] of [[1.2, 3.4], [4, 6], [7.6, 10.8], [12.6, 14.6]]) panel(Q, e.G, a, b, PL, Y(2.35), 0.05, null, cave);
     fan(P, [p3(0.4, Y(B0), WZ - 2.2), p3(WX, Y(B0), WZ - 2.2), p3(WX, Y(B0), WZ), p3(0.4, Y(B0), WZ)], white, 0.6); fan(P, [p3(gx0, Y(B0), WZ), p3(gx1, Y(B0), WZ), p3(gx1, Y(B0), GZ), p3(gx0, Y(B0), GZ)], white, 0.6);
-    for (const [x, z] of [[0.75, WZ - 0.3], [gx0 + 0.3, WZ - 0.3], [gx1 - 0.3, WZ - 0.3], [WX - 0.35, WZ - 0.3], [gx0 + 0.3, GZ - 0.3], [gx1 - 0.3, GZ - 0.3]]) F.box(P, x - 0.27, x + 0.27, PL, Y(B0), z - 0.27, z + 0.27, white, 'flr', 3, 0.95);
+    for (const [x, z] of [[0.75, WZ - 0.3], [gx0 + 0.3, WZ - 0.3], [gx1 - 0.3, WZ - 0.3], [WX - 0.35, WZ - 0.3], [gx0 + 0.3, GZ - 0.3], [gx1 - 0.3, GZ - 0.3]]) F.box(P, x - 0.27, x + 0.27, PL, Y(B0), z - 0.27, z + 0.27, white, 'fblr', 3, 0.95);
   }
   { // 門樓的尖屋頂：直的木條山花、十字架
     const c = (gx0 + gx1) / 2, h = (gx1 - gx0) / 2 + 0.7, gz = GZ + 0.8, ry = 9.15, sy = 6.7, onZ = (y) => RZ + (RY - y) / S; // 主屋頂上這個高度在哪裡
@@ -123,7 +124,7 @@ export default function build(site, kit) {
   // 左邊（泳池那一側）的披屋頂：兩段，底下黑柱子
   for (const [a, b, d] of [[17.2, 30.4, 0], [9, 17.2, 0.45]]) { slope([-2.7, Y(5.5 + d), a], [-2.7, Y(5.5 + d), b], [0.4, Y(6.6 + d), b], [0.4, Y(6.6 + d), a], roofD); board([-2.7, Y(5.5 + d), a], [-2.7, Y(5.5 + d), b], 0.2); board([-2.7, Y(5.5 + d), b], [0.4, Y(6.6 + d), b], 0.25); }
   for (const z of [17.6, 21.8, 26, 30]) F.box(P, -2.55, -2.35, PL, Y(5.55), z - 0.1, z + 0.1, black, 'fblr', 0);
-  face(P, E([-2.6, 30.2], [0.4, 30.2]).G, 0.6, 3, PL, Y(2.9), white, 0, 0.9);
+  face(P, E([-2.6, 30.2], [0.4, 30.2]).G, 0.6, 3, PL, Y(2.9), white, 0, 0.9); inside(P, E([-2.6, 30.2], [0.4, 30.2]).G, 0.6, 3, PL, Y(2.9), 0.12, white, 0.75);
 
   // ================================================================ 廊屋（泳池後面一長條）：下層白牆，上層開放的走廊＋一排花台，兩坡屋頂
   {
@@ -134,7 +135,7 @@ export default function build(site, kit) {
     for (const [a, b] of [[0.6, 2.6], [3.4, 6.2], [10.4, 13.6]]) panel(Q, G, a, b, PL, Y(1.95), 0.05, null, cave);
     G.box(na, 0.05, e.w - 0.05, Y(fl), Y(fl + 0.55), -0.5, 0.1, moss[0], 'ft', 0, 0.8); for (let i = 0; i < 9; i++) G.box(na, e.w * i / 9 + 0.27, e.w * (i + 0.66) / 9, Y(fl + 0.55), Y(fl + 0.7 + 0.25 * rnd(i, 1)), -0.4, 0.14, moss[i % 4], 'flrt', 0);
     for (let i = 0; i <= m; i++) { const x = Math.min(e.w - 0.17, Math.max(0.17, e.w * i / m)); G.box(P, x - 0.13, x + 0.13, Y(fl), Y(re - 0.1), -0.2, 0.06, white, 'flr', 3, 0.95); }
-    for (const [a, b, s] of [[[L, zb], [L, zf], 1], [[R, zf], [R, zb], 0]]) { const g = E(a, b), w = g.w; fan(P, [[0, 0], [w, 0], [w, re], [w / 2, rr - 0.05], [0, re]].map(([x, y]) => g.G.p(x, Y(y), 0)), white, 0.95, [[0, 0], [4, 0], [4, 2], [2, 3], [0, 2]]); if (s) { beam(g.G, 0, w, Y(re - 0.1), Y(re + 0.12)); beam(g.G, 0, w, Y(fl - 0.1), Y(fl + 0.12)); for (const x of [0.12, w * 0.3, w / 2, w * 0.7, w - 0.12]) beam(g.G, x - 0.1, x + 0.1, PL, Y(re)); beam(g.G, w / 2 - 0.09, w / 2 + 0.09, Y(re), Y(rr - 0.2)); } }
+    for (const [a, b, s] of [[[L, zb], [L, zf], 1], [[R, zf], [R, zb], 0]]) { const g = E(a, b), w = g.w; inside(P, g.G, s ? w - 2.6 : 0.05, s ? w - 0.05 : 2.6, Y(fl), Y(re), 0.12, white, 0.6); fan(P, [[0, 0], [w, 0], [w, re], [w / 2, rr - 0.05], [0, re]].map(([x, y]) => g.G.p(x, Y(y), 0)), white, 0.95, [[0, 0], [4, 0], [4, 2], [2, 3], [0, 2]]); if (s) { beam(g.G, 0, w, Y(re - 0.1), Y(re + 0.12)); beam(g.G, 0, w, Y(fl - 0.1), Y(fl + 0.12)); for (const x of [0.12, w * 0.3, w / 2, w * 0.7, w - 0.12]) beam(g.G, x - 0.1, x + 0.1, PL, Y(re)); beam(g.G, w / 2 - 0.09, w / 2 + 0.09, Y(re), Y(rr - 0.2)); } }
     const bk = E([R, zb], [L, zb]); face(P, bk.G, 0, bk.w, PL, Y(re), white, 0, 0.95); for (let i = 0; i < 4; i++) win(bk.G, 1.6 + i * 3.7, 2.9 + i * 3.7, Y(3.1), Y(4.4)); beam(bk.G, 0, bk.w, Y(fl - 0.1), Y(fl + 0.1));
   }
 

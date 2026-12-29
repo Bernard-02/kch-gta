@@ -31,6 +31,8 @@ export const LIME = shade({ r: 0.984, g: 0.98, b: 0.957 }, 1.55);
 const TAU = Math.PI * 2;
 
 // ---------------------------------------------------------------- 基本面
+// 牆面座標 G 上 x0..x1、y0..y1 這一塊牆的「裡面」：朝屋裡的一片，在牆面後面 t 公尺。騎樓盡頭的側牆、騎樓口的樑、柱子背後……從裡面看得到的都要補，不然是透明的
+export function inside(B, G, x0, x1, y0, y1, t = 0.12, col = LIME, k = 0.7, m = 3) { G.box(B, x0, x1, y0, y1, -t, 0, col, 'b', m, k / 0.62); }
 // 平面多邊形（凸的，扇形切三角）。pts：世界座標 [x, y, z]，從外面看逆時針。k：明暗（一個數，或每個頂點一個）。uv：每個頂點 [u, v]
 export function fan(B, pts, col, k = 1, uv = null) {
   // 法線用整圈頂點算（Newell）：有兩個頂點疊在一起（拱頂旁邊那一片）也算得出來，不會變成零、整片發黑
@@ -45,6 +47,14 @@ export function fan(B, pts, col, k = 1, uv = null) {
   for (let i = 1; i < pts.length - 1; i++) B.i.push(s, s + i, s + i + 1);
 }
 
+// 薄板（玻璃棚、布棚、隔牆…）：正反兩面都看得到。反面往背後退 t 公尺，兩片才不會疊在同一個平面上
+export function sheet(B, pts, col, k = 1, uv = null, t = 0.03, kb = 0.7) {
+  fan(B, pts, col, k, uv);
+  const [a, b] = pts, c = pts[pts.length - 1], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = (Math.hypot(...n) || 1) / t;
+  fan(B, pts.map((p) => [p[0] - n[0] / l, p[1] - n[1] / l, p[2] - n[2] / l]).reverse(), col, Array.isArray(k) ? k.map((q) => q * kb).reverse() : k * kb, uv ? uv.slice().reverse() : null);
+}
+
 // 長方塊（F 的局部座標）。faces：f 前 b 後 l 左 r 右 t 上 d 下。m：灰泥貼圖一張幾公尺（0 = 不鋪貼圖座標）。k：整塊的明暗
 export function box(B, F, x0, x1, y0, y1, z0, z1, col, faces = 'fblrt', m = 3, k = 1) { F.box(B, x0, x1, y0, y1, z0, z1, col, faces, m, k); }
 
@@ -56,10 +66,12 @@ export function panel(B, G, x0, x1, y0, y1, z, uv, col = WHITE, k = 1) { G.face(
 // holes：[{ x0, x1, y0, y1, arch }]，arch = true 時洞的上緣是半圓拱（y1 是拱頂的高度）。洞在 x 方向不能重疊。
 // o：{ z = 0 牆面往外多少, depth = 0.25 洞口側壁往裡多深（0 = 不畫側壁）, m = 3 貼圖一張幾公尺, k = 1 牆面明暗, kr = 0.7 側壁明暗, seg = 8 拱切幾段 }
 // 洞裡面要放什麼（門板、百葉、玻璃、暗色的背板）自己再用 panel() 貼在 z − depth 的位置。
+// back：這道牆的背後走得進去（拱廊、門廊、露天的院子）就要給——在 z − depth 再畫一層朝裡的牆，洞開在同樣的地方，值是它的明暗（true = 0.62）。不給的話，從裡面看出來牆是透明的
 export function wall(B, G, x0, x1, y0, y1, holes, col, o = {}) {
   const z = o.z || 0, m = o.m ?? 3, k = o.k ?? 1, kr = o.kr ?? 0.7, dp = o.depth ?? 0.25, seg = o.seg || 8, off = m ? ((G.ax + G.az) % 3 + 3) % 3 : 0;
   const P = (x, y, zz = z) => G.p(x, y, zz), U = (x, y) => (m ? [(x + off) / m, y / m] : [0, 0]);
-  const rect = (xa, xb, ya, yb) => { if (xb - xa > 1e-4 && yb - ya > 1e-4) fan(B, [P(xa, ya), P(xb, ya), P(xb, yb), P(xa, yb)], col, k, [U(xa, ya), U(xb, ya), U(xb, yb), U(xa, yb)]); };
+  const zb = z - dp, kb = o.back === true ? 0.62 : o.back;
+  const rect = (xa, xb, ya, yb) => { if (xb - xa > 1e-4 && yb - ya > 1e-4) { fan(B, [P(xa, ya), P(xb, ya), P(xb, yb), P(xa, yb)], col, k, [U(xa, ya), U(xb, ya), U(xb, yb), U(xa, yb)]); if (kb) fan(B, [P(xb, ya, zb), P(xa, ya, zb), P(xa, yb, zb), P(xb, yb, zb)], col, kb, [U(xb, ya), U(xa, ya), U(xa, yb), U(xb, yb)]); } };
   const rev = (pts) => { if (dp) fan(B, pts, col, kr); };
   const hs = (holes || []).filter((h) => h.x1 - h.x0 > 1e-3 && h.y1 - h.y0 > 1e-3).map((h) => ({ ...h, x0: Math.max(x0, h.x0), x1: Math.min(x1, h.x1), y0: Math.max(y0, h.y0), y1: Math.min(y1, h.y1) })).sort((a, b) => a.x0 - b.x0);
   let x = x0;
@@ -76,6 +88,7 @@ export function wall(B, G, x0, x1, y0, y1, holes, col, o = {}) {
         const a0 = Math.PI * (1 - i / seg), a1 = Math.PI * (1 - (i + 1) / seg);
         const xa = cx + Math.cos(a0) * r, ya = sy + Math.sin(a0) * ry, xb = cx + Math.cos(a1) * r, yb = sy + Math.sin(a1) * ry;
         fan(B, [P(xa, ya), P(xb, yb), P(xb, h.y1), P(xa, h.y1)], col, k, [U(xa, ya), U(xb, yb), U(xb, h.y1), U(xa, h.y1)]);
+        if (kb) fan(B, [P(xb, yb, zb), P(xa, ya, zb), P(xa, h.y1, zb), P(xb, h.y1, zb)], col, kb, [U(xb, yb), U(xa, ya), U(xa, h.y1), U(xb, h.y1)]);
         rev([P(xa, ya, z - dp), P(xb, yb, z - dp), P(xb, yb), P(xa, ya)]);
       }
     } else rev([P(h.x0, h.y1, z - dp), P(h.x1, h.y1, z - dp), P(h.x1, h.y1), P(h.x0, h.y1)]);
@@ -103,18 +116,18 @@ export function shutters(B, G, x0, x1, y0, y1, z, tint, n = 2, k = 1) {
 export function glazing(B, G, x0, x1, y0, y1, z, tint = WHITE, k = 1) { panel(B, G, x0, x1, y0, y1, z, partUV(PARTS.GLASS), tint, k); }
 
 // ---------------------------------------------------------------- 圓的東西
-// 圓柱／圓台／圓錐（r1 = 0）。x, z：F 裡的位置。o：{ seg = 12, a0, a1 只做一段弧（弧度；0 = +x，往 +z 轉）, k0, k1 底／頂的明暗, top, bottom 要不要封口, m 貼圖一張幾公尺 }
+// 圓柱／圓台／圓錐（r1 = 0）。x, z：F 裡的位置。o：{ seg = 12, a0, a1 只做一段弧（弧度；0 = +x，往 +z 轉）, k0, k1 底／頂的明暗, top, bottom 要不要封口, m 貼圖一張幾公尺, inner 朝裡面（圓筒的內壁） }
 export function cyl(B, F, x, z, r0, r1, y0, y1, col, o = {}) {
   const seg = o.seg || 12, a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU, k0 = o.k0 ?? 1, k1 = o.k1 ?? 1, m = o.m ?? 3, s = B.p.length / 3, sl = (r0 - r1) / ((y1 - y0) || 1), rm = (r0 + r1) / 2;
   for (let i = 0; i <= seg; i++) {
     const a = a0 + (a1 - a0) * i / seg, ca = Math.cos(a), sa = Math.sin(a);
     const p0 = F.p(x + ca * r0, y0, z + sa * r0), p1 = F.p(x + ca * r1, y1, z + sa * r1);
-    let nx = F.tx * ca + F.nx * sa, nz = F.tz * ca + F.nz * sa, ny = sl; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    let nx = F.tx * ca + F.nx * sa, nz = F.tz * ca + F.nz * sa, ny = sl; const l = (Math.hypot(nx, ny, nz) || 1) * (o.inner ? -1 : 1); nx /= l; ny /= l; nz /= l;
     const u = m ? -a * rm / m : 0;
     B.p.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2]); B.n.push(nx, ny, nz, nx, ny, nz);
     B.c.push(col.r * k0, col.g * k0, col.b * k0, col.r * k1, col.g * k1, col.b * k1); B.u.push(u, m ? y0 / m : 0, u, m ? y1 / m : 0);
   }
-  for (let i = 0; i < seg; i++) { const a = s + i * 2; B.i.push(a + 2, a, a + 1, a + 2, a + 1, a + 3); }
+  for (let i = 0; i < seg; i++) { const a = s + i * 2; if (o.inner) B.i.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else B.i.push(a + 2, a, a + 1, a + 2, a + 1, a + 3); }
   const cap = (y, r, up, k) => {
     const pts = []; for (let i = 0; i < seg; i++) { const a = a0 + (a1 - a0) * (up ? seg - i : i) / seg; pts.push(F.p(x + Math.cos(a) * r, y, z + Math.sin(a) * r)); }
     fan(B, pts, col, k);

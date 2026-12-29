@@ -5,7 +5,7 @@
 //
 // 平面座標 (x, d)：原點 = 外框西南角（頂點 1），x 沿南面往東、d 往裡（北）。開間、樓高是用 sv2 的相機交會出來的。
 // 拱很多：自己寫的 bay() 只畫看得到的面（玩家只會從東邊看過來，遠的開間不畫朝西的側壁）。
-import { C, paint, shade, panel, fan, rod, Frame } from '../lmkit.js';
+import { C, paint, shade, panel, fan, sheet as board2, rod, Frame } from '../lmkit.js';
 const THREE = window.THREE;
 
 export default function build(site, kit) {
@@ -62,7 +62,7 @@ export default function build(site, kit) {
   // 一樓：白牆、通風的橫縫、鐵捲門、中間的商場入口、東南角的汽車入口
   const xe = LEN - 5.3, ground = (a, b, col = white) => face(P, T, a, b, YB, L[0], col);
   ground(0.2, BW * 6.9); ground(BW * 9, xe); T.box(P, BW * 6.9, BW * 9, 3, L[0], -0.3, 0, white, 'fd'); T.box(P, xe, LEN - 0.3, 2.75, L[0], -0.3, 0, paint('#3f6b52', 1), 'fd'); T.box(P, LEN - 0.9, LEN - 0.3, YB, 2.75, -0.9, 0, pink, 'fblr');
-  for (const [a, b] of [[BW * 6.9, BW * 9], [xe, LEN - 0.3]]) { face(Q, T, a, b, YB, L[0], cave, -6); fan(Q, [T.p(a, YB, 0), T.p(a, YB, -6), T.p(a, L[0], -6), T.p(a, L[0], 0)], C('#8b8a87'), 0.7); fan(Q, [T.p(b, YB, -6), T.p(b, YB, 0), T.p(b, L[0], 0), T.p(b, L[0], -6)], C('#8b8a87'), 0.7); fan(A, [T.p(a, 0.03, 0), T.p(b, 0.03, 0), T.p(b, 0.03, -6), T.p(a, 0.03, -6)], C('#77736d')); fan(Q, [T.p(a, 3.1, -6), T.p(b, 3.1, -6), T.p(b, 3.1, -0.3), T.p(a, 3.1, -0.3)], C('#6f7072'), 0.7); }
+  for (const [a, b] of [[BW * 6.9, BW * 9], [xe, LEN - 0.3]]) { face(Q, T, a, b, YB, L[0], cave, -6); board2(Q, [T.p(a, YB, 0), T.p(a, YB, -6), T.p(a, L[0], -6), T.p(a, L[0], 0)], C('#8b8a87'), 0.7, null, 0.1); board2(Q, [T.p(b, YB, -6), T.p(b, YB, 0), T.p(b, L[0], 0), T.p(b, L[0], -6)], C('#8b8a87'), 0.7, null, 0.1); fan(A, [T.p(a, 0.03, 0), T.p(b, 0.03, 0), T.p(b, 0.03, -6), T.p(a, 0.03, -6)], C('#77736d')); fan(Q, [T.p(a, 3.1, -6), T.p(b, 3.1, -6), T.p(b, 3.1, -0.3), T.p(a, 3.1, -0.3)], C('#6f7072'), 0.7); }
   T.box(Q, xe + 0.5, xe + 0.95, 0, 1.1, -1.6, -1.1, C('#d9683a'), 'fblrt', 0); rod(Q, T.p(xe + 0.9, 1, -1.35), T.p(LEN - 1, 1.02, -1.35), 0.05, 0.05, C('#ecebe6'), { seg: 4 }); T.box(n, xe + 1.4, xe + 3.6, 2.35, 2.6, -1.9, -1.8, C('#f5f2df'), 'fd', 0); // 收費桿、日光燈
   for (let i = 9; i < 14; i++) { const c = BW * (i + 0.5); T.box(np, BW * i + 0.08, BW * i + 0.42, YB, L[0], 0, 0.1, white, 'flr'); face(Q, T, c - 1.5, c + 1.5, 2.05, 2.42, cave, 0.03); for (let k = 0; k < 7; k++) { const a0 = Math.PI * (1 - k / 7), a1 = Math.PI * (1 - (k + 1) / 7), q = (a, r, z) => T.p(c + Math.cos(a) * 1.9 * r, 2.45 + Math.sin(a) * 0.55 * r, z); fan(np, [q(a0, 1, 0.03), q(a1, 1, 0.03), q(a1, 1.05, 0.03), q(a0, 1.05, 0.03)], shade(white, 0.7)); } face(np, T, c - 1.9, c + 1.9, 0, 0.45, paint('#a9a6a2', 1.2), 0.02); }
   for (let i = 0; i < 7; i++) { const c = BW * (i + 0.45); face(P, T, c - 1.9, c + 1.9, 0, 2.6, i % 3 === 1 ? paint('#6f7a80', 1) : shutterC, 0.03); for (let k = 0; k < 6; k++) face(n, T, c - 1.85, c + 1.85, 0.35 + k * 0.4, 0.4 + k * 0.4, C('#6d7274'), 0.05); }

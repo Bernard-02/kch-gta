@@ -89,7 +89,7 @@ export function rowKit(site, kit) {
     g.fillStyle = bg; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle';
     draw(g, W, H, (s, x, y, sz, col, o = {}) => { let q = sz * H; do { g.font = `${o.wt || 700} ${q}px ${FONT[o.f || 'sans']}`; q -= 1; } while (q > 5 && g.measureText(s).width > (o.max || 0.94) * W); g.fillStyle = col; g.fillText(s, x * W, y * H); });
   });
-  T.sign = (G, x0, x1, y0, y1, z, bg, draw, o = {}) => { const d = o.d ?? 0.1; bx(o.B || T.Q, G, x0, x1, y0, y1, z, z + d, C(o.side || bg), o.f || 'lrtd'); panel(T.S, G, x0, x1, y0, y1, z + d, T.art(x1 - x0, y1 - y0, bg, draw, o.px)); };
+  T.sign = (G, x0, x1, y0, y1, z, bg, draw, o = {}) => { const d = o.d ?? 0.1; bx(o.B || T.Q, G, x0, x1, y0, y1, z, z + d, C(o.side || bg), 'b' + (o.f || 'lrtd').replace('b', '')); panel(T.S, G, x0, x1, y0, y1, z + d, T.art(x1 - x0, y1 - y0, bg, draw, o.px)); };
   // 立體字。list：[[字, 筆劃資料]]；s 字高、t 筆劃粗、gap 字距。回傳寬度
   T.stroke = (B, G, q, ox, oy, s, t, z0, z1, col, dark = 0.5) => {
     const [xa, ya, xb, yb] = q, l = Math.hypot(xb - xa, yb - ya) || 1, ux = (xb - xa) / l, uy = (yb - ya) / l, h = t / 2, u = s / 10;
@@ -295,7 +295,7 @@ export default function build(site, kit) {
   { const xc = (XE + XC) / 2, top = 10.95, y2 = 4.35, y3 = 7.55, wr = paint('#f1f1ee', 1.5), wd = shade(wr, 0.94), gr = shade(wr, 0.8), blk = C('#2c2e33'), awnR = C('#a32a34'), YA = 2.75;
     const op = [[1.27, 6.76], [8.03, 13.52], [17.18, 22.67], [23.94, 29.43]].map(([a, b]) => [XE + a, XE + b]), cen = [op[1][1], op[2][0]];                  // 四間的開口、中間那一段
     const holes = [...op.slice(0, 2), [xc - 0.95, xc + 0.95], ...op.slice(2)].map(([a, b]) => ({ x0: a, x1: b, y0: YA, y1: 3.72, arch: true }));
-    wall(P, F, XE, XC, YA, y2, holes, wr, { z: ZF, depth: 0.5, seg: 10 });
+    wall(P, F, XE, XC, YA, y2, holes, wr, { z: ZF, depth: 0.5, seg: 10, back: 0.66 });
     const ed = [XE, ...holes.flatMap((h) => [h.x0, h.x1]), XC]; for (let i = 0; i < ed.length; i += 2) { const a = ed[i], b = ed[i + 1]; bx(P, F, a, b, -0.8, YA, ZF - 0.5, ZF, wr, 'fblr'); bx(P, F, a - 0.07, b + 0.07, YA - 0.12, YA + 0.06, ZF - 0.55, ZF + 0.07, wr, 'fblrtd'); bx(P, F, a - 0.05, b + 0.05, FLO, 0.34, ZF - 0.52, ZF + 0.05, wd, 'flrt'); site.solid(a, b, ZF - 0.5, ZF); }
     // 壁柱：從地上一路到屋簷，上面有凹框、二樓頂上一疊方塊的柱頭
     const pil = (a, b) => { const z = ZF + 0.14; bx(P, F, a, b, -0.8, top, ZF - 0.02, z, wr, 'flr'); const m = 0.16; for (const [y0, y1] of [[0.6, 3.6], [4.5, 6.0]]) { for (const [p, q, u, v] of [[a + m, b - m, y0, y0 + 0.04], [a + m, b - m, y1, y1 + 0.04], [a + m, a + m + 0.04, y0, y1], [b - m - 0.04, b - m, y0, y1]]) panel(nP, F, p, q, u, v, z + 0.012, null, gr); }

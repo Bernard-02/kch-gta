@@ -6,7 +6,7 @@
 // 推測的部分：後面（南邊）那一面、天后宮的正面、各間後段的矮屋。
 //
 // 這個檔案前半是這三排店屋（hin_ann、haiyen_row、green_arch_row）共用的零件。
-import { C, LIME, paint, shade, wall, panel, cyl, disc, fan, rod, hipRoof, shutters, PARTS, partUV, Frame } from '../lmkit.js';
+import { C, LIME, paint, shade, wall, panel, cyl, disc, fan, rod, hipRoof, shutters, inside, PARTS, partUV, Frame } from '../lmkit.js';
 import { rng, blob, spike, tube } from './hong_san_si.js';
 
 // ================================================================ 共用零件
@@ -85,8 +85,8 @@ export const parts = (site) => {
     fan(B, [P(f(xb, z0), ye, z0), P(f(xa, z0), ye, z0), P(f(xa, zr), yr, zr), P(f(xb, zr), yr, zr)], cc, 0.88, [[u(f(xb, z0)), 0], [u(f(xa, z0)), 0], [u(f(xa, zr)), s0], [u(f(xb, zr)), s0]]);
     rod(K('prop'), P(f(xa, zr), yr + 0.02, zr), P(f(xb, zr), yr + 0.02, zr), 0.1, 0.1, cc, { seg: 4, k: 0.8 });
   };
-  // 招牌盒：正面貼字
-  T.sign = (G, x0, x1, y0, y1, z0, z1, uv, edge, k = 1.08) => { G.box(K('prop'), x0, x1, y0, y1, z0, z1, edge, 'lrtd', 0); panel(K('lsign'), G, x0, x1, y0, y1, z1, uv, { r: k, g: k, b: k }); };
+  // 招牌盒：正面貼字；背面也有（多半掛在騎樓口，從騎樓裡看得到）
+  T.sign = (G, x0, x1, y0, y1, z0, z1, uv, edge, k = 1.08) => { G.box(K('prop'), x0, x1, y0, y1, z0, z1, edge, 'blrtd', 0); panel(K('lsign'), G, x0, x1, y0, y1, z1, uv, { r: k, g: k, b: k }); };
   // 掛在牆外、跟牆垂直的直招牌（兩面有字）
   T.blade = (G, x, y0, y1, z0, z1, uv, edge, t = 0.14) => {
     G.box(K('prop'), x, x + t, y0, y1, z0, z1, edge, 'ftd', 0); const S = K('lsign'), w = { r: 1.1, g: 1.1, b: 1.1 };
@@ -175,6 +175,7 @@ function hall(site, kit, T) {
   T.stain(O, wf, 0.95, 18.6, [0, 5, 7.5, 9.8, 11.6, 12.8, TOP], [0.8, 0.95, 1.05, 1.08, 0.95, 0.55, 0.28], [0.2, 0.55, 0.85, 1.0, 0.92, 0.5, 0.24], 0, paint('#d9dfe4', 1.22), 0.36);
   T.stain(O, wf, 18.6, D, [0, 5, 7.5, 10.2, 13, 15.4], [0.8, 0.92, 1, 0.98, 0.8, 0.3], [0.2, 0.55, 0.85, 0.92, 0.75, 0.24], 0, paint('#d1d7dc', 1.15), 0.36);
   wf.box(W, 0, 0.95, 0, TOP, -0.2, 0, paint('#e4e3de', 1.42), 'ft', 3, 0.95); wf.box(O, 0.95, 18.6, TOP, TOP + 0.05, -0.2, 0.03, c.off, 'ftd', 3, 0.75); wf.box(O, 0.95, 18.6, RF, TOP, -0.2, 0, dirty, 'b', 3, 0.7);
+  inside(W, wf, 0.05, -ZS, FL, 3.8, 0.2, c.white, 0.72); // 騎樓西頭的側牆，朝裡的那一面
   { const n = 7; for (let i = 0; i <= n; i++) { const x = 1.1 + 17 * i / n; ball(nq, wf, x, TOP + 0.24, -0.1, 0.18, C('#e9e6da')); if (i % 2 === 0) rod(nq, wf.p(x + 0.5, TOP, -0.1), wf.p(x + 0.5, TOP + 2.1, -0.1), 0.018, 0.018, C('#b9bdbd'), { seg: 3 }); } rod(nq, wf.p(1.6, TOP + 2.05, -0.1), wf.p(18.2, TOP + 2.05, -0.1), 0.01, 0.01, C('#8d9192'), { seg: 3 }); }
   // ---- 東側（小巷）：白牆，後半一對一對的窄窗
   { const F = e.G, pr = [1.6, 5.4, 9.2].flatMap((x) => [[x, x + 0.6, 1], [x + 1.15, x + 1.75, 1]]);
@@ -308,7 +309,7 @@ function row(site, kit, T) {
   const back = paint('#c9c7bf', 1.2), v3 = [11.18, -33.68], v2 = [26.12, -38.16], v1 = [33.5, -37.6], v4 = [9.11, -24.84];
   const face = (p, q, h, k, ho = [], cc = back) => { const f = side(G, p, q); wall(W, f.G, 0, f.w, 0, h, ho.map(([x, w, y0, y1]) => ({ x0: x, x1: x + w, y0, y1 })), cc, { k, depth: 0.14 }); for (const [x, w, y0, y1] of ho) { if (y0 < 0.3) T.roll(f.G, x, x + w, y0, y1, -0.13, C('#8a8f8e')); else T.win(f.G, x, x + w, y0, y1, -0.13, { near: 1 }); } return f; };
   { // XPAX＋CPH：灰鐵皮兩坡
-    T.gable(G, -0.06, b[2] + 0.1, -26.15, -1.2, -13.6, 7.3, 9.0, C('#a2a5a4')); const m = side(G, [0, -26.02], [0, -1.2]); m.G.box(W, 0, m.w, 0, 7.3, -0.1, 0, back, 'f', 3, 0.85); fan(W, [m.G.p(0, 7.3, 0), m.G.p(m.w, 7.3, 0), m.G.p(m.w - 12.4, 8.95, 0)], back, 0.85); fan(W, [G.p(b[2], 7.3, -1.2), G.p(b[2], 7.3, -26), G.p(b[2], 8.95, -13.6)], back, 0.9);
+    T.gable(G, -0.06, b[2] + 0.1, -26.15, -1.2, -13.6, 7.3, 9.0, C('#a2a5a4')); const m = side(G, [0, -26.02], [0, -1.2]); m.G.box(W, 0, m.w, 0, 7.3, -0.1, 0, back, 'f', 3, 0.85); inside(W, m.G, m.w - 2.6, m.w, 0, 3.6, 0.1, back, 0.7); fan(W, [m.G.p(0, 7.3, 0), m.G.p(m.w, 7.3, 0), m.G.p(m.w - 12.4, 8.95, 0)], back, 0.85); fan(W, [G.p(b[2], 7.3, -1.2), G.p(b[2], 7.3, -26), G.p(b[2], 8.95, -13.6)], back, 0.9);
     const f = face(v4, [-0.03, -26.01], 7.32, 0.8, [[1, 2.2, FL, 2.6], [5.2, 1.2, 1.3, 2.4], [1.4, 1.6, 4.7, 5.9], [5.4, 1.6, 4.7, 5.9]].filter((h) => h[2] < 3)); for (const x of [1.4, 5.4]) T.win(f.G, x, x + 1.6, 4.7, 5.9, 0.02, { near: 1 }); T.ac(f.G, 3.6, 4.4); }
   { // 中段：米色鐵皮
     const f1 = face(v3, v4, 6.4, 0.85, []); T.ac(f1.G, 3, 3.6); const f2 = face([23.3, -37.3], v3, 6.4, 0.8, [[1.2, 2.6, FL, 2.7], [5.4, 1, 0.3 + FL, 2.3], [8.6, 2.6, FL, 2.7]]); for (const x of [1.6, 5.6, 9.6]) T.win(f2.G, x, x + 1.8, 4.2, 5.5, 0.02, { near: 1, n: 3 }); T.ac(f2.G, 4, 4.0); T.ac(f2.G, 7.9, 4.0);

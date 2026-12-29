@@ -25,24 +25,25 @@ export default function build(site, kit) {
   facade(a.G, 0, a.w, 3.1, true);
   const T0 = 17.4, T1 = 24.6;                                                            // 百葉塔在第二段的位置
   facade(b.G, 0, T0, 3.1, true); facade(b.G, T1, b.w, 3.1, true);
+  // 牆腳往下伸到 −4：北端的地比門口低將近三公尺，只伸 1.5 公尺會懸空、從底下看穿整棟
   // 北段一樓：最北邊素白牆；再來自己配的色塊（天藍底、幾朵雲、粉和薄荷綠的框）
-  wall(P, a.G, 0, 9.6, -1.5, G0, [{ x0: 2.2, x1: 4.6, y0: 1.9, y1: 3.6 }], white, { depth: 0.2 }); panel(GL, a.G, 2.2, 4.6, 1.9, 3.6, -0.2, null, C('#2d5a3c'));
-  a.G.box(P, 9.6, a.w, -1.5, G0, -0.2, 0.0, paint('#4f8fd0', 1.25), 'f'); for (const [x, y, s] of [[11.2, 1.2, 1], [14.6, 2.3, 0.8], [18.2, 1.0, 1.15], [22.4, 1.9, 0.9]]) for (const [dx, dy, r] of [[-0.55, 0, 0.34], [0, 0.12, 0.46], [0.6, -0.02, 0.32]]) disc(np, a.G, x + dx * s, y + dy * s, r * s, 0.015 + (dx + 0.6) * 0.006, paint('#f2f6fa', 1.4), { seg: 9 });
+  wall(P, a.G, 0, 9.6, -4, G0, [{ x0: 2.2, x1: 4.6, y0: 1.9, y1: 3.6 }], white, { depth: 0.2 }); panel(GL, a.G, 2.2, 4.6, 1.9, 3.6, -0.2, null, C('#2d5a3c'));
+  a.G.box(P, 9.6, a.w, -4, G0, -0.2, 0.0, paint('#4f8fd0', 1.25), 'f'); for (const [x, y, s] of [[11.2, 1.2, 1], [14.6, 2.3, 0.8], [18.2, 1.0, 1.15], [22.4, 1.9, 0.9]]) for (const [dx, dy, r] of [[-0.55, 0, 0.34], [0, 0.12, 0.46], [0.6, -0.02, 0.32]]) disc(np, a.G, x + dx * s, y + dy * s, r * s, 0.015 + (dx + 0.6) * 0.006, paint('#f2f6fa', 1.4), { seg: 9 });
   for (const [x0, c] of [[13, '#e6b9bd'], [19.6, '#b9dcc6']]) { a.G.box(np, x0, x0 + 3.2, 2.95, 4.05, 0, 0.05, paint(c, 1.3), 'flrtd'); a.G.box(n, x0 + 0.2, x0 + 3.0, 3.08, 3.92, 0.05, 0.07, dark, 'flrtd', 0); }
   // 第二段一樓：灰白牆、黑色圓拱遮雨棚的大門、百葉塔、餐廳
   const door = [{ x0: 9.2, x1: 14.8, y0: -0.2, y1: 3.2 }];
-  wall(P, b.G, 0, T0, -1.5, G0, [{ x0: 1.4, x1: 3.6, y0: 1.5, y1: 3.1 }, { x0: 5, x1: 7.2, y0: 1.5, y1: 3.1 }, ...door], white, { depth: 0.5 });
+  wall(P, b.G, 0, T0, -4, G0, [{ x0: 1.4, x1: 3.6, y0: 1.5, y1: 3.1 }, { x0: 5, x1: 7.2, y0: 1.5, y1: 3.1 }, ...door], white, { depth: 0.5 });
   for (const x of [1.4, 5]) panel(GL, b.G, x, x + 2.2, 1.5, 3.1, -0.5, null, pane);
   panel(GL, b.G, 9.2, 14.8, -0.2, 3.2, -0.5, null, C('#28353a')); for (let i = 1; i < 4; i++) b.G.box(Q, 9.2 + 1.4 * i - 0.04, 9.2 + 1.4 * i + 0.04, -0.2, 3.2, -0.5, -0.42, bar, 'flr', 0);
   { const seg = 9, R = 1.9, xa = 8.6, xb = 15.4, y = 2.75, black = C('#26282b'), at = (i, x) => { const t = Math.PI / 2 * i / seg; return b.G.p(x, y + Math.sin(t) * 1.35, Math.cos(t) * R + 0.02); };
     for (let i = 0; i < seg; i++) for (let k = 0; k < 6; k++) { const u = xa + (xb - xa) * k / 6, v = xa + (xb - xa) * (k + 1) / 6; fan(A, [at(i, u), at(i, v), at(i + 1, v), at(i + 1, u)], black, k % 2 ? 1.25 : 1); }
     for (const x of [xa, xb]) { const q = [b.G.p(x, y, 0.02)]; for (let i = 0; i <= seg; i++) q.push(at(i, x)); fan(A, q, black, 0.8); }
     for (const x of [xa + 0.1, xb - 0.1]) rod(Q, b.G.p(x, y - 0.6, 0.02), b.G.p(x, y, R - 0.1), 0.03, 0.03, bar, { seg: 4 }); }
-  { b.G.box(Q, T0, T1, -1.5, H + 0.5, -0.6, 0.1, dark, 'flrt', 0); const m = 62; for (let i = 0; i < m; i++) { const y = 0.3 + (H - 0.1) * i / m; b.G.box(Q, T0 - 0.05, T1 + 0.05, y, y + 0.13, 0.2, 0.3, bar, 'fd', 0, 0.8); }
+  { b.G.box(Q, T0, T1, -4, H + 0.5, -0.6, 0.1, dark, 'flrt', 0); const m = 62; for (let i = 0; i < m; i++) { const y = 0.3 + (H - 0.1) * i / m; b.G.box(Q, T0 - 0.05, T1 + 0.05, y, y + 0.13, 0.2, 0.3, bar, 'fd', 0, 0.8); }
     for (const x of [T0 + 0.05, (T0 + T1) / 2, T1 - 0.05]) b.G.box(Q, x - 0.05, x + 0.05, 0, H + 0.4, 0.1, 0.2, dark, 'flr', 0);
     b.G.box(Q, T0 + 0.7, T1 - 0.7, G0 + 6.5, G0 + 9.5, 0.32, 0.36, dark, 'fblrtd', 0);
     panel(S, b.G, T0 + 0.75, T1 - 0.75, G0 + 6.55, G0 + 9.45, 0.375, kit.art(190, 96, (g, W, h) => { g.fillStyle = '#3b3f42'; g.fillRect(0, 0, W, h); g.fillStyle = '#d5342b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 52px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText('TUNE', W / 2, 34); g.font = '700 30px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText('HOTELS', W / 2, 73); })); }
-  wall(P, b.G, T1, b.w, -1.5, G0, [{ x0: T1 + 0.9, x1: T1 + 3.0, y0: 0.6, y1: 3.4 }, { x0: T1 + 4.2, x1: b.w - 0.5, y0: 0.9, y1: 3.6 }], white, { depth: 1.2 });
+  wall(P, b.G, T1, b.w, -4, G0, [{ x0: T1 + 0.9, x1: T1 + 3.0, y0: 0.6, y1: 3.4 }, { x0: T1 + 4.2, x1: b.w - 0.5, y0: 0.9, y1: 3.6 }], white, { depth: 1.2 });
   panel(GL, b.G, T1 + 0.9, T1 + 3.0, 0.6, 3.4, -0.3, null, C('#2f7d57')); panel(GL, b.G, T1 + 4.2, b.w - 0.5, 0.9, 3.6, -1.2, null, C('#2a2422'));
   { const x0 = T1 + 4.0, x1 = b.w - 0.3, rail = C('#5b2f26'); b.G.box(Q, x0, x1, 1.7, 1.78, 0.02, 0.1, rail, 'fblrtd', 0); b.G.box(Q, x0, x1, 1.0, 1.06, 0.02, 0.1, rail, 'fblrtd', 0); for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / 4) b.G.box(Q, x - 0.04, x + 0.04, 0.9, 1.78, 0.02, 0.1, rail, 'flr', 0); for (let x = x0 + 0.2; x < x1; x += 0.2) b.G.box(n, x - 0.012, x + 0.012, 1.06, 1.7, 0.05, 0.07, rail, 'flr', 0);
     fan(A, [b.G.p(x0 - 0.6, 3.75, 1.3), b.G.p(x1 + 0.2, 3.75, 1.3), b.G.p(x1 + 0.2, 4.15, 0.02), b.G.p(x0 - 0.6, 4.15, 0.02)], C('#bdb9a4')); }

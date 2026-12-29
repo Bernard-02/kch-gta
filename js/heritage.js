@@ -277,6 +277,7 @@ export function createLandmarks(world, env) {
       if (!P) return false;
       const h = P.size / 2;
       const site = kit.site({ n: kind, id: 0, k: 'prop', lv: 1 }, [[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h]], face || P.face);
+      (world.lmProps = world.lmProps || []).push([kind, x, y, P.size]);   // 給 tools/shell_check.py 對照
       raised(TR ? TR.h(x, -y) : 0, () => P.build(site, kit));
       if (P.keep && world.addKeepOut) world.addKeepOut((px, pz, r = 0) => Math.hypot(px - x, pz + y) < P.keep + r);
       return true;

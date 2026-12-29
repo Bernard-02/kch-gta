@@ -365,7 +365,7 @@ export default function build(site, kit) {
   }
 
   // ---- 中、東兩段的騎樓地板和台階邊
-  T.FL.quad(F.p(XE, FLO, ZF - 0.02), F.p(XB, FLO, ZF - 0.02), F.p(XB, FLO, 8.1), F.p(XE, FLO, 8.1), [0, 0, 22.6, 1], shade(C('#eae2d6'), 1.5)); bx(P, F, XE, XB, -0.8, FLO, ZF - 0.2, ZF - 0.02, conc, 'f');
+  for (const [p, q, z] of [[XE, XC, 8.1], [XC, XB, 8.2]]) { const u = (x) => (x - XE) / (XB - XE) * 22.6; T.FL.quad(F.p(p, FLO, ZF - 0.02), F.p(q, FLO, ZF - 0.02), F.p(q, FLO, z), F.p(p, FLO, z), [u(p), 0, u(q), (ZF - 0.02 - z) / 2.38], shade(C('#eae2d6'), 1.5)); }   // 地板只鋪到各段店面的牆，不要跟門檻疊在同一平面 bx(P, F, XE, XB, -0.8, FLO, ZF - 0.2, ZF - 0.02, conc, 'f');
   site.floor(XE, XB, 8.1, ZF - 0.02);
 
   // ================================================================ 碰撞：店面線後面全部實心

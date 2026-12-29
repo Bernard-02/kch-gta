@@ -15,6 +15,7 @@
 //     to: [nx, nz],         // 風把旗吹往哪個水平方向（不給就照全城的風向；貼著牆橫掛的旗一定要給「離開牆」的方向）
 //     lift: 1, fold: 1,     // 飄多高（0～1.2）、垂下來時摺多深（0～1.2）
 //   })
+// 一串三角彩旗：kit.flags.string([[x, y, z], …], { cols: ['#d8322a', …], drop: 0.27, fill: 1, from: 0 })——兩點之間掛一面，顏色輪流；'a,b,c' = 橫條紋。只在附近畫，另外一次 draw call。
 import { WIND } from './cloth.js';
 import { canvasTexture } from './util.js';
 const THREE = window.THREE;
@@ -38,7 +39,7 @@ const COLS = 5, ROWS = 10, CW = 200, CH = 100;       // 圖集：50 格
 
 // ---------------------------------------------------------------- 登記（createKit 裡呼叫；rod、C 由 lmkit 給，免得兩個檔案互相 import）
 export function flagSet(kit, rod, C) {
-  const list = [], cells = [];
+  const list = [], mini = [], cells = [];
   const cell = (art, ratio, turn) => {
     const key = (typeof art === 'string' ? '' : ratio.toFixed(2)) + (turn ? 'T' : ''); let i = cells.findIndex((c) => c.art === art && c.key === key);
     if (i < 0) { if (cells.length >= COLS * ROWS) { console.warn('旗子的圖集滿了（js/flags.js 的 ROWS 要加大）'); return 0; } i = cells.push({ art, key, ratio, turn }) - 1; }
@@ -46,7 +47,8 @@ export function flagSet(kit, rod, C) {
   };
   let id = 0;
   return {
-    list, cells,
+    list, mini, cells,
+    string(P, o) { for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), f = o.fill ?? 1, e = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * (1 - f) / 2); this.add({ at: e, dir: [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len: L * f, top: 0, h: L * f, w: o.drop, art: 'tri:' + o.cols[(i + (o.from || 0)) % o.cols.length], turn: true, pole: false, lift: 0.55, fold: 0, mini: true }); } },
     add(o) {
       const [dx, dy, dz] = o.dir, l = Math.hypot(dx, dy, dz) || 1, d = [dx / l, dy / l, dz / l], len = o.len, top = o.top ?? 0.05, base = kit.baseY || 0, h = o.h, w = o.w, a = o.at, r = o.r ?? 0.018, k = ++id;
       const P = (t) => [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t];
@@ -59,7 +61,7 @@ export function flagSet(kit, rod, C) {
       let wx = 1, wz = 0.35 + 0.5 * (rnd(1) - 0.5), hx, hz; if (o.to) { [wx, wz] = o.to; }
       if (c > 0.03) { hx = d[0] / c; hz = d[2] / c; } else { const m = Math.hypot(wx, wz); hx = wz / m; hz = -wx / m; }
       const side = -hz * wx + hx * wz >= 0 ? 1 : -1;       // 局部座標：X = hp、Y = 上、Z = X×Y；旗子往 side·Z 飄
-      list.push({ x: q[0], y: q[1] + base, z: q[2], hx, hz, dim: [h, w, c, d[1]], cell: cell(o.art, w / h, !!o.turn), prm: [rnd(2) * 6.283 - (q[0] * 0.9 + q[2] * 0.4) * 0.03, (o.lift ?? 1) * (0.82 + 0.3 * rnd(3)), side, o.fold ?? 1], R: w + h });
+      (o.mini ? mini : list).push({ x: q[0], y: q[1] + base, z: q[2], hx, hz, dim: [h, w, c, d[1]], cell: cell(o.art, w / h, !!o.turn), prm: [rnd(2) * 6.283 - (q[0] * 0.9 + q[2] * 0.4) * 0.03, (o.lift ?? 1) * (0.82 + 0.3 * rnd(3)), side, o.fold ?? 1], R: w + h });
     },
   };
 }
@@ -128,29 +130,31 @@ function atlas(cells) {
   const tex = canvasTexture(W, H, (g) => cells.forEach(({ art, ratio, turn }, i) => {
     g.save(); g.translate((i % COLS) * CW, Math.floor(i / COLS) * CH); g.beginPath(); g.rect(0, 0, CW, CH); g.clip();
     const w = turn ? CH / ratio : CH * ratio; if (turn) g.transform(0, -CH / w, CW / CH, 0, 0, CH); else g.scale(CW / w, 1); const f = ART[art] || (typeof art === 'function' ? art : null);          // 照旗子真正的長寬比畫，字才不會被拉扁
-    if (f) f(g, w, CH); else { g.fillStyle = art; g.fillRect(0, 0, w, CH); g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(0, 0, w * 0.025, CH); g.fillRect(0, CH * 0.965, w, CH * 0.035); g.fillRect(0, 0, w, CH * 0.035); }
+    if (typeof art === 'string' && art.startsWith('tri:')) { const cs = art.slice(4).split(','); g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w / 2, CH); g.clip(); cs.forEach((c, k) => { g.fillStyle = c; g.fillRect(0, CH * k / cs.length, w, CH / cs.length + 1); }); } else if (f) f(g, w, CH); else { g.fillStyle = art; g.fillRect(0, 0, w, CH); g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(0, 0, w * 0.025, CH); g.fillRect(0, CH * 0.965, w, CH * 0.035); g.fillRect(0, 0, w, CH * 0.035); }
     g.restore();
   }));
   return { tex, uv: (i) => { const x = (i % COLS) * CW, y = Math.floor(i / COLS) * CH, e = 1.5; return [(x + e) / W, 1 - (y + CH - e) / H, (x + CW - e) / W, 1 - (y + e) / H]; } };
 }
 
-const NEAR = 48, FAR = 230;      // 幾公尺以內用細的、多遠以外不畫
+const NEAR = 48, FAR = 230, MINI = 65;      // 幾公尺以內用細的、多遠以外不畫、三角彩旗畫到多遠
 export function buildFlags(scene, world, set) {
-  const L = set.list, n = L.length; if (!n) return;
+  const L = set.list.concat(set.mini), n0 = set.list.length, n = L.length; if (!n) return;
   const A = atlas(set.cells), M = materials(A.tex);
-  const make = (nl, ns, shadow) => {
+  const make = (cap, nl, ns, shadow) => {
+    if (!cap) return null;
     const g = new THREE.PlaneGeometry(1, 1, nl, ns).translate(0.5, 0.5, 0), at = {};
-    for (const k of ['fDim', 'fUV', 'fPrm']) { at[k] = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); at[k].setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, at[k]); }
-    const im = new THREE.InstancedMesh(g, M.m, n); im.customDepthMaterial = M.depth; im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return { im, at };
+    for (const k of ['fDim', 'fUV', 'fPrm']) { at[k] = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); at[k].setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, at[k]); }
+    const im = new THREE.InstancedMesh(g, M.m, cap); im.customDepthMaterial = M.depth; im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return { im, at, c: 0 };
   };
-  const near = make(14, 12, true), far = make(5, 6, false), mats = L.map((f) => new THREE.Matrix4().set(f.hx, 0, -f.hz, f.x, 0, 1, 0, f.y, f.hz, 0, f.hx, f.z, 0, 0, 0, 1)), uv = L.map((f) => A.uv(f.cell));
-  const put = (t, k, i) => { t.im.setMatrixAt(k, mats[i]); t.at.fDim.array.set(L[i].dim, k * 4); t.at.fUV.array.set(uv[i], k * 4); t.at.fPrm.array.set(L[i].prm, k * 4); };
+  const near = make(n0, 14, 12, true), far = make(n0, 5, 6, false), mini = make(n - n0, 2, 2, false), sets = [near, far, mini].filter(Boolean);
+  const mats = L.map((f) => new THREE.Matrix4().set(f.hx, 0, -f.hz, f.x, 0, 1, 0, f.y, f.hz, 0, f.hx, f.z, 0, 0, 0, 1)), uv = L.map((f) => A.uv(f.cell));
+  const put = (t, i) => { const k = t.c++; t.im.setMatrixAt(k, mats[i]); t.at.fDim.array.set(L[i].dim, k * 4); t.at.fUV.array.set(uv[i], k * 4); t.at.fPrm.array.set(L[i].prm, k * 4); };
   const upd = (cx, cz) => {
-    let a = 0, b = 0;
-    for (let i = 0; i < n; i++) { const f = L[i], d = Math.max(Math.abs(f.x - cx), Math.abs(f.z - cz)); if (d > FAR || (world.seen && !world.seen(f.x, f.z, f.R, f.y + 0.6, f.y - f.R))) continue; if (d < NEAR) put(near, a++, i); else put(far, b++, i); }
-    for (const [t, c] of [[near, a], [far, b]]) { t.im.count = c; t.im.visible = c > 0; if (c) { t.im.instanceMatrix.needsUpdate = true; for (const k in t.at) t.at[k].needsUpdate = true; } }
+    for (const t of sets) t.c = 0;
+    for (let i = 0; i < n; i++) { const f = L[i], d = Math.max(Math.abs(f.x - cx), Math.abs(f.z - cz)); if (d > (i < n0 ? FAR : MINI) || (world.seen && !world.seen(f.x, f.z, f.R, f.y + 0.6, f.y - f.R))) continue; put(i >= n0 ? mini : d < NEAR ? near : far, i); }
+    for (const t of sets) { t.im.count = t.c; t.im.visible = t.c > 0; if (t.c) { t.im.instanceMatrix.needsUpdate = true; for (const k in t.at) t.at[k].needsUpdate = true; } }
   };
   const prev = world.updateParked; world.updateParked = (cx, cz) => { if (prev) prev(cx, cz); upd(cx, cz); };
-  world.flagStat = { flags: n, cells: set.cells.length }; world.flagList = L;
+  world.flagStat = { flags: n0, mini: n - n0, cells: set.cells.length }; world.flagList = L;
   if (!prev) upd(L[0].x, L[0].z);       // 地標預覽頁：沒有每格更新，直接全部放上去
 }

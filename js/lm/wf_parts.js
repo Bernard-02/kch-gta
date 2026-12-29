@@ -138,14 +138,6 @@ export function wire(B, F, a, b, n, sag, r, col = INK) {
   if (r) for (let i = 0; i < n; i++) rod(B, F.p(...p[i]), F.p(...p[i + 1]), r, r, col, { seg: 3 });
   return p;
 }
-// 三角彩旗：沿著 p（局部座標的點）一格一面，雙面。uvs：旗面圖案
-export function bunting(s, F, p, w, h, uvs, k = 1.35) {
-  for (let i = 0; i < p.length - 1; i++) {
-    const a = p[i], b = p[i + 1], L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, f = Math.min(1, w / L) / 2, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], u = uvs[i % uvs.length], e = 0.05 * Math.sin(i * 2.1);
-    const l = F.p(m[0] - (b[0] - a[0]) * f, m[1], m[2] - (b[2] - a[2]) * f), r = F.p(m[0] + (b[0] - a[0]) * f, m[1], m[2] + (b[2] - a[2]) * f), t = F.p(m[0], m[1] - h, m[2] + e), uv = [[u[0], u[3]], [u[2], u[3]], [(u[0] + u[2]) / 2, u[1]]];
-    fan(s, [t, r, l], WHITE, k, [uv[2], uv[1], uv[0]]); fan(s, [t, l, r], WHITE, k * 0.85, [uv[2], uv[0], uv[1]]);
-  }
-}
 // 人字立牌（兩片斜靠著的板子，圖在 lsign）
 export function aboard(B, s, F, x, z, ang, w, h, uv, frame, uvBack = uv) {
   const G = turn(F, x, z, ang), d = h * 0.2;

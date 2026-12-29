@@ -4,7 +4,7 @@ import { C, LIME, cyl, coneRoof } from '../lmkit.js';
 
 export default function build(site, kit) {
   const F = site.F, r = Math.max(2.6, Math.min(site.W, site.D) / 2 - 0.3), n = r > 5.5 ? 10 : 8;
-  const P = site.K('lwall'), T = site.K('tile'), K = site.K('kerb'), roof = C('#c98f4a'), post = LIME, stone = C('#cfc8b6');
+  const P = site.K('lwall'), T = site.K('tile'), K = site.K('kerb'), roof = C('#d98f3c'), post = LIME, stone = C('#cfc8b6');
   const H = 3.0 + r * 0.08, seg = 8;
   const R = r + 0.25, M = 14, c = F.p(0, 0, 0), y = kit.baseY || 0;
   cyl(K, F, 0, 0, R, R, -5, 0.05, stone, { seg: M, top: true });                 // 石砌的台子：坐在坡上最高的那一點，低的那一側露出來

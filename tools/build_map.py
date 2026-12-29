@@ -1337,7 +1337,12 @@ _tq = [SPoly(unflat(q)).buffer(1.0) for q in [TJ_PLAN['yard']] + TJ_PLAN['keep']
 trees[:] = [t for t in trees if not any(q.contains(SPoint(t[0], t[1])) for q in _tq)]
 for _x, _z, _s in ((-30.35, -34.6, 0.98), (-32.0, -29.7, 1.05)): trees.append([*TJ(_x, _z), 2, _s])       # 長條花槽裡的兩棵樹
 no_park += [[*TJ(*q), 7.0] for q in ((-31.5, -66.0), (-22.0, -64.5), (-8.0, -65.0), (-33.0, -52.0), (-50.0, -30.0), (-66.0, -30.0), (-80.0, -30.0))]
+# ---- 第 36 版：北岸——大旗桿的廣場、州議會前面的河岸、樹林（形狀都在 tools/north_bank.py）
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import north_bank   # noqa: E402
+north_bank.apply_map(houses, trees, roads, peds, pois, parks)
 data = {
+    'ibu': north_bank.GEO,
     'isleEdge': ISLE_EDGE, 'medians': MEDIANS, 'brickDark': BRICK_DARK, 'tar': TAR_D, 'tj': TJ_PLAN, 'siam': SIAM, 'siamWalk': SIAM_WALK, 'whiteKerb': WHITE_KERB, 'greyKerb': GREY_KERB, 'flush': flat([(-491.5, 54.5), (-489.5, 49), (-475, 37), (-470.2, 38.0), (-470.2, 42), (-482, 52)]),
     'hx': round(HX, 1), 'hy': round(HY, 1),
     'south': flat(SOUTH), 'north': flat(NORTH),

@@ -337,10 +337,10 @@ export async function createWorld(scene) {
   const XW = Math.max(SOUTH[0][0], NORTH[0][0]), XE = Math.min(SOUTH[SOUTH.length - 1][0], NORTH[NORTH.length - 1][0]);
   const FAR = 950;
 
-  const T = MT.timed, pave = T('paver', MT.paver), yard = T('yard', MT.yard), brick = T('brick', MT.brick), slate = T('slate', MT.slate), octa = T('octa', MT.octagon), rose = T('rose', MT.roseTile), courtT = T('court', MT.courtSlab), greyT = T('greyBrick', MT.greyBrick), waveT = T('wave', MT.waveSetts), hedgeT = T('hedge', MT.hedge), plank = T('planks', MT.planks), asphaltT = T('asphalt', MT.asphalt).map, grassTex = T('grass', MT.grass).map, kerbTex = T('kerb', MT.kerbstone).map;
+  const T = MT.timed, pave = T('paver', MT.paver), yard = T('yard', MT.yard), brick = T('brick', MT.brick), slate = T('slate', MT.slate), octa = T('octa', MT.octagon), rose = T('rose', MT.roseTile), courtT = T('court', MT.courtSlab), greyT = T('greyBrick', MT.greyBrick), crazyT = T('crazy', MT.crazy), waveT = T('wave', MT.waveSetts), hedgeT = T('hedge', MT.hedge), plank = T('planks', MT.planks), asphaltT = T('asphalt', MT.asphalt).map, grassTex = T('grass', MT.grass).map, kerbTex = T('kerb', MT.kerbstone).map;
   const plasterT = T('plaster', MT.plaster), roofT = T('roof', MT.roofTile), shutT = T('shutter', MT.shutter), floorT = T('floor', MT.floorTile), partsT = T('parts', MT.parts);
   const paveTex = pave.map, brickTex = brick.map, asphaltTex = asphaltT;
-  for (const t of [paveTex, brickTex, asphaltTex, yard.map, pave.normalMap, brick.normalMap, yard.normalMap, slate.map, slate.normalMap, octa.map, octa.normalMap, rose.map, courtT.map, courtT.normalMap, greyT.map, greyT.normalMap, waveT.map, waveT.normalMap]) t.anisotropy = 8;
+  for (const t of [paveTex, brickTex, asphaltTex, yard.map, pave.normalMap, brick.normalMap, yard.normalMap, slate.map, slate.normalMap, octa.map, octa.normalMap, rose.map, courtT.map, courtT.normalMap, greyT.map, greyT.normalMap, waveT.map, waveT.normalMap, crazyT.map, crazyT.normalMap]) t.anisotropy = 8;
   // 貼在地面上的圖層（綠地、停車場、人行道、車道、標線）幾乎在同一個高度，交給深度緩衝去分誰在上面，
   // 在真的顯示卡上遠一點就會互相搶、車道被旁邊的人行道或鋪面「吃掉」。所以改成：
   // 底層地面先畫，其他圖層照固定順序一層一層蓋上去（不比深度，但會寫入深度，後面的建築和車才擋得住）。
@@ -399,7 +399,7 @@ export async function createWorld(scene) {
     if (area2(np) < 0) np.reverse();
     south.flat(sp, 0, 8);
     north.flat(np, 0, 9);
-    const baseS = layer(yard.map, 0, 0xffffff, { normalMap: yard.normalMap, roughness: 0.9 }), baseN = layer(grassTex, 0);
+    const baseS = layer(yard.map, 0, 0xffffff, { normalMap: yard.normalMap, roughness: 0.9 }), baseN = layer(grassTex, 0, 0xdde3c6);
     if (TR.top > 0) for (const [B, m, poly, uvS] of [[south, baseS, sp, 8], [north, baseN, np, 9]]) {
       // 墊底的那一片：蓋到地勢上之前的原樣、放低一點
       const U = new Batch(); U.flat(poly, 0, uvS, undefined, B === south && D.maj ? [pitHole(D.maj)] : undefined);
@@ -429,7 +429,7 @@ export async function createWorld(scene) {
     const WW = XE - XW + 3000;
     rip.repeat.set(WW / 13, (FAR * 2) / 13);
     world.ripple = rip;
-    const waterMat = new THREE.MeshStandardMaterial({ color: 0x7a7a62, roughness: 0.15, metalness: 0.62, normalMap: rip, normalScale: new THREE.Vector2(0.9, 0.9) });
+    const waterMat = new THREE.MeshStandardMaterial({ color: 0x6c6e54, roughness: 0.15, metalness: 0.62, normalMap: rip, normalScale: new THREE.Vector2(0.9, 0.9) });
     let wGeo = new THREE.PlaneGeometry(WW, FAR * 2);
     if (D.maj) { // 水面鋪在整個地圖底下（−1.25），Riverside Majestic 的半地下通道比它還低：那裡挖一個洞，不然通道裡會積滿河水
       const cx = (XE + XW) / 2, q = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector2(x, y)), sh = new THREE.Shape(q(-WW / 2, -FAR, WW / 2, FAR)); sh.holes.push(new THREE.Path(q(255 - cx, -200, 306 - cx, -164).reverse()));
@@ -684,7 +684,7 @@ export async function createWorld(scene) {
     // 路緣石（黑白相間）、路邊黃線、紅磚人行道：讓車道跟旁邊的地面分開
     const KH = 0.15, KW = 0.3, WALK = 2.3, LW = 0.14, KTOP = 0.03; // KTOP：路緣石頂的高度（比紅磚 0.028 高一點點，等於齊平）；LW：水泥邊的壓頂寬
     // 鋪面：tools/build_paving.py 把地面切成一塊一塊，一塊只有一種（人行道紅磚、安全島草、窄分隔島水泥）；剩下的是底層的舊水泥地
-    const gIsle = new Batch(), cem = new Batch(), gSlate = new Batch(), gRose = new Batch(), gOcta = new Batch(), gCourt = new Batch(), gGrey = new Batch(), gWave = new Batch();
+    const gIsle = new Batch(), cem = new Batch(), gSlate = new Batch(), gRose = new Batch(), gOcta = new Batch(), gCourt = new Batch(), gGrey = new Batch(), gWave = new Batch(), gTint = new Batch();
     if (D.pave) {
       const B = D.pave.brick; tris(ped, B.v, B.i, 0.026, (x, y, k) => { const c = Math.cos(B.a[k]), s = Math.sin(B.a[k]); return [(x * c + y * s) / 3.2, (y * c - x * s) / 3.2]; });
       const DK = D.brickDark && unflat(D.brickDark); if (DK) for (let k = 0; k < ped.p.length / 3; k++) if (inPoly(DK, ped.p[k * 3], -ped.p[k * 3 + 2])) { ped.c[k * 3] *= 0.5; ped.c[k * 3 + 1] *= 0.45; ped.c[k * 3 + 2] *= 0.6; }   // 這一帶的紅磚比較深、偏暗紅（tools/build_map.py 的 BRICK_DARK）
@@ -695,6 +695,7 @@ export async function createWorld(scene) {
       go(gSlate, D.pave.slate, (s, d) => [s / 4.8, d / 4.8]); go(gRose, D.pave.rose, (s, d) => [s / 1.2, d / 1.2]); go(gOcta, D.pave.octa, (s, d) => [s / 2.8, d / 2.8]); go(ped, D.pave.edge, (s, d) => [d / 3.2, s / 3.2]);
       // 舊法庭：前庭的大石板、東側人行道的深灰小磚（a：轉的角度）、馬路上的波浪石磚
       const turn = (b, P, m) => { if (P) tris(b, P.v, P.i, 0.026, (x, y, k) => { const c = Math.cos(P.a[k]), s = Math.sin(P.a[k]); return [(x * c + y * s) / m, (y * c - x * s) / m]; }); };
+      if (D.pave.tint) { const P = D.pave.tint, pal = P.pal.map((h) => COL(h)); tris(gTint, P.v, P.i, 0.022, (x, y, k) => { const m = P.c[k] === 2 ? 0.62 : P.c[k] === 1 ? 1 : 1.35; return [x / m, y / m]; }); P.c.forEach((k, i) => { const q = pal[k]; gTint.c[i * 3] = q.r * 1.32; gTint.c[i * 3 + 1] = q.g * 1.32; gTint.c[i * 3 + 2] = q.b * 1.32; }); } // 北岸的碎石拼花：一種貼圖、顏色在頂點上（tools/north_bank.py）
       turn(gCourt, D.pave.court, 9.6); turn(gGrey, D.pave.grey, 1.6); if (D.pave.wave) { const P = D.pave.wave; tris(gWave, P.v, P.i, 0.03, (x, y, k) => [P.t[k * 2] / 10.24, P.t[k * 2 + 1] / 10.24]); }
     }
     const isles = D.parks.filter((p) => p.i).map((p) => unflat(p.p));
@@ -861,7 +862,7 @@ const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length -
     add(gIsle, layer(grassTex, 1.2)); add(cem, layer(yard.map, 1.2, 0xe9e6de, { normalMap: yard.normalMap, roughness: 0.9 }));
     add(ped, layer(brickTex, 2, 0xffffff, { vertexColors: true, normalMap: brick.normalMap, roughness: 0.86 }));
     add(gSlate, layer(slate.map, 2, 0xffffff, { normalMap: slate.normalMap, roughness: 0.8 })); add(gRose, layer(rose.map, 2, 0xffffff, { roughness: 0.85 })); add(gOcta, layer(octa.map, 2, 0xffffff, { normalMap: octa.normalMap, roughness: 0.88 }));
-    add(gCourt, layer(courtT.map, 2, 0xffffff, { normalMap: courtT.normalMap, roughness: 0.82 })); add(gGrey, layer(greyT.map, 2, 0xffffff, { normalMap: greyT.normalMap, roughness: 0.88 }));
+    add(gTint, layer(crazyT.map, 2, 0xffffff, { vertexColors: true, normalMap: crazyT.normalMap, roughness: 0.9 })); add(gCourt, layer(courtT.map, 2, 0xffffff, { normalMap: courtT.normalMap, roughness: 0.82 })); add(gGrey, layer(greyT.map, 2, 0xffffff, { normalMap: greyT.normalMap, roughness: 0.88 }));
     add(lipTop, layer(null, 2.4, 0xffffff, { vertexColors: true }, 0.75));
     add(kerbTop, layer(kerbTex, 2.5, 0xffffff, { roughness: 0.9 }, 0.6));
     add(road, layer(asphaltTex, 3, 0xffffff, { sunk: true, solid: true }, 0.9));
@@ -1053,6 +1054,7 @@ const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length -
   lmk.prop('bazaar-median', -342, -44, { to: [-342, 100], exact: true }); lmk.prop('court-yard', -460, 20, { to: [-460, 100], exact: true }); if (D.tar) lmk.prop('tar-street', 330, -190, { to: [330, 0], exact: true });
   lmk.prop('tj-lane', 436, -285, { to: [436, -100], exact: true });
   if (D.maj) lmk.prop('majestic-front', 250, -158, { to: [250, -100], exact: true });
+  if (D.ibu) { lmk.prop('ibu-pertiwi', D.ibu.flag[0], D.ibu.flag[1], { to: [D.ibu.ax[2][0], D.ibu.ax[2][1]], exact: true }); lmk.prop('dun-front', -258, 168, { to: [-300, 130], exact: true }); } // 大旗桿的廣場、州議會前面的河岸
   lmk.prop('wawasan', -262, -238, { to: [-262, -100], exact: true });
   for (const q of river.props) lmk.prop(q.k, q.x, q.y, { to: q.to, exact: true }); // 河濱的檔口、碼頭亭、白塔…（位置在 js/riverside.js）
   if (D.special.dun) { const d = D.special.dun; world.dunBuilt = lmk.prop('dun', d.x, d.y, d.f && { to: [d.x + d.f[0] * 100, d.y + d.f[1] * 100], exact: true }); } // 州議會：第 22 版起是地標等級的模型（js/lm/dun.js），landmarks.js 裡舊的那一個不蓋了 // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡

@@ -21,6 +21,7 @@ vec3 clothAt(vec2 q, float ph) {
   vec3 o = vec3(q, a * (sin(p) + 0.35 * kHang.y) + b * sin(r));
   o.x -= q.x * 0.2 * s * s + 0.125 * a * s * sin(2.0 * p) + kHang.y * 0.07 * kDim.x * u * hold;
   o.y -= kHang.x * pow(u, 1.5) * (0.7 + 0.45 * v) * (1.0 + 0.12 * sin(p - 0.9)) * mix(1.0, hold, kHang.y);
+  o.x -= 0.5 * kHang.x * kHang.x / kDim.x * u * u; // 尾端垂得多的大旗：布不會變長，往回收一點
   return o;
 }
 float clothPhase() {
@@ -71,8 +72,8 @@ function hang(geo, C, n) {
 }
 
 // 大旗：固定邊在 (x, y, z)，往 +X 飄
-export function bigFlag(map, w, h, x, y, z) {
-  const im = hang(sheet(w, h, 48, 18), clothMaterial(map, { w, h, wave: [1.45, 0.56, 1.8, 0.24], rip: [0.55, 1.5, 4.0, 0.75], droop: 2.3 }), 1);
+export function bigFlag(map, w, h, x, y, z, o = {}) {
+  const [nx, ny] = o.seg || [48, 18], im = hang(sheet(w, h, nx, ny), clothMaterial(map, { w, h, wave: o.wave || [1.45, 0.56, 1.8, 0.24], rip: o.rip || [0.55, 1.5, 4.0, 0.75], droop: o.droop ?? 2.3 }), 1);
   im.setMatrixAt(0, new THREE.Matrix4());
   im.position.set(x, y, z);
   return im;

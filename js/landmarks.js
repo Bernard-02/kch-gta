@@ -57,7 +57,7 @@ function makeCat(color, accent = 0xc9211e) {
 }
 
 function sarawakFlag() {
-  return canvasTexture(512, 256, (g, w, h) => {
+  return canvasTexture(1024, 512, (g, w, h) => {
     g.fillStyle = '#ffd100';
     g.fillRect(0, 0, w, h);
     // 左上到右下的斜帶：上半黑、下半紅
@@ -74,7 +74,7 @@ function sarawakFlag() {
     g.fillStyle = '#ffd100';
     g.beginPath();
     for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 24 : 58;
+      const a = (i / 18) * Math.PI * 2 - Math.PI / 2, r = (i % 2 ? 0.094 : 0.227) * h;
       g.lineTo(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r);
     }
     g.closePath();
@@ -180,11 +180,12 @@ export function buildLandmarks(scene, world, D, api) {
     if (p.k === 'cat') {
       catN++; // 貓柱、貓家族雕像：world.js 已經照真實外觀蓋了（js/lm/cat_column.js、js/lm/cat_family.js）
     } else if (p.k === 'flag') {
-      const Hp = 82;
-      scene.add(taperRod([x, gy - 1, z], [x, gy + Hp, z], 0.7, 0.28, mat(0xe6e6e2, { metalness: 0.5, roughness: 0.4 }), 10));
-      scene.add(M(new THREE.CylinderGeometry(2.6, 3, 2.4, 16), mat(0xd9d4c6), x, gy - 0.2, z)); // 基座往下多做一截：坡上低的那一側才不會懸空
-      scene.add(bigFlag(sarawakFlag(), 20, 10, x + 0.3, gy + Hp - 6, z));
-      world.addCircle(x, z, 3);
+      // 桿子、底座、廣場在 js/lm/ibu_pertiwi.js（掛旗的位置是它給的）；這裡只有會動的旗布：25 × 12.5 公尺，往西北飄、尾端垂下來，風向慢慢擺
+      const fp = world.flagPole; if (!fp) continue;
+      const flag = bigFlag(sarawakFlag(), 25, 12.5, fp.x, fp.y - 6.25, fp.z, { wave: [1.7, 0.4, 1.7, 0.2], rip: [0.6, 1.05, 3.4, 0.55], droop: 9.5, seg: [64, 24] }), yaw = 1.95;
+      flag.name = 'big-flag'; scene.add(flag);
+      const swing = (t) => { const a = yaw + 0.16 * Math.sin(t * 0.13) + 0.05 * Math.sin(t * 0.37 + 1); flag.rotation.y = a; flag.position.set(fp.x + Math.cos(a) * fp.r, fp.y - 6.25, fp.z - Math.sin(a) * fp.r); };
+      swing(0); world.anim.push(swing); world.bigFlag = flag;
     } else if (p.k === 'sign') {
       const tex = canvasTexture(1024, 200, (g, w, h) => {
         g.clearRect(0, 0, w, h);

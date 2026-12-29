@@ -20,6 +20,7 @@ polys = lambda g: [q for q in (g.geoms if hasattr(g, 'geoms') else [g]) if q.geo
 FAR = 950
 BRICK_ISLES = [(350.5, -205.3), (-385.3, -12.7), (-349.0, -37.73), (-220.2, -126.0)]             # 整塊鋪紅磚的安全島（貓家族雕像那一塊、海唇街的兩段分隔島，使用者的街景）
 CEMENT_ISLES = [(460.9, -325.2), (450.0, -319.6), (490.0, -340.6)]             # 整塊素水泥的路墩：浮羅岸 Siam 門口那一條（使用者的街景：窄窄的黑白路墩，不是草地）
+SIDE_ISLES = [(365.2, -228.0)]      # 不夠寬、但是靠大路那一邊有紅磚人行道的安全島（張和興那一棟的停車場外圈，2026-02 街景：紅磚靠馬路、草地靠停車場）
 BAND, FILL, REACH = 3.0, 3.4, 9.0          # 靠路那一條至少多寬；離房子剩不到 2×FILL 就整片鋪滿；最遠鋪到離路多遠
 
 def tri_union(s):
@@ -41,7 +42,7 @@ for name, line, sgn in (('south', D['south'], -1), ('north', D['north'], 1)):
     for g in isles:
         g2 = g.difference(unary_union([parks, mall])); brick = name == 'south' and any(Point(x, y).within(g) for x, y in BRICK_ISLES)
         thin = name == 'south' and g.area < 400 and any(g.distance(Point(x, y)) < 0.4 for x, y in CEMENT_ISLES)
-        side = Polygon() if thin or name == 'north' or g.buffer(-4.5).is_empty else KL.buffer(2.4, cap_style='flat').intersection(g2).buffer(-0.2).buffer(0.2)
+        side = Polygon() if thin or name == 'north' or (g.buffer(-4.5).is_empty and not any(Point(p).within(g) for p in SIDE_ISLES)) else KL.buffer(2.4, cap_style='flat').intersection(g2).buffer(-0.2).buffer(0.2)
         for q in polys(g2.difference(side.buffer(0.01))):
             if q.area < 0.4: continue
             out['brick' if brick else 'cement' if thin or q.buffer(-0.8).is_empty else 'green'].append(q)
@@ -130,6 +131,8 @@ def carve(kind, zone):                      # 從這一種鋪面切下 zone 裡�
     for q in out[kind]: rest += [r for r in polys(q.difference(zone)) if r.area > 0.05] if q.intersects(zone) else [q]
     out[kind] = rest
     return got
+for b in D['buildings']:                     # 張和興那一棟外面那一圈是瓷磚、水溝蓋、破水泥（js/lm/mcd_yard.js），不是紅磚
+    if b['id'] == 39823: carve('brick', Polygon(un(b['p'])).buffer(3.4, join_style='mitre'))
 # 浮羅岸：兩邊各一塊範圍（到房子的牆腳為止；轉進小巷、Chan Chin Ann 的還是紅磚），中線用那一側車道的中線
 PDG = [([(494.6, -354.4), (500, -354), (528, -366), (580, -384), (640, -390.5), (690, -399), (735, -418), (735, -440), (690, -409.5), (663, -401.5), (628.6, -397), (623, -397), (593.8, -393.4), (587.4, -393), (563, -390), (536.8, -378), (529.8, -374)], [(490, -345.5), (514, -357), (528, -364), (557, -377), (591, -386), (630, -389), (662, -394), (685, -399), (698, -403), (712, -414), (735, -447)]),
        ([(559.3, -362.4), (603.1, -368.2), (608.2, -370.6), (640, -374.4), (661, -377), (699.5, -382.7), (706.4, -387.6), (704, -395), (660, -386), (640, -381), (606, -375.6), (585, -373), (566, -370), (555.6, -366.6)], [(552, -366), (563, -370), (570, -371.7), (597, -375), (632, -378.5), (660, -385), (687, -393), (706, -398)])]

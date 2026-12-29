@@ -96,6 +96,12 @@ def main(path, debug=None):
     pt2 = lambda f: Polygon([(f[i], f[i + 1]) for i in range(0, len(f), 2)]).buffer(0)   # noqa: E731
     keep = unary_union([pt2(q) for q in tj['keep']]) if tj['keep'] else Polygon()
     if tj['add']: g = pt2(tj['add']); strips.append(g); kerbed.append(g)
+    MJ = D.get('maj')                                                 # Riverside Majestic 前面（第 36 版）：南側路緣照衛星圖／2026-02 街景（tools/data/majestic.json 的 kerb），以前的路窄了 2～5 公尺
+    if MJ:
+        MAJ_FRONT_ADD = [(205, -153)] + MJ['kerb'] + [(304, -189.4), (312.5, -195), (317, -194.9), (320, -195.6), (323.5, -198.6), (327, -201.2), (330, -203.8), (333, -207.3), (335.3, -210.8), (337, -214), (340, -219.6), (345.5, -223),
+                         (339.3, -204.2), (328.8, -193.7), (317.7, -185.2), (310.8, -179.8), (293, -167.9), (269, -160.5), (245.5, -155.8), (214.7, -151.4)]
+        MAJ_FRONT_WALK = Polygon(MJ['kerb'] + MJ['wall'][::-1]).buffer(0)
+        g = Polygon(MAJ_FRONT_ADD).buffer(0); strips.append(g); kerbed.append(g)
     from shapely.geometry import box as _box
     bld = [Polygon([(b['p'][i], b['p'][i + 1]) for i in range(0, len(b['p']), 2)]).buffer(0) for b in D['buildings']]
     for name, bx, side, far in WIDEN:
@@ -132,6 +138,8 @@ def main(path, debug=None):
     cut0 = Polygon(CUT[0]).buffer(-0.45).buffer(0.45)
     surface = surface.difference(unary_union([cut0] + [Polygon(q).buffer(-0.45).buffer(0.45).difference(unary_union(kerbed)) for q in CUT[1:]]))
     surface = surface.difference(Polygon(STONE_ISLE).buffer(-0.35).buffer(0.35)).difference(med).difference(tisle).difference(keep)
+    if MJ:
+        surface = surface.difference(unary_union([MAJ_FRONT_WALK, Polygon(MJ['isle']).buffer(0)]))
     full = surface
     # 5. 車走的地面比人行道低一階，不能伸到建築底下（不然牆腳會懸空 15 公分）：扣掉建築（外推 25 公分）和北岸的甘榜屋。
     def unflat(f):
@@ -150,6 +158,8 @@ def main(path, debug=None):
                         + [house(h).buffer(0.25, join_style='mitre') for h in D.get('houses', [])])
     surface = clean(surface.difference(solid))
     lots = clean(unary_union([Polygon(unflat(q)).buffer(0) for q in D.get('parking', [])]).difference(solid)) if D.get('parking') else Polygon()
+    if MJ:
+        lots = lots.difference(unary_union([MAJ_FRONT_WALK, Polygon(MJ['isle']).buffer(0)]))
     V = clean(unary_union([surface, lots])).simplify(0.05)          # 車走的地面（這個外框就是立面站的位置）
     surface = V.intersection(surface.buffer(0.03))                    # 路面和停車場都用 V 的邊界點，立面、路面、遮罩才會對得剛剛好
     lot_only = V.difference(surface.buffer(-0.06))                    # 停車場往路面底下多伸 6 公分：兩塊中間不能留縫（會透出下面的地磚）

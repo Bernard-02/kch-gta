@@ -389,6 +389,8 @@ export async function createWorld(scene) {
     return m;
   };
 
+  // Riverside Majestic 前面半地下的通道比人行道低 1.9 公尺：墊底的那一片在這裡挖一個洞（連白牆裡面的店一起）
+  const pitHole = (m) => { const at = (L, x) => { let i = 0; while (i < L.length - 2 && L[i + 1][0] < x) i++; return L[i][1] + (L[i + 1][1] - L[i][1]) * (x - L[i][0]) / (L[i + 1][0] - L[i][0]); }, A = m.pit.map((p) => [p[0], p[1]]), B2 = A.map((p) => [p[0], at(m.wall, p[0]) - (p[0] < 292 && p[0] > 264 ? 3.4 : 0.1)]).reverse(); return A.concat(B2); };
   {
     const south = new Batch(), north = new Batch(), far = new Batch();
     let sp = SOUTH.concat([[SOUTH[SOUTH.length - 1][0], -FAR], [SOUTH[0][0], -FAR]]);
@@ -400,7 +402,8 @@ export async function createWorld(scene) {
     const baseS = layer(yard.map, 0, 0xffffff, { normalMap: yard.normalMap, roughness: 0.9 }), baseN = layer(grassTex, 0);
     if (TR.top > 0) for (const [B, m, poly, uvS] of [[south, baseS, sp, 8], [north, baseN, np, 9]]) {
       // 墊底的那一片：蓋到地勢上之前的原樣、放低一點
-      const g = B.build(), q = g.attributes.position;
+      const U = new Batch(); U.flat(poly, 0, uvS, undefined, B === south && D.maj ? [pitHole(D.maj)] : undefined);
+      const g = U.build(), q = g.attributes.position;
       for (let i = 0; i < q.count; i++) q.setY(i, -0.35);
       const under = new THREE.Mesh(g, m);
       under.renderOrder = -9 + 0.1; under.receiveShadow = true; under.frustumCulled = false;
@@ -427,7 +430,12 @@ export async function createWorld(scene) {
     rip.repeat.set(WW / 13, (FAR * 2) / 13);
     world.ripple = rip;
     const waterMat = new THREE.MeshStandardMaterial({ color: 0x7a7a62, roughness: 0.15, metalness: 0.62, normalMap: rip, normalScale: new THREE.Vector2(0.9, 0.9) });
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(WW, FAR * 2), waterMat);
+    let wGeo = new THREE.PlaneGeometry(WW, FAR * 2);
+    if (D.maj) { // 水面鋪在整個地圖底下（−1.25），Riverside Majestic 的半地下通道比它還低：那裡挖一個洞，不然通道裡會積滿河水
+      const cx = (XE + XW) / 2, q = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector2(x, y)), sh = new THREE.Shape(q(-WW / 2, -FAR, WW / 2, FAR)); sh.holes.push(new THREE.Path(q(255 - cx, -200, 306 - cx, -164).reverse()));
+      wGeo = new THREE.ShapeGeometry(sh); const P = wGeo.attributes.position, U = wGeo.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / WW + 0.5, P.getY(i) / (FAR * 2) + 0.5);
+    }
+    const water = new THREE.Mesh(wGeo, waterMat);
     water.rotation.x = -Math.PI / 2;
     water.position.set((XE + XW) / 2, -1.25, 0);
     water.receiveShadow = true;
@@ -1044,6 +1052,7 @@ const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length -
   lmk.prop('bukit-mata', -88, -270, { to: [-88, -100], exact: true });
   lmk.prop('bazaar-median', -342, -44, { to: [-342, 100], exact: true }); lmk.prop('court-yard', -460, 20, { to: [-460, 100], exact: true }); if (D.tar) lmk.prop('tar-street', 330, -190, { to: [330, 0], exact: true });
   lmk.prop('tj-lane', 436, -285, { to: [436, -100], exact: true });
+  if (D.maj) lmk.prop('majestic-front', 250, -158, { to: [250, -100], exact: true });
   lmk.prop('wawasan', -262, -238, { to: [-262, -100], exact: true });
   for (const q of river.props) lmk.prop(q.k, q.x, q.y, { to: q.to, exact: true }); // 河濱的檔口、碼頭亭、白塔…（位置在 js/riverside.js）
   if (D.special.dun) { const d = D.special.dun; world.dunBuilt = lmk.prop('dun', d.x, d.y, d.f && { to: [d.x + d.f[0] * 100, d.y + d.f[1] * 100], exact: true }); } // 州議會：第 22 版起是地標等級的模型（js/lm/dun.js），landmarks.js 裡舊的那一個不蓋了 // 貓柱。地標要在材質（招牌圖集）做出來之前全部蓋完，所以放在這裡

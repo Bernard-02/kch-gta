@@ -15,6 +15,7 @@
 // 斷崖（第 32 版；T.win）：鳳山寺後面那座山丘，馬路旁邊就是八公尺高的擋土牆，一張格子在同一點沒辦法有兩個高度。
 // 所以那個範圍（win.box）裡改用幾張比較細的格子（win.sheets），由一條一條的直條（win.slabs：東西向 [a, b]，由南往北幾條斜線當分界）決定哪一塊用哪一張。
 // 第 33 版起可以有好幾塊：T.fine 是「只要比較細、沒有斷崖」的範圍（壽山亭停車場：停車場是平的，旁邊的馬路比它高六公尺），一塊一張格子。
+// 第 36 版起 T.fine 的一筆也可以自己帶 sheets、slabs（跟 win 一樣有斷崖）：Riverside Majestic 前面的架高停車平台和半地下的通道（build_terrain.py 的 majestic()）。
 // 分界線兩邊的高度可以差很多：地面在那裡直直斷開，立面（牆、欄杆、碰撞）由 js/lm/wawasan.js 照 sheetAt() 兩邊的高度蓋。
 export function createTerrain(T) {
   const x0 = T.x0, y0 = T.y0, S = T.step, nx = T.nx, ny = T.ny;
@@ -25,7 +26,7 @@ export function createTerrain(T) {
 
   // ---- 斷崖的範圍
   const W = T.win || null, SH = [], WINS = [];
-  for (const wn of [...(W ? [W] : []), ...(T.fine || []).map((q) => { const [a, b, c, d] = q.box; return { box: q.box, sheets: [q], slabs: [[a, c, [[b, b], [d, d]], [0]]] }; })]) {
+  for (const wn of [...(W ? [W] : []), ...(T.fine || []).map((q) => { const [a, b, c, d] = q.box; return q.sheets ? q : { box: q.box, sheets: [q], slabs: [[a, c, [[b, b], [d, d]], [0]]] }; })]) {
     const k0 = SH.length, SL = [];
     for (const q of wn.sheets) {
       const n = q.nx, m = q.ny, h = Float32Array.from(q.h, (v) => v / 100), N = new Float32Array(n * m * 3);

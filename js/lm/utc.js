@@ -60,7 +60,7 @@ export default function build(site, kit) {
       face(P, G, 0, w, y0, lo, conc); lid(RM[i], RM[i + 1], b, a, lo, conc, 1.05);
       lid(b, a, IN[i], IN[i + 1], y0, soffit, 0.62);
       if (yf < DK) lid(a, b, IN[i + 1], IN[i], yf, caveF, 0.8);
-      else { const r = E(RM[i + 1], RM[i]); face(P, r.G, 0, r.w, yf, lo, conc, 0, 0.8); }
+      { const r = E(RM[i + 1], RM[i]); face(P, r.G, 0, r.w, yf, lo, conc, 0, 0.8); }
       if (open !== null) { face(P, i2.G, 0, i2.w, open, y0, cave); for (let c = 0; c <= m; c++) { const x = Math.min(w - 0.3, Math.max(0.3, w * c / m)); G.box(P, x - 0.26, x + 0.26, open, y0, -1.0, -0.45, concD, 'flr', 3); } }
     });
     const bt = ls[0] - BD;
@@ -197,7 +197,7 @@ export default function build(site, kit) {
     lid(a(W0), a(x1), a(x1, nR), a(W0, nR), 8.3, soffit, 0.7); wallAt(P, a(x1, nR), a(W0, nR), YB, 8.3, C('#4a4240')); G.box(P, 0, w, YB, 3.9, -0.5, -0.2, aluD, 'ft', 3); lid(a(x1, nG - 0.45), a(W0, nG - 0.45), a(W0, nR), a(x1, nR), 3.6, caveF, 0.8);
     const cs = ['#d9822b', '#5b4a9b', '#3f73c4', '#a23a3a', '#e0b13a', '#6d5aa8'].map(C); for (let k = 0; k < 14; k++) { const x = 1 + (w - 2) * k / 13; G.box(k % 2 ? P : np, x - 0.11, x + 0.11, 4.2 + 0.6 * rnd(k, 3), 7.5 - 0.7 * rnd(k, 6), -0.75, -0.55, cs[(k * 5) % 6], 'flr', 3); }
     for (let k = 0; k < 5; k++) { const x = 2.4 + (w - 3.2) * k / 4; G.box(P, x - 0.25, x + 0.25, 3.6, 8.3, -1.8, -1.3, conc, 'flr', 3); }
-    wallAt(P, a(W0 - 0.5, nR - 1), [W0 - 0.5, PK[0][1]], YB, DK, conc, 0.85); // 停車層東端的封牆
+    wallAt(P, a(W0 - 0.5, nR - 1), [W0 - 0.5, PK[0][1]], YB, DK, conc, 0.85); wallAt(P, [W0 - 0.6, PK[0][1]], a(W0 - 0.6, nR - 1), YB, DK, conc, 0.6); // 停車層東端的封牆，兩面（從停車層裡看得到背面）
   }
 
   // ================================================================ 屋頂的美食中心

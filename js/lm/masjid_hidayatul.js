@@ -58,7 +58,7 @@ export default function build(site, kit) {
   {
     const c = [[-X, YE, Z1], [X, YE, Z1], [X, YE, Z0], [-X, YE, Z0]], d = [[CX - DH, YD, CZ + DH], [CX + DH, YD, CZ + DH], [CX + DH, YD, CZ - DH], [CX - DH, YD, CZ - DH]];
     c.forEach((p, i) => { const j = (i + 1) % 4; slope(p, c[j], d[j], d[i], i % 2 ? roofD : roofC); fan(A, [p3(p[0], YE - 0.34, p[2]), p3(c[j][0], YE - 0.34, c[j][2]), p3(...c[j]), p3(...p)], fascia, i === 0 || i === 3 ? 1 : 0.85); rod(A, p3(p[0], p[1] + 0.03, p[2]), p3(d[i][0], d[i][1] + 0.03, d[i][2]), 0.1, 0.1, shade(roofC, 1.25), { seg: 4 }); });
-    const inn = [[-HW, 0], [HW, 0], [HW, ZB], [-HW, ZB]]; c.forEach((p, i) => { const j = (i + 1) % 4; fan(P, [p3(inn[i][0], EV - 0.14, inn[i][1]), p3(inn[j][0], EV - 0.14, inn[j][1]), p3(c[j][0], EV - 0.14, c[j][2]), p3(p[0], EV - 0.14, p[2])].reverse(), trim, 0.6); }); // 簷下
+    const inn = [[-HW, 0], [HW, 0], [HW, ZB], [-HW, ZB]]; c.forEach((p, i) => { const j = (i + 1) % 4; fan(P, [p3(inn[i][0], EV - 0.14, inn[i][1]), p3(inn[j][0], EV - 0.14, inn[j][1]), p3(c[j][0], EV - 0.14, c[j][2]), p3(p[0], EV - 0.14, p[2])], trim, 0.6); }); // 簷下（朝下）
   }
   // ---- 小方樓、外挑的薄簷、條紋圓頂、星月
   {

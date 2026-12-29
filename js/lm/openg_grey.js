@@ -2,7 +2,7 @@
 // 三層＋很高的女兒牆；正面是一塊凹進去的板子——左右和頂上各有一圈往前伸的水泥框，裡面 11 格淺灰直鰭片、藍灰色有斑點的花崗石、兩排三層橫的翻窗；底下一條剝落發霉的白色橫帶（招牌漆掉了，不做字）。
 // 參考（只當參考、不當貼圖）：/home/claude/refs/v35/mb_-451_125up、mb_-451_95、mb_-459_60（2026-01）、mb_-446_210_garden2018。尺寸是三張街景反算相機量的。
 // 正面從地圖外框往內縮 0.9 公尺（真的那棟比白樓的牆線凸出 1 公尺左右；前面留得下人行道和藍鐵柱）。推測的：後面、北面的窗、屋頂、店裡。
-import { C, paint, shade, wall, panel, cyl, fan, rod } from '../lmkit.js';
+import { C, paint, shade, wall, panel, cyl, fan, rod, inside } from '../lmkit.js';
 import { tools } from './atmosferah.js';
 
 const hs = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -75,6 +75,7 @@ export default function build(site, kit) {
     const X = so.G, a = hx(ZH), w = so.w; sW(X, 0, a, -1, TOP, sub(uvM, 0, 0.1, 0.24, 1)); sW(X, a, w * 0.62, -1, HI, sub(uvM, 0.24, 0, 0.8, 1)); sW(X, w * 0.62, w, -1, HI, sub(uvM, 0.8, 0, 0.35, 1), 0.86); X.box(W, w * 0.62 - 0.03, w * 0.62 + 0.03, -1, HI, 0, 0.05, old, 'flr', 300, 0.9);
     X.box(Q, 7.2, 8.35, 9.9, 11.7, 0, 0.03, C('#8c8a80'), 'flrtd', 0); for (let k = 0; k < 4; k++) panel(GL, X, 7.27, 8.28, 9.98 + k * 0.42, 10.34 + k * 0.42, 0.045, null, C('#5d696c')); X.box(W, 0, a, TOP - 0.18, TOP, 0, 0.1, old, 'ftdl', 300, 0.8); X.box(W, a - 0.05, w, HI - 0.18, HI, 0, 0.12, old, 'ftdlr', 300, 0.8);  }
   { const X = no.G, w = no.w; sW(X, 0, w, -1, TOP, sub(uvN, 0.98, 0.02, 0.02, 0.98), 1.02); X.box(W, 0, w, TOP - 0.14, TOP, 0, 0.018, old, 'ft', 300, 0.85); }
+  inside(W, so.G, 0.02, hx(ZG), FLO, BB, 0.12, wallW, 0.72, 300); inside(W, no.G, no.w - 2.05, no.w - 0.02, FLO, BB, 0.12, wallW, 0.72, 300);   // 騎樓兩頭的側牆，朝裡的那一面
   { const X = ba.G, w = ba.w; panel(W, X, 0, w, -1, TOP, 0, [0, 0, w / 40, 0.4], old, 0.9); for (let i = 0; i < 4; i++) for (const y of [1.2, 5.4, 9.4]) { const x = w * (0.16 + 0.22 * i); X.box(nq, x - 0.7, x + 0.7, y, y + 1.3, 0, 0.03, C('#a7a69e'), 'flrtd', 0); panel(Q, X, x - 0.62, x + 0.62, y + 0.07, y + 1.23, 0.045, null, C('#3a4245')); } }
   const top = ed(e.at(0, -0.02), e.at(L, -0.02)), rf = paint('#8f8e88', 1.05), c1 = cross(so, 0, e, ZH), c2 = inn(XH, ZH), back = ba.at(ba.w, 0), c3 = cross(ed(inn(XH, 0), inn(XH, -1)), 0, ba, 0), c4 = so.at(so.w, 0);
   flat(W, [e.at(0.02, 0), e.at(L - 0.02, 0), so.at(so.w, -0.02), no.at(0, -0.02)], RF, rf); top.G.box(W, 0, L, RF, TOP, -0.25, -0.001, old, 'b', 300); G.box(W, 0, L, TOP - 0.001, TOP, -1.0, ZW, edge, 't', 300); G.box(W, 0.2, L - 0.2, RF, TOP, -1.0, -0.99, old, 'b', 300);

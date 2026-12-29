@@ -1,20 +1,20 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hans">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Flight to Kuching</title>
 <meta name="claude:search" content="Flight to Kuching（貓城一日遊），瀏覽器裡的 3D 開放世界遊戲。從空中飛進古晉，降落在海唇街，在照真實地圖做的老城區裡走路、跑步，騎 kapcai 摩托車，或把路邊停的車開走，逛海唇街、亞答街、砂拉越河濱和黃金橋。有暫停、選項、四種語言，支援鍵盤滑鼠和手機橫屏。沒有犯罪內容，是體驗城市生活的遊戲。">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="d/imbue-50308e18c7.woff2">
-<script>(function(){var t={"barlow-500.woff2":["d/barlow-500-e8cdddcef5.woff2",21292,1],"barlow-700.woff2":["d/barlow-700-7b0a1a6437.woff2",22388,1],"card_bazaar.jpg":["d/card_bazaar-0c51ecbbd4.jpg",90151,0],"card_bridge.jpg":["d/card_bridge-20e4d6fdbc.jpg",85028,0],"card_cats.jpg":["d/card_cats-d324c0b5c2.jpg",79914,0],"cars.json":["d/cars-c9d0a1165d.json",1716908,1],"cars_atlas.jpg":["d/cars_atlas-541c96cf95.jpg",290297,1],"cover_front.webp":["d/cover_front-fab440bf55.webp",91432,0],"hero.json":["d/hero-60af41f5c2.json",27974,1],"hero2.json":["d/hero2-b5362b4109.json",6478,1],"hero2_body.jpg":["d/hero2_body-bda1d9f98f.jpg",517210,1],"hero2_mesh.json":["d/hero2_mesh-2f447e6a58.json",437751,1],"hero_body.jpg":["d/hero_body-1b54a148ac.jpg",186674,0],"hero_hair.png":["d/hero_hair-98f1d49fd4.png",306247,0],"hero_head.jpg":["d/hero_head-1c9a97162a.jpg",32886,0],"hero_mesh.json":["d/hero_mesh-5e1544d182.json",551191,1],"imbue.woff2":["d/imbue-50308e18c7.woff2",47768,0],"krserif.woff2":["d/krserif-a12bf30c0c.woff2",213804,0],"kuching.json":["d/kuching-3c6cf398c9.json",2752782,1],"loading.jpg":["d/loading-7b27c9c1ee.jpg",417996,0],"shops.json":["d/shops-b352647e7f.json",84141,1],"terrain.json":["d/terrain-21fd68fddf.json",59012,1],"tree_far.jpg":["d/tree_far-d69ba9b13b.jpg",152846,1],"tree_far_a.png":["d/tree_far_a-ade8f34884.png",112003,1],"tree_leaves.jpg":["d/tree_leaves-309bbf5a48.jpg",285543,1],"tree_leaves_a.png":["d/tree_leaves_a-acc6f7eee0.png",135908,1],"trees.json":["d/trees-c3a7a42259.json",2481,1],"trees_mesh.json":["d/trees_mesh-60ef4b7fa1.json",801235,1]},b=document.baseURI,i={},p=0,d=0,v=0,y=!1,k=0,R=new Promise(function(e){setTimeout(function(){e(null)},700);try{caches.open("kuching-rush").then(e,function(){e(null)})}catch{e(null)}});function j(e){return t[e]?new URL(t[e][0],b).href:null}var s=null;try{s=localStorage.getItem("kr-lang")}catch{}s=s||navigator.languages&&navigator.languages[0]||navigator.language||"zh";var u=/^zh/i.test(s)?null:/^(ms|id)/i.test(s)?"Mendarat di Kuching":/^en/i.test(s)?"Landing in Kuching":null;/^zh.*(cn|sg|my|hans)/i.test(s)&&(u="正在降落古晋");function f(){var e=document.querySelector("#loading .bar i"),n=document.querySelector("#loading .say"),r=document.querySelector("#loading .alt");if(e){var c=p?Math.min(1,d/p):0,o=c*.6+v*.4;e.style.transform="scaleX("+Math.max(.02,o).toFixed(3)+")",r&&(r.textContent=(Math.round((1-Math.min(1,o))*100)*100).toString().replace(/(\d)(\d{3})$/,"$1,$2")+" m"),n&&u&&n.textContent!==u&&(n.textContent=u)}}async function w(e,n){var r=j(e),c=t[e][1],o=0,h=await R,a=null,M=!0;try{a=h&&await h.match(r)}catch{a=null}try{if(!a&&(M=!1,a=await fetch(r),!a.ok))throw new Error(e+" "+a.status);var _=[],O=a.body&&a.body.getReader?a.body.getReader():null;if(O)for(;;){var g=await O.read();if(g.done)break;_.push(g.value),o+=g.value.length,d+=g.value.length,f()}else _.push(await a.arrayBuffer())}catch(U){if(d-=o,n)throw d+=c,f(),U;return await new Promise(function(K){setTimeout(K,700)}),w(e,!0)}d+=c-o,f();var I=new Blob(_,{type:a.headers.get("content-type")||""});return M?k++:h&&h.put(r,new Response(I)).catch(function(){}),I}for(var x in t)t[x][2]&&(p+=t[x][1]);for(var l in t)t[l][2]&&(i[l]=w(l),i[l].catch(function(){}));document.addEventListener("DOMContentLoaded",f);var L=new URL("g/app-9fe4ca3e3b.js",b).href,z=new URL("g/worker-8e9bf41409.js",b).href,S=[],m=typeof Worker=="function"&&typeof OffscreenCanvas=="function"&&typeof createImageBitmap=="function"&&!/[?&]solo\b/.test(location.search);window.name==="kr-solo"&&(m=!1);try{sessionStorage.getItem("kr-solo")&&(m=!1)}catch{}try{if(m)for(var C=0;C<2;C++)(function(){var e=new Worker(z+"#"+encodeURIComponent(JSON.stringify(["https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js",L])),{type:"module"});e.box=[],e.onmessage=function(n){e.box.push(n.data)},e.onerror=function(n){e.bad=n.message||"?"},S.push(e)})()}catch{}window.KR_LOAD={url:j,app:L,worker:z,team:S,get:function(e){return i[e]||(t[e]?i[e]=w(e):null)},step:function(e){v=e,f()},end:function(){y||(y=!0,i={},window.KR_LOAD.stats={hits:k,files:Object.keys(t).length},R.then(function(e){return e&&e.keys().then(function(n){var r={};for(var c in t)r[j(c)]=1;n.forEach(function(o){r[o.url]||e.delete(o)})})}).catch(function(){}))}}})();</script>
+<script>(function(){var t={"barlow-500.woff2":["d/barlow-500-e8cdddcef5.woff2",21292,1],"barlow-700.woff2":["d/barlow-700-7b0a1a6437.woff2",22388,1],"card_bazaar.jpg":["d/card_bazaar-0c51ecbbd4.jpg",90151,0],"card_bridge.jpg":["d/card_bridge-20e4d6fdbc.jpg",85028,0],"card_cats.jpg":["d/card_cats-d324c0b5c2.jpg",79914,0],"cars.json":["d/cars-c9d0a1165d.json",1716908,1],"cars_atlas.jpg":["d/cars_atlas-541c96cf95.jpg",290297,1],"cover_front.webp":["d/cover_front-fab440bf55.webp",91432,0],"hero.json":["d/hero-60af41f5c2.json",27974,1],"hero2.json":["d/hero2-b5362b4109.json",6478,1],"hero2_body.jpg":["d/hero2_body-bda1d9f98f.jpg",517210,1],"hero2_mesh.json":["d/hero2_mesh-2f447e6a58.json",437751,1],"hero_body.jpg":["d/hero_body-1b54a148ac.jpg",186674,0],"hero_hair.png":["d/hero_hair-98f1d49fd4.png",306247,0],"hero_head.jpg":["d/hero_head-1c9a97162a.jpg",32886,0],"hero_mesh.json":["d/hero_mesh-5e1544d182.json",551191,1],"imbue.woff2":["d/imbue-50308e18c7.woff2",47768,0],"krserif.woff2":["d/krserif-f21bc65335.woff2",216004,0],"kuching.json":["d/kuching-3c6cf398c9.json",2752782,1],"loading.jpg":["d/loading-7b27c9c1ee.jpg",417996,0],"shops.json":["d/shops-b352647e7f.json",84141,1],"terrain.json":["d/terrain-21fd68fddf.json",59012,1],"tree_far.jpg":["d/tree_far-d69ba9b13b.jpg",152846,1],"tree_far_a.png":["d/tree_far_a-ade8f34884.png",112003,1],"tree_leaves.jpg":["d/tree_leaves-309bbf5a48.jpg",285543,1],"tree_leaves_a.png":["d/tree_leaves_a-acc6f7eee0.png",135908,1],"trees.json":["d/trees-c3a7a42259.json",2481,1],"trees_mesh.json":["d/trees_mesh-60ef4b7fa1.json",801235,1]},b=document.baseURI,c={},p=0,s=0,y=0,v=!1,k=0,R=new Promise(function(e){setTimeout(function(){e(null)},700);try{caches.open("kuching-rush").then(e,function(){e(null)})}catch{e(null)}});function j(e){return t[e]?new URL(t[e][0],b).href:null}var f="zh-Hans";try{f=localStorage.getItem("kr-lang")||f}catch{}var u={"zh-Hant":["正在降落古晉","貓城一日遊"],en:["Landing in Kuching","A day in Cat City"],ms:["Mendarat di Kuching","Sehari di Bandaraya Kucing"]}[f];function i(){var e=document.querySelector("#loading .bar i"),n=document.querySelector("#loading .say"),r=document.querySelector("#loading .alt");if(e){var d=p?Math.min(1,s/p):0,o=d*.6+y*.4;e.style.transform="scaleX("+Math.max(.02,o).toFixed(3)+")",r&&(r.textContent=(Math.round((1-Math.min(1,o))*100)*100).toString().replace(/(\d)(\d{3})$/,"$1,$2")+" m"),n&&u&&n.textContent!==u[0]&&(n.textContent=u[0],document.querySelector("#loading [data-t=sub]").textContent=u[1],document.documentElement.lang=f)}}async function w(e,n){var r=j(e),d=t[e][1],o=0,l=await R,a=null,O=!0;try{a=l&&await l.match(r)}catch{a=null}try{if(!a&&(O=!1,a=await fetch(r),!a.ok))throw new Error(e+" "+a.status);var _=[],z=a.body&&a.body.getReader?a.body.getReader():null;if(z)for(;;){var g=await z.read();if(g.done)break;_.push(g.value),o+=g.value.length,s+=g.value.length,i()}else _.push(await a.arrayBuffer())}catch(K){if(s-=o,n)throw s+=d,i(),K;return await new Promise(function(U){setTimeout(U,700)}),w(e,!0)}s+=d-o,i();var I=new Blob(_,{type:a.headers.get("content-type")||""});return O?k++:l&&l.put(r,new Response(I)).catch(function(){}),I}for(var x in t)t[x][2]&&(p+=t[x][1]);for(var h in t)t[h][2]&&(c[h]=w(h),c[h].catch(function(){}));document.addEventListener("DOMContentLoaded",i);var C=new URL("g/app-973dd91833.js",b).href,S=new URL("g/worker-8e9bf41409.js",b).href,L=[],m=typeof Worker=="function"&&typeof OffscreenCanvas=="function"&&typeof createImageBitmap=="function"&&!/[?&]solo\b/.test(location.search);window.name==="kr-solo"&&(m=!1);try{sessionStorage.getItem("kr-solo")&&(m=!1)}catch{}try{if(m)for(var M=0;M<2;M++)(function(){var e=new Worker(S+"#"+encodeURIComponent(JSON.stringify(["https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js",C])),{type:"module"});e.box=[],e.onmessage=function(n){e.box.push(n.data)},e.onerror=function(n){e.bad=n.message||"?"},L.push(e)})()}catch{}window.KR_LOAD={url:j,app:C,worker:S,team:L,get:function(e){return c[e]||(t[e]?c[e]=w(e):null)},step:function(e){y=e,i()},end:function(){v||(v=!0,c={},window.KR_LOAD.stats={hits:k,files:Object.keys(t).length},R.then(function(e){return e&&e.keys().then(function(n){var r={};for(var d in t)r[j(d)]=1;n.forEach(function(o){r[o.url]||e.delete(o)})})}).catch(function(){}))}}})();</script>
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js">
-<link rel="modulepreload" href="g/app-9fe4ca3e3b.js">
+<link rel="modulepreload" href="g/app-973dd91833.js">
 <style>
 /* 介面（第 37 版重做，使用者 2026-12-29 選的「雜誌封面」）：旅遊雜誌的感覺——照片滿版、沒有外框和色塊、整個遊戲只用一種字。
    英文和數字 Imbue，中文思源宋體（Imbue 沒有中文字）。FH = 標題、數字用的大小；F = 跟中文排在一起的（Imbue 同字級看起來小很多，所以放大 1.32 倍） */
 @font-face{font-family:FH;src:url(d/imbue-50308e18c7.woff2) format("woff2");font-weight:100 900;font-display:block}
 @font-face{font-family:F;src:url(d/imbue-50308e18c7.woff2) format("woff2");font-weight:100 900;font-display:block;size-adjust:132%}
-@font-face{font-family:KRS;src:url(d/krserif-a12bf30c0c.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:KRS;src:url(d/krserif-f21bc65335.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{--ink:#18211d;--w:#fff;--red:#c4261d;--zh:KRS,"Noto Serif TC","Noto Serif SC","Songti TC","Songti SC",serif;--f:F,var(--zh);--fh:FH,var(--zh);
   --l:max(40px,env(safe-area-inset-left,0px));--r:max(40px,env(safe-area-inset-right,0px));--t:max(24px,env(safe-area-inset-top,0px));--b:max(34px,env(safe-area-inset-bottom,0px));color-scheme:dark}
 @media (max-height:480px){:root{--l:max(24px,env(safe-area-inset-left,0px));--r:max(24px,env(safe-area-inset-right,0px));--t:max(12px,env(safe-area-inset-top,0px));--b:max(20px,env(safe-area-inset-bottom,0px))}}
@@ -41,7 +41,7 @@ button:focus-visible{outline:2px solid currentColor;outline-offset:5px;border-ra
 @media (min-aspect-ratio:19/10){#loading .ttl{left:calc(var(--W)*.145);right:calc(var(--W)*.145)}}
 #loading .ttl .up{display:flex;justify-content:space-between;align-items:baseline;font-size:min(calc(var(--W)*.037),calc(var(--H)*.069));line-height:1}
 #loading .ttl .up span:last-child{font:600 min(calc(var(--W)*.021),calc(var(--H)*.044))/1 var(--f);letter-spacing:.1em;margin-right:-.1em}
-html:lang(en) #loading .ttl .up span:last-child,html:lang(ms) #loading .ttl .up span:last-child{font:inherit;letter-spacing:0;margin:0}
+html:lang(en) #loading .ttl .up span:last-child,html:lang(ms) #loading .ttl .up span:last-child{letter-spacing:.01em;margin:0}
 #loading .big{display:flex;justify-content:space-between;font-size:min(calc(var(--W)*.2875),calc(var(--H)*.528));line-height:.72;margin-top:.075em;height:.72em;font-variation-settings:"opsz" 100}
 #loading .foot{position:absolute;left:var(--l);right:var(--r);bottom:var(--b);display:grid;place-items:center;text-shadow:0 1px 14px rgba(0,0,0,.45)}
 #loading .foot>*{grid-area:1/1}
@@ -71,11 +71,11 @@ html:lang(en) #loading .ttl .up span:last-child,html:lang(ms) #loading .ttl .up 
 <div id="zone"></div>
 <div id="loading">
   <div class="pic"><img src="d/loading-7b27c9c1ee.jpg" alt="" decoding="async" fetchpriority="high" draggable="false" onerror="this.remove()"></div>
-  <h1 class="ttl fh" aria-label="Flight to Kuching"><span class="up" aria-hidden="true"><span>Flight to</span><span data-t="sub">貓城一日遊</span></span><span class="big" aria-hidden="true"><span>K</span><span>U</span><span>C</span><span>H</span><span>I</span><span>N</span><span>G</span></span></h1>
+  <h1 class="ttl fh" aria-label="Flight to Kuching"><span class="up" aria-hidden="true"><span>Flight to</span><span data-t="sub">猫城一日游</span></span><span class="big" aria-hidden="true"><span>K</span><span>U</span><span>C</span><span>H</span><span>I</span><span>N</span><span>G</span></span></h1>
   <div class="pic front"><img src="d/cover_front-fab440bf55.webp" alt="" decoding="async" fetchpriority="high" draggable="false" onerror="this.remove()"></div>
   <div class="shade"></div>
   <div class="foot">
-    <div class="bar-in"><p><span class="say" role="status" data-t="landing">正在降落古晉</span><span class="alt" aria-hidden="true"></span></p><div class="bar" aria-hidden="true"><i></i></div></div>
+    <div class="bar-in"><p><span class="say" role="status" data-t="landing">正在降落古晋</span><span class="alt" aria-hidden="true"></span></p><div class="bar" aria-hidden="true"><i></i></div></div>
     <nav class="menu" id="menu"></nav>
     <div class="bye" id="bye" hidden><b data-t="byeT"></b><span data-t="byeS"></span><br><button type="button" id="btnHome" data-t="home"></button></div>
   </div>
@@ -182,7 +182,7 @@ body.touch #speed span{font-size:21px}
 #pages.look{background:linear-gradient(90deg,rgba(10,17,15,.7),rgba(10,17,15,.1) 60%)}
 .page{box-sizing:border-box;min-height:100%;padding:calc(var(--t) + 14px) calc(var(--r) + 24px) calc(var(--b) + 6px) calc(var(--l) + 24px);display:flex;flex-direction:column;justify-content:center;gap:26px}
 .page h2{margin:0;font:600 58px/1.05 var(--f)}
-html:lang(en) .page h2,html:lang(ms) .page h2{font:500 104px/.9 var(--fh)}
+/* 四種語言的字級、行高都一樣（使用者 2026-12-29：「切換的時候，不會覺得跳一下」）：不要替某一種語言另外寫大小；選到的那一個也不要變粗，寬度會變 */
 .list{display:flex;flex-direction:column;align-items:flex-start}
 .list button{min-height:50px;font-size:24px;opacity:.86}
 .list button:hover,.list button[aria-current="true"]{opacity:1;text-decoration:underline;text-underline-offset:.35em;text-decoration-thickness:1px}
@@ -191,11 +191,11 @@ html:lang(en) .page h2,html:lang(ms) .page h2{font:500 104px/.9 var(--fh)}
 #pPause{display:grid;grid-template-columns:minmax(240px,1fr) auto;align-items:center;justify-content:initial}
 #pPause[hidden]{display:none}
 #bigmap{width:min(560px,46vw,74vh);aspect-ratio:1;border-radius:50%;background:#fff}
-.opt{display:grid;grid-template-columns:auto minmax(0,560px);gap:0 44px;align-items:center;justify-content:start}
+.opt{display:grid;grid-template-columns:170px minmax(0,560px);gap:0 30px;align-items:center;justify-content:start}
 .opt dt{min-height:56px;display:flex;align-items:center;font-size:20px;opacity:.74}
 .opt dd{margin:0;display:flex;flex-wrap:wrap;gap:0 30px;align-items:center;font-size:21px}
 .opt dd button{min-height:48px;opacity:.62}
-.opt dd button[aria-pressed="true"]{opacity:1;font-weight:700;text-decoration:underline;text-underline-offset:.35em;text-decoration-thickness:1.5px}
+.opt dd button[aria-pressed="true"]{opacity:1;text-decoration:underline;text-underline-offset:.35em;text-decoration-thickness:1.5px}
 .opt input{-webkit-appearance:none;appearance:none;width:min(300px,44vw);height:48px;margin:0;background:linear-gradient(#fff,#fff) 0 50%/100% 1.5px no-repeat;cursor:pointer}
 .opt input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:0}
 .opt input::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:0}
@@ -211,10 +211,10 @@ body.touch .for-keys,body:not(.touch) .for-touch{display:none}
 #pLook .list button{font-size:28px;min-height:58px}
 @media (max-height:480px){
   .page{gap:8px;padding:calc(var(--t) + 6px) calc(var(--r) + 22px) calc(var(--b) + 2px) calc(var(--l) + 22px)}
-  .page h2{font-size:34px} html:lang(en) .page h2,html:lang(ms) .page h2{font-size:48px}
+  .page h2{font-size:36px}
   .list button{min-height:44px;font-size:19px} #pLook .list button{font-size:22px;min-height:46px}
   #pPause .list{display:grid;grid-template-columns:auto auto;gap:0 40px;justify-content:start}
-  .opt dt{min-height:44px;font-size:17px}.opt dd{font-size:18px;gap:0 24px}.opt dd button,.opt input{min-height:44px;height:44px}
+  .opt{grid-template-columns:140px minmax(0,560px);gap:0 24px}.opt dt{min-height:44px;font-size:17px}.opt dd{font-size:18px;gap:0 24px}.opt dd button,.opt input{min-height:44px;height:44px}
   .back{font-size:18px;min-height:44px}.keys{gap:14px 40px;font-size:16px}
 }
 </style>
@@ -225,11 +225,11 @@ body.touch .for-keys,body:not(.touch) .for-touch{display:none}
     <div class="keys for-keys" id="keyList"></div>
     <div class="keys for-touch"><dl><dt data-t="tLeft"></dt><dd data-t="tLeftS"></dd><dt data-t="tRight"></dt><dd data-t="hDrag"></dd><dt data-t="tBtn"></dt><dd data-t="tBtnS"></dd></dl></div>
     <button type="button" class="back" data-t="back"></button>
-    <p class="small"><span data-t="credit"></span> <span id="build" class="fh">v37</span></p></div>
+    <p class="small"><span data-t="credit"></span> <span id="build" class="fh">v38</span></p></div>
   <div class="page" id="pLook" hidden><h2 data-t="look"></h2><p id="lookNote" style="margin:0;max-width:16em" data-t="lookCar" hidden></p><div class="list" id="lookList"></div><button type="button" class="back" data-t="back"></button></div>
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script type="module" src="g/app-9fe4ca3e3b.js"></script>
+<script type="module" src="g/app-973dd91833.js"></script>
 </body>
 </html>

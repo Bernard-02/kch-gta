@@ -8,16 +8,15 @@
   });
   function url(f) { return F[f] ? new URL(F[f][0], base).href : null; }
   // 載入畫面：「正在降落古晉」，高度從一萬公尺慢慢降到零（0.6 是下載、0.4 是蓋城市）
-  var zh = null; try { zh = localStorage.getItem('kr-lang'); } catch (e) { /* 不能存也沒關係 */ }
-  zh = zh || (navigator.languages && navigator.languages[0]) || navigator.language || 'zh';
-  var word = /^zh/i.test(zh) ? null : /^(ms|id)/i.test(zh) ? 'Mendarat di Kuching' : /^en/i.test(zh) ? 'Landing in Kuching' : null; if (/^zh.*(cn|sg|my|hans)/i.test(zh)) word = '正在降落古晋';
+  var lang = 'zh-Hans'; try { lang = localStorage.getItem('kr-lang') || lang; } catch (e) { /* 不能存也沒關係 */ }
+  var word = { 'zh-Hant': ['正在降落古晉', '貓城一日遊'], en: ['Landing in Kuching', 'A day in Cat City'], ms: ['Mendarat di Kuching', 'Sehari di Bandaraya Kucing'] }[lang];   // 網頁原本寫的就是簡體，選過別種語言的才換
   function paint() {
     var bar = document.querySelector('#loading .bar i'), text = document.querySelector('#loading .say'), alt = document.querySelector('#loading .alt');
     if (!bar) return;
     var d = total ? Math.min(1, got / total) : 0, k = d * 0.6 + build * 0.4;
     bar.style.transform = 'scaleX(' + Math.max(0.02, k).toFixed(3) + ')';
     if (alt) alt.textContent = (Math.round((1 - Math.min(1, k)) * 100) * 100).toString().replace(/(\d)(\d{3})$/, '$1,$2') + ' m';
-    if (text && word && text.textContent !== word) text.textContent = word;
+    if (text && word && text.textContent !== word[0]) { text.textContent = word[0]; document.querySelector('#loading [data-t=sub]').textContent = word[1]; document.documentElement.lang = lang; }
   }
   async function pull(f, again) {
     var u = url(f), size = F[f][1], n = 0, c = await store, r = null, hit = true;

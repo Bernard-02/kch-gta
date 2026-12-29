@@ -91,13 +91,9 @@ export const PLACES = [
 const hans = (s) => s.replace(/[\u4e00-\u9fff]/g, (c) => { const i = S.indexOf(c); return i < 0 ? c : H[i]; });
 
 const KEY = 'kr-lang';
-const guess = () => {
-  const n = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-  if (/^zh/i.test(n)) return /(cn|sg|my|hans)/i.test(n) ? 'zh-Hans' : 'zh-Hant';
-  return /^(ms|id)/i.test(n) ? 'ms' : /^en/i.test(n) ? 'en' : 'zh-Hant';
-};
-let lang = 'zh-Hant';
-if (typeof document !== 'undefined') { try { lang = localStorage.getItem(KEY) || guess(); } catch (e) { lang = guess(); } }
+const FIRST = 'zh-Hans';   // 第一次打開的語言（使用者 2026-12-29 指定簡體中文，不看瀏覽器的語言）；tools/boot.js 和 index.html 開頭的字也是照這個
+let lang = FIRST;
+if (typeof document !== 'undefined') { try { lang = localStorage.getItem(KEY) || FIRST; } catch (e) { /* 不能存就用預設 */ } }
 const at = () => Math.max(0, LANGS.findIndex((l) => l[0] === lang));
 export const t = (k) => T[k][at()];
 export const getLang = () => LANGS[at()][0];

@@ -42,6 +42,8 @@ for name, line, sgn in (('south', D['south'], -1), ('north', D['north'], 1)):
         g2 = g.difference(unary_union([parks, mall])); brick = name == 'south' and any(Point(x, y).within(g) for x, y in BRICK_ISLES)
         thin = name == 'south' and g.area < 400 and any(g.distance(Point(x, y)) < 0.4 for x, y in CEMENT_ISLES)
         side = Polygon() if thin or name == 'north' or g.buffer(-4.5).is_empty else KL.buffer(2.4, cap_style='flat').intersection(g2).buffer(-0.2).buffer(0.2)
+        if brick and g.contains(Point(350.5, -205.3)):                      # 貓雕像島往西那一長條分隔島是草和泥土，只有廣場是紅磚
+            thin_w = g2.intersection(box(-400, -400, 326.5, 400)); out['green'] += [q for q in polys(thin_w) if q.area > 0.05]; g2 = g2.difference(thin_w); side = side.difference(thin_w)
         for q in polys(g2.difference(side.buffer(0.01))):
             if q.area < 0.4: continue
             out['brick' if brick else 'cement' if thin or q.buffer(-0.8).is_empty else 'green'].append(q)
@@ -163,7 +165,14 @@ SB = Polygon([(-431.8, 12.8), (-436.5, 10.4), (-451.5, -17.0), (-443.0, -16.0), 
 out['cement'] += [q for q in polys(carve('brick', SB)) if q.area > 0.05]      # 海唇街店家那一側：騎樓外面只有一條窄窄的水泥邊，沒有紅磚人行道（街景 2024-09）
 gam = max((r for r in D['roads'] if r.get('n') == 'Jalan Gambier'), key=lambda r: r['w']); wave = Polygon([(-466.9, 35.0), (-464.0, 44.5), (-458.5, 53.0), (-474.0, 68.5), (-477.0, 65.5), (-487.0, 55.5), (-489.0, 48.0), (-475.0, 38.0)]).intersection(road.buffer(-0.02))
 bmw = [(q.buffer(-0.23), q.difference(q.buffer(-0.229)), l, w) for q, l, w in ((wk, bl, 9), (isle, il, 4))]
-D['pave'] = {'court': tri(polys(CT), 0.919), 'grey': tri(polys(grey), True), 'wave': along(wave, LineString([(-492, 65.2), (-481.4, 56.4), (-463.2, 42.4), (-450.0, 32.8)]), 14), 'slate': join(*sl), 'rose': join(*ro), 'octa': join(*[along(a, l, w, 1.5) for a, b, l, w in bmw]), 'edge': join(*[along(b, l, w, 1.5) for a, b, l, w in bmw]), 'brick': tri(out['brick'], True), 'green': tri(out['green']), 'cement': tri(out['cement'])}
+# 貓家族雕像到 Riverside Majestic（第 36 版）：廣場、飯店前面、銀行前面的人行道都是大塊的八角紅磚（2026-02 街景），順著路排
+tar = []
+if D.get('tar'):
+    T = D['tar']
+    for z, ln in (([(326, -183), (372, -201), (372, -207), (345, -224), (326, -200)], [(325, -185.5), (372, -206.5)]), ([(306, -160), (340, -170), (352, -186), (411, -198), (411, -206), (380, -200), (340, -188), (306, -168)], un(T['hot'])),
+                  ([(311.6, -193), (318, -193), (330, -202), (345, -227), (371, -270), (366, -271), (354, -254), (340, -226.5), (331, -212), (324, -204.2), (312, -200.0)], un(T['bank']))):
+        g = carve('brick', Polygon(z).buffer(0)); tar.append(along(g, LineString(ln), 24, 3.0))
+D['pave'] = {'court': tri(polys(CT), 0.919), 'grey': tri(polys(grey), True), 'wave': along(wave, LineString([(-492, 65.2), (-481.4, 56.4), (-463.2, 42.4), (-450.0, 32.8)]), 14), 'slate': join(*sl), 'rose': join(*ro), 'octa': join(*[along(a, l, w, 1.5) for a, b, l, w in bmw], *tar), 'edge': join(*[along(b, l, w, 1.5) for a, b, l, w in bmw]), 'brick': tri(out['brick'], True), 'green': tri(out['green']), 'cement': tri(out['cement'])}
 json.dump(D, open(K, 'w'), ensure_ascii=False, separators=(',', ':'))
 print('鋪面：' + '；'.join(stat) + '；三角形 ' + '、'.join(f'{k} {len(q["i"]) // 3}' for k, q in D['pave'].items()))
 if len(sys.argv) > 2:

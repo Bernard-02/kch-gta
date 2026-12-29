@@ -74,12 +74,18 @@ def polys(g):
 def main(path, debug=None):
     D = json.load(open(path))
     strips, kerbed, plain = [], [], []
+    T = D.get('tar') or {}                                    # 貓家族雕像到 Riverside Majestic：路面、分隔島直接給外框（build_map.py 的 TAR）
+    ring = lambda f: Polygon([(f[i], f[i + 1]) for i in range(0, len(f), 2)]).buffer(0)   # noqa: E731
+    tcut, tisle = unary_union([ring(q) for q in T.get('cut', [])]), unary_union([ring(q) for q in T.get('isles', [])])
     for r in D['roads']:
+        if r.get('sf'): continue
         p = r['p']
         line = LineString([(p[i], p[i + 1]) for i in range(0, len(p), 2)])
         s = line.buffer(r['w'] / 2, cap_style='round', join_style='round', quad_segs=6)
+        if not tcut.is_empty and s.intersects(tcut): s = s.difference(tcut)
         strips.append(s)
         (kerbed if (r.get('k') or r['w'] >= KERB_MIN_W) and r['t'] not in ('service', 'track') else plain).append(s)
+    if T: g = ring(T['road']); strips.append(g); kerbed.append(g)
     for q in JOIN:
         g = Polygon(q).buffer(0.6, join_style='mitre'); strips.append(g); kerbed.append(g)
     from shapely.geometry import box as _box
@@ -118,6 +124,7 @@ def main(path, debug=None):
     cut0 = Polygon(CUT[0]).buffer(-0.45).buffer(0.45)
     surface = surface.difference(unary_union([cut0] + [Polygon(q).buffer(-0.45).buffer(0.45).difference(unary_union(kerbed)) for q in CUT[1:]]))
     surface = surface.difference(Polygon(STONE_ISLE).buffer(-0.35).buffer(0.35))
+    surface = surface.difference(tisle)
     full = surface
     # 5. 車走的地面比人行道低一階，不能伸到建築底下（不然牆腳會懸空 15 公分）：扣掉建築（外推 25 公分）和北岸的甘榜屋。
     def unflat(f):
@@ -159,7 +166,7 @@ def main(path, debug=None):
     extra = full.difference(R)
     npieces, farea = len([g for g in polys(extra) if g.area > 0.35]), extra.area
     # 4. 路緣石
-    K = unary_union(kerbed).difference(cut0)
+    K = unary_union(kerbed).difference(cut0).difference(tisle)
     Kf = unary_union([K.buffer(SLIVER).buffer(-SLIVER)] + [f for f in fills if f.distance(K) < 0.5])
     Kf = Kf.intersection(surface.buffer(0.01)).union(K)
     Kf = Kf.buffer(0.02).buffer(-0.02)
@@ -192,6 +199,7 @@ def main(path, debug=None):
     # 其餘是素面的水泥邊。太短的路緣石（不到 2.5 公尺）併進水泥邊，夾在兩段路緣石中間的一小段水泥邊（不到 0.8 公尺）併進路緣石。
     from shapely.geometry.polygon import orient
     zone = unary_union([LineString([(k[i], k[i + 1]) for i in range(0, len(k), 2)]) for k in kerbs]).buffer(0.22) if kerbs else None
+    if zone is not None and T.get('ramps'): zone = zone.difference(unary_union([Point(x, y).buffer(r) for x, y, r in T['ramps']]))      # 行人穿越線的兩頭不放黑白路墩（素面的邊走得上去、不用跳）
     from shapely.prepared import prep
     pz = prep(zone) if zone is not None else None
     stone, lips = [], []

@@ -14,16 +14,14 @@ from shapely.ops import unary_union
 # 黃色橫條：路中線上的起點、終點（資料座標），整個車道寬都畫，每 2.6 公尺一條、38 公分寬
 BARS = [
     ('TAR／Sarawak Plaza 和 Tun Jugah 中間', (412, -209.5), (457, -231.5)),
-    ('McDonald\'s 前面那條往南', (358.5, -233.5), (376.5, -267)),
     ('同一條，路口前最後一小段', (380.5, -275), (388.5, -286)),
     ('Jalan Bukit Mata 往西，Wisma Hasil 旁邊', (340, -316), (367, -304)),
     ('TAR 往西南，Riverside 前面', (152, -166.5), (118, -179.5)),
-    ('TAR 往東，Riverbank Suites 到 Grand Margherita', (281, -156), (314, -172.5)),
     ('TAR，大伯公廟旁邊', (-1, -253), (-47, -247)),
 ]
 # 斑馬線：中心點；方向（沿著車道）自動取最近那條路的方向。st：要不要在前面畫停止線
 ZEBRA = [
-    ('Sarawak Plaza 西口', (406, -206.8), 1), ('Tun Jugah 東口', (462, -233.8), 1), ('貓家族雕像旁', (346, -190.5), 0),
+    ('Sarawak Plaza 西口', (406, -206.8), 1), ('Tun Jugah 東口', (462, -233.8), 1),
     ('Bukit Mata 號誌西側', (215, -345.5), 1), ('Bukit Mata 號誌南側', (228, -357.5), 1), ('Jalan Borneo 口', (146, -360), 0),
     ('Main Bazaar 往 TAR', (-77, -235.6), 1), ('大伯公廟前', (-73.5, -253.5), 1), ('Main Bazaar 西側車道', (-88.7, -250), 0),
     ('Main Bazaar／Wayang', (-130.5, -194), 0), ('Lebuh Wayang', (-176, -271), 1), ('Jalan Wawasan 東端', (-184, -252), 1),
@@ -48,10 +46,17 @@ SIGNALS = [
     ('Wawasan／Pearl', [((-567, -186.5), (0.93, -0.37), 0, 4.2), ((-538, -207.5), (-0.95, 0.3), 0, 4.2), ((-531.5, -176), (-0.47, -0.88), 1, 4.2)]),
     ('大伯公廟／Lebuh Temple', [((-71, -256.5), (-0.62, -0.78), 0, 3.6), ((-91.5, -267), (0.66, 0.75), 1, 3.6)]),
     ('Lebuh Wayang', [((-179.5, -275), (0.08, 1), 0, 3.0), ((-188, -249), (0.95, -0.3), 1, 3.6)]),
+    ('貓家族雕像', [((342.6, -188.0), (0.94, -0.34), 0, -5.4), ((341.2, -217.4), (-0.46, 0.89), 0, -5.4)]),
     ('海唇街／China Street', [((-256.5, -94.5), MB_E, 0, 0)]),
 ]
+T_POST = [(343.2, -196.2, (0.94, -0.34), 0), (348.6, -197.9, (-0.94, 0.34), 0), (343.4, -208.1, (-0.46, 0.89), 0)]         # 貓雕像廣場上行人看的矮號誌燈（東, 北, 來車方向）
 # 車道箭頭：位置、方向、轉不轉（Chan Chin Ann 三線道：左邊那條過貓柱東邊、右邊兩條過西邊）
 ARROWS = [((555.7 + k * 3.65, -319.5 + k * -0.35), (-0.1, -1), 0) for k in (-1, 0, 1)] + [((553.6 + k * 3.65, -337.5 + k * -0.4), (-0.16, -1), 1 if k < 1 else 0) for k in (-1, 0, 1)]
+# ---- 貓家族雕像到 Riverside Majestic（第 36 版，2026-02 街景＋衛星圖）。T['e']、T['w'] 是往東、往西兩線道中間那條線
+T_HUMP = [('e', 0, (275.0, -154.3), (311.5, -173.2), 4.1, 4.1), ('w', 0, (349.8, -230.6), (347.6, -226.4), 4.0, 3.9), ('m', 1, (353.2, -230.9), (373.6, -265.4), 6.35, 6.35)]     # 黃色減速帶：哪條線、幾線道（1＝三線道）、從哪到哪、往左往右多寬
+T_WALK = [((346.5, -191.8), (0.94, -0.34), 7.6), ((340.4, -212.2), (-0.46, 0.89), 8.0)]             # 黃色塊狀的行人穿越：中心、行車方向、路多寬
+T_WORD = [('SLOW', 'e', (268.5, -152.2)), ('AWAS', 'e', (314.6, -175.6)), ('AWAS', 'w', (347.3, -224.6)), ('SLOW', 'b', (358.0, -221.5))]
+T_ARROW = [('e', (331.5, -184.8)), ('w', (334.3, -200.6)), ('w', (240.5, -153.2)), ('e', (243, -143.5))]
 # 停止線：起點、終點、寬
 LINES = [((560.6, -296.2), (564.8, -302.2), 0.32), ((539.4, -358.9), (542.4, -364.5), 0.32), ((544.6, -368.6), (540.6, -374.4), 0.32)]
 LINES += [((530.5 + o * 0.45, -271.6 - o * 0.9), (545.2 + o * 0.45, -279.2 - o * 0.9), 0.12) for o in (-0.15, 0.15)]                     # 直走和右轉中間的雙白實線
@@ -63,9 +68,11 @@ for _k in range(-12, 13):
     _u = (0.82, 0.572); _c = (-438.0 - _u[1] * 1.1 * _k, 18.5 + _u[0] * 1.1 * _k); _s = LineString([(_c[0] - _u[0] * 20, _c[1] - _u[1] * 20), (_c[0] + _u[0] * 20, _c[1] + _u[1] * 20)]).intersection(Polygon(TRI).buffer(-0.2))
     for _q in getattr(_s, 'geoms', [_s]):
         if _q.length > 0.6: LINES.append((_q.coords[0], _q.coords[-1], 0.42))
+LINES += [((341.2, -185.4), (337.9, -191.8), 0.3), ((340.7, -220.3), (348.7, -216.2), 0.3)]                              # 貓雕像兩側穿越線前的停止線
+LINES += [((327.0, -182.6), (333.2, -186.0), 0.16), ((333.2, -186.0), (338.9, -188.8), 0.16)]                                # 往東兩線道中間的實線（路口前不能變換車道）
 # 槽化線（白色斜條）：外側的邊線、裡側（安全島）的邊、幾條
 # 雙白線（不能超車的雙向道中線）：折線、兩條線中心的距離
-DOUBLE = [([(-226.5, -241.4), (-239.8, -236.9), (-251.5, -233.4), (-300.0, -224.2), (-338.4, -216.9), (-355.0, -213.8), (-369.0, -212.9)], 0.34)]
+DOUBLE = [([(369.4, -204.4), (377, -205.0), (386.8, -205.6)], 0.34), ([(-226.5, -241.4), (-239.8, -236.9), (-251.5, -233.4), (-300.0, -224.2), (-338.4, -216.9), (-355.0, -213.8), (-369.0, -212.9)], 0.34)]
 HATCH = [([(546.4, -278.6), (551.6, -284.4), (554.4, -290.2), (556.2, -297.4)], [(549.6, -279.8), (555.6, -284.8), (556.5, -289.6), (558.6, -296)], 13)]
 # 路面上的字：（字, 路上的一點, 行車方向, 每一線道各寫一個：幾線道、路寬）。開車的人看過去是正的
 WORDS = [('SLOW', (408.5, -208.3), (0.93, -0.37), 3, 13.2)]
@@ -217,6 +224,51 @@ def main(path, debug=None):
         for i in range(4): line(q[i], q[(i + 1) % 4], 0.22)
         line(q[0], q[2], 0.18); line(q[1], q[3], 0.18)
     # 燈桿：從那一點往左（靠左行駛，燈在車道左邊的人行道上）找到路面的邊，再退 0.7 公尺
+    # ---- 貓家族雕像到 Riverside Majestic
+    if D.get('tar'):
+        T = D['tar']; LN = {k: LineString(un(T[k])) for k in ('e', 'w')}
+        LN['m'] = LineString([(391.4, -285.7), (384.5, -278.5), (377.5, -270), (369.6, -260), (363, -250), (357.7, -240), (353.8, -232), (351.5, -227.5)]); LN['b'] = LineString([(359.4, -236), (357.8, -229), (357.9, -223), (359.2, -217.8), (361.5, -214.3)])
+        LN['w'] = LineString([(353.8, -234), (350.6, -231.6), (347.8, -225.4), (344.9, -219.4), (340.6, -211.8)] + un(T['w'])[::-1])
+        rd = Polygon(un(T['road'])).buffer(0).difference(unary_union([Polygon(un(q)).buffer(0) for q in T['isles']]))
+        def at(ln, s): a, b, q = ln.interpolate(max(0, s - 1)), ln.interpolate(min(ln.length, s + 1)), ln.interpolate(s); l = math.dist((a.x, a.y), (b.x, b.y)); return (q.x, q.y), ((b.x - a.x) / l, (b.y - a.y) / l)
+        def clip(q, col):                                    # 只留在路面上的那一塊（四個角；切出來不是四邊形的就用原本的）
+            g = Polygon(un(q)).intersection(rd.buffer(-0.45))
+            if g.is_empty or g.geom_type != 'Polygon': return
+            c = list(g.exterior.coords)[:-1]
+            if len(c) == 4: col.append([round(v, 2) for p in (c if g.exterior.is_ccw else c[::-1]) for v in p])
+            elif g.area > 0.8 * Polygon(un(q)).area: col.append(q)
+        for k, tri3, a, b, lw, rw in T_HUMP:
+            ln = LN[k]; s0, s1 = sorted((ln.project(Point(a)), ln.project(Point(b)))); m = round((s1 - s0) / 3.05)
+            for i in range(m + 1):
+                p, t = at(ln, s0 + (s1 - s0) * i / max(1, m)); cuts = [-rw, -2.08, 2.08, lw] if tri3 else [-rw, 0, lw]
+                for v0, v1 in zip(cuts, cuts[1:]): clip(quad(p, t, -0.26, 0.26, v0 + (0.22 if v0 != -rw else 0), v1 - (0.22 if v1 != lw else 0)), yellow)
+        for p, d, w in T_WALK:                               # 一塊 0.9×2.5 公尺
+            l = math.hypot(*d); t = (d[0] / l, d[1] / l); m = round((w + 0.55) / 1.45)
+            for i in range(m): v = -((m - 1) * 1.45) / 2 + i * 1.45; yellow.append(quad(p, t, -1.25, 1.25, v - 0.45, v + 0.45))
+            cut.append([p[0], p[1], 6.0])
+        for word, k, p in T_WORD:
+            ln = LN[k]; q, t = at(ln, ln.project(Point(p))); rt = (t[1], -t[0]); gw, gap, gh, sw = 0.5, 0.14, 2.9, 0.12
+            for c in ((0,) if k == 'b' else (-2.05, 2.05)):
+                x0 = c - (len(word) * gw + (len(word) - 1) * gap) / 2
+                for ch in word:
+                    for st in GLYPH[ch]:
+                        for (ax, ay), (bx, by) in zip([(x0 + u * gw, v * gh) for u, v in st], [(x0 + u * gw, v * gh) for u, v in st][1:]):
+                            L = math.hypot(bx - ax, by - ay) or 1; ux, uy = (bx - ax) / L, (by - ay) / L; wx = sw / 2 * (0.75 + 0.9 * abs(ux)); e = sw * 0.3; f = lambda x, y: (q[0] + rt[0] * x + t[0] * y, q[1] + rt[1] * x + t[1] * y)   # noqa: E731
+                            white.append([round(o, 2) for w in (f(ax - ux * e + uy * wx, ay - uy * e - ux * wx), f(bx + ux * e + uy * wx, by + uy * e - ux * wx), f(bx + ux * e - uy * wx, by + uy * e + ux * wx), f(ax - ux * e - uy * wx, ay - uy * e + ux * wx)) for o in w])
+                    x0 += gw + gap
+        for k, p in T_ARROW:                                 # 直走箭頭：全長 4 公尺
+            ln = LN[k]; q, t = at(ln, ln.project(Point(p)))
+            for c in (-2.05, 2.05): white.append(quad(q, t, -2.0, 0.9, c - 0.11, c + 0.11)); f = lambda u, v: (q[0] + t[0] * u - t[1] * v, q[1] + t[1] * u + t[0] * v); white.append([round(o, 2) for w in (f(0.9, c - 0.42), f(2.3, c), f(2.3, c), f(0.9, c + 0.42)) for o in w])   # noqa: E731
+        H = Polygon(un(T['hatch'])).buffer(0); c = un(T['hatch'])[:9]                                                     # 白色斜線區：外側的邊線（安全島那一側是路緣石）＋一條一條斜的
+        for a, b in zip(c, c[1:]): l = math.dist(a, b); white.append(quad(a, ((b[0] - a[0]) / l, (b[1] - a[1]) / l), 0, l, -0.08, 0.08))
+        ax = LineString([(369.5, -204.8), (362.0, -208.6), (357.6, -213.8), (354.6, -221.0), (353.4, -227.0)])
+        for i in range(24):
+            s = 1.6 + i * 1.12
+            if s > ax.length - 0.8: break
+            q = ax.interpolate(s); th = math.radians(24 + 26 * s / ax.length); u = (math.cos(th), math.sin(th)); g = LineString([(q.x - u[0] * 9, q.y - u[1] * 9), (q.x + u[0] * 9, q.y + u[1] * 9)]).intersection(H.buffer(-0.12))
+            for o in (g.geoms if hasattr(g, 'geoms') else [g]):
+                if o.length > 0.6 and o.distance(q) < 1.0: white.append(quad(o.coords[0], u, 0, o.length, -0.21, 0.21))
+        report.append('TAR：減速帶、穿越線、字、箭頭、斜線區')
     signals = []
     for gi, (name, arms) in enumerate(SIGNALS):
         for p, d, phase, arm in arms:
@@ -227,10 +279,11 @@ def main(path, debug=None):
                     # 右邊要是路面
                     if surf.distance(Point(q[0] - left[0] * 1.6, q[1] - left[1] * 1.6)) < 0.01 and (best is None or abs(k) < abs(best[1])): best = (q, k)
             if not best: report.append(f'signal {name} {p}: 找不到路邊'); continue
-            q = best[0]; signals.append({'x': round(q[0], 2), 'y': round(q[1], 2), 'd': [round(d[0], 3), round(d[1], 3)], 'g': gi, 'p': phase, 'a': arm})
+            q = best[0]; signals.append({**({'c': 1} if name == '貓家族雕像' else {}), 'x': round(q[0], 2), 'y': round(q[1], 2), 'd': [round(d[0], 3), round(d[1], 3)], 'g': gi, 'p': phase, 'a': arm})
             report.append(f'signal {name}: ({q[0]:.1f}, {q[1]:.1f}) 移了 {abs(best[1]) * 0.25:.1f} 公尺')
     for x, y, d, ph, arm in SIGNAL_AT:
         l = math.hypot(*d); signals.append({'x': x, 'y': y, 'd': [round(d[0] / l, 3), round(d[1] / l, 3)], 'g': len(SIGNALS) - 1, 'p': ph, 'a': arm})
+    for x, y, d, ph in T_POST: l = math.hypot(*d); signals.append({'x': x, 'y': y, 'd': [round(d[0] / l, 3), round(d[1] / l, 3)], 'g': [n for n, _ in SIGNALS].index('貓家族雕像'), 'p': ph, 'a': 0})
     D['marks'] = {'y': yellow, 'w': white, 'cut': cut}; D['signals'] = signals
     json.dump(D, open(path, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print('\n'.join(report)); print(f'黃 {len(yellow)}、白 {len(white)}、號誌 {len(signals)} 支')

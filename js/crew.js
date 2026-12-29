@@ -90,9 +90,10 @@ export function hire(at) {
     return r;
   };
   let can = typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function' && !/[?&]solo\b/.test(window.location.search);
+  if (window.name === 'kr-solo') can = false;   // 不能用 sessionStorage 的環境（嵌在別的頁面）記在這裡
   try { if (sessionStorage.getItem('kr-solo')) can = false; } catch (e) { /* 不能存也沒關係 */ }
   // 工人出事：下次（和重新整理以後）改用一條執行緒做
-  const broke = (why) => { console.error('背景工人出錯：', why); let kept = false; try { sessionStorage.setItem('kr-solo', '1'); kept = true; } catch (e) { /* 記不住就不要重新整理，不然會一直轉 */ } const e = new Error('crew'); e.crew = kept; cities.fail(e); strips.concat(mores).forEach((q) => q.fail(e)); crew.broken = e; if (kept) crew.onBroken?.(e); };
+  const broke = (why) => { console.error('背景工人出錯：', why); let kept = false; try { sessionStorage.setItem('kr-solo', '1'); kept = true; } catch (e) { try { window.name = 'kr-solo'; kept = window.name === 'kr-solo'; } catch (e2) { /* 真的沒地方記 */ } /* 記不住就不要重新整理，不然會一直轉 */ } const e = new Error('crew'); e.crew = kept; cities.fail(e); strips.concat(mores).forEach((q) => q.fail(e)); crew.broken = e; if (kept) crew.onBroken?.(e); };
   const team = [], done = {};
   if (can) {
     try {

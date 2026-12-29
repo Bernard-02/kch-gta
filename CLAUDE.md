@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 35 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 36 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -406,8 +406,21 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 - 路名：地圖檔裡東座標 −340 那條是 Jalan China、−265（有紅綠燈那個口）是 Jalan Bishopgate；普查筆記和程式註解裡這兩個名字寫反了，遊戲裡的路牌照地圖檔。
 - 截圖要排隊：`/home/claude/mainscr/row_shot.sh <資料夾> 步驟.json 輸出.jpg 名稱…`（有鎖，好幾個 agent 一起用也不會把記憶體塞爆）；街景並排 `pair.py`。
 
+## 第 36 版做了什麼（2026-12-29）
+使用者一次提了八件事：載入再快一點（先載必要的、其他進遊戲後再補）、封面重拍（橋、周邊、大旗桿）、店面只有外皮會露餡、路燈上的旗拿掉／店家的旗要會垂會飄、貓咪雕像的路墩接完整、Riverside Majestic 和渣打銀行和左邊飯店停車場照街景衛星圖重做、張和興那棟的騎樓和靠路那一側、RJ Cafe 前的路墩接起來和拿掉對面草叢、Tun Jugah 另外一側。
+- **分段載入**：`js/crew.js`（背景工人：一個蓋城市、一個畫貼圖）、`js/worker.js`、`js/pack.js`（打包拆包）、`js/stage.js`（收進畫面）。`createWorld(scene, job)` 分成兩半：`job.geo`＝蓋（建築、碰撞、招牌，在工人裡，不能碰顯示卡）、`job.live`＝擺（天空、地面、樹、水、會動的）。先蓋起點 160 公尺內、遠的用替身就進遊戲；完整的那一批在背景蓋好、分小段傳，最後同一格整批換掉。`world.allReady` 是全部補完的 Promise。沒有 Worker 的舊瀏覽器（或網址加 `?solo`）照舊一次蓋完；工人出錯會記在 sessionStorage 重新整理一次。
+  - 新地標要記得：用了 `world.addGround` 的加進 `js/heritage.js` 的 `STEP_ON`；在模組裡寫到 `world.xxx` 的東西 live 那邊看不到，要用的話加進 `js/pack.js` 的 `info` 或像 `flagSpot` 那樣兩邊都算得出來；新的貼圖加進 `js/crew.js` 的 `PAINT`／`LATER`；一開始就看得到的遠處大東西加進 `js/world.js` 的 `ALWAYS`。
+  - 量時間：`tools/load_test.py`（伺服器會壓縮，`--net` 模擬一般網路）。測試機（兩核、沒有顯示卡）12.9～14.6 → 9.7～10.0 秒；多核心的電腦差更多。`KR_WAIT=0` 的 `shot.py` 停在「剛進遊戲」的樣子，步驟裡呼叫 `KR_GO()` 才繼續補。
+  - 驗證過：跟一次蓋完的版本比，10 個畫面一點都不差、47 萬個點的碰撞和高度完全相同；邊走邊補不會卡住。
+- **旗子**：`js/flags.js`（`kit.flags.add({...})`，用法在檔案開頭）。路燈上的旗全部拿掉。
+- **路中間的路墩**：貓雕像到圓屋（`js/lm/tar_street.js`、`D.tar`）、Jalan Abell 整條（`build_map.py` 的 `MEDIANS`、`ABELL_MED`）。
+- **建築**：Riverside Majestic 前面的半地下通道和欄杆草樹（`majestic_front.js`、`riverside_main.js`、`D.maj`）、銀行 `wisma_bukit_mata.js`、`grand_margherita.js`、張和興那棟 `mcd_block.js`＋`mcd_yard.js`、Tun Jugah `tun_jugah.js`＋`tj_lane.js`＋`huan_loke.js`、大旗桿廣場 `ibu_pertiwi.js`、州議會前河岸 `dun_front.js`、北岸 `tools/north_bank.py`。
+- **空殼**：`lmkit.js` 的 `inside`、`sheet`、`wall(...,{back})`；檢查 `tools/shell_check.py`（第 36 版後半起地面不在它那裡，只看「洋紅」，「破洞」的數字不準，找地面破洞用 `void_check.py`）。洋紅從 102 萬降到 45 萬，剩下的大多是鏡頭貼著牆。
+- **封面**：`river-gold`（`--focus` .307）。
+- 沒做：商標（金拱門、吉祥物）、壁畫、州徽只用自己的色塊或純文字；PANSAR、celcomdigi 那一帶還是一般店屋。
+- 檢查：破洞 0／80、剔除 14 個視角 0 差異、海唇街、Jalan TAR、銀行和飯店停車場、Siam 便道開車都通。
+
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
-0. **載入畫面用哪一張**：等使用者從三張裡選（或再指定角度）。
 0.5. 坡度的後續：使用者看過之後哪裡的坡不對，在 `tools/build_terrain.py` 調（哪一條路要更陡／更平、哪一塊要整平）；Hilton 靠山那一側的擋土牆；斜坡店屋門口的樓梯。
 1. 地標之後要補的：舊砂拉越博物館（-677,-524）和天橋、Block G 那一排拱廊店屋、藍屋頂消防局（-650,-150）、Jalan McDougall 天橋、(100,-385) 的老宅大門、北岸的甘榜。
 1.5. 店名第二批（正在抄）：Gambier、India、Khoo Hun Yeang、Jawa、Green Hill、Borneo、浮羅岸、Abell 一帶 → `streets_B.json`，合併到 `tools/shops_street.json`。

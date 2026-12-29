@@ -39,6 +39,7 @@
   document.addEventListener('DOMContentLoaded', paint);
   // 兩個背景工人（js/crew.js）也現在就開：等程式下載好才開的話，會晚半秒開工。crew.js 會來接手；條件跟那邊的 can 一樣
   var app = new URL(APP_JS, base).href, worker = new URL(WORKER_JS, base).href, team = [], can = typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof createImageBitmap === 'function' && !/[?&]solo\b/.test(location.search);
+  if (window.name === 'kr-solo') can = false;
   try { if (sessionStorage.getItem('kr-solo')) can = false; } catch (e) { /* 不能存也沒關係 */ }
   try {
     if (can) for (var i = 0; i < 2; i++) (function () { var w = new Worker(worker + '#' + encodeURIComponent(JSON.stringify([THREE_JS, app])), { type: 'module' }); w.box = []; w.onmessage = function (e) { w.box.push(e.data); }; w.onerror = function (e) { w.bad = e.message || '?'; }; team.push(w); })();

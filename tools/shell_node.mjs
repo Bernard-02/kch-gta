@@ -36,7 +36,10 @@ const mod = (f) => import(pathToFileURL(path.join(HERE, 'js', f)));
 THREE.ColorManagement.legacyMode = false;
 const [{ Soup }, W] = [await mod('shophouse.js'), await mod('world.js')];
 if (!process.env.KR_NOSRC) { track(Soup); track(W.Batch); }
-const scene = new THREE.Scene(), t0 = Date.now(); const world = await W.createWorld(scene);
+const scene = new THREE.Scene(), t0 = Date.now(); 
+const stubTex = (name) => { const t = new THREE.Texture(); t.key = name; for (const k of ['map', 'normalMap']) { t[k] = new THREE.Texture(); t[k].key = name + '.' + k; } return t; };
+const { world, statics, near, bag } = await W.createWorld(scene, { geo: true, near: null, tex: stubTex });   // 第 36 版起：geo＝蓋城市那一半（地面在 live 那邊，不在這裡）
+for (const m of [...statics, ...near, ...bag]) scene.add(m);
 say(`城市蓋好 ${((Date.now() - t0) / 1000).toFixed(1)} 秒`);
 g.__kr = { scene, world, char: null };
 g.SHELL_SAVE = (name, parts) => { const fd = fs.openSync(path.join(out, name), 'w'); for (const p of parts) fs.writeSync(fd, Buffer.from(p.buffer || p, p.byteOffset || 0, p.byteLength)); fs.closeSync(fd); return 1; };

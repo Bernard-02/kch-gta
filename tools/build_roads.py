@@ -82,6 +82,10 @@ def main(path, debug=None):
         (kerbed if (r.get('k') or r['w'] >= KERB_MIN_W) and r['t'] not in ('service', 'track') else plain).append(s)
     for q in JOIN:
         g = Polygon(q).buffer(0.6, join_style='mitre'); strips.append(g); kerbed.append(g)
+    tj = D.get('tj') or {'add': [], 'keep': []}      # Tun Jugah 門口（build_map.py 的 TJ_PLAN）：路面鋪到門廊的路墩前面，花槽、長島最後再挖回來
+    pt2 = lambda f: Polygon([(f[i], f[i + 1]) for i in range(0, len(f), 2)]).buffer(0)   # noqa: E731
+    keep = unary_union([pt2(q) for q in tj['keep']]) if tj['keep'] else Polygon()
+    if tj['add']: g = pt2(tj['add']); strips.append(g); kerbed.append(g)
     from shapely.geometry import box as _box
     bld = [Polygon([(b['p'][i], b['p'][i + 1]) for i in range(0, len(b['p']), 2)]).buffer(0) for b in D['buildings']]
     for name, bx, side, far in WIDEN:
@@ -118,6 +122,7 @@ def main(path, debug=None):
     cut0 = Polygon(CUT[0]).buffer(-0.45).buffer(0.45)
     surface = surface.difference(unary_union([cut0] + [Polygon(q).buffer(-0.45).buffer(0.45).difference(unary_union(kerbed)) for q in CUT[1:]]))
     surface = surface.difference(Polygon(STONE_ISLE).buffer(-0.35).buffer(0.35))
+    surface = surface.difference(keep)
     full = surface
     # 5. 車走的地面比人行道低一階，不能伸到建築底下（不然牆腳會懸空 15 公分）：扣掉建築（外推 25 公分）和北岸的甘榜屋。
     def unflat(f):
@@ -159,7 +164,7 @@ def main(path, debug=None):
     extra = full.difference(R)
     npieces, farea = len([g for g in polys(extra) if g.area > 0.35]), extra.area
     # 4. 路緣石
-    K = unary_union(kerbed).difference(cut0)
+    K = unary_union(kerbed).difference(cut0).difference(keep)
     Kf = unary_union([K.buffer(SLIVER).buffer(-SLIVER)] + [f for f in fills if f.distance(K) < 0.5])
     Kf = Kf.intersection(surface.buffer(0.01)).union(K)
     Kf = Kf.buffer(0.02).buffer(-0.02)

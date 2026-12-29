@@ -42,8 +42,8 @@ for name, line, sgn in (('south', D['south'], -1), ('north', D['north'], 1)):
         g2 = g.difference(unary_union([parks, mall])); brick = name == 'south' and any(Point(x, y).within(g) for x, y in BRICK_ISLES)
         thin = name == 'south' and g.area < 400 and any(g.distance(Point(x, y)) < 0.4 for x, y in CEMENT_ISLES)
         side = Polygon() if thin or name == 'north' or g.buffer(-4.5).is_empty else KL.buffer(2.4, cap_style='flat').intersection(g2).buffer(-0.2).buffer(0.2)
-        if brick and g.contains(Point(350.5, -205.3)):                      # 貓雕像島往西那一長條分隔島是草和泥土，只有廣場是紅磚
-            thin_w = g2.intersection(box(-400, -400, 326.5, 400)); out['green'] += [q for q in polys(thin_w) if q.area > 0.05]; g2 = g2.difference(thin_w); side = side.difference(thin_w)
+        if brick and g.contains(Point(350.5, -205.3)):                      # 貓雕像島往西那一長條細的分隔島頂面是水泥（長著零星的草），只有廣場是紅磚
+            thin_w = g2.intersection(box(-400, -400, 326.5, 400)); out['cement'] += [q for q in polys(thin_w) if q.area > 0.05]; g2 = g2.difference(thin_w); side = side.difference(thin_w)
         for q in polys(g2.difference(side.buffer(0.01))):
             if q.area < 0.4: continue
             out['brick' if brick else 'cement' if thin or q.buffer(-0.8).is_empty else 'green'].append(q)
@@ -170,8 +170,11 @@ tar = []
 if D.get('tar'):
     T = D['tar']
     for z, ln in (([(326, -183), (372, -201), (372, -207), (345, -224), (326, -200)], [(325, -185.5), (372, -206.5)]), ([(306, -160), (340, -170), (352, -186), (411, -198), (411, -206), (380, -200), (340, -188), (306, -168)], un(T['hot'])),
-                  ([(311.6, -193), (318, -193), (330, -202), (345, -227), (371, -270), (366, -271), (354, -254), (340, -226.5), (331, -212), (324, -204.2), (312, -200.0)], un(T['bank']))):
-        g = carve('brick', Polygon(z).buffer(0)); tar.append(along(g, LineString(ln), 24, 3.0))
+                  ([(311.6, -193), (318, -193), (330, -202), (345, -227), (357, -250), (374, -270), (371, -276), (358, -268), (352, -254), (340, -226.5), (331, -212), (324, -204.2), (312, -200.0)], un(T['bank']))):
+        g = carve('brick', Polygon(z).buffer(0)); rz = unary_union([Point(x, y).buffer(3.6) for x, y, r in T['ramps']]).intersection(LineString(ln).buffer(2.4))      # 穿越線兩頭沒有路緣石，磚照樣鋪到路邊
+        g = unary_union([g] + ([carve('green', rz.intersection(Polygon(z).buffer(1.5))), carve('cement', rz.intersection(Polygon(z).buffer(1.5)))] if len(tar) else []))
+        if len(tar) == 2: g = unary_union([g, Polygon([(312.6, -195.2), (323, -198.4), (327, -202), (325, -203.4), (318.5, -202.6), (312.4, -201)]).difference(unary_union([drive, bld, parks]))]).buffer(0.01).buffer(-0.01)      # 計程車候車亭那一塊整片紅磚
+        tar.append(along(g, LineString(ln), 24, 3.0))
 D['pave'] = {'court': tri(polys(CT), 0.919), 'grey': tri(polys(grey), True), 'wave': along(wave, LineString([(-492, 65.2), (-481.4, 56.4), (-463.2, 42.4), (-450.0, 32.8)]), 14), 'slate': join(*sl), 'rose': join(*ro), 'octa': join(*[along(a, l, w, 1.5) for a, b, l, w in bmw], *tar), 'edge': join(*[along(b, l, w, 1.5) for a, b, l, w in bmw]), 'brick': tri(out['brick'], True), 'green': tri(out['green']), 'cement': tri(out['cement'])}
 json.dump(D, open(K, 'w'), ensure_ascii=False, separators=(',', ':'))
 print('鋪面：' + '；'.join(stat) + '；三角形 ' + '、'.join(f'{k} {len(q["i"]) // 3}' for k, q in D['pave'].items()))

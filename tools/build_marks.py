@@ -46,7 +46,7 @@ SIGNALS = [
     ('Wawasan／Pearl', [((-567, -186.5), (0.93, -0.37), 0, 4.2), ((-538, -207.5), (-0.95, 0.3), 0, 4.2), ((-531.5, -176), (-0.47, -0.88), 1, 4.2)]),
     ('大伯公廟／Lebuh Temple', [((-71, -256.5), (-0.62, -0.78), 0, 3.6), ((-91.5, -267), (0.66, 0.75), 1, 3.6)]),
     ('Lebuh Wayang', [((-179.5, -275), (0.08, 1), 0, 3.0), ((-188, -249), (0.95, -0.3), 1, 3.6)]),
-    ('貓家族雕像', [((342.6, -188.0), (0.94, -0.34), 0, -5.4), ((341.2, -217.4), (-0.46, 0.89), 0, -5.4)]),
+    ('貓家族雕像', [((342.6, -188.0), (0.94, -0.34), 0, 6.2), ((336.9, -208.6), (-0.46, 0.89), 0, 6.0)]),
     ('海唇街／China Street', [((-256.5, -94.5), MB_E, 0, 0)]),
 ]
 T_POST = [(343.2, -196.2, (0.94, -0.34), 0), (348.6, -197.9, (-0.94, 0.34), 0), (343.4, -208.1, (-0.46, 0.89), 0)]         # 貓雕像廣場上行人看的矮號誌燈（東, 北, 來車方向）
@@ -247,7 +247,7 @@ def main(path, debug=None):
             for i in range(m): v = -((m - 1) * 1.45) / 2 + i * 1.45; yellow.append(quad(p, t, -1.25, 1.25, v - 0.45, v + 0.45))
             cut.append([p[0], p[1], 6.0])
         for word, k, p in T_WORD:
-            ln = LN[k]; q, t = at(ln, ln.project(Point(p))); rt = (t[1], -t[0]); gw, gap, gh, sw = 0.5, 0.14, 2.9, 0.12
+            ln = LN[k]; q, t = at(ln, ln.project(Point(p))); rt = (t[1], -t[0]); gw, gap, gh, sw = 0.6, 0.2, 2.9, 0.19
             for c in ((0,) if k == 'b' else (-2.05, 2.05)):
                 x0 = c - (len(word) * gw + (len(word) - 1) * gap) / 2
                 for ch in word:
@@ -261,13 +261,14 @@ def main(path, debug=None):
             for c in (-2.05, 2.05): white.append(quad(q, t, -2.0, 0.9, c - 0.11, c + 0.11)); f = lambda u, v: (q[0] + t[0] * u - t[1] * v, q[1] + t[1] * u + t[0] * v); white.append([round(o, 2) for w in (f(0.9, c - 0.42), f(2.3, c), f(2.3, c), f(0.9, c + 0.42)) for o in w])   # noqa: E731
         H = Polygon(un(T['hatch'])).buffer(0); c = un(T['hatch'])[:9]                                                     # 白色斜線區：外側的邊線（安全島那一側是路緣石）＋一條一條斜的
         for a, b in zip(c, c[1:]): l = math.dist(a, b); white.append(quad(a, ((b[0] - a[0]) / l, (b[1] - a[1]) / l), 0, l, -0.08, 0.08))
-        ax = LineString([(369.5, -204.8), (362.0, -208.6), (357.6, -213.8), (354.6, -221.0), (353.4, -227.0)])
-        for i in range(24):
-            s = 1.6 + i * 1.12
-            if s > ax.length - 0.8: break
-            q = ax.interpolate(s); th = math.radians(24 + 26 * s / ax.length); u = (math.cos(th), math.sin(th)); g = LineString([(q.x - u[0] * 9, q.y - u[1] * 9), (q.x + u[0] * 9, q.y + u[1] * 9)]).intersection(H.buffer(-0.12))
+        BAR = [(354.6, -211.9 - 1.02 * k, 7 + 1.6 * k) for k in range(15)] + [(361.6 + 0.9 * k * 0.72, -208.9 + 0.72 * k, -3 - 3.4 * k) for k in range(7)] + [(357.9, -211.2, 47), (359.0, -211.5, 47), (360.0, -212.0, 47)]     # 三段方向不一樣：南邊那一臂、東邊那一臂、中間轉角（衛星圖）
+        for x, y, dg in BAR:
+            u = (math.cos(math.radians(dg)), math.sin(math.radians(dg))); g = LineString([(x - u[0] * 9, y - u[1] * 9), (x + u[0] * 9, y + u[1] * 9)]).intersection(H.buffer(-0.14))
+            if dg == 47: g = LineString([(x - u[0] * 1.0, y - u[1] * 1.0), (x + u[0] * 1.0, y + u[1] * 1.0)]).intersection(H.buffer(-0.14))
+            elif dg > 0: g = g.intersection(Polygon([(340, -211.4), (357.4, -211.4), (358.6, -214), (358.6, -240), (340, -240)]))
+            else: g = g.intersection(Polygon([(359.4, -210.4), (359.4, -200), (380, -200), (380, -210.4)]))
             for o in (g.geoms if hasattr(g, 'geoms') else [g]):
-                if o.length > 0.6 and o.distance(q) < 1.0: white.append(quad(o.coords[0], u, 0, o.length, -0.21, 0.21))
+                if o.geom_type == 'LineString' and o.length > 0.5: white.append(quad(o.coords[0], u, 0, o.length, -0.23, 0.23))
         report.append('TAR：減速帶、穿越線、字、箭頭、斜線區')
     signals = []
     for gi, (name, arms) in enumerate(SIGNALS):

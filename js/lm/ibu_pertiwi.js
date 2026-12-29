@@ -32,8 +32,8 @@ export function mushroom(kit, x, y, h = 7) {
 }
 // 變葉木：一叢往外散開的長葉子，紅、橘、黃、綠雜在一起
 const CROTON = ['#d9861f', '#e0a92c', '#b8391f', '#7f9a2e', '#c85a1d', '#8f2a22', '#a9b035'].map(C);
-function croton(kit, x, y, s, id) {
-  const { V, N } = ground(kit), B = N(x, y, 'awn'), p = V(x, y, 0.1 * s), c0 = CROTON[Math.floor(rnd(id) * 7)], c1 = CROTON[Math.floor(rnd(id, 3) * 7)];
+export function croton(kit, x, y, s, id, yy) { // yy：站在多高（場地座標；不給就是地面）
+  const { V, N } = ground(kit), B = N(x, y, 'awn'), p = yy === undefined ? V(x, y, 0.1 * s) : [x, yy, -y], c0 = CROTON[Math.floor(rnd(id) * 7)], c1 = CROTON[Math.floor(rnd(id, 3) * 7)];
   for (let i = 0; i < 9; i++) { const a = i * 2.4 + rnd(id, 5) * 6, up = 0.35 + 0.95 * (i / 9), h = 0.12 + 0.42 * (i / 9); leaf(B, [p[0], p[1] + h * s, p[2]], a, up, (0.62 - 0.22 * i / 9) * s, 0.1 * s, i % 3 ? c0 : c1, 0.85 + 0.35 * i / 9); }
 }
 export function crotons(kit, line, rows, gap, s, id = 0) {
@@ -45,7 +45,7 @@ export function crotons(kit, line, rows, gap, s, id = 0) {
     for (let r = 0; r < rows; r++) { const o = (r - (rows - 1) / 2) * gap * 0.9 + (rnd(j, r + id) - 0.5) * 0.12; croton(kit, X + nx * o, Y + ny * o, s * (0.85 + 0.3 * rnd(j, r + 9 + id)), id * 1000 + j * 7 + r); }
     if (j % 3 === 0) { // 遠看用的矮矮一條（葉子太小、遠了不畫）
       const hw = rows * gap * 0.42, u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], e = L / n * 1.5, P = (du, dv, h) => V(X + u[0] * du + nx * dv, Y + u[1] * du + ny * dv, h), c = CROTON[Math.floor(rnd(j, id + 31) * 7)], c2 = C('#6d4a24');
-      const B = K(X, Y, 'prop'), T = 0.17 * s, q = (o1, h1, o2, h2, k) => fan(B, [P(-e, o1, h1), P(e, o1, h1), P(e, o2, h2), P(-e, o2, h2)], k < 1 ? c2 : c, k < 1 ? k : 0.62);
+      const B = K(X, Y, 'prop'), T = 0.17 * s, q = (o1, h1, o2, h2, k) => fan(B, [P(-e, o1, h1), P(e, o1, h1), P(e, o2, h2), P(-e, o2, h2)], k < 1 ? c2 : c, k < 1 ? k : 0.4);
       q(-hw, 0, -hw * 0.6, T, 0.8); q(-hw * 0.6, T, hw * 0.6, T, 1.0); q(hw * 0.6, T, hw, 0, 0.9);
     }
   }
@@ -186,7 +186,7 @@ fan(P, [L(-SX, PY, 2.05), L(SX, PY, 2.05), L(SX, PY, ZT), L(-SX, PY, ZT)], stone
   // ================================================================ 北邊的平台步道：兩側白欄杆、欄杆外面一條矮花；四座紅瓦小亭；往旗桿、往河邊的小路
   const side = (L, d) => L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] - (b[1] - a[1]) / l * d, p[1] + (b[0] - a[0]) / l * d]; });
   const T = G.terr, up = side(T, 2.55), dn = side(T, -2.55);
-  balustrade(kit, up.slice(1, 4)); balustrade(kit, up.slice(5)); balustrade(kit, dn.slice(1, 3).concat([[-100, 108.0]])); balustrade(kit, [[-94.4, 109.4], dn[3], dn[4], dn[5], dn[6]]);
+  balustrade(kit, up.slice(1, 4)); balustrade(kit, up.slice(5, 7)); balustrade(kit, dn.slice(1, 3).concat([[-100, 108.0]])); balustrade(kit, [[-94.4, 109.4], dn[3], dn[4], dn[5], dn[6]]);
   crotons(kit, side(T.slice(2, 7), -3.5), 2, 0.6, 0.85, 2); crotons(kit, [[-113.8, 90.8], [-106.2, 82.6]], 2, 0.6, 0.9, 3); crotons(kit, [[-121.0, 82.5], [-116.5, 72.5], [-114.5, 62.5]], 2, 0.7, 1.0, 4); crotons(kit, [[-107.6, 60.4], [-101.8, 57.4], [-95.6, 59.0]], 3, 0.62, 1.0, 5);
   for (const [x, y, d] of G.pavs) pavilion(kit, x, y, d);
   balustrade(kit, side(G.zig[0], 1.15), { h: 0.85 }); balustrade(kit, side(G.zig[1].slice(1), -1.15), { h: 0.85 });
@@ -210,14 +210,14 @@ fan(P, [L(-SX, PY, 2.05), L(SX, PY, 2.05), L(SX, PY, ZT), L(-SX, PY, ZT)], stone
       const p = S(-0.2, s * IN, 0), q = S(L + 0.2, s * IN, 0); w.addSeg(p[0], p[2], q[0], q[2], false, base + lin(0) - 1, base + lin(L) + 1.4);
     }
     for (const q of [0, L]) { const p = S(q, -IN, 0), r = S(q, IN, 0); w.addSeg(p[0], p[2], r[0], r[2], false, base + lin(q) - 1, base + lin(q) + 1.2); fan(K(...X(q, 0), 'lwall'), q ? [S(q, IN + 0.4, lin(q) - 0.6), S(q, -IN - 0.4, lin(q) - 0.6), S(q, -IN - 0.4, lin(q) + 0.62), S(q, IN + 0.4, lin(q) + 0.62)].reverse() : [S(q, IN + 0.4, lin(q) - 0.6), S(q, -IN - 0.4, lin(q) - 0.6), S(q, -IN - 0.4, lin(q) + 0.3), S(q, IN + 0.4, lin(q) + 0.3)], sd, 0.95); }
-    for (const s of [-1, 1]) balustrade(kit, Array.from({ length: 12 }, (_, i) => X(L * i / 11, s * (W + 0.12))), { off: 0.08 });
+    for (const [s, q0, q1] of [[1, 0, L], [-1, 0, 26.2], [-1, 29.6, L]]) { const m = Math.max(1, Math.round((q1 - q0) / 4.6)); balustrade(kit, Array.from({ length: m + 1 }, (_, i) => X(q0 + (q1 - q0) * i / m, s * (W + 0.12))), { off: 0.08 }); } // 東邊開一個口接小路
     w.addGround((Xw, Zw, py, steps) => { const dx = Xw - a[0], dy = -Zw - a[1], q = dx * ux + dy * uy, t = Math.abs(-dx * uy + dy * ux); if (q < 0 || q > L || t > W || t < IN) return -1e9; const h = base + (steps ? lin(L * (Math.floor(q / L * NST) + 1) / NST) + 0.03 : lin(q) + 0.09); return h <= py + 1.3 ? h : -1e9; });
     for (const q of [6, 27, 48]) for (const s of [-1, 1]) mushroom(kit, ...X(q, s * (W + 1.1)), 4.6);
   }
 
   // ================================================================ 河邊的紅瓦長屋：外圈白柱的廊子、裡面一間一間、大斜屋頂
   {
-    const H = G.hall, [cx, cy] = H.c, F2 = new Frame(cx, -cy, H.u[0], -H.u[1], H.u[1], H.u[0]), l = H.l / 2, d = H.d / 2, y0 = lv(cx, cy) + 0.16, B = K(cx, cy, 'lwall'), TI = K(cx, cy, 'tile'), PT = K(cx, cy, 'parts'), n2 = N(cx, cy, 'lwall'), cream = paint('#efe6d2', 1.35), wd = C('#6b4630'), tile = C('#c9652f');
+    const H = G.hall, [cx, cy] = H.c, F2 = new Frame(cx, -cy, H.u[0], -H.u[1], H.u[1], H.u[0]), l = H.l / 2, d = H.d / 2, y0 = lv(cx, cy) + 0.16, B = K(cx, cy, 'lwall'), TI = K(cx, cy, 'tile'), PT = K(cx, cy, 'parts'), n2 = N(cx, cy, 'lwall'), cream = paint('#f5ecd8', 1.6), wd = C('#6b4630'), tile = C('#c9652f');
     F2.box(B, -l, l, y0 - 1.4, y0, -d, d, paint('#bdb8aa', 1.05), 'fblrt');
     const bx = l - 2.4, bz = d - 2.3; for (const { G: Gw, w: ww } of rectWalls(F2, -bx, bx, -bz, bz)) {
       const m = Math.round(ww / 3.1), hs = []; for (let i = 0; i < m; i++) { const c = ww * (i + 0.5) / m, door = i % 3 === 1; hs.push({ x0: c - (door ? 0.95 : 0.8), x1: c + (door ? 0.95 : 0.8), y0: y0 + (door ? 0 : 0.95), y1: y0 + 2.75, door }); }

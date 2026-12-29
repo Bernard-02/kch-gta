@@ -389,14 +389,15 @@ def dun_front(D, base, water):
     dx, dy = GX - nb.DUN[0], GY - nb.DUN[1]
     r, brg = np.hypot(dx, dy), np.degrees(np.arctan2(dx, dy)) % 360
     R, Zs = nb.DR, nb.DZ
-    lawn = Zs['top'] * (1 - smoothstep((r - 86) / 38.0)) * smoothstep((db - 7.0) / 12.0)
+    t_ = np.clip((r - 88) / 38.0, 0, 1)
+    lawn = Zs['top'] * (0.45 * (1 - smoothstep(t_)) + 0.55 * (1 - t_)) * smoothstep((db - 7.0) / 9.0)
     lawn = np.where(r < 86, Zs['top'], lawn)
-    front = np.interp(r, [R['step0'], R['step1'], R['top'], R['foot']], [Zs['top'], Zs['terrace'], Zs['terrace'], 0.0])
+    front = np.interp(r, [R['step0'], R['step1'] - 3.0, R['top'] - 0.2, R['foot'] - 2.9], [Zs['top'], Zs['terrace'], Zs['terrace'], 0.0])   # 斜面是 dun_front.js 蓋的一片真的平面，地面藏在它底下半公尺
     off = np.maximum(nb.DB0 - brg, brg - nb.DB1)                          # 離斜面那一段幾度
-    w = 1 - smoothstep((off - 0.6) / 3.2)
+    w = 1 - smoothstep((off - 3.0) / 3.2)                                 # 兩端的樓梯（3 度內）底下也照斜面
     Z = lawn * (1 - w) + front * w
-    far = smoothstep((r - 128) / 6) * (off > 4)
-    Z = np.where(off > 4, Z * (1 - far) + np.minimum(A, 1.0) * far * smoothstep((db - 7) / 12), Z)
+    far = smoothstep((r - 128) / 6) * (off > 7)
+    Z = np.where(off > 7, Z * (1 - far) + np.minimum(A, 1.0) * far * smoothstep((db - 7) / 12), Z)
     return fine_out(box, st, X, Y, GX, GY, Z, A, 8.0, db < 3.2)
 
 

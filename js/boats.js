@@ -79,7 +79,7 @@ const MOORED = [
   ['tambang0', 206, -104, 82], ['tambang1', 322, 26, 100], ['tambang2', 309, -85, 72], ['tambang0', 482, 28, 60], ['tambang1', -362, 70, 130], ['tambang2', -158, 42, 140], ['tambang0', -613, 140, 5], ['tambang1', 216, -101, 84], ['tambang2', -280.3, -33.9, 127.6], ['tambang1', -266.4, -44.6, 127.6],
 ];
 // 來回的渡船：[東, 北] 從南岸碼頭到北岸碼頭
-const ROUTES = [[[298, -82], [316, 25]], [[356, -93], [478, 26]], [[-236, -54], [-142, 14]], [[-366, 78], [-398, 150]]];
+const ROUTES = [[[298, -82], [316, 25]], [[356, -93], [478, 26]], [[-236, -54], [-142, 14]], [[-366, 78], [-398, 150]], [[-591, 156], [-394, 296]]];   // 最後一條：老街西邊的碼頭 → Pengkalan Sapi（封面看得到它在河中間）
 
 export function buildBoats(scene, world) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, envMapIntensity: 1.3, side: THREE.FrontSide });

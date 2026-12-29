@@ -4,6 +4,7 @@
   python3 -I tools/build.py 20                       # 先打包（拍的是 dist/ 裡的遊戲）
   python3 -I tools/loading_shot.py                   # 全部預設都拍（shots/loading_<名稱>.jpg），DEFAULT 那張存成 js/data/loading.jpg
   python3 -I tools/loading_shot.py bridge-aerial     # 只拍這一張，並且用它當 js/data/loading.jpg
+  python3 -I tools/loading_shot.py --card river-gold flag-sunset   # 不重拍：把拍好的照片套進載入畫面，電腦和直式手機各截一張（shots/loading_<名稱>_card.jpg）
 找角度（小張、快、不動 js/data/loading.jpg，存 shots/loading_try<N>.jpg）：
   python3 -I tools/loading_shot.py dun-sunset --try "-330,24,40, -190,46,-239, 34" "-300,30,60, -190,46,-239, 34"
   每組七個數字：鏡頭 x,y,z、看向 x,y,z、視角（度）；後面可以再加：光線名稱、旗子飄的方位、第幾秒。
@@ -11,12 +12,12 @@
 要改構圖或光線只改下面的 PRESETS / LOOKS。光線、天空、水面倒影都只在這個頁面裡換掉，不動遊戲的檔案；
 地圖或地標更新後直接重跑就會拍到新的樣子。
 """
-import asyncio, base64, importlib.util, os, subprocess, sys, time
+import asyncio, base64, importlib.util, json, os, subprocess, sys, time
 import cv2
 import numpy as np
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT = 'dun-sunset'
+DEFAULT = 'river-gold'
 W, H, SS = 1920, 1080, 2          # 成品大小；SS：先畫大幾倍再縮小（邊緣才乾淨）
 MAX_KB = 350
 
@@ -29,7 +30,13 @@ PRESETS = {
     'dun-sunset':    dict(pos=(-100, 30, 150),  at=(-236, 40, -226), fov=30, look='golden', focus=(-160, -120), radius=300),
     'dun-front':     dict(pos=(-409, 6, -54),   at=(-173, 45, -239), fov=34, look='golden', focus=(-240, -180), radius=260),
     # 第 36 版（使用者 2026-12-29：「封面的是不是可以再優化一張，因爲我們有再生橋跟一些周邊，主要是那個旗杆你沒有render出來」）
-    'river-gold':    dict(pos=(-535, 62, -215), at=(-225, 34, -150), fov=46, look='golden', focus=(-300, -140), radius=330, flag=18, t=12),
+    #   river-gold     河面上空、從西北往東南看：S 形的橋和兩座斜桿、南岸的迴圈、州議會、大旗桿、遠處的酒店（目前用這張）
+    #   flag-sunset    從瑪格麗塔堡的方向往西看夕陽：大旗在前面、州議會在右、河和橋在遠處
+    #   old-town       更高、更廣：同一個方向，右邊看得到老街的屋頂、方塔
+    # crop：直式手機裁切時對準照片的左右哪裡（0～1；不給就對準州議會）
+    'river-gold':    dict(pos=(-690, 60, -236), at=(-257, 38, -152), fov=32.5, look='afterglow', focus=(-300, -130), radius=400, flag=18, t=43.8),
+    'flag-sunset':   dict(pos=(-5, 44, 28),     at=(-170, 47, -108), fov=50,   look='golden',    focus=(-160, -90),  radius=300, flag=40, t=17.7),
+    'old-town':      dict(pos=(-600, 92, -262), at=(-268, 14, -96),  fov=50,   look='afterglow', focus=(-300, -90),  radius=420, flag=14, t=43.8),
     'bridge-aerial': dict(pos=(-600, 80, -325), at=(-255, 14, -120), fov=50, look='day',    focus=(-330, -190), radius=300),
 }
 
@@ -44,12 +51,12 @@ LOOKS = {
         water=('#5d4a2c', 0.45), reflect=0.95, ripple=0.8,
         grade=dict(bloom=0.22, contrast=1.10, sat=1.02, shadows=(1.0, 0.99, 1.03), highs=(1.0, 1.0, 0.99), vignette=0.16)),
     'afterglow': dict(   # 傍晚、太陽在背後（往東看）：東西南北都照得到金光，天空上面還是藍的、雲是粉橘色，遠處看得清楚
-        exposure=0.80, sun=(-0.93, 0.27, 0.16), sun_color=('#ffc07a', 1.0), sun_power=3.7,
+        exposure=0.75, sun=(-0.93, 0.27, 0.16), sun_color=('#ffc07a', 1.0), sun_power=3.7,
         top=('#3b6fb6', 0.66), mid=('#a9b4c6', 0.86), low=('#f7c39a', 1.0), glow=('#ffab58', 0.7),
         cloud_lit=('#ffd9bd', 1.42), cloud_dark=('#9d8496', 0.82), cumulus=0.56, cirrus=0.42,
         fog=('#ebc6a8', 1.0), fog_near=420, fog_far=2600, hemi=('#a9bbe0', '#7d6650', 0.30),
         env_ground=(0.18, 0.15, 0.11), hills=('#a18a9a', 1.0),
-        water=('#5a5238', 0.55), reflect=0.9, ripple=0.85,
+        water=('#6d6440', 0.75), reflect=0.78, ripple=0.9,
         grade=dict(bloom=0.16, contrast=1.10, sat=1.06, shadows=(0.98, 0.99, 1.05), highs=(1.0, 1.0, 0.99), vignette=0.14)),
     'day': dict(      # 晴天的上午，捲雲
         exposure=0.86, sun=(-0.55, 0.85, 0.45), sun_color=('#ffe9c8', 1.0), sun_power=2.7,
@@ -253,6 +260,41 @@ def load_shot():
     return m
 
 
+def focus_of(name):
+    p = PRESETS[name]
+    if 'crop' in p: return p['crop']
+    try: return json.load(open(os.path.join(HERE, 'shots', 'loading_focus.json')))[name]
+    except Exception: return 0.5
+
+
+async def cards(names):
+    """載入畫面的樣子：index.html 的樣式＋拍好的照片，電腦 1600×900、手機 390×844"""
+    from playwright.async_api import async_playwright
+    html = open(os.path.join(HERE, 'index.html'), encoding='utf-8').read()
+    import re
+    html = re.sub(r'<script[\s\S]*?</script>', '', html)
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--no-proxy-server'])
+        for name in names:
+            pic = open(os.path.join(HERE, 'shots', f'loading_{name}.jpg'), 'rb').read(); out = []
+            for w, h in ((1600, 900), (390, 844)):
+                page = await (await b.new_context(viewport={'width': w, 'height': h})).new_page()
+                async def route(r):
+                    u = r.request.url
+                    if u.endswith('loading.jpg'): await r.fulfill(body=pic, content_type='image/jpeg')
+                    elif u.endswith('/card.html'): await r.fulfill(body=html, content_type='text/html; charset=utf-8')
+                    elif os.path.exists(os.path.join(HERE, u.split('/', 3)[3])): await r.fulfill(path=os.path.join(HERE, u.split('/', 3)[3]))
+                    else: await r.abort()
+                await page.route('**/*', route)
+                await page.goto('http://card.local/card.html')
+                await page.evaluate("(f) => { document.getElementById('loading').style.setProperty('--focus', f); document.querySelector('#loading .bar i').style.transform = 'scaleX(.45)'; }", focus_of(name))
+                await page.wait_for_timeout(500)
+                out.append(cv2.imdecode(np.frombuffer(await page.screenshot(), np.uint8), cv2.IMREAD_COLOR))
+            a, c = out; c = cv2.resize(c, (int(c.shape[1] * a.shape[0] / c.shape[0]), a.shape[0]), interpolation=cv2.INTER_AREA)
+            save(np.hstack([a, np.full((a.shape[0], 16, 3), 20, np.uint8), c]), os.path.join(HERE, 'shots', f'loading_{name}_card.jpg'), 600)
+        await b.close()
+
+
 async def run(jobs, quick, default):
     from playwright.async_api import async_playwright
     import socket
@@ -287,7 +329,11 @@ async def run(jobs, quick, default):
                 img = grade(img, look['grade'])
                 save(img, os.path.join(shot.OUT, f'loading_{name}.jpg'))
                 if name == default: save(img, os.path.join(HERE, 'js', 'data', 'loading.jpg'))
-                print(f'  {time.time() - t:.0f}s  州議會在畫面左右 {await page.evaluate("window.dunX")} %', flush=True)
+                dx = await page.evaluate('window.dunX')
+                print(f'  {time.time() - t:.0f}s  州議會在畫面左右 {dx} %', flush=True)
+                if not quick and dx:
+                    fp = os.path.join(shot.OUT, 'loading_focus.json'); F = json.load(open(fp)) if os.path.exists(fp) else {}
+                    F[name] = round(dx[1] / 100, 3); json.dump(F, open(fp, 'w'))
             await b.close()
     finally:
         srv.terminate()
@@ -295,6 +341,7 @@ async def run(jobs, quick, default):
 
 if __name__ == '__main__':
     args = sys.argv[1:]
+    if args and args[0] == '--card': asyncio.run(cards(args[1:] or [DEFAULT])); sys.exit()
     tries = args[args.index('--try') + 1:] if '--try' in args else None
     names = args[:args.index('--try')] if tries is not None else args
     for n in names:

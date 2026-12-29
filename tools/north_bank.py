@@ -19,10 +19,10 @@ TOUT = [(-88.0, 73.4), (-81, 74.6), (-72, 77.2), (-63, 81.0), (-55.4, 85.8), (-4
 TIER_N, TIER_H = 6, 0.28
 CAS = [(-161.5, 66.5), (-124.5, 101.5)]       # 從河邊爬上來的水階（中間）和兩側的樓梯：中線的下端、上端；寬 13 公尺
 CAS_W, CAS_Z = 13.0, (0.15, 5.45)
-PAVS = [(-116.6, 93.6, 46), (-129.6, 107.2, 46), (-103.6, 116.4, 10), (-59.6, 106.0, -6)]     # 紅瓦小亭：東, 北, 轉幾度
+PAVS = [(-116.6, 93.6, 46), (-132.0, 108.2, 46), (-103.6, 116.4, 10), (-59.6, 106.0, -6)]     # 紅瓦小亭：東, 北, 轉幾度
 TERR = [(-122.4, 103.2), (-118, 105.6), (-111, 107.6), (-92, 112.6), (-82, 114.4), (-60, 112), (-42, 109.2), (-36.4, 105.4)]   # 北邊那條兩側有白欄杆的平台步道
 PATH = [(-117.6, 92.2), (-108.6, 82.2), (-102.8, 76.0)]                        # 涼亭 → 旗桿
-ZIG = [(-138.5, 84.0), (-134.6, 76.6), (-130.6, 71.0), (-113.6, 52.4)]         # 下坡到紅瓦大屋的小路（另一條從旗桿西邊接過來）
+ZIG = [(-136.0, 81.0), (-133.4, 76.4), (-130.2, 71.0), (-113.6, 52.4)]         # 下坡到紅瓦大屋的小路（另一條從旗桿西邊接過來）
 ZIG2 = [(-121.0, 88.2), (-112.4, 80.6), (-112.4, 62.0), (-108.6, 57.0), (-111.0, 52.6)]
 HALL = {'c': (-135.6, 45.6), 'u': (0.658, -0.753), 'l': 30.0, 'd': 11.0}        # 河邊那棟橘紅瓦的長屋：中心、長邊方向（沿著河往東南）、長、深
 # 州議會前面：以州議會中心為圓心的一圈一圈（真的就是同心圓：斜面的上緣離中心 115.5、下緣 125.7）
@@ -73,23 +73,33 @@ def apply_map(houses, trees, roads, peds, pois, parks, free=lambda p, r: True):
     n0, t0 = len(houses), len(trees)
     houses[:] = [h for h in houses if not (-332 < h[0] < 62 and h[1] < 392)]          # 州議會到古堡這一片沒有甘榜屋，是草坡和樹林
     west = Polygon([(-505, 82), (-508, 100), (-498, 116), (-478, 122), (-462, 118), (-458, 96), (-466, 82)])
-    trees[:] = [t for t in trees if not (CLEAR.contains(Point(t[0], t[1])) or FRONT.contains(Point(t[0], t[1])) or west.contains(Point(t[0], t[1])))]
+    # 繞著州議會的那條路：正面那半圈離中心只有 71 公尺，壓在樹籬和兩道樓梯上、車子過不去；推到 81 公尺（樹籬外面、看台上面）
+    for r in roads:
+        p = r['p']
+        if len(p) > 50 and abs(p[0] + 208.1) < 0.2 and abs(p[1] - 314.8) < 0.2:
+            for i in range(0, len(p), 2):
+                d = math.dist(DUN, (p[i], p[i + 1]))
+                if d < 81.0: p[i], p[i + 1] = round(DUN[0] + (p[i] - DUN[0]) * 81.0 / d, 1), round(DUN[1] + (p[i + 1] - DUN[1]) * 81.0 / d, 1)
+    # 不要的樹：先記下空出來的編號，樹林的樹先填進去（後面的樹編號不變，南岸的樹造型才不會全部換掉）
+    onroad = unary_union([LineString([(r['p'][i], r['p'][i + 1]) for i in range(0, len(r['p']), 2)]).buffer(r['w'] / 2 + 0.9) for r in roads if len(r['p']) >= 4 and max(r['p'][1::2]) > 60 and min(r['p'][0::2]) > -350])
+    dead = [i for i, t in enumerate(trees) if any(g.contains(Point(t[0], t[1])) for g in (CLEAR, FRONT, west, onroad))]
+    fresh = []
     # 南岸橋頭旁邊的老雨樹（衛星圖：樹冠直徑四十公尺，廣場西邊那一棵蓋住整塊草地）：原本的位置放大
     big = {(-530.9, 105.5): 2.35, (-540.9, 122.0): 2.05, (-580.9, 121.5): 2.15, (-572.9, 108.0): 2.0, (-525.4, 121.0): 1.6, (-545.4, 99.5): 1.75, (-592.4, 120.0): None}
     for t in trees:
         k = (t[0], t[1])
         if big.get(k): t[3] = big[k]
-    trees.append([-484.0, 100.0, 1, 2.6])
+    fresh.append([-484.0, 100.0, 1, 2.6])
     parks.append({'p': [c for p in [(-506, 97), (-500, 111), (-488, 121), (-472, 125), (-461, 119), (-464, 106), (-470, 93), (-479, 83), (-493, 85)] for c in p], 'n': '', 'w': 0, 'h': [], 'g': 1})
     # 樹林
     lines = [(LineString([(r['p'][i], r['p'][i + 1]) for i in range(0, len(r['p']), 2)]), r['w'] / 2 + 2.2) for r in roads if len(r['p']) >= 4 and max(r['p'][1::2]) > 20]
     paved = unary_union([l.buffer(w) for l, w in lines])
-    rng = _rnd(36)
+    rng, gone = _rnd(36), set(dead)
     added = 0
     for poly, area, s0, s1 in WOODS:
         g = Polygon(poly).difference(paved)
         x0, y0, x1, y1 = g.bounds
-        have = [(t[0], t[1]) for t in trees if x0 - 9 < t[0] < x1 + 9 and y0 - 9 < t[1] < y1 + 9]
+        have = [(t[0], t[1]) for t in [q for i, q in enumerate(trees) if i not in gone] + fresh if x0 - 9 < t[0] < x1 + 9 and y0 - 9 < t[1] < y1 + 9]
         want, tries, gap = int(g.area / area), 0, math.sqrt(area) * 0.62
         while want > 0 and tries < 9000:
             tries += 1
@@ -97,9 +107,9 @@ def apply_map(houses, trees, roads, peds, pois, parks, free=lambda p, r: True):
             if not g.contains(Point(p)) or any(math.dist(p, q) < gap for q in have): continue
             have.append(p)
             k = 1 if rng.random() < 0.52 else 2
-            trees.append([round(p[0], 1), round(p[1], 1), k, round(rng.uniform(s0, s1) * (0.86 if k == 1 else 1.12), 2)])
+            fresh.append([round(p[0], 1), round(p[1], 1), k, round(rng.uniform(s0, s1) * (0.86 if k == 1 else 1.12), 2)])
             want -= 1; added += 1
-    for x, y, k, s in SINGLES: trees.append([x, y, k, s])
+    for x, y, k, s in SINGLES: fresh.append([x, y, k, s])
     # 停車場前面兩條車道旁邊一排一排修得細細的樹（空拍圖上最整齊的那幾排）
     rows = 0
     for ln, offs in (([(-205, 329), (-279, 463)], (5.2, -5.2)), ([(-224, 318), (-296, 455)], (5.2, -5.2))):
@@ -109,12 +119,14 @@ def apply_map(houses, trees, roads, peds, pois, parks, free=lambda p, r: True):
             for i in range(int(m.length // 8.5) + 1):
                 p = m.interpolate(i * 8.5)
                 if p.y > 398 or paved.contains(p) or p.distance(Point(DUN)) < 95: continue
-                trees.append([round(p.x, 1), round(p.y, 1), 2, 1.12, 2]); rows += 1
+                fresh.append([round(p.x, 1), round(p.y, 1), 2, 1.12, 2]); rows += 1
+    for i in dead: trees[i][:] = fresh.pop()
+    trees.extend(fresh)
     # 路：古堡前那條車道收在樓梯口上面（衛星圖），不要一路切到水階旁邊；舊的紅磚小路換成量過的鋪面
     for r in roads:
         p = r['p']
         if r['t'] == 'service' and abs(p[-2] + 147.6) < 0.2 and abs(p[-1] - 93.2) < 0.2:
-            r['p'] = p[:-4] + [-135.6, 109.4]
+            r['p'] = p[:-4] + [-130.0, 115.4, -135.0, 113.4]
     drop = 0
     for r in list(peds):
         p = r['p']; xs, ys = p[0::2], p[1::2]
@@ -167,13 +179,8 @@ def tints(D, blocked, land):
     put(8, Polygon([e(-h['l'] / 2 - 2.6, -h['d'] / 2 - 4), e(h['l'] / 2 + 2.6, -h['d'] / 2 - 4), e(h['l'] / 2 + 2.6, h['d'] / 2 + 2.4), e(-h['l'] / 2 - 2.6, h['d'] / 2 + 2.4)]))
     # 州議會前面：看台、土黃的平台、深灰的斜面（上面一道一道淺灰的波浪線）、河邊的步道
     put(5, sector(DR['step0'] - 0.6, DR['top'], DB0, DB1))
-    slope = sector(DR['top'], DR['foot'], DB0, DB1)
-    zig = []
-    for k in range(9):
-        r0 = [b for b in frange(DB0, DB1, 1.0)]
-        zig.append(LineString([pol(DUN, DR['top'] + 0.6 + 9.0 * (0.5 + 0.5 * math.sin(math.radians((b - DB0) * 9 + k * 40))), b) for b in r0]).buffer(0.09, cap_style='flat'))
-    put(7, unary_union(zig).intersection(slope.buffer(-0.3)))
-    put(4, slope)
+    put(4, sector(DR['top'], DR['foot'], DB0, DB1))                                     # 斜面底下（斜面本身是立體的，js/lm/dun_front.js）
+    put(8, sector(DR['foot'] - 1.5, DR['edge'], DB0 - 5.6, DB1 + 5.6))
     bank = bank_line(D)
     walk = bank.buffer(7.4).difference(bank.buffer(0.35)).intersection(Polygon([(-320, 262), (-300, 230), (-290, 200), (-262, 172), (-236, 142), (-206, 126), (-186, 110), (-170, 86), (-176, 70), (-300, 70), (-340, 200), (-340, 262)]))
     put(8, walk)
@@ -181,6 +188,8 @@ def tints(D, blocked, land):
     put(3, bank.buffer(7.0).difference(bank.buffer(0.35)).intersection(Polygon([(-300, 262), (-326, 262), (-352, 290), (-386, 306), (-378, 340), (-330, 330), (-318, 296), (-306, 280)])))
     put(3, Polygon([(-377, 322), (-366, 311), (-350, 302), (-338, 296), (-330, 303), (-336, 316), (-340, 328), (-352, 338), (-370, 342)]))
     put(3, LineString([(-338, 300), (-331.5, 308), (-283, 273.6)]).buffer(1.7, cap_style='flat')); put(3, LineString([(-276, 262), (-275.6, 255), (-276.6, 248)]).buffer(1.5, cap_style='flat'))
+    for z in [z for z in D['plazas'] if z['n'] == 'Darul Hana ring']:   # 橋北端落地的圓形廣場：空拍是淺灰的石板，不是紅磚
+        D['plazas'].remove(z); put(3, Polygon([(z['p'][i], z['p'][i + 1]) for i in range(0, len(z['p']), 2)]))
     for r in D['peds']:                       # 北岸其餘的小步道：灰色水泥，不是紅磚（空拍圖上看不到紅磚）
         p = [(r['p'][i], r['p'][i + 1]) for i in range(0, len(r['p']), 2)]
         if r['t'] == 'pedestrian' or r.get('a') or not north_of(D, p[len(p) // 2]): continue

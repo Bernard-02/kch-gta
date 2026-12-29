@@ -4,7 +4,7 @@ import { C, LIME, cyl, coneRoof } from '../lmkit.js';
 
 export default function build(site, kit) {
   const F = site.F, r = Math.max(2.6, Math.min(site.W, site.D) / 2 - 0.3), n = r > 5.5 ? 10 : 8;
-  const P = site.K('lwall'), T = site.K('tile'), K = site.K('kerb'), roof = C('#c98f4a'), post = LIME, stone = C('#cfc8b6');
+  const P = site.K('lwall'), T = site.K('tile'), K = site.K('kerb'), roof = C('#d98f3c'), post = LIME, stone = C('#cfc8b6');
   const H = 3.0 + r * 0.08, seg = 8;
   const R = r + 0.25, M = 14, c = F.p(0, 0, 0), y = kit.baseY || 0;
   cyl(K, F, 0, 0, R, R, -5, 0.05, stone, { seg: M, top: true });                 // 石砌的台子：坐在坡上最高的那一點，低的那一側露出來
@@ -15,10 +15,10 @@ export default function build(site, kit) {
   for (let k = 0; k < n; k++) {
     const a = ((k + 0.5) / n) * Math.PI * 2, x = Math.cos(a) * (r - 0.35), z = Math.sin(a) * (r - 0.35);
     cyl(P, F, x, z, 0.17, 0.14, 0, H, post, { seg: 7 });
-    cyl(P, F, x, z, 0.26, 0.26, 0, 0.4, post, { seg: 7 });
+    cyl(P, F, x, z, 0.26, 0.26, 0, 0.4, post, { seg: 7, top: true });
     site.post(x, z, 0.22);
   }
-  cyl(P, F, 0, 0, r - 0.18, r - 0.18, H - 0.3, H, post, { seg: n });            // 一圈橫樑
+  cyl(P, F, 0, 0, r - 0.18, r - 0.18, H - 0.3, H, post, { seg: n }); cyl(P, F, 0, 0, r - 0.34, r - 0.34, H - 0.3, H, post, { seg: n, inner: true, k0: 0.7, k1: 0.7 });            // 一圈橫樑
   coneRoof(T, F, 0, 0, r + 0.9, H - 0.12, r * 0.42, roof, { seg });             // 下層屋簷
   cyl(P, F, 0, 0, r * 0.5, r * 0.5, H + r * 0.16, H + r * 0.42, post, { seg });  // 兩層中間的透氣窗
   coneRoof(T, F, 0, 0, r * 0.62, H + r * 0.36, r * 0.42, roof, { seg });        // 上層

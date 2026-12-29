@@ -1,6 +1,7 @@
 // Wisma Bukit Mata（Jalan Tunku Abdul Rahman，貓雕像對面）：白色的長條辦公樓。
 // 樓上七排、每排 20 個一樣的方窗（白色斜邊的凹框、深色玻璃）；東南端一根素白的高牆墩＋矮一截、窗戶錯半層的樓梯間，西北端一階一階退後的素白牆；
-// 底下兩層裙樓比樓身寬：一圈厚重的白色簷板，每隔 9 公尺有一對往上翹的尖角；正面再往外挑三座雨庇，兩頭是弧線往上收的白色大柱頭，底下深褐色的柱子。
+// 底下兩層裙樓比樓身寬：一圈厚重的白色簷板，每隔 10 公尺有一對往上翹的尖角；正面再往外挑三座雨庇（第 36 版照 2026-02 街景重做）：白色簷板兩頭往上勾、外緣往外斜，
+// 中間那座掛渣打銀行的深藍招牌（只放字），西北端兩層樓是 QUALITY CONCRETE HOLDINGS BERHAD；雨庇之間是白色矮牆花台、樹籬。
 // 參考：/home/claude/refs/landmarks/wisma_bukit_mata_sv1.jpg、wisma_bukit_mata_sv2.jpg、wisma_sat.jpg（位置和高度是用兩張街景交會量出來的）
 import { C, paint, shade, panel, fan, box, curtainUV, cyl, Frame } from '../lmkit.js';
 
@@ -119,20 +120,21 @@ export default function build(site, kit) {
   }
 
   // ================================================================ 裙樓
+  const blocks = [[-33.0, -17.0], [-9.8, 6.8], [13.8, 29.3]];                                                                   // 三座雨庇的左右端
   const X = 37.2, XS = -36, Z1 = 10.1, Z0 = -13.2, ZG = 8.7, CL = -28.8, CR = 29.1, ZE = 11.25; // 牆在 XS～X、Z0～Z1；中段一樓退到 ZG；簷板前緣 ZE
   // ---- 簷板：整圈，每一根柱子的位置是一對往上翹的尖角，中間一道縫，底下有垂下來的托座
   const eave = (G, w, posts, z0, z1) => {
     const st = [[0, ET, EB]];
-    for (const p of posts) for (const [d, t, b] of [[-1.6, 0, 0], [-1.0, 0.1, 0], [-0.72, 0.28, 0], [-0.72, 0.28, 0.45], [-0.5, 0.82, 0.45], [-0.13, 0.82, 0.45], [-0.13, -0.5, 0], [0.13, -0.5, 0], [0.13, 0.82, 0.45], [0.5, 0.82, 0.45], [0.72, 0.28, 0.45], [0.72, 0.28, 0], [1.0, 0.1, 0], [1.6, 0, 0]]) { const x = p + d; if (x > 0.01 && x < w - 0.01) st.push([x, ET + t, EB - b]); }
+    for (const p of posts) for (const [d, t, b] of [[-2.0, 0, 0], [-1.45, 0.05, 0], [-1.0, 0.2, 0], [-0.68, 0.42, 0], [-0.68, 0.42, 0.42], [-0.42, 0.7, 0.42], [-0.22, 0.98, 0.42], [-0.1, 0.98, 0.42], [-0.1, -0.55, 0], [0.1, -0.55, 0], [0.1, 0.98, 0.42], [0.22, 0.98, 0.42], [0.42, 0.7, 0.42], [0.68, 0.42, 0.42], [0.68, 0.42, 0], [1.0, 0.2, 0], [1.45, 0.05, 0], [2.0, 0, 0]]) { const x = p + d; if (x > 0.01 && x < w - 0.01) st.push([x, ET + t, EB - b]); }
     st.push([w, ET, EB]); skyline(P, G, st, z0, z1, white, { ends: false });
   };
   const XE = 38.15, XF = -36.95, ZK = -13.9, TH = 0.4;
   {
     const f = E([XF, ZE], [XE, ZE]), r = E([XE, ZE], [XE, ZK]), b = E([XE, ZK], [XF, ZK]), l = E([XF, ZK], [XF, ZE]);
-    eave(f.G, f.w, [-28, -18.7, -9.3, 0.1, 9.4, 18.8, 28.1].map((x) => x - XF), -TH, 0);
+    eave(f.G, f.w, [-33.2, -23.3, -13.3, -3.3, 6.4, 16.4, 26.2].map((x) => x - XF), -TH, 0);
     eave(r.G, r.w, [1.0, 8.6, 16.2, 23.4], -TH, 0); eave(l.G, l.w, [1.8, 9, 16.6, 24.2], -TH, 0);
     skyline(P, b.G, [[0, ET, EB], [b.w, ET, EB]], -TH, 0, white, { ends: false });
-    for (const [p, q] of [[XF + 0.9, 1], [XE - 0.9, -1]]) { const st = [[-0.14, ET - 0.01, EB - 0.4], [-0.14, ET + 0.86, EB - 0.4], [0.2, ET + 0.5, EB - 0.4], [0.6, ET + 0.2, EB - 0.4], [1.2, ET, EB - 0.4]].map(([a, t, u]) => [p + a * q - XF, t, u]); skyline(P, f.G, q > 0 ? st : st.reverse(), -TH, 0.06, white); }
+    for (const [p, q] of [[XF + 0.9, 1], [XE - 0.9, -1]]) { const st = [[-1.5, ET + 0.94, ET + 0.8], [-1.3, ET + 0.9, ET + 0.35], [-0.9, ET + 0.62, EB + 0.9], [-0.45, ET + 0.32, EB - 0.05], [-0.2, ET + 0.2, EB - 0.42], [0.5, ET + 0.06, EB - 0.42], [1.1, ET, EB - 0.42]].map(([a, t, u]) => [p + a * q - XF, t, u]); skyline(P, f.G, q > 0 ? st : st.reverse(), -TH, 0.06, white); }
     const I = [[XE - TH, ZE - TH], [XE - TH, ZK + TH], [XF + TH, ZK + TH], [XF + TH, ZE - TH]]; // 簷板裡側＋屋頂平台
     for (let i = 0; i < 4; i++) { const w = E(I[(i + 1) % 4], I[i]); face(P, w.G, 0, w.w, EB, ET, white, 0, 0.8); }
     flat(A, [I[3], I[0], I[1], I[2]], DECK, deck);
@@ -159,11 +161,12 @@ export default function build(site, kit) {
   { // 正面兩端：落地店面（底下一道矮牆）、白色橫帶、二樓長窗
     const l = E([XS, Z1], [CL, Z1]), r = E([CR, Z1], [X, Z1]);
     pier(l, 0, 0.75); bay(l, 0.75, l.w - 0.45, LO, UP); pier(l, l.w - 0.45, l.w); pier(r, 0, 0.45); bay(r, 0.45, r.w - 0.75, LO, UP); pier(r, r.w - 0.75, r.w);
-    for (const e of [l, r]) { e.G.box(P, 0, e.w, 5.62, 5.86, 0, 0.3, white, 'ftdlr'); }
-    r.G.box(nw, 1.2, r.w - 1.2, 4.65, 5.4, 0, 0.09, paint('#dfe1e0'), 'ftdlr');                          // 素面招牌板
-    const rr = E([XF, ZE], [XE, ZE]); rr.G.box(nw, 29.4 - XF, 36.6 - XF, EB + 0.25, ET - 0.12, 0, 0.1, paint('#e4e6e6'), 'ftdlr');
+    for (const e of [l, r]) { e.G.box(P, 0, e.w, 5.66, 5.82, 0, 0.75, white, 'ftdlr'); }
+    panel(S, r.G, 1.6, r.w - 0.9, 4.72, 5.36, 0.02, kit.label('QUALITY CONCRETE HOLDINGS BERHAD', { w: r.w - 2.5, h: 0.64, bg: '#eceeed', fg: '#23272b', px: 62 }), shade({ r: 1, g: 1, b: 1 }, 1.6));                          // 素面招牌板
+    const rr = E([XF, ZE], [XE, ZE]); { const a = 27.0 - XF, b = 36.0 - XF, y0 = EB + 0.12, y1 = ET - 0.1; rr.G.box(nw, a, b, y0, y1, 0, 0.14, paint('#d9dcdc', 1.3), 'ftdlr'); panel(S, rr.G, a + 0.06, b - 0.06, y0 + 0.05, y1 - 0.05, 0.155, kit.label('QUALITY CONCRETE HOLDINGS BERHAD', { w: 8.88, h: y1 - y0 - 0.1, bg: '#d8dbdb', fg: '#23272b', px: 62 }), shade({ r: 1, g: 1, b: 1 }, 1.7)); }
+    { const G = r.G, a = r.w - 2.35, b = r.w - 0.95; G.box(nw, a, b, 1.15, 4.35, -0.36, -0.05, paint('#e9ebea', 1.5), 'flrt'); G.box(n, a + 0.1, b - 0.1, 3.95, 4.2, -0.05, -0.02, C('#5a2a2a'), 'fblrtd', 0); G.box(n, a - 0.12, a - 0.02, 1.15, 4.35, -0.35, -0.02, white, 'flr', 0); }   // 白色門板、上面一條深紅小牌
     // 門口的矮牆花台和樹籬
-    for (const [a, b] of [[-35.8, -29.4], [30.2, 37]]) { box(P, F, a, b, -1.5, 1.05, 11.9, 12.5, white, 'fblrt'); box(n, F, a + 0.1, b - 0.1, 1.05, 1.75, 11.95, 12.45, C('#38502b'), 'fblrt', 0); site.solid(a, b, 11.9, 12.5); }
+    for (const [a, b] of [[-37, -33.6], [-16.4, -10.4], [7.4, 13.2], [30.0, 37]]) { box(P, F, a, b, -1.5, 1.05, 11.9, 12.5, white, 'fblrt'); { const HG = site.K('hedge'), m = Math.max(2, Math.round((b - a) / 0.6)), z0 = 11.72, z1 = 12.42, H = (i) => 1.62 + 0.22 * rnd(i, a), X = (i) => a + 0.12 + (b - a - 0.24) * i / m; for (let i = 0; i < m; i++) { if (rnd(i, a + 3) < 0.12) continue; const x0 = X(i), x1 = X(i + 1), h = H(i), u0 = x0 / 0.8, u1 = x1 / 0.8, q = (p, uv, k) => fan(HG, p.map((v) => F.p(...v)), { r: 0.85, g: 0.95, b: 0.85 }, k, uv); q([[x0, 1.02, z1], [x1, 1.02, z1], [x1, h, z1 - 0.06], [x0, h, z1 - 0.06]], [[u0, 0], [u1, 0], [u1, 0.8], [u0, 0.8]], [0.6, 0.6, 1.05, 1.05]); q([[x0, h, z1 - 0.06], [x1, h, z1 - 0.06], [x1, h, z0], [x0, h, z0]], [[u0, 0], [u1, 0], [u1, 0.9], [u0, 0.9]], 1.15); q([[x1, 1.02, z0], [x0, 1.02, z0], [x0, h, z0], [x1, h, z0]], [[u1, 0], [u0, 0], [u0, 0.8], [u1, 0.8]], 0.7); q([[x0, 1.02, z0], [x0, 1.02, z1], [x0, h, z1 - 0.06], [x0, h, z0]], [[0, 0], [0.9, 0], [0.9, 0.8], [0, 0.8]], 0.8); q([[x1, 1.02, z1], [x1, 1.02, z0], [x1, h, z0], [x1, h, z1 - 0.06]], [[0, 0], [0.9, 0], [0.9, 0.8], [0, 0.8]], 0.8); } } site.solid(a, b, 11.9, 12.5); }
   }
   { // 正面中段：二樓深色長窗（雨庇後面），一樓退進去的玻璃店面
     const u = E([CL, Z1 - 0.6], [CR, Z1 - 0.6]), g = E([CL, ZG], [CR, ZG]), L = u.w;
@@ -171,11 +174,11 @@ export default function build(site, kit) {
     for (let i = 0; i < 6; i++) { const a = i * L / 6 + 0.35, b = (i + 1) * L / 6 - 0.35; panel(K, u.G, a, b, UP[0], UP[1], -0.12, [0, 0, 6, 1], glassC, 0.95 + 0.2 * rnd(i, 7)); }
     for (let i = 0; i <= 6; i++) u.G.box(P, Math.max(0, i * L / 6 - 0.4), Math.min(L, i * L / 6 + 0.4), UP[0], UP[1], -0.12, 0.03, white, 'flr');
     fan(P, [F.p(CL, 5.2, ZG), F.p(CR, 5.2, ZG), F.p(CR, 5.2, Z1 - 0.6), F.p(CL, 5.2, Z1 - 0.6)], soff, 0.6);
-    const nb = 12, bw = L / nb;
+    const nb = 12, bw = L / nb, sea = (G, x) => { const X0 = CL + x; return !blocks.some(([a, b]) => X0 > a - 0.5 && X0 < b + 0.5); };   // 雨庇之間的玻璃貼了淺海綠的膜，雨庇底下的是深的
     face(P, g.G, 0, L, 4.55, 5.2, white, 0, 0.85);
     for (let i = 0; i < nb; i++) {
       const a = i * bw + 0.35, b = (i + 1) * bw - 0.35, door = i === 5 || i === 6 || i === 1 || i === 10;
-      panel(K, g.G, a, b, door ? GF : 0.6, 3.1, -0.15, [0, 0.3, door ? 4 : 3, 1], shop, 1.1); panel(K, g.G, a, b, 3.2, 4.55, -0.15, [0, 0.3, door ? 4 : 3, 1], shop, 0.9);
+      { const cl = sea(g.G, (a + b) / 2) ? C('#7f9f96') : shop; panel(K, g.G, a, b, door ? GF : 0.6, 3.1, -0.15, [0, 0.3, door ? 4 : 3, 1], cl, 1.1); panel(K, g.G, a, b, 3.2, 4.55, -0.15, [0, 0.3, door ? 4 : 3, 1], cl, 0.95); }
       g.G.box(GL, a, b, 3.08, 3.22, -0.15, 0.02, frameC, 'ftd', 0); if (!door) g.G.box(P, a, b, -1.5, 0.6, -0.15, 0.05, tile, 'ft');
       else for (const x of [0.46, 0.54]) g.G.box(n, a + (b - a) * x - 0.03, a + (b - a) * x + 0.03, 0.9, 1.9, -0.14, -0.06, steel, 'flr', 0);
       if (i) g.G.box(P, i * bw - 0.35, i * bw + 0.35, -1.5, 4.55, -0.15, 0.12, tile, 'flr');
@@ -197,29 +200,37 @@ export default function build(site, kit) {
   }
 
   // ================================================================ 三座雨庇（往外挑到路邊）：白色的樑，兩頭是弧線往上收的大柱頭，底下深褐色的柱子
-  const CZ = 13.55, CT = 7.15, CB = 6.05, blocks = [[-27.2, -14.4], [-6.2, 6.8], [14.8, 27.5]];
-  const beam = (x0, x1, z, t = CT, bt = CB) => { const e = E([x0, z], [x1, z]); skyline(P, e.G, [[0, t, bt], [e.w, t, bt]], -0.4, 0, white, { back: true }); };
+  const CZ = 13.7, CT = 7.15, CB = 5.45;
   {
-    const slab = (x0, x1, z) => { flat(P, [[x0, z], [x1, z], [x1, Z1 - 0.6], [x0, Z1 - 0.6]], 6.75, soff, 0.9); fan(P, [F.p(x0, 6.35, Z1 - 0.6), F.p(x1, 6.35, Z1 - 0.6), F.p(x1, 6.35, z), F.p(x0, 6.35, z)], soff, 0.6); };
-    blocks.forEach(([a, b], i) => {
-      const x0 = a - 1.6, x1 = b + 1.6; beam(x0, x1, CZ); slab(x0, x1, CZ - 0.4);
-      for (const [p, q] of [[[x0, Z1 - 0.6], [x0, CZ]], [[x1, CZ], [x1, Z1 - 0.6]]]) { const e = E(p, q); face(P, e.G, 0, e.w, CB, CT, white, 0, 0.95); const w = E(q, p); face(P, w.G, 0, w.w, CB, CT, white, -0.3, 0.7); fan(P, [e.G.p(0, CT, 0), e.G.p(e.w, CT, 0), e.G.p(e.w, CT, -0.3), e.G.p(0, CT, -0.3)], white, 0.97); }
-      if (i) { const pb = blocks[i - 1][1] + 1.6; beam(pb, x0, CZ - 1.5, CT - 0.05, CB + 0.05); slab(pb, x0, CZ - 1.9); }
-      for (const c of [a, b]) { // 大柱頭：前後兩片，弧線往下張開
-        const e = E([c - 2, CZ], [c + 2, CZ]), st = [[-1.75, 7.15, 6.05], [-1.42, 7.28, 6.05], [-1.18, 7.55, 6.05], [-1.18, 7.55, 5.6], [-1.02, 7.95, 5.6], [-0.95, 8.35, 5.6], [-0.72, 8.35, 5.6], [-0.72, 8.35, 5.95], [0.72, 8.35, 5.95], [0.72, 8.35, 5.6], [0.95, 8.35, 5.6], [1.02, 7.95, 5.6], [1.18, 7.55, 5.6], [1.18, 7.55, 6.05], [1.42, 7.28, 6.05], [1.75, 7.15, 6.05]].map(([x, t, u]) => [x + 2, t, u]);
-        skyline(P, e.G, st, -0.42, 0.28, white, { back: true });
-        skyline(P, e.G, st.slice(3, 13), -1.7, -0.75, white, { back: true });
-        box(P, F, c - 0.6, c + 0.6, 5.95, 8.2, CZ - 0.8, CZ - 0.4, white, 'lr', 3, 0.7);
-        // 深褐色的柱子：上面往兩邊張開
-        const p = E([c - 2, CZ - 0.35], [c + 2, CZ - 0.35]); skyline(P, p.G, [[0.85, 6.36, 5.7], [1.15, 6.36, 5.05], [1.4, 6.36, 4.1], [1.5, 6.36, 2.6], [1.5, 6.36, -1.5], [2.5, 6.36, -1.5], [2.5, 6.36, 2.6], [2.6, 6.36, 4.1], [2.85, 6.36, 5.05], [3.15, 6.36, 5.7]], -0.95, 0, tile, { back: true, ends: false });
-        site.solid(c - 0.5, c + 0.5, CZ - 1.3, CZ - 0.35);
+    for (const [x0, x1] of blocks) {
+      const L = x1 - x0, e = E([x0, CZ], [x1, CZ]), horn = [[0, 8.42, 8.3], [0.3, 8.22, 7.62], [0.62, 7.9, 6.86], [1.0, 7.62, 5.95], [1.35, 7.44, 5.08], [1.75, 7.31, 5.08], [2.35, 7.2, 5.08], [2.35, 7.2, CB], [3.1, CT, CB]];   // 兩頭：上緣弧線往上勾，外緣往外斜，底下垂下來一塊
+      const st = [...horn, ...horn.map(([x, t, b]) => [L - x, t, b]).reverse()];
+      skyline(P, e.G, st, -0.42, 0, white, { back: true });
+      // 往裡第二片（退後 1.3 公尺的那一片只有兩頭）：從斜的角度看得到前後兩道翹角
+      for (const f of [0, 1]) { const q = horn.slice(0, 7).map(([x, t, b]) => (f ? [L - x, t - 0.1, b] : [x, t - 0.1, b])); skyline(P, e.G, f ? q.reverse() : q, -1.75, -1.3, white, { back: true }); }
+      for (const f of [0, 1]) { const q = horn.slice(1, 7).map(([x, t, b]) => (f ? [L - x - 0.22, t - 0.22, b + 0.12] : [x + 0.22, t - 0.22, b + 0.12])); skyline(P, e.G, f ? q.reverse() : q, -1.32, -0.4, white); }   // 前後兩片中間填實（往裡凹一點）
+      const a = x0 + 1.4, b = x1 - 1.4;                                                                                              // 兩側往牆邊收的簷板、頂板、底板
+      for (const [p, q] of [[[a, Z1 - 0.6], [a, CZ - 0.42]], [[b, CZ - 0.42], [b, Z1 - 0.6]]]) { const s1 = E(p, q), s2 = E(q, p); face(P, s1.G, 0, s1.w, CB, CT, white, 0, 0.95); face(P, s2.G, 0, s2.w, CB, CT, white, -0.3, 0.7); fan(P, [s1.G.p(0, CT, 0), s1.G.p(s1.w, CT, 0), s1.G.p(s1.w, CT, -0.3), s1.G.p(0, CT, -0.3)], white, 0.97); fan(P, [s1.G.p(0, CB, -0.3), s1.G.p(s1.w, CB, -0.3), s1.G.p(s1.w, CB, 0), s1.G.p(0, CB, 0)], white, 0.55); }
+      flat(P, [[a + 0.3, CZ - 0.42], [b - 0.3, CZ - 0.42], [b - 0.3, Z1 - 0.6], [a + 0.3, Z1 - 0.6]], 6.85, soff, 0.9);
+      fan(P, [[a + 0.3, Z1 - 0.6], [b - 0.3, Z1 - 0.6], [b - 0.3, CZ - 0.42], [a + 0.3, CZ - 0.42]].map((p) => F.p(p[0], 5.75, p[1])), soff, 0.62);
+      for (const c of [x0 + 2.9, x1 - 2.9]) { // 深褐色的柱子：上面往兩邊張開
+        const p = E([c - 2, CZ - 0.5], [c + 2, CZ - 0.5]); skyline(P, p.G, [[0.85, 5.78, 5.4], [1.15, 5.78, 4.75], [1.4, 5.78, 3.9], [1.5, 5.78, 2.5], [1.5, 5.78, -1.5], [2.5, 5.78, -1.5], [2.5, 5.78, 2.5], [2.6, 5.78, 3.9], [2.85, 5.78, 4.75], [3.15, 5.78, 5.4]], -0.95, 0, tile, { back: true, ends: false });
+        site.solid(c - 0.5, c + 0.5, CZ - 1.45, CZ - 0.5);
       }
-    });
-    // 名字：中間那座雨庇的樑上，深藍底白字
-    const e = E([-6.2, CZ], [6.8, CZ]), w = 7.8, x = 13 / 2 - w / 2, h = 1.2;
-    e.G.box(GL, x - 0.08, x + w + 0.08, 6, 7.38, 0, 0.12, navy, 'flrtd', 0); panel(S, e.G, x, x + w, 6.09, 6.09 + h, 0.135, kit.label('WISMA BUKIT MATA', { w, h, bg: '#1d2f52', fg: '#f3f5f7', px: 80 }));
+    }
+    // 中間那座：深藍招牌，字偏左
+    const [x0, x1] = blocks[1], e = E([x0, CZ], [x1, CZ]), a = 1.7, b = x1 - x0 - 1.7, y0 = CB + 0.08, y1 = CT + 0.12;
+    const W0 = b - a, H0 = y1 - y0, uv = kit.art(W0 * 52, H0 * 52, (c, W, H) => { c.fillStyle = '#1d2f5a'; c.fillRect(0, 0, W, H); c.fillStyle = '#f3f5f7'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `600 ${H * 0.62}px "Barlow Condensed", "Arial Narrow", sans-serif`; c.fillText('standard chartered', W * 0.42, H * 0.5, W * 0.62); });
+    e.G.box(Q, a, b, y0, y1, 0, 0.2, C('#1d2f5a'), 'lrtd', 0); panel(S, e.G, a, b, y0, y1, 0.2, uv, shade({ r: 1, g: 1, b: 1 }, 1.25));
   }
   [P, nw].forEach((B, i) => { for (let k = u0[i]; k < B.u.length; k++) B.u[k] *= 0.0008; });
+
+  { // 西北側貼著牆的坡道：外面一道白色矮牆，前端斜下來
+    const x0 = X + 1.35, z = [10.6, 9.0, -4.0, -11.0], h = [0.15, 1.5, 1.5, 1.5], w = 0.18;
+    for (let i = 0; i < 3; i++) { const v = (x, y, k) => F.p(x, y, z[k]); fan(P, [v(x0 + w, -1.5, i), v(x0 + w, -1.5, i + 1), v(x0 + w, h[i + 1], i + 1), v(x0 + w, h[i], i)], white, 0.95); fan(P, [v(x0, -1.5, i + 1), v(x0, -1.5, i), v(x0, h[i], i), v(x0, h[i + 1], i + 1)], white, 0.85); fan(P, [v(x0, h[i], i), v(x0 + w, h[i], i), v(x0 + w, h[i + 1], i + 1), v(x0, h[i + 1], i + 1)], white); }
+    fan(P, [F.p(x0, -1.5, z[0]), F.p(x0 + w, -1.5, z[0]), F.p(x0 + w, h[0], z[0]), F.p(x0, h[0], z[0])], white); fan(P, [F.p(x0 + w, -1.5, z[3]), F.p(x0, -1.5, z[3]), F.p(x0, h[3], z[3]), F.p(x0 + w, h[3], z[3])], white, 0.8);
+    site.seg(x0 + w, z[0], x0 + w, z[3]);
+  }
 
   // ---- 碰撞：裙樓外框（中段一樓退進去的騎樓走得進去）
   const pts = [[XS, Z1], [CL, Z1], [CL, ZG], [CR, ZG], [CR, Z1], [X, Z1], [X, Z0], [XS, Z0]];

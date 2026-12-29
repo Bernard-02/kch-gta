@@ -4,7 +4,7 @@
 // 東邊那一長條是更高的後翼（一層層的窗、白色腰板、深色百葉），東端是圓弧；靠河的背面圍出一個有泳池和玻璃棚的庭院。
 // 參考：/home/claude/refs/landmarks/grand_margherita_user.png、grand_margherita_sat.jpg、sarawak_plaza_user.png
 // 平面直接用資料座標 [東, 北] 寫（q() 轉成場地的局部座標），對著外框和衛星圖比較不會搞混。
-import { C, WHITE, paint, shade, wall, panel, fan, box, cyl, coneRoof, hipRoof, shutters, curtainUV, Frame } from '../lmkit.js';
+import { C, WHITE, paint, shade, wall, panel, fan, sheet, box, cyl, coneRoof, hipRoof, shutters, curtainUV, Frame } from '../lmkit.js';
 const THREE = window.THREE;
 
 // 直線筆畫的字母：[寬, [一筆的點…]]，格子高 1（做法跟 riverbank.js 一樣，多了 G、D 和襯線）
@@ -257,7 +257,7 @@ export default function build(site, kit) {
 
   // ================================================================ 正門門廊：伸到車道邊的大平板
   {
-    const { G, w } = EW, X0 = 2.5, X1 = 17.0, Z1 = 7.4, Y0 = 4.6, Y1 = 6.45, SY = 4.95;
+    const { G, w } = EW, X0 = 2.0, X1 = 18.6, Z1 = 7.8, Y0 = 4.6, Y1 = 6.45, SY = 4.95;
     const at = (x, z) => { const t = x / w, dx = (EW.b[0] - EW.a[0]) / w, dz = (EW.b[1] - EW.a[1]) / w; return [EW.a[0] + (EW.b[0] - EW.a[0]) * t - dz * z, EW.a[1] + (EW.b[1] - EW.a[1]) * t + dx * z]; };
     G.box(P, X0, X1, Y0, Y1, 0, Z1, white, 'flr'); G.box(P, X0 + 0.3, X1 - 0.3, Y0, SY, 0, Z1 - 0.3, white, '', 3); // 簷板
     { const i0 = X0 + 0.3, i1 = X1 - 0.3, zi = Z1 - 0.3, g = (a, b, c, d, k) => fan(P, [a, b, c, d].map((p) => G.p(...p)), white, k); // 簷板底緣和往裡的側面
@@ -267,7 +267,7 @@ export default function build(site, kit) {
     fan(A, [G.p(X0, Y1 - 0.12, Z1), G.p(X1, Y1 - 0.12, Z1), G.p(X1, Y1 - 0.12, 0), G.p(X0, Y1 - 0.12, 0)], roofC);
     G.box(P, X0 - 0.12, X1 + 0.12, Y1 - 0.28, Y1 + 0.04, Z1 - 0.3, Z1 + 0.12, white, 'fblrtd'); G.box(P, X0 - 0.12, X0 + 0.3, Y1 - 0.28, Y1 + 0.04, 0, Z1 - 0.3, white, 'lrtd'); G.box(P, X1 - 0.3, X1 + 0.12, Y1 - 0.28, Y1 + 0.04, 0, Z1 - 0.3, white, 'lrtd');
     G.box(P, X0 - 0.06, X1 + 0.06, Y0, Y0 + 0.14, Z1, Z1 + 0.06, white, 'flrt'); G.box(P, X0 - 0.06, X0, Y0, Y0 + 0.14, 0, Z1, white, 'lt'); G.box(P, X1, X1 + 0.06, Y0, Y0 + 0.14, 0, Z1, white, 'rt');
-    word(G, 'Grand Margherita Hotel', X1 - 1.7, 5.3, 0.56, Z1 + 0.16, metal, true);
+    word(G, 'Grand Margherita Hotel', 15.4, 5.3, 0.56, Z1 + 0.16, metal, true);
     // 玻璃大門：兩根白柱把開口分成三段，中間是門
     const [a, b, h] = OP, pr = [[6.2, 7.2], [11.3, 12.2]], z = -GD;
     panel(CU, G, a, b, 0.13, h, z + 0.02, curtainUV(0, 8, 0, 1.55, 1, 1.55), C('#3a464a')); G.box(Q, a, b, h - 0.55, h, z, z + 0.7, C('#3b3936'), 'fd', 0); G.box(n, a, b, 2.75, 2.87, z + 0.02, z + 0.14, C('#8c908e'), 'ftd', 0);
@@ -289,13 +289,13 @@ export default function build(site, kit) {
     // 河邊的矮牆，東側高一點的圍牆
     for (const [a, b, h] of [[y0[0], y0[1], 3.4], [y0[1], y0[2], 1.15]]) { const { G, w } = edge(a, b); G.box(P, 0, w, YB, h, -0.25, 0, white, 'fblrt'); site.seg(a[0], a[1], b[0], b[1]); }
     // 玻璃棚：一片片斜的格子玻璃，底下白色細柱
-    const glass = (pts, hs) => { const l = pts.map((p) => q(...p)), g = edge(l[0], l[1]).w, d = edge(l[1], l[2]).w; fan(CU, l.map((p, i) => F.p(p[0], hs[i], p[1])), teal, 1, [[0, 0], [g / 1.3, 0], [g / 1.3, d / 1.6], [0, d / 1.6]]); l.forEach((p, i) => { const o = l[(i + 1) % 4]; fan(A, [F.p(p[0], hs[i] - 0.25, p[1]), F.p(o[0], hs[(i + 1) % 4] - 0.25, o[1]), F.p(o[0], hs[(i + 1) % 4], o[1]), F.p(p[0], hs[i], p[1])], C('#e4e9e6')); }); for (const i of [0, 1, 2, 3]) if (hs[i] < 4) cyl(Q, F, l[i][0], l[i][1], 0.09, 0.09, 0, hs[i], C('#e4e9e6'), { seg: 5 }); };
+    const glass = (pts, hs) => { const l = pts.map((p) => q(...p)), g = edge(l[0], l[1]).w, d = edge(l[1], l[2]).w; sheet(CU, l.map((p, i) => F.p(p[0], hs[i], p[1])), teal, 1, [[0, 0], [g / 1.3, 0], [g / 1.3, d / 1.6], [0, d / 1.6]], 0.05, 0.85); l.forEach((p, i) => { const o = l[(i + 1) % 4]; fan(A, [F.p(p[0], hs[i] - 0.25, p[1]), F.p(o[0], hs[(i + 1) % 4] - 0.25, o[1]), F.p(o[0], hs[(i + 1) % 4], o[1]), F.p(p[0], hs[i], p[1])], C('#e4e9e6')); }); for (const i of [0, 1, 2, 3]) if (hs[i] < 4) cyl(Q, F, l[i][0], l[i][1], 0.09, 0.09, 0, hs[i], C('#e4e9e6'), { seg: 5 }); };
     glass([[381.5, -156.6], [398.5, -151], [396, -143.2], [379, -148.8]], [6, 6, 3.6, 3.6]);
     glass([[393, -133.4], [405.8, -128.8], [407.2, -122.8], [394.4, -127.6]], [5, 5, 3.4, 3.4]);
-    { const g = [[416, -141.5], [432, -136.2], [429.5, -131.4], [415.5, -136]].map((p) => q(...p)); fan(CU, g.map((p, i) => F.p(p[0], PT + (i < 2 ? 2.2 : 0.1), p[1])), teal, 1, [[0, 0], [12, 0], [12, 4], [0, 4]]); { const s = edge(g[0], g[1]); plain(s.G, 0, s.w, PD, PT + 2.2); } for (const [i, j] of [[1, 2], [3, 0]]) fan(A, [F.p(g[i][0], PD, g[i][1]), F.p(g[j][0], PD, g[j][1]), F.p(g[j][0], PT + (j === 0 ? 2.2 : 0.1), g[j][1]), F.p(g[i][0], PT + (i === 1 ? 2.2 : 0.1), g[i][1])], white); }
+    { const g = [[416, -141.5], [432, -136.2], [429.5, -131.4], [415.5, -136]].map((p) => q(...p)); sheet(CU, g.map((p, i) => F.p(p[0], PT + (i < 2 ? 2.2 : 0.1), p[1])), teal, 1, [[0, 0], [12, 0], [12, 4], [0, 4]], 0.05, 0.85); { const s = edge(g[0], g[1]); plain(s.G, 0, s.w, PD, PT + 2.2); } for (const [i, j] of [[1, 2], [3, 0]]) fan(A, [F.p(g[i][0], PD, g[i][1]), F.p(g[j][0], PD, g[j][1]), F.p(g[j][0], PT + (j === 0 ? 2.2 : 0.1), g[j][1]), F.p(g[i][0], PT + (i === 1 ? 2.2 : 0.1), g[i][1])], white); }
     // 亭子
     const K = axis([398.6, -143.4], [409, -140]), k = [K(0, 0), K(10.4, 0), K(10.4, 10), K(0, 10)], e = edge(k[0], k[1]);
-    k.forEach((a, i) => { const { G, w } = edge(a, k[(i + 1) % 4]); wall(P, G, 0, w, 0, 4.2, [1, 2, 3].map((s) => ({ x0: w * (s - 0.5) / 3 - 1.3, x1: w * (s - 0.5) / 3 + 1.3, y0: 0.3, y1: 3.3 })), white, { depth: 0.25 }); panel(GL, G, 0.3, w - 0.3, 0.3, 3.3, -0.24, null, C('#3b4a4d')); });
+    k.forEach((a, i) => { const { G, w } = edge(a, k[(i + 1) % 4]); site.seg(a[0], a[1], k[(i + 1) % 4][0], k[(i + 1) % 4][1]); wall(P, G, 0, w, 0, 4.2, [1, 2, 3].map((s) => ({ x0: w * (s - 0.5) / 3 - 1.3, x1: w * (s - 0.5) / 3 + 1.3, y0: 0.3, y1: 3.3 })), white, { depth: 0.25 }); panel(GL, G, 0.3, w - 0.3, 0.3, 3.3, -0.24, null, C('#3b4a4d')); });
     hipRoof(T, e.G, 0, 10.4, -10, 0, 4.2, 3.2, 0.8, C('#55504d'), { soffit: white, SB: P });
     for (const [x, m] of [[372.4, -137.6], [377.9, -135.4], [383.4, -133.6], [388.6, -131.8]]) { const p = q(x, m); cyl(n, F, p[0], p[1], 0.05, 0.05, 0, 2.3, mull, { seg: 5 }); coneRoof(A, F, p[0], p[1], 1.6, 2.1, 0.75, C('#eee9dc'), { seg: 8 }); }
   }

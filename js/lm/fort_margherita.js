@@ -114,10 +114,7 @@ export default function build(site, kit) {
   { const pts = []; for (let i = 7; i >= 0; i--) { const t = TAU * (i + 0.5) / 8, r = (ap + 0.1) / Math.cos(Math.PI / 8); pts.push(KF.p(tx + Math.cos(t) * r, 15.4, tz + Math.sin(t) * r)); } fan(A, pts, C('#8f8f8a')); }
   // 旗桿：主樓屋頂上三根，正中掛砂拉越州旗的紅黑黃
   for (const [x, z, h] of [[-1.9, 1.2, 15.6], [-0.7, 1.2, 16.6], [0.5, 1.2, 15.6]]) { cyl(Q, KF, x, z, 0.05, 0.03, 11.6, h, C('#e9e7df'), { seg: 6, m: 0 }); cyl(n, KF, x, z, 0.07, 0.07, h, h + 0.12, C('#e0a11b'), { seg: 6, m: 0, top: true }); }
-  { const G = wallFrame(KF, -0.7, 1.2, 1, 0), q = (pts, c) => fan(A, pts.map(([x, y]) => G.p(x, y, 0)), c); // 黃底、黑紅斜帶
-    q([[0.05, 15.25], [1.75, 15.25], [1.75, 16.4], [0.05, 16.4]], C('#f2c41d'));
-    for (const z of [0.015, -0.015]) { const d = (pts, c) => fan(A, (z > 0 ? pts : pts.slice().reverse()).map(([x, y]) => G.p(x, y, z)), c); d([[1.35, 15.25], [1.75, 15.25], [1.75, 15.52], [0.45, 16.4], [0.05, 16.4], [0.05, 16.13]], C('#1a1a1a')); }
-    for (const z of [0.03, -0.03]) { const d = (pts, c) => fan(A, (z > 0 ? pts : pts.slice().reverse()).map(([x, y]) => G.p(x, y, z)), c); d([[1.55, 15.25], [1.75, 15.25], [1.75, 15.385], [0.25, 16.4], [0.05, 16.4], [0.05, 16.265]], C('#c0251f')); } }
+  kit.flags.add({ at: KF.p(-0.7, 14.6, 1.2), dir: [0, 1, 0], len: 2, top: 0.2, h: 1.1, w: 1.9, art: 'sw', pole: false });
 
   // ================================================================ 圍牆
   const WH = 4.5, TK = 0.6, DR = [-13.6, 15.6], TR = [13.9, 8.7];

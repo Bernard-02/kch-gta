@@ -4,7 +4,6 @@
 //           全部好了才在同一格把舊的整批換掉。所以不會有同一棟同時存在兩份、不會有一格是空的、也不會卡一下。
 // 為什麼整批換、不是一棟一棟換：完整的那一批是工人照原本的順序從頭蓋的，結果跟以前「全部蓋完才開始」一模一樣；
 // 工人幾秒就蓋完，傳上顯示卡再一兩秒，玩家還走不到替身旁邊（起點附近兩百公尺都是真的）。
-import * as cloth from './cloth.js';
 import { createShelf, pixelTexture, readArcs, readBays, readPieces } from './pack.js';
 const THREE = window.THREE;
 const SLICE = 5, BYTES = 3e6;       // 一段最多算幾毫秒、傳幾個位元組
@@ -123,7 +122,6 @@ export function createStage(scene, world, K) {
     // 停著的車、摩托車、車底的影子、會飄的旗：自己有著色器或每格要重排的
     await putCars(w, group, pk.parked, pause); if (pause) await pause();
     putStreets(w, group); if (pause) await pause();
-    cloth.hangLampBanners?.(group, w);
     if (pk.flags && K.putFlags) { K.putFlags(group, w, pk.flags); if (pause) await pause(); }
     // 走得上去的地方（亭子、廟的台階）是函數，交不過來：開始前已經跑過（world.js 的 stepOn）；漏登記的在這裡補
     if (pk.last && pk.grounds.length) { console.warn('這幾個地標用了 addGround，請加進 js/heritage.js 的 STEP_ON：', pk.grounds.map((q) => q.kind || q.id).join('、')); K.stepOn(pk.grounds); }

@@ -485,9 +485,10 @@ export default function build(site, kit) {
   for (const [i, [x, z]] of [[-6.95, 3.3], [-6.95, 0.9]].entries()) { pot(x, z, ly, 0.27, 0.4, dk); pine(x, z, ly + 0.36, 1.75, 95 + i); solid(x, z, 0.24, ly); }
   for (const [i, [x, z]] of [[10.55, 9.8], [10.6, 11.0], [-12.1, 1.6]].entries()) { pot(x, z, ly, 0.24, 0.36, brown); ti(x, z, ly + 0.34, 1.2, 60 + i); solid(x, z, 0.21, ly); }
   // 旗桿：前平台兩側，素色三角旗（黃、紅）
-  for (const [x, z, c, e] of [[-4.35, 14.7, C('#efc22e'), 1], [5.0, 14.65, C('#d23a30'), 1]]) {
+  const pennant = (c) => (g, W, H) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, H / 2); g.lineTo(0, H); g.fill(); g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(0, 0, W * 0.03, H); };
+  for (const [x, z, c] of [[-4.35, 14.7, '#efc22e'], [5.0, 14.65, '#d23a30']]) {
     cyl(P, T, x, z, 0.035, 0.022, fy, 8.7, C('#c9cdce'), { seg: 6, m: 0 }); cyl(n, T, x, z, 0.11, 0.09, fy, fy + 0.14, STONE_D, { seg: 8, m: 0, top: true }); blob(n, T, x, 8.76, z, 0.055, C('#e2b53a'));
-    const at = (t, s) => [x + e * 1.35 * t, 8.6 - 0.46 * (1 - s) * 2 * (1 - t) - t * 0.62 - 0.1 * t * t, z + 0.14 * Math.sin(t * 5.2) * t]; for (let i = 0; i < 5; i++) { const a = i / 5, b = (i + 1) / 5, q = [at(a, 0), at(b, 0), at(b, 1), at(a, 1)].map((p) => T.p(p[0], p[1], p[2])); fan(A2, i === 4 ? [q[0], q[1], q[3]] : q, c, 0.92 + 0.12 * (i % 2)); }
+    kit.flags.add({ at: T.p(x, fy, z), dir: [0, 1, 0], len: 8.7 - fy, top: 0.1, h: 0.95, w: 1.5, art: pennant(c), pole: false });
     site.solid(x - 0.09, x + 0.09, z - 0.09, z + 0.09, fy - 0.4, fy + 5, T);
   }
 

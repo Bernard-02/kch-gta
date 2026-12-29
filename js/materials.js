@@ -101,6 +101,17 @@ export const paver = () => {
     o[3] = flat * (3 + r * 0.8) + sp * 0.5 * flat + (fx * (r - 0.5) + fy * (r2 - 0.5)) * 0.008;
   }, { normal: 0.5 });
 };
+// 碎石拼花（北岸大旗桿的廣場、河邊步道）：大大小小不規則的石片、灰色的縫。一張 2.4 公尺；顏色由頂點給，貼圖本身是接近白的灰
+export const crazy = () => {
+  const n = noise(), S = 512, G = 9, q = S / G, px = new Float32Array(G * G), py = new Float32Array(G * G);
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { px[j * G + i] = (i + 0.12 + 0.76 * h2(i + 3, j + 11)) * q; py[j * G + i] = (j + 0.12 + 0.76 * h2(i + 40, j + 5)) * q; }
+  return bake(S, S, (x, y, o) => {
+    const ci = Math.floor(x / q), cj = Math.floor(y / q); let d1 = 1e9, d2 = 1e9, id = 0;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const i = (ci + a + G) % G, j = (cj + b + G) % G, k = j * G + i, dx = px[k] + (ci + a - i) * q - x, dy = py[k] + (cj + b - j) * q - y, d = Math.sqrt(dx * dx + dy * dy); if (d < d1) { d2 = d1; d1 = d; id = k; } else if (d < d2) d2 = d; }
+    const e = smooth(1.2, 4.2, d2 - d1), t = h2(id, 7), sp = n.c[((y & NM) * N) + (x & NM)], v = (168 + t * 44 + (sp - 0.5) * 26) * e + 112 * (1 - e), w = (h2(id, 19) - 0.5) * 12 * e;
+    o[0] = v + w; o[1] = v; o[2] = v - w; o[3] = e * (2 + t) + sp * 0.4;
+  }, { normal: 0.45 });
+};
 // 後院、停車空地：舊水泥地。一張 8 公尺，每 4 公尺一道伸縮縫；油漬、補過的痕跡、細裂縫
 export const yard = () => {
   const n = noise(), S = 1024;

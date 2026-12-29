@@ -75,6 +75,8 @@ import barrackBlock from './lm/barrack_block.js';
 import wismaEmpire from './lm/wisma_empire.js';
 import borneoMuseum from './lm/borneo_museum.js';
 import astana from './lm/astana.js';
+import ibuPertiwi from './lm/ibu_pertiwi.js';
+import dunFront from './lm/dun_front.js';
 import astanaLanding from './lm/astana_landing.js';
 import marian from './lm/marian.js';
 import stMary from './lm/st_mary.js';
@@ -95,6 +97,7 @@ import bazaarE1 from './lm/bazaar_e1.js';
 import bazaarE2 from './lm/bazaar_e2.js';
 import bazaarW1 from './lm/bazaar_w1.js';
 import bazaarMedian from './lm/bazaar_median.js';
+import tarStreet from './lm/tar_street.js';
 import courtYard from './lm/court_yard.js';
 import cimbRow from './lm/cimb_row.js';
 import bemBuilding from './lm/bem_building.js';
@@ -106,9 +109,12 @@ import greenArchRow from './lm/green_arch_row.js';
 import atmosferah from './lm/atmosferah.js';
 import meritinHotel from './lm/meritin_hotel.js';
 import hotlinkCorner from './lm/hotlink_corner.js';
+import huanLoke from './lm/huan_loke.js';
+import tjLane from './lm/tj_lane.js';
 import goodHope from './lm/good_hope.js';
 import templeShell from './lm/temple_st_shell.js';
 import bukitMata from './lm/bukit_mata.js';
+import majesticFront from './lm/majestic_front.js';
 import hokkienRow from './lm/hokkien_row.js';
 import bazaarWhite from './lm/bazaar_white.js';
 import opengGrey from './lm/openg_grey.js';
@@ -133,6 +139,7 @@ export const LANDMARKS = {
   '#76339': { build: bemBuilding, face: { to: [560, -292] } },      // 路口西南角的粉紅鋸齒樓（BEM Grace、Feast & Furious）
   '#97917': { build: busasiaRow, face: { to: [598, -270] } },       // 幼蘋樓（BusAsia、東馬一條龍）、RJ Cafe、Wisma Ho Ho Lim
   '#97918': { build: kapitRow, face: { to: [578, -400] } },         // 加帛旅社和往東七間
+  '#3040': { build: huanLoke, face: { to: [430, -330], exact: true } },   // 歡樂茶室：浮羅岸這一排最西邊、朝 Tun Jugah 車道的紅山牆（使用者 2026-12-29 附街景）
   '#3027': { build: hotlinkCorner, face: { to: [602.5, -400] } },   // Boonia 隔壁、小巷口的那一間：樓下 Hotlink、樓上刺青店
   '#3028': { build: goodHope, face: { to: [-90, -267], exact: true }, keep: [-10.6, 5, 4.4, 7.9] },          // Corner of Good Hope：壽山亭下來、大伯公廟對面的三層樓；keep：左邊的鐵皮棚、門口兩棵灌木
   '#91126': { build: templeShell, face: { to: [-90.8, -291.5], exact: true }, keep: [-8.2, 6, 10.4, 13.6] },          // Corner of Good Hope 左邊整修中的空樓：外面一圈紅色鋼架、綠色防塵網（2026-02 的街景）；看得穿，不登記 SOLID；keep：圍籬和木條護欄中間的碎石地
@@ -173,9 +180,9 @@ export const LANDMARKS = {
   '#98992': { build: plazaTents, face: { to: [-409.4, 68.6], exact: true }, keep: [-6.4, 38.6, 20.1, 25.5] },
   // 第 24 版：自己沿著 Google 街景找出來的（使用者 2026-12-28：「你不能自己找哪裏缺了補上去嗎」）
   'UTC Kuching (Urban Transformation Centre)': { build: utc, face: { to: [325.5, -300], exact: true }, keep: [-46, -34, 48, 56] },
-  'Wisma Bukit Mata Kuching': { build: wismaBukitMata, face: { to: [370, -240] }, keep: [-38, 38, 13, 17] },
+  'Wisma Bukit Mata Kuching': { build: wismaBukitMata, face: { to: [365.3, -238.1] }, keep: [-38, 38, 13, 17] },
   'Wisma Hasil': { build: wismaHasil, face: { to: [328.4, -395.9], exact: true }, keep: [-9, 9, 15, 21], at: [298, -315] },
-  'Riverside Shopping Complex': { build: riversideMain, face: { to: [254.5, -148.4], exact: true }, keep: [-38, -6, 24, 44] },   // 飯店主樓＋商場＋西邊的停車樓
+  'Riverside Shopping Complex': { build: riversideMain, face: { to: [254.5, -148.4], exact: true }, at: [250, -158] },   // 飯店主樓＋商場＋西邊的停車樓；前面的平台、花圃是 majestic-front
   '#3011': { build: gateway, face: { to: [355.25, 500], exact: true } },      // Gateway Kuching、華商大廈、SEGi：在玩家走得到的範圍南邊外面，是天際線
   '#3012': { build: huashang, face: { to: [265, 500], exact: true } },
   '#3013': { build: segi, face: { to: [298.5, 500], exact: true } },
@@ -203,7 +210,7 @@ export const LANDMARKS = {
   "St. Thomas' Cathedral": { build: stThomas, face: { to: [-545, -262] } },            // 聖多馬座堂：門廊朝西北
   'Masjid India Bandar Kuching': { build: masjidIndia, face: { to: [-667, 100] } },    // 印度清真寺（水上清真寺）：大門朝岸邊
   'Sheraton Kuching Hotel': { build: sheraton, face: { to: [380, -300] } },            // 喜來登：內凹的玻璃正面朝西北（使用者 2026-12-27 附街景要求）
-  '#39823': { build: mcdBlock, face: { to: [350, -235] } },                            // 浮羅岸路口的張和興／McDonald's／Solarvest 那一棟：正面朝西邊的停車場（使用者 2026-12-27 附街景要求）
+  '#39823': { build: mcdBlock, face: { to: [350, -235] }, keep: [-16.2, 16, -11, 12.9] },   // 浮羅岸路口的張和興／McDonald's／MIXUE／Solarvest 那一棟：正面朝西邊的停車場，四面都做、騎樓三面連通（第 36 版照 2026-02 街景重做；四周地上的東西在 lm/mcd_yard.js）
   'Hilton Kuching': { build: hilton, face: { to: [32, -185.4], exact: true } },        // Hilton：白色長條大樓，正面朝西北的 Jalan Tunku Abdul Rahman（使用者 2026-12-27 附街景要求）
   '#4740': { build: roundHouse, face: { to: [223.8, -170], exact: true } },            // Riverbank Suites 旁邊轉角那棟圓形、圓錐木瓦屋頂的（使用者 2026-12-27 附街景：「是這個才對」）
   'Riverbank Suites': { build: riverbank, face: { to: [243.7, -176.9], exact: true }, keep: [-16, 18, 17, 27] },   // Riverbank Suites + Imperial Riverbank Hotel：粉橘色那一整棟，弧形雨遮朝西南的 Jalan Tunku Abdul Rahman（兩塊外框在 build_map.py 的 MERGE 合成一塊；使用者 2026-12-27 附街景要求）
@@ -214,8 +221,8 @@ export const LANDMARKS = {
 const SOLID = {
   '#3029': [0, 0, [[-419.3, -7.1], [-430.7, 0.7], [-434.7, -5.3], [-423.3, -13.0]], 10.5], '#90738': [0, 0, [[-442.9, -15.9], [-450.2, -27.9], [-440.7, -33.7], [-433.4, -21.7]], 13.3],
   'Harbour View Hotel': [30, 9], 'Hilton Kuching': [9, 8], 'Wisma Bukit Mata Kuching': [14, 6], 'Wisma Hasil': [20, 6], 'Merdeka Palace Hotel & Suites': [14, 8], 'Plaza Merdeka': [12, 8],
-  'Riverside Shopping Complex': [11, 11], 'Riverbank Suites': [10, 8], 'Sarawak Plaza': [11, 8], 'Tun Jugah Mall': [12, 8], 'Abell Hotel': [18, 5], 'City Inn': [14, 5], 'Centrepoint Shopping Centre': [10, 5],
-  'The Hills': [10, 8], 'Lagenda': [16, 8], '#37280': [16, 6], '#85008': [7, 3], 'Yayasan Sarawak Building': [16, 7], '#39823': [9, 4.5], 'Plaza Aurora': [10, 6],
+  'Riverside Shopping Complex': [11, 11], 'Riverbank Suites': [10, 8], 'Sarawak Plaza': [11, 8], 'Tun Jugah Mall': [0, 0, [[423.3, -239.8], [417.2, -252.0], [470.8, -278.9], [477.0, -266.8]], 14.5], 'Abell Hotel': [18, 5], 'City Inn': [14, 5], 'Centrepoint Shopping Centre': [10, 5],
+  'The Hills': [10, 8], 'Lagenda': [16, 8], '#37280': [16, 6], '#85008': [7, 3], 'Yayasan Sarawak Building': [16, 7], '#39823': [13, 2.9], 'Plaza Aurora': [10, 6],
   '#13545': [9.9, 3], '#76339': [11, 4.5], '#97917': [9, 4.5], '#97918': [7, 5], '#3027': [0, 0, [[598.7, -362.3], [603.7, -362.9], [606.1, -342.0], [601.4, -341.4]], 5.6], '#13913': [4, 5], '#73998': [2.9, 5], '#13587': [3.4, 5], '#42039': [10.6, 4.6, [[611.4, -366.8], [621.3, -368.1], [624.4, -345.3], [614.5, -344]], 24.4], '#97952': [0, 0, [[493.4, -222.7], [543.7, -248.4], [548.1, -239.9], [497.8, -214.1]], 13.9], '#14181': [6.2, 5.2], '#3028': [9.4, 3.6], '#90369': [10.9, 3.6],
 };
 
@@ -230,11 +237,16 @@ export const PROPS = {
   'wf-pergola': { build: wfPergola, size: 14 }, 'wf-pergola-long': { build: wfPergolaLong, size: 18 },
   'wf-tent-satay': { build: (s, k) => wfSatay(s, k), size: 6 }, 'wf-tent-gula': { build: (s, k) => wfGula(s, k), size: 6 }, 'wf-tent-souvenir': { build: (s, k) => wfSouvenir(s, k), size: 6 },
   'astana-landing': { build: astanaLanding, size: 10, face: { to: [-438.4, 246.6], exact: true }, keep: 7 },   // 總督府的碼頭亭、圍牆、草坡上的 ASTANA 字
+  'ibu-pertiwi': { build: ibuPertiwi, size: 14 },   // 大旗桿和 Dataran Ibu Pertiwi：底座、看台、亭子、水階、河邊的紅瓦長屋（座標在 D.ibu）
+  'dun-front': { build: dunFront, size: 14 },         // 州議會前面的河岸廣場：弧形看台、斜面、步道（座標在 D.ibu.dun）
   memorial: { build: brookeMemorial, size: 10, face: { to: [-464.3, 68], exact: true }, keep: 4 },              // 舊法院前的布洛克紀念碑
   wawasan: { build: wawasan, size: 4 },   // Jalan Wawasan 爬坡段的擋土牆、欄杆、有頂的斜坡走廊（位置和高度照 terrain.json 的 win）
-  'bazaar-median': { build: bazaarMedian, size: 4 },   // 海唇街分隔島：花盆、T 字路燈、電線、布旗、路名牌（座標寫在檔案裡）
+  'bazaar-median': { build: bazaarMedian, size: 4 },   // 海唇街分隔島：花盆、T 字路燈、電線、路名牌（座標寫在檔案裡）
+  'tar-street': { build: tarStreet, size: 4 },   // 貓家族雕像到 Riverside Majestic：分隔島的花槽和燈、廣場的花圃、銀行前的欄杆和灌木、Grand Margherita 前面的棕櫚和白球燈（座標寫在檔案裡）
   'court-yard': { build: courtYard, size: 4 },   // 舊法庭前庭和東側草地：石墩、樹籬、綠燈柱、立體字、蒲公英燈、i 牌（座標寫在檔案裡）
+  'majestic-front': { build: majesticFront, size: 4 },   // Riverside Majestic 前面：架高停車平台的白牆欄杆、旗桿、半地下的店、花圃、招牌、候車亭（座標在 tools/data/majestic.json 和檔案裡）
   'bukit-mata': { build: bukitMata, size: 4 },   // Jalan Bukit Mata 下坡：欄杆、壽山亭停車場的小屋和圍籬、坡上的灌木、坡底的黑白路墩、松樹、竹子（座標寫在檔案裡）
+  'tj-lane': { build: tjLane, size: 4 },   // Tun Jugah 和歡樂茶室中間的車道：三球路燈、停車牌、防撞柱、長花槽、後巷的矮棚（座標寫在檔案裡）
   'abell-street': { build: abellStreet, size: 4 },   // 貓柱安全島的綠籬、石板路、路口的欄杆（座標寫在檔案裡）
   'cat-column': { build: catColumn, size: 8, face: { to: [503, -347.8], exact: true } },   // 貓柱（浮羅岸路口）：正面朝西邊的浮羅岸路
   'cat-family': { build: catFamily, size: 9, face: { to: [380, -205], exact: true } },   // 貓家族雕像（McDonald's 前面的安全島）：大白貓朝西
@@ -286,6 +298,7 @@ export function createLandmarks(world, env) {
       if (!P) return false;
       const h = P.size / 2;
       const site = kit.site({ n: kind, id: 0, k: 'prop', lv: 1 }, [[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h]], face || P.face);
+      (world.lmProps = world.lmProps || []).push([kind, x, y, P.size]);   // 給 tools/shell_check.py 對照
       raised(TR ? TR.h(x, -y) : 0, () => mine({ kind, x, y, face }, () => P.build(site, kit)));
       if (P.keep && world.addKeepOut) world.addKeepOut((px, pz, r = 0) => Math.hypot(px - x, pz + y) < P.keep + r);
       return true;

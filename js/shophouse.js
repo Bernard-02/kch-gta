@@ -78,7 +78,7 @@ export class Chunks {
     const out = [];
     for (const s of this.map.values()) {
       if (!s.i.length) continue;
-      const m = new THREE.Mesh(s.build(), mats[s.name]);
+      const m = new THREE.Mesh(s.build(), mats[s.name]); m.name = s.name;
       m.castShadow = !(opt.noShadow || []).includes(s.name);
       m.receiveShadow = true;
       m.matrixAutoUpdate = false;
@@ -135,7 +135,19 @@ function insetEdges(poly, d) {
 export function createShophouses(world, api) {
   const { isParty, inPoly, realBy = new Map() } = api;
   let inner = null; // 目前這棟樓縮進去之後的平面
-  const roomFits = (p, q) => inPoly(inner, p[0], -p[2]) && inPoly(inner, q[0], -q[2]);
+  // 店裡的空間可以做多深：不能戳出後牆、側牆，也不能跟隔壁那條街（轉角）、背後那條街的店裡疊在一起——疊到的話，站在這一間會看到那一間側牆的背面（透明的）。
+  // 轉角兩間：前一條街的最後一間做深的，下一條街的第一間只做 30 公分（剛好躲在它的側牆外面）
+  let roomDp = 1.9;
+  const roomDepth = (R, street, d, i, j, gp, gw) => {
+    const n = street.length, u = R.dir[i], v = R.nin[i], pv = (i + n - 1) % n, at = (x, z) => [gp[0] + u[0] * x + v[0] * z, gp[1] + u[1] * x + v[1] * z];
+    if (j === 0 && street[pv] && d[pv] && R.dir[pv][0] * u[1] - R.dir[pv][1] * u[0] > 0.3) return 0.3;
+    const far = (p, k) => { const a = R.E[k].s, b = R.E[k].e, ex = b[0] - a[0], ey = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t); };
+    for (const dp of [1.9, 1.2]) {
+      const ok = [0.32, gw / 2, gw - 0.32].every((x) => { const p = at(x, dp), q = at(x, dp + 0.3); return inPoly(inner, p[0], p[1]) && inPoly(inner, q[0], q[1]) && street.every((st, k) => !st || k === i || !d[k] || far(p, k) > (R.dir[k][0] * u[0] + R.dir[k][1] * u[1] < -0.5 ? dp + 0.1 : 0.31)); });
+      if (ok) return dp;
+    }
+    return 0.3;
+  };
   const core = new Chunks(180), fine = new Chunks(70);
   let arc = new Map(), arcList = []; const AG = 8; // 騎樓地面的格子索引
   const bays = [];               // 給街道家具用
@@ -274,7 +286,7 @@ export function createShophouses(world, api) {
     const cx = F.ax + F.tx * w / 2, cz = F.az + F.tz * w / 2, K = (n) => core.get(cx, cz, n), N = (n) => fine.get(cx, cz, n);
     const T = K('trim'), PL = K('plaster'), h = mixh(id * 977 + 5), P = (x, y, z) => F.p(x, y, z), Q = (x, y, z) => G.p(x, y, z);
     // 正面大樑（外、底、內）
-    F.box(PL, 0, w, BEAM, GH - 0.13, -0.32, 0, u.wall, 'fbd');
+    F.box(PL, 0, w, BEAM, GH - 0.13, -0.32, 0, u.wall, 'fbd' + (u.ends || '')); // ends：一排的頭尾，樑的斷面露在外面
     F.box(T, 0, w, GH - 0.13, GH + 0.05, 0, 0.17, u.trim, 'flrtd');
     // 天花板和地面（跟著內外兩條線走，轉角才會密合）
     const a0 = P(0, CEIL, 0), a1 = P(w, CEIL, 0), b0 = Q(0, CEIL, 0), b1 = Q(gw, CEIL, 0);
@@ -295,7 +307,7 @@ export function createShophouses(world, api) {
       G.box(T, x0, x1, top - 0.3, top, -0.08, 0.1, scale(u.roll, 0.8), 'fd', 3, 0.7);
     } else {
       // 往裡面真的有一個空間：後牆是貨架，左右、天花板是暗的
-      const dp = roomFits(Q(0.3, 0, -2.2), Q(gw - 0.3, 0, -2.2)) ? 1.9 : 0.35, uvs = shopUV(look), dark = C('#8a7c68'), R = K('shop');
+      const dp = roomDp, uvs = shopUV(look), dark = C('#8a7c68'), R = K('shop');
       const mid = [0, 0, dp / 3, 0.9], k1 = [0.9, 0.5, 0.35, 0.6];
       G.face(R, x0, x1, FL, top, -dp, uvs, WHITE);
       PL.quad(Q(x0, FL, 0), Q(x0, FL, -dp), Q(x0, top, -dp), Q(x0, top, 0), mid, dark, k1);
@@ -395,10 +407,10 @@ export function createShophouses(world, api) {
     const px = x + (flip ? -0.5 : 0.5);
     F.box(B, px - 0.02, px + 0.02, Math.max(GH + 0.2, y - 1.3), y + 0.2, z0, z0 + 0.05, PVC, 'flr', 0); F.box(B, Math.min(px, x), Math.max(px, x), y + 0.16, y + 0.2, z0, z0 + 0.12, PVC, 'ftd', 0);
   }
-  function pipe(B, F, x, y0, y1, z, r, col) { // 六角水管（只畫朝外的四面）+ 管箍
-    const pts = [[-1, 0], [-0.6, 0.8], [0.6, 0.8], [1, 0]];
-    for (let i = 0; i < 3; i++) { const [a, b] = pts[i], [c, d] = pts[i + 1]; B.quad(F.p(x + a * r, y0, z + b * r), F.p(x + c * r, y0, z + d * r), F.p(x + c * r, y1, z + d * r), F.p(x + a * r, y1, z + b * r), null, col); }
-    for (let y = y0 + 0.5; y < y1; y += 1.55) F.box(B, x - r - 0.03, x + r + 0.03, y, y + 0.05, z - 0.02, z + r + 0.02, scale(col, 0.72), 'flrtd', 0);
+  function pipe(B, F, x, y0, y1, z, r, col) { // 水管（朝外三面；落到一樓的，在騎樓裡看得到背後，再補一片）+ 管箍
+    const pts = [[-1, 0], [-0.6, 0.8], [0.6, 0.8], [1, 0]], low = y0 < 1;
+    for (let i = 0; i < (low ? 4 : 3); i++) { const [a, b] = pts[i], [c, d] = pts[(i + 1) % 4]; B.quad(F.p(x + a * r, y0, z + b * r), F.p(x + c * r, y0, z + d * r), F.p(x + c * r, y1, z + d * r), F.p(x + a * r, y1, z + b * r), null, col); }
+    for (let y = y0 + 0.5; y < y1; y += 1.55) F.box(B, x - r - 0.03, x + r + 0.03, y, y + 0.05, z - 0.02, z + r + 0.02, scale(col, 0.72), low && y < GH ? 'fblrtd' : 'flrtd', 0);
   }
   function wire(B, F, x0, x1, y0, y1, z, sag, col, t = 0.018) {
     const n = 6;
@@ -619,12 +631,12 @@ export function createShophouses(world, api) {
         const WBi = WBK || o.wallB();
         for (let j = 0; j < nb; j++) {
           const x0 = X[j], w = X[j + 1] - x0, gw = w * kg, bid = bay++, col = scale(WALLS[mixh(id * 31 + (bid >> 1)) % WALLS.length], 0.74), short = L < 2.6;
-          if (party[i] && lv < 3) { /* 被隔壁擋住的一樓不用畫 */ }
+          // 跟隔壁共用的牆，一樓也要畫（以前省掉了）：隔壁常常短一截、矮一截、是縮在外框裡的地標，或那一頭剛好是隔壁的騎樓，少了就整間看穿
           const fp = [a[0] + u[0] * x0, a[1] + u[1] * x0], F = F0(fp), gp = [e.s[0] + u[0] * kg * x0, e.s[1] + u[1] * kg * x0], G = F0(gp);
           let y0 = o.y0;
           if (sloped) y0 = Math.min(hAt(gp), hAt([gp[0] + u[0] * gw / 2, gp[1] + u[1] * gw / 2]), hAt([gp[0] + u[0] * gw, gp[1] + u[1] * gw])) - ref - 0.3;
-          if (!party[i]) G.face(WBi, 0, gw, Math.min(y0, BEAM - 1), BEAM, 0, o.cellUV(short ? CELL.PLAIN : CELL.SBK), col);
-          if (!party[i]) F.face(WBi, 0, w, BEAM, GH, 0, o.cellUV(CELL.PLAIN), col);
+          G.face(WBi, 0, gw, Math.min(y0, BEAM - 1), BEAM, 0, o.cellUV(short || party[i] ? CELL.PLAIN : CELL.SBK), col);
+          F.face(WBi, 0, w, BEAM, GH, 0, o.cellUV(CELL.PLAIN), col);
           for (let f = 1; f < lv; f++) F.face(WBi, 0, w, GH + (f - 1) * FH, GH + f * FH, 0, o.cellUV(short || party[i] ? CELL.PLAIN : [CELL.SU1, CELL.SU3, CELL.SU4][mixh(bid * 7 + f) % 3]), col);
         }
         continue;
@@ -640,13 +652,14 @@ export function createShophouses(world, api) {
         const s2 = (h >>> 3) % 7 === 0 ? 3 : look.style; // 偶爾一間改建成鋁窗
         const rs = realAt.get(i * 256 + j), upTo = (jj) => { const r = jj < 0 || jj >= nb ? null : realAt.get(i * 256 + jj); const own = attr(b, 'ul', i, jj); return own ? Math.max(lv, Math.min(6, own)) : PLN.tall ? Math.max(lv, Math.min(5, r?.lv ?? PLN.un)) : lv; }, my = upTo(j);
         { const own = attr(b, 'uc', i, j); if (own) wall = C(own); else if (rs?.wall) wall = C(rs.wall); }
-        const U = { ...look, style: s2, lv: my, wall, pil: (cw >>> 5) & 1 ? look.trim : scale(wall, 0.97), shut: SHUT[(cw >>> 8) % SHUT.length], back: WALLS[(cw >>> 12) % 7], roll: ROLL[(cw >>> 16) % ROLL.length], awn: AWN[(cw >>> 20) % AWN.length], tin: C(['#8d6a55', '#6f8a86', '#a8a79e'][(cw >>> 4) % 3]), floor: look.floor };
+        const U = { ...look, style: s2, lv: my, wall, pil: (cw >>> 5) & 1 ? look.trim : scale(wall, 0.97), shut: SHUT[(cw >>> 8) % SHUT.length], back: WALLS[(cw >>> 12) % 7], roll: ROLL[(cw >>> 16) % ROLL.length], awn: AWN[(cw >>> 20) % AWN.length], tin: C(['#8d6a55', '#6f8a86', '#a8a79e'][(cw >>> 4) % 3]), floor: look.floor, ends: (j ? '' : 'l') + (j === nb - 1 ? 'r' : '') };
         const fp = [a[0] + u[0] * x0, a[1] + u[1] * x0], gp = [e.s[0] + u[0] * kg * x0, e.s[1] + u[1] * kg * x0];
         F = F0(fp); const G = F0(gp);
         stats.bays++;
         const g = sloped ? bases.get(i * 256 + j) : null, base = g ? g[0] : 0;
         // 一樓：照平地蓋，蓋完抬到這一間自己的高度；貼地的柱腳、台階立面往下伸到門口最低的地方
         if (g) lift.begin();
+        roomDp = roomDepth(R, street, d, i, j, gp, gw);
         ground(F, w, G, gw, U, rs?.main ?? shopForBay(id, bid - id), bid, rs?.up ?? -1, base);
         column(F, j ? 0 : COLW / 2 + 0.02, U);
         if (j === nb - 1) column(F, w - COLW / 2 - 0.02, U);
@@ -664,6 +677,11 @@ export function createShophouses(world, api) {
           lift.end(base, base - g[1] + 0.3);
           // 一樓的簷口到樓上之間補一條素牆
           if (ref - base > 0.02) F.face(core.get(F.ax + F.tx * w / 2, F.az + F.tz * w / 2, 'plaster'), 0, w, base + GH - 0.13, ref + GH, 0, [0, 0, w / 3, (ref - base + 0.13) / 3], U.wall);
+          // 同一段的左右兩側（從騎樓的那一頭、斜坡下面看上來，不然看得到裡面是空的）
+          if (ref - base > 0.02) {
+            const PB = core.get(F.ax + F.tx * w / 2, F.az + F.tz * w / 2, 'plaster'), ya = base + CEIL, yb = ref + GH, sd = scale(U.wall, 0.86), uv = [0, 0, IN / 3, (yb - ya) / 3];
+            PB.quad(G.p(0, ya, -0.3), F.p(0, ya, 0), F.p(0, yb, 0), G.p(0, yb, -0.3), uv, sd); PB.quad(F.p(w, ya, 0), G.p(gw, ya, -0.3), G.p(gw, yb, -0.3), F.p(w, yb, 0), uv, sd);
+          }
           addArcade([[F.ax, F.az], [F.ax + F.tx * w, F.az + F.tz * w], [G.ax + G.tx * gw, G.az + G.tz * gw], [G.ax, G.az]], base + FL);
           lift.begin();
         }

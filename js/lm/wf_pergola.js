@@ -3,7 +3,7 @@
 // 場地是一個點：原點在平台正中間的地面，+z 朝河。整塊佔地 x ±L/2、z ±3.5（三階台階在 z = 2.7～3.5，整面寬，走得上去），上面的翹角左右各多伸 0.75。
 // 彩旗是紅白藍黃條紋的簡單三角旗，不是國旗。預設 L = 13；long 是 L = 17。參考：2024 年 2 月夜景、2024 年 9 月從馬路上看的空棚架。
 import { shade, fan, cyl, rod, box, panel, rectWalls, WHITE } from '../lmkit.js';
-import { begin, H, rnd, LAMP, INK, card, packet, bottle, can, stack, chair, crate, bulb, wire, bunting, turn } from './wf_parts.js';
+import { begin, H, rnd, LAMP, INK, card, packet, bottle, can, stack, chair, crate, bulb, wire, turn } from './wf_parts.js';
 const TAU = Math.PI * 2;
 
 export function pergola(site, kit, L = 13) {
@@ -45,7 +45,7 @@ export function pergola(site, kit, L = 13) {
 
   // ---------------------------------------------------------------- 彩旗三排、燈泡一串
   const sx = X * 0.5; // 兩個小檔口的中心在 ∓sx；後面那一排旗子在招牌前面空開
-  for (const [z, y, sag] of [[ZF - 0.02, 3.1, 0.05], [0, 3.36, 0.12], [ZB + 0.12, 3.1, 0.05]]) for (let i = 0; i < nc; i++) { const n = Math.round((cx[i + 1] - cx[i]) / 0.3), p = wire(a, F, [cx[i], y, z], [cx[i + 1], y, z], n, sag, 0); for (let j = 0; j < n; j++) if (z > -1 || Math.min(Math.abs(p[j][0] - sx), Math.abs(p[j][0] + sx)) > 1.5) bunting(s, F, [p[j], p[j + 1]], 0.4, 0.3, [art.flag[(i + j) % 2]]); }
+  for (const [z, y, sag] of [[ZF - 0.02, 3.1, 0.05], [0, 3.36, 0.12], [ZB + 0.12, 3.1, 0.05]]) for (let i = 0; i < nc; i++) { const n = Math.round((cx[i + 1] - cx[i]) / 0.3), p = wire(a, F, [cx[i], y, z], [cx[i + 1], y, z], n, sag, 0); for (let j = 0; j < n; j++) if (z > -1 || Math.min(Math.abs(p[j][0] - sx), Math.abs(p[j][0] + sx)) > 1.5) kit.flags.string([F.p(...p[j]), F.p(...p[j + 1])], { cols: ['#d8322a,#ffffff,#1f56b0,#ffffff,#f4c51f,#d8322a', '#1f56b0,#f4c51f,#d8322a,#ffffff,#1f56b0,#f4c51f'], drop: 0.3, from: i + j }); }
   for (const z of [1.25, -1.15]) for (let i = 0; i < nc; i++) { const p = wire(a, F, [cx[i], 3.3, z], [cx[i + 1], 3.3, z], 4, 0.22, 0.008); for (let j = 1; j < 4; j++) bulb(a, F, p[j][0], p[j][1] - 0.07, z, 0.06); }
 
   // ---------------------------------------------------------------- 圓桌＋四個固定的磚紅圓凳

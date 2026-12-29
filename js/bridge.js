@@ -335,17 +335,17 @@ export function buildBridge(scene, world, bridge, concrete) {
     const near = S.filter((p) => p.s < 100 && Math.hypot(p.x - c[0], p.z - c[1]) < 13.5), a = near[0].s, b = near[near.length - 1].s;
     for (let k = 0; k < 9; k++) {
       const p = bridge.at(lerp(a, b, k / 8)), dx = p.x - c[0], dz = p.z - c[1], l = Math.hypot(dx, dz), ex = dx / l, ez = dz / l;
-      const q = (r, y, d, w) => [[-w, -d], [w, -d], [w, d], [-w, d]].map(([s, o]) => [c[0] + ex * (r + o) - ez * s, y, c[1] + ez * (r + o) + ex * s]).reverse();
+      const q = (r, y, d, w) => [[-w, -d], [w, -d], [w, d], [-w, d]].map(([s, o]) => [c[0] + ex * (r + o) - ez * s, y, c[1] + ez * (r + o) + ex * s]);
       K.prism(q(2.4, 0.2, 0.95, 0.3), q(l - 0.2, p.y - 1.25, 0.6, 0.42), conc, false, true);
     }
     const p = bridge.at(12); A.tube([[p.x, -4, p.z], [p.x, p.y - 1.4, p.z]], 0.42, 10, rust, [1, 0, 0]);
     const q = bridge.at(L - 27), g = TR.h(q.x, q.z), w = (y, k) => [[-1, -0.4], [1, -0.4], [1, 0.4], [-1, 0.4]].map(([s, o]) => [q.x + q.nx * s * k + q.tx * o, y, q.z + q.nz * s * k + q.tz * o]);
-    K.prism(w(g - 1.5, 0.6).reverse(), w(q.y - 1.0, 1.5).reverse(), conc); for (const [i, j] of [[0, 1], [1, 2], [2, 3], [3, 0]]) { const e = w(0, 1), a = e[i], b = e[j]; world.addSeg(a[0], a[2], b[0], b[2], false, -9, q.y - 1.5); } // 只擋橋下的人
+    K.prism(w(g - 1.5, 0.6), w(q.y - 1.0, 1.5), conc); for (const [i, j] of [[0, 1], [1, 2], [2, 3], [3, 0]]) { const e = w(0, 1), a = e[i], b = e[j]; world.addSeg(a[0], a[2], b[0], b[2], false, -9, q.y - 1.5); } // 只擋橋下的人
     // 北端的橋台：最後幾公尺底下是實心的
     let prev = null;
     for (let s = L - 9; s <= L + 0.01; s += 1.5) {
       const e = bridge.at(s), row = [-1, 1].map((k) => { const x = off(e, k * (H + 0.02), -0.2); return [x, [x[0], Math.min(TR.h(x[0], x[2]) - 0.6, x[1] - 0.1), x[2]]]; });
-      if (prev) { K.quad(prev[1][1], row[1][1], row[1][0], prev[1][0], conc); K.quad(row[0][1], prev[0][1], prev[0][0], row[0][0], conc); }
+      if (prev) { K.quad(prev[1][1], row[1][1], row[1][0], prev[1][0], conc); K.quad(row[0][1], prev[0][1], prev[0][0], row[0][0], conc); for (const i of [0, 1]) world.addSeg(prev[i][0][0], prev[i][0][2], row[i][0][0], row[i][0][2], false, -2, e.y - 0.6); } // 兩側也擋：裡面是空心的，不能走進去
       else { K.quad(row[1][1], row[0][1], row[0][0], row[1][0], conc); world.addSeg(row[0][0][0], row[0][0][2], row[1][0][0], row[1][0][2], false, -2, e.y - 1.0); }
       prev = row;
     }

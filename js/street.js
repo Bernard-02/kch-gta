@@ -51,6 +51,7 @@ export function planStreets(scene, world, D, o) {
   function pot0(x, z, y, k, big = 1) {
     const F = new Frame(x, z, 1, 0, 0, 1), B = pr(x, z), n = 7, r0 = 0.13 * big, r1 = 0.2 * big, h = 0.32 * big, col = k % 3 ? TERRA : C('#5d6f73');
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, b = ((i + 1) / n) * 6.2832, p = (t, r, yy) => F.p(-Math.cos(t) * r, yy, Math.sin(t) * r); B.quad(p(a, r0, y), p(b, r0, y), p(b, r1, y + h), p(a, r1, y + h), null, col, [0.6, 0.6, 1, 1]); }
+    { const q = (i) => { const t = (i % n) / n * 6.2832; return F.p(-Math.cos(t) * r1 * 0.96, y + h - 0.025, Math.sin(t) * r1 * 0.96); }; for (const i of [1, 3, 5]) B.quad(q(0), q(i), q(i + 1), q(i + 2), null, C('#3b2c20'), null, [0, 1, 0]); }   // 盆口的土（不然從上面看進去是空的）
     shrub(x, z, y + h, 0.72 * big, 0.68 * big, k, k % 5 === 0);
     world.addCircle(x, z, 0.2 * big);
   }
@@ -104,6 +105,12 @@ export function planStreets(scene, world, D, o) {
     else if ((k >>> 5) % 100 < 42) { const [x, z] = at(w * 0.5, 0.4); if (free(x, z, 0.6)) cabinet(x, z, F.tx, F.tz); }
     if ((k >>> 19) % 100 < 46) for (let i = 0; i < 1 + (k >>> 23) % 3; i++) { const [x, z] = at(0.62 + i * 0.5, 0.42); if (free(x, z, 0.2)) pot(x, z, 0, k + i, 1 + ((k >>> i) & 1) * 0.25); }
     if ((k >>> 21) % 100 < 40) { const [x, z] = at(0.6, -1.85); pot(x, z, 0.14, k, 1.1, bayY); } // 騎樓裡：擺在這一間的地板上
+  }
+
+  // 指定位置的摩托車（build_map.py 的 BIKES：張和興那一棟四周，照街景擺）：[東, 北, 車頭方向（度，北 = 0、東 = 90）, 第幾種顏色]
+  for (const [e, n, hd, c] of D.bikes || []) {
+    const x = e, z = -n, r = hd * Math.PI / 180, yaw = Math.atan2(Math.sin(r), -Math.cos(r)), sc = SCOOTER_COLORS[c % SCOOTER_COLORS.length];
+    bikes.push({ kind: 'scooter', x, z, h: yaw, c: sc, color: sc.paint, ids: [-0.66, -0.22, 0.22, 0.66].map((o) => world.addCircle(x + Math.sin(yaw) * o, z + Math.cos(yaw) * o, 0.27)), taken: false });
   }
 
   // ---------- 路邊：護柱、花槽、交通牌 ----------

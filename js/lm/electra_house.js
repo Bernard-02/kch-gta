@@ -5,7 +5,7 @@
 // 參考：/home/claude/refs/landmarks/electra_house_sv1.jpg（驗收角度）、sv2（東面、字）、sv3（北端坡道）、saujana_sv1.jpg（空拍，屋頂）
 //
 // 平面直接用遊戲座標 [東, 北]。高度、塔樓的位置是用三張街景的相機交會出來的：裙樓 11.2 公尺、塔樓 27 公尺（筆記寫的 16／34 跟照片對不起來）。
-import { C, paint, shade, wall, panel, fan, rod, cyl, partUV, PARTS, Frame } from '../lmkit.js';
+import { inside, C, paint, shade, wall, panel, fan, rod, cyl, partUV, PARTS, Frame } from '../lmkit.js';
 const THREE = window.THREE;
 
 // ---------------------------------------------------------------- 立體字：[字寬, 筆畫…]，筆畫 = [半個粗細, 點…]，格子高 1
@@ -63,7 +63,7 @@ export default function build(site, kit) {
   const body = off([[-766.22, -82.78], [-754.03, -86.56], V[2], V[3], R4, R5, R6, R8, V[8]], -BIN), OPEN = 7; // 第 7 邊是坡道接上屋頂停車場的缺口
   const e = body.map((p, i) => E(p, body[(i + 1) % body.length]));
   // 牆頂那幾條：白、深色線、粉紫寬帶、白、深褐壓頂
-  e.forEach(({ G, w }, i) => { if (i !== OPEN) face(P, G, 0, w, i > 2 && i < 7 ? YB : BC, CP, i > 2 && i < 7 ? ply : white); });
+  e.forEach(({ G, w }, i) => { if (i !== OPEN) { const y0 = i > 2 && i < 7 ? YB : BC; face(P, G, 0, w, y0, CP, i > 2 && i < 7 ? ply : white); if (i > 2 && i < 7) inside(P, G, 0, w, y0, CP, 0.15, ply, 0.7); } });
   ring(P, body, DK, DK + 0.36, 0.12, brownP, [OPEN]); ring(P, body, MV0, MV1, 0.07, mauve, [OPEN]); ring(P, body, CP, CP + 0.32, 0.18, mauveD, [OPEN], 'fd'); ring(P, body, CP + 0.32, TOP, 0.38, brownP, [OPEN], 'ftd');
   ring(P, body, SF, BC, 0.14, mauve, [3, 4, 5, 6, OPEN]);
   const inn = off(body, -0.35); body.forEach((p, i) => { if (i === OPEN) return; const j = (i + 1) % body.length, g = E(inn[j], inn[i]); fan(P, [W3(p, TOP), W3(body[j], TOP), W3(inn[j], TOP), W3(inn[i], TOP)], brownP); face(P, g.G, 0, g.w, DECK, TOP, white, 0, 0.85); });

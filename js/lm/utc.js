@@ -5,7 +5,7 @@
 // 參考：/home/claude/refs/landmarks/utc_sv1.jpg（驗收角度）、utc_sat.jpg、wisma_hasil_sv2.jpg
 // 平面直接用資料座標 [東, 北] 寫（q() 轉成場地的局部座標）。N(s, d)：沿 Jalan Bukit Mata 那條斜邊從東北角往西 s 公尺、往裡 d 公尺。
 // 地勢：東北角是 0，往西、往南爬到 +6；西、南兩面的下半截埋在坡裡，牆腳都往地下多做 1 公尺。
-import { C, paint, shade, panel, fan, rod, curtainUV, Frame } from '../lmkit.js';
+import { inside, C, paint, shade, panel, fan, rod, curtainUV, Frame } from '../lmkit.js';
 const THREE = window.THREE;
 
 export default function build(site, kit) {
@@ -57,10 +57,10 @@ export default function build(site, kit) {
     const b = PK[i + 1], { G, w } = E(a, b), m = Math.round(w / BAY[i]), under = i === 4, ls = LV.slice(FRM[i], under ? 2 : 4), i2 = E(IN[i], IN[i + 1]);
     ls.forEach((yf, k) => {
       const lo = under && k === 0 ? yf + 0.1 : yf + BU, y0 = yf - BD, open = k ? ls[k - 1] : null; // 照片裡東北段下面那一道只有樓板、沒有欄板
-      face(P, G, 0, w, y0, lo, conc); lid(RM[i], RM[i + 1], b, a, lo, conc, 1.05);
+      face(P, G, 0, w, y0, lo, conc); inside(P, G, 0, w, y0, lo, 0.18, conc, 0.7); lid(RM[i], RM[i + 1], b, a, lo, conc, 1.05);
       lid(b, a, IN[i], IN[i + 1], y0, soffit, 0.62);
       if (yf < DK) lid(a, b, IN[i + 1], IN[i], yf, caveF, 0.8);
-      else { const r = E(RM[i + 1], RM[i]); face(P, r.G, 0, r.w, yf, lo, conc, 0, 0.8); }
+      { const r = E(RM[i + 1], RM[i]); face(P, r.G, 0, r.w, yf, lo, conc, 0, 0.8); }
       if (open !== null) { face(P, i2.G, 0, i2.w, open, y0, cave); for (let c = 0; c <= m; c++) { const x = Math.min(w - 0.3, Math.max(0.3, w * c / m)); G.box(P, x - 0.26, x + 0.26, open, y0, -1.0, -0.45, concD, 'flr', 3); } }
     });
     const bt = ls[0] - BD;
@@ -191,13 +191,13 @@ export default function build(site, kit) {
     G.box(P, 0, wU, 15.1, 15.35, 0, 0.3, white, 'ftd', 3); G.box(P, 0, w, 11.05, 11.35, 0, 0.3, white, 'ftd', 3); G.box(P, 0, w, 8.3, 8.52, 0, 0.3, white, 'ftd', 3);
     face(P, G, 0, w, 15.3, HB, slateD, -0.1); wallAt(P, a(W1, nG - 0.5), a(W0, nG - 0.5), 11.35, HB, alu, 0.8); wallAt(P, a(W1), a(W1, nG - 0.5), 11.35, HB, alu, 0.8); lid(a(W1), a(W0), a(W0, nG - 0.5), a(W1, nG - 0.5), 11.35, white);
     // 側牆、南牆、屋頂
-    wallAt(P, a(W0), a(W0, S0), YB, HB, alu, 0.85); wallAt(P, a(W0, S0), a(x1, S0), DK, HB, conc, 0.8); wallAt(P, a(x1, S0), a(x1, MS), DK, HB, conc, 0.8);
+    { const e = wallAt(P, a(W0), a(W0, S0), YB, HB, alu, 0.85); inside(P, e.G, 0, e.w, YB, HB, 0.15, alu, 0.6); } wallAt(P, a(W0, S0), a(x1, S0), DK, HB, conc, 0.8); wallAt(P, a(x1, S0), a(x1, MS), DK, HB, conc, 0.8);
     const RO = [[x1, -344.05], [306.75, -344.05], [306.6, S0 - 0.5], [x1 + 0.1, S0 - 0.5]]; slab(P, RO, HB, HT, alu, { top: false, under: 0.55 }); flat(A, RO, HT, C('#a2a4a5'));
     // 底下
     lid(a(W0), a(x1), a(x1, nR), a(W0, nR), 8.3, soffit, 0.7); wallAt(P, a(x1, nR), a(W0, nR), YB, 8.3, C('#4a4240')); G.box(P, 0, w, YB, 3.9, -0.5, -0.2, aluD, 'ft', 3); lid(a(x1, nG - 0.45), a(W0, nG - 0.45), a(W0, nR), a(x1, nR), 3.6, caveF, 0.8);
     const cs = ['#d9822b', '#5b4a9b', '#3f73c4', '#a23a3a', '#e0b13a', '#6d5aa8'].map(C); for (let k = 0; k < 14; k++) { const x = 1 + (w - 2) * k / 13; G.box(k % 2 ? P : np, x - 0.11, x + 0.11, 4.2 + 0.6 * rnd(k, 3), 7.5 - 0.7 * rnd(k, 6), -0.75, -0.55, cs[(k * 5) % 6], 'flr', 3); }
     for (let k = 0; k < 5; k++) { const x = 2.4 + (w - 3.2) * k / 4; G.box(P, x - 0.25, x + 0.25, 3.6, 8.3, -1.8, -1.3, conc, 'flr', 3); }
-    wallAt(P, a(W0 - 0.5, nR - 1), [W0 - 0.5, PK[0][1]], YB, DK, conc, 0.85); // 停車層東端的封牆
+    wallAt(P, a(W0 - 0.5, nR - 1), [W0 - 0.5, PK[0][1]], YB, DK, conc, 0.85); wallAt(P, [W0 - 0.6, PK[0][1]], a(W0 - 0.6, nR - 1), YB, DK, conc, 0.6); // 停車層東端的封牆，兩面（從停車層裡看得到背面）
   }
 
   // ================================================================ 屋頂的美食中心

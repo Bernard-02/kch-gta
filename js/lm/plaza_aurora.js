@@ -116,7 +116,7 @@ export default function build(site, kit) {
     for (const [p, q, west2] of [[[X1, ZG + 1.2], [X1, BK], true], [[X0, BK], [X0, ZG + 1.2], false]]) {
       const s = edge(p, q), M = s.G; plain(M, 0, s.w, LO, wy[0][0], white); plain(M, 0, s.w, wy[0][1], wy[1][0], white); plain(M, 0, s.w, wy[1][1], PB, white); for (const [a, b] of wy) { M.box(P, 0, s.w, b, b, -0.3, 0, white, 'd'); M.box(P, 0, s.w, a, a, -0.3, 0, white, 't'); }
       const cs = west2 ? [[0.5, 4.3], [5.0, 8.8], [9.5, 12.2]] : [[1, 4.8], [5.6, 9.4], [10.2, 14], [14.8, s.w - 0.5]]; let x = 0;
-      for (const [a, b] of [...cs, [s.w, s.w]]) { for (const [y0, y1] of wy) { M.box(P, x, a, y0, y1, -0.3, 0, white, 'f' + (west2 || x > 0 ? 'l' : '') + (!west2 || a < s.w ? 'r' : '')); if (b > a) panel(K, M, a, b, y0, y1, -0.28, [0, 0.3, 3, 1], west2 ? (y0 < 3 ? greenD : green) : glassC, 1); } x = b; }
+      for (const [a, b] of [...cs, [s.w, s.w]]) { for (const [y0, y1] of wy) { M.box(P, x, a, y0, y1, -0.3, 0, white, (y0 < 3 ? 'fb' : 'f') + (west2 || x > 0 ? 'l' : '') + (!west2 || a < s.w ? 'r' : '')); if (b > a) panel(K, M, a, b, y0, y1, -0.28, [0, 0.3, 3, 1], west2 ? (y0 < 3 ? greenD : green) : glassC, 1); } x = b; }
       if (west2) { panel(GL, M, 14.6, 16.6, 0, 2.6, 0.03, null, dark); panel(GL, M, 13.4, 15.2, 6.7, 7.2, 0.03, null, dark); panel(GL, M, 16.2, 17.8, 6.7, 7.2, 0.03, null, dark); }
       site.seg(...p, ...q, undefined, undefined, F);
     }
@@ -134,7 +134,7 @@ export default function build(site, kit) {
     // 台階西邊的欄杆（隔開車道）、旗桿（素面旗）
     const r = (x, z0, y0, z1, y1) => { for (const h of [0.55, 1.0]) rod(n, F.p(x, y0 + h, z0), F.p(x, y1 + h, z1), 0.028, 0.028, steel, { seg: 4 }); const m = Math.max(1, Math.round(Math.abs(z1 - z0) / 1.6)); for (let i = 0; i <= m; i++) { const t = i / m, zc = z0 + (z1 - z0) * t, yc = y0 + (y1 - y0) * t; rod(n, F.p(x, yc, zc), F.p(x, yc + 1.0, zc), 0.028, 0.028, steel, { seg: 4 }); } };
     r(SX1 - 0.06, ZC + 0.1, FH, SZ, FH); r(SX1 - 0.06, SZ, FH, SZ + TR * 5, 0.12); site.seg(SX1, ZG, SX1, SZ + TR * 5, undefined, undefined, F); site.seg(SX0, SZ, SX0, SZ + TR * 5, undefined, undefined, F); site.seg(E + 0.85, ZG + 1.2, E + 0.85, SZ, undefined, undefined, F);
-    [[18.5, '#2f4c9c'], [25.5, '#d8b92c'], [32.5, '#c03a40']].forEach(([x, c]) => { const z = SZ + TR * 4.4; cyl(n, F, x, z, 0.05, 0.04, 0, 4.7, steel, { seg: 6, m: 0 }); const cl = paint(c, 1.35), q = [[0.06, 2.6, 0], [0.62, 2.75, 0.14], [0.62, 4.45, 0.14], [0.06, 4.55, 0]].map(([a, y, d]) => F.p(x + a, y, z + d)); fan(np, q, cl); fan(np, q.slice().reverse(), cl, 0.75); site.post(x, z, 0.08, F); });
+    [[18.5, '#2f4c9c'], [25.5, '#d8b92c'], [32.5, '#c03a40']].forEach(([x, c]) => { const z = SZ + TR * 4.4; cyl(n, F, x, z, 0.05, 0.04, 0, 4.7, steel, { seg: 6, m: 0 }); kit.flags.add({ at: F.p(x, 0, z), dir: [0, 1, 0], len: 4.7, top: 0.1, h: 0.8, w: 1.45, art: c, pole: false }); site.post(x, z, 0.08, F); });
   }
   { // 橄欖綠花台：矮牆圍著一叢一叢的綠，前緣立體字
     const X0 = 4.6, X1 = 14.4, Z0 = SZ, Z1 = 11.5, H = 1.5; F.box(P, X0, X1, LO, H, Z1 - 0.3, Z1, olive, 'bt'); F.box(P, X0, X0 + 0.25, LO, H, Z0, Z1, olive, 'lt'); F.box(P, X1 - 0.25, X1, LO, H, Z0, Z1, olive, 'rt'); F.box(P, X0 - 0.15, X1 + 0.15, LO, 0.4, Z1, Z1 + 0.9, olive, 'flrt', 3, 1.12);

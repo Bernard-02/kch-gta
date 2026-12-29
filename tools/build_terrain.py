@@ -21,6 +21,7 @@
      用兩條線（W = 擋土牆、F = 後巷的牆）隔開：window()。立面（牆）由 js/lm/wawasan.js 照兩邊的高度差蓋。
   9. 希爾頓後面、壽山亭停車場那一塊（FINE；使用者 2026-12-28 晚上：「hilton那邊往下坡，右手邊應該是一個壽山亭停車場，跟一些比較高大的樹」）用 5 公尺的細格子：
      停車場是平的，南邊的 Jalan Bukit Mata 從比它高六公尺的地方繞下來，中間是長滿大樹的陡坡，北邊是一座小土丘：siew_san_teng()。
+ 10. 北岸（第 36 版）：沿路量到的九個點＋環景、空拍估的點（NORTH_ALT、CTRLN36），做法跟南岸一樣：north_field()。旗桿廣場、州議會前面的河岸各有一塊 2.5 公尺的細格子：dataran()、dun_front()。
 輸出：js/data/terrain.json = { x0, y0, step, nx, ny, h: [公分的整數, 一列一列（北往上：第 j 列是 y0 + j·step）], win: {…見 window()} }
       座標是資料座標（東, 北）。格子點高度是 0 的地方就是平地。
 
@@ -32,6 +33,7 @@ import cv2
 from scipy import ndimage as ndi
 from shapely.geometry import Polygon, Point, LineString
 from shapely.prepared import prep
+from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STEP = 20.0                                   # 遊戲用的格子
@@ -50,12 +52,12 @@ FLAT = [
 # 州議會（北岸）：蓋在河邊一座草丘上，草坡一路斜到水邊（使用者 2026-12-27 給的正面照）。SRTM 在這裡量到 +6（2000 年量的，州議會 2009 年才蓋好），
 # 照片裡丘頂比水面高十公尺上下。丘頂整平在 8 公尺、半徑 90 公尺（模型的平台、字牆、樓梯都在這個範圍裡），再往外 30 公尺斜下去接回原本的高度
 # ——朝河那一側剛好斜到河岸前面。
-DUN_PAD = (8.0, 90.0, 30.0)
+DUN_PAD = (8.0, 90.0, 30.0)                   # 朝河那一面第 36 版起另外照同心圓做（dun_front()：看台、平台、深灰斜面）
 # 整平的場地（地標蓋在一塊平地上，周圍的坡接過來）：名稱（kuching.json 的 buildings[].n，或 '#編號'）→（高度, 外擴幾公尺, 再往外幾公尺慢慢接回原本的高度）。
 # 外擴至少要一格的對角線那麼長（PADM）：外框碰到的每一格的四個角都要是同一個高度，外框裡面才會完全平。
 PADM = STEP * 1.45
 PADS = {
-    'Fort Margherita': (6.2, PADM, 25.0),             # 瑪格麗塔堡在小山頭上
+    'Fort Margherita': (8.2, PADM, 25.0),             # 瑪格麗塔堡在小山頭上（比旗桿廣場高 2.4 公尺：2024 年的環景裡古堡的地面跟鏡頭齊平）
     "St. Thomas' Cathedral": (2.5, PADM, 25.0),       # 主教座堂的院子比老城區高兩、三公尺（McDougall 路口 +3、Wawasan 西口 +2）
     'Sheraton Kuching Hotel': (0.0, PADM, 30.0),
     'Tua Pek Kong Temple': (0.0, PADM, 20.0),
@@ -73,7 +75,7 @@ PADS['SK St. Mary (M)'] = PADS['#3017'] = (1.0, PADM, 12.0)   # 聖瑪麗小學�
 PADS['#3014'] = (4.5, 10.0, 26.0)     # 婆羅洲文化博物館蓋在五公尺高的草坡平台上
 PAD_POLYS = [
     ([(-482, 430), (-394, 430), (-394, 466), (-482, 466)], (7.0, 12.0, 45.0)),       # 總督府在北岸的草坡上
-    ([(332, -223), (321, -229), (355, -298), (367, -292)], (0.0, 14.0, 26.0)),        # Wisma Bukit Mata 朝大路的騎樓
+    ([(327.3, -221), (316.3, -227), (350.3, -296), (362.3, -290)], (0.0, 14.0, 26.0)),        # Wisma Bukit Mata 朝大路的騎樓
     ([(302, -182), (234, -167), (228, -194.5), (296, -209.5)], (0.0, 14.0, 14.0)),    # Riverside Majestic 的門廳
 ]
 # 挖進山坡裡的建築：地面最高只到這裡（多邊形, 最高, 外擴, 接回去的距離）——希爾頓的裙樓屋頂（10 公尺高，有泳池、球場）不能被後面的山埋掉，正面的門廳（1.7）要露出來
@@ -292,6 +294,162 @@ def siew_san_teng(D, base):
     return {'box': list(FINE_BM), 'x0': x0, 'y0': y0, 'step': st, 'nx': len(X), 'ny': len(Y), 'h': [int(round(c * 100)) for row in Z for c in row]}
 
 
+# Riverside Majestic 前面（第 36 版）：架高的停車平台（比馬路高約 0.95 公尺）、東西兩頭的斜坡、酒店前庭；平台白牆下面是比人行道低 1.9 公尺的通道，半地下的店開在那裡。
+# 三張格子：S = 平台、前庭、東邊的停車場；P = 低的通道；N = 人行道（0）。分界線＝majestic.json 的 wall、pit，立面由 js/lm/majestic_front.js 蓋。
+# 高度是街景反算的：平台欄杆腳 +0.95～1.15、主樓東北角的地面 +0.85、停車場最裡面的牆腳 +0.7、通道 −1.9。
+MAJ_BOX = (200.0, -240.0, 340.0, -140.0)
+
+
+def majestic(D, base):
+    M = D['maj']; x0, y0, x1, y1 = MAJ_BOX
+    ramp = lambda t: np.clip(t, 0, 1)   # noqa: E731
+    X, Y = np.arange(x0, x1 + 1, 4.0), np.arange(y0, y1 + 1, 4.0); GX, GY = np.meshgrid(X, Y); A = base(GX, GY)
+    K = LineString([(301.4, -180), (301.6, -188), (306, -191.2), (312.5, -195), (320, -196), (327, -201.2), (335.3, -210.8), (340, -219.6), (346, -232)])
+    d = np.array([[K.distance(Point(x, y)) for x in X] for y in Y])
+    def side(L, P):                             # 帶正負的距離：折線行進方向的右手邊為正
+        ln = LineString(L); out = np.zeros_like(GX)
+        for j in range(len(Y)):
+            for i in range(len(X)):
+                p = Point(X[i], Y[j]); s = ln.project(p); a, b = ln.interpolate(max(0, s - 0.5)), ln.interpolate(s + 0.5)
+                c = (b.x - a.x) * (Y[j] - a.y) - (b.y - a.y) * (X[i] - a.x); out[j, i] = -math.copysign(ln.distance(p), c)
+        return out
+    e_isle = side([(320, -187), (306, -193.2), (292, -199.6), (276, -207)], None)          # 北邊（平台車道）為正
+    e_pl = side([(296, -224), (301.2, -218.7), (309.4, -207.8), (313.2, -197.6), (314, -190)], None)      # 右手邊＝東南（停車場）為正
+    deck = 1.1 * ramp((d - 2.5) / 10.5); court = 1.0 * ramp((d - 4) / 15); lot = 0.8 * ramp((d - 4) / 36)
+    k = smoothstep((e_isle + 2) / 4); h = deck * k + court * (1 - k)
+    k = smoothstep((e_pl + 2.5) / 4.5); h = h * (1 - k) + lot * k
+    h = np.where(GX < 278, 1.1, h) * ramp((GX - 208) / 22)
+    h = np.where((side([(301.4, -140)] + list(K.coords)[1:], None) < 0) & (GX > 296) | (d < 2.5) & (GX > 296), 0, h)      # 馬路、路緣那一側是平的
+    ysouth = np.array([[-226.0 if x > 236 else -212.0 for x in X] for y in Y]); w = 1 - smoothstep((GY - ysouth) / 15)     # 大樓底下慢慢接回原本的坡（看不到）
+    w = np.where(GX >= 284, 1 - smoothstep((GY + 240) / 11), w)
+    h = h * (1 - w) + A * w
+    kx = smoothstep((GX - x0) / 8); h = h * kx + A * (1 - kx)
+    north = np.array([[y > np.interp(x, [q[0] for q in M['kerb']], [q[1] for q in M['kerb']]) + 6 for x in X] for y in Y]); h = np.where(north & (GX > 208), 0, h)
+    h[0, :] = A[0, :]; h[-1, :] = A[-1, :]; h[:, 0] = A[:, 0]; h[:, -1] = A[:, -1]
+    PX, PY = np.arange(260.0, 303, 2.0), np.arange(-194.0, -165, 2.0)
+    hp = np.array([[-1.9 * ramp((298.0 - x) / 11.0) for x in PX] for y in PY])
+    N = np.zeros((2, 2))
+    cm = lambda Z: [int(round(c * 100)) for row in Z for c in row]   # noqa: E731
+    sheets = [{'x0': x0, 'y0': y0, 'step': 4.0, 'nx': len(X), 'ny': len(Y), 'h': cm(h)}, {'x0': 260.0, 'y0': -194.0, 'step': 2.0, 'nx': len(PX), 'ny': len(PY), 'h': cm(hp)}, {'x0': x0, 'y0': y0, 'step': 140.0, 'nx': 2, 'ny': 2, 'h': cm(N)}]
+    W, Q = M['wall'], M['pit']; at = lambda L, x: float(np.interp(x, [q[0] for q in L], [q[1] for q in L]))   # noqa: E731
+    xs = sorted({x0, x1, *(q[0] for q in W), *(q[0] for q in Q)}); slabs = []
+    for a, b in zip(xs, xs[1:]):
+        m = (a + b) / 2; L, ks = [[y0, y0]], [0]; e = 1e-6
+        if W[0][0] < m < W[-1][0]:
+            L.append([round(at(W, a), 3), round(at(W, b), 3)])
+            if Q[0][0] < m < Q[-1][0]: ks.append(1); L.append([round(at(Q, a + e), 3), round(at(Q, b - e), 3)])
+            ks.append(2)
+        slabs.append([a, b, L + [[y1, y1]], ks])
+    return {'box': list(MAJ_BOX), 'sheets': sheets, 'slabs': slabs}
+
+
+# ---------------------------------------------------------------- 北岸（第 36 版）
+# 沿路讀到的海拔（Google 地球，整數公尺，老城區 = 0）：以前的門檻＋七五折把這座山壓低了三分之一（東 9、北 327 真的是 +16，舊版 8.6）。
+NORTH_ALT = [((-31, 234), 15), ((-73, 137), 6), ((34, 292), 16), ((52, 254), 16), ((67, 240), 15), ((95, 239), 14), ((-3, 355), 16), ((-14, 414), 16), ((9, 327), 16)]
+# 路以外的地方照環景、空拍估的：旗桿廣場（古堡的地面跟廣場上 2.2 公尺高的鏡頭齊平 → 高 2.4 公尺左右）、廣場南邊的草坡、樹林
+CTRLN36 = [((-102, 67), 5.8), ((-90, 80), 6.1), ((-60, 90), 6.9), ((-40, 102), 7.5), ((-82, 114), 5.9), ((-110, 108), 5.5), ((-60, 64), 7.0), ((-36, 72), 7.8), ((0, 95), 8.2), ((0, 50), 6.0), ((-60, 32), 3.4), ((0, 20), 2.6),
+           ((-125, 101), 5.4), ((-44, 158), 9.6), ((-96, 160), 7.4), ((-60, 200), 11.5), ((40, 100), 6.0), ((60, 60), 3.6), ((107, 199), 9.5), ((147, 158), 5.0)]
+
+
+def north_field(srtm_grid, TX, TY):
+    from scipy.interpolate import RegularGridInterpolator
+    srtm = RegularGridInterpolator((TY, TX), srtm_grid, bounds_error=False, fill_value=0.0)
+    prior = lambda X, Y: np.maximum(0.0, srtm(np.stack([Y, X], -1)) - 1.6)  # noqa: E731  北岸沒有高樓：SRTM 扣掉樹冠的一公尺多就是地面
+    pts = [(x, y, z) for (x, y), z in NORTH_ALT + CTRLN36]
+    f = gp_fit(pts, prior)
+    print('北岸量測點（SRTM 推的 → 量到的）', ' '.join(f'{float(prior(np.array([x]), np.array([y]))[0]):.1f}→{z}' for (x, y), z in NORTH_ALT))
+    return lambda X, Y: soft(np.maximum(0.0, f(X, Y)))
+
+
+def grid_of(box, st):
+    X, Y = np.arange(box[0], box[2] + 0.1, st), np.arange(box[1], box[3] + 0.1, st)
+    GX, GY = np.meshgrid(X, Y)
+    return X, Y, GX, GY
+
+
+def fine_out(box, st, X, Y, GX, GY, Z, A, edge=10.0, zero=None):
+    """四邊慢慢接回外面那張大格子"""
+    e = np.minimum(np.minimum(GX - box[0], box[2] - GX), np.minimum(GY - box[1], box[3] - GY))
+    k = 1 - smoothstep(e / edge)
+    Z = Z * (1 - k) + A * k
+    if zero is not None: Z = np.where(zero, 0.0, Z)
+    Z[Z < 0.03] = 0
+    return {'box': list(box), 'x0': box[0], 'y0': box[1], 'step': st, 'nx': len(X), 'ny': len(Y), 'h': [int(round(c * 100)) for row in Z for c in row]}
+
+
+def dataran(D, base, water):
+    """大旗桿的廣場（Dataran Ibu Pertiwi）：東 -180～-20、北 40～140。廣場沿著走道往古堡緩緩升高，南邊看台後面的草地高 1.6 公尺，西邊、南邊斜到河岸"""
+    import north_bank as nb
+    box, st = (-180.0, 40.0, -20.0, 140.0), 2.5
+    X, Y, GX, GY = grid_of(box, st)
+    A = base(GX, GY)
+    dist = lambda g: np.array([[g.distance(Point(x, y)) for x in X] for y in Y])  # noqa: E731
+    db = dist(water)
+    s = (GX - nb.FLAG[0]) * nb.AU[0] + (GY - nb.FLAG[1]) * nb.AU[1]
+    plane = 5.8 + 0.026 * np.clip(s, -6, 95)
+    Z = plane * smoothstep((db - 14.0) / 30.0)
+    # 往東、往北離廣場遠了就照大格子
+    core = Polygon([(-104, 60), (-86, 62), (-60, 62), (-40, 74), (-28, 104), (-40, 114), (-84, 118), (-124, 107), (-122, 92), (-112, 74)])
+    w = 1 - smoothstep((dist(core) - 6) / 34)
+    w = np.where(GX < -96, np.maximum(w, 1 - smoothstep((GY - 104) / 30)), w)
+    Z = A * (1 - w) + Z * w
+    # 廣場：平的一片
+    flat = unary_union([Polygon(nb.LEAF).buffer(0), Point(nb.FLAG).buffer(8.5), LineString([nb.AX0, nb.AX1]).buffer(2), Polygon([(-101, 74), (-92, 77), (-78, 90), (-64, 91), (-44, 104), (-42, 108), (-82, 112), (-108, 105), (-114, 96)])])
+    k = 1 - smoothstep((dist(flat) - 1.0) / 8.0)
+    Z = Z * (1 - k) + plane * k
+    # 看台後面的草地高起來：看台外緣（TOUT）的南邊
+    out = LineString(nb.TOUT)
+    tiers = Polygon(nb.TIN + nb.TOUT[::-1])
+    TX_, TY_ = np.array([q[0] for q in nb.TOUT]), np.array([q[1] for q in nb.TOUT])
+    south = GY < np.interp(GX, TX_, TY_)
+    d = dist(out)
+    sd = np.where(south, d, -d)                                   # 外緣往外為正
+    n_ = [out.project(Point(x, y), normalized=True) for y in Y for x in X]
+    f_ = np.array(n_).reshape(GX.shape)                         # 沿著看台走到哪裡：兩頭慢慢收到地面（跟 ibu_pertiwi.js 的 ez 一樣）
+    ends = smoothstep(np.minimum(f_, 1 - f_) / 0.24)
+    rise = np.clip((sd + 2.2) / 2.4, 0, 1) * (1 - smoothstep((sd - 3) / 17.0))
+    Z = Z + nb.TIER_N * nb.TIER_H * rise * ends
+    # 水階和兩側樓梯：一道平平的斜面
+    a, b = nb.CAS
+    L = math.dist(a, b); ux, uy = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+    q = (GX - a[0]) * ux + (GY - a[1]) * uy
+    t = np.abs(-(GX - a[0]) * uy + (GY - a[1]) * ux)
+    lin = nb.CAS_Z[0] + (nb.CAS_Z[1] - nb.CAS_Z[0]) * np.clip(q / L, 0, 1)
+    k = (1 - smoothstep((t - nb.CAS_W / 2 - 1.0) / 6.0)) * (1 - smoothstep((-q - 8) / 5)) * (1 - smoothstep((q - L - 4) / 8))
+    Z = Z * (1 - k) + lin * k
+    # 北邊的平台步道
+    # 河邊紅瓦大屋：平的
+    h = nb.HALL; hu = h['u']; hn = (-hu[1], hu[0])
+    e = lambda p, r: (h['c'][0] + hu[0] * p + hn[0] * r, h['c'][1] + hu[1] * p + hn[1] * r)  # noqa: E731
+    g = Polygon([e(-h['l'] / 2 - 2.8, -h['d'] / 2 - 4), e(h['l'] / 2 + 2.8, -h['d'] / 2 - 4), e(h['l'] / 2 + 2.8, h['d'] / 2 + 2.6), e(-h['l'] / 2 - 2.8, h['d'] / 2 + 2.6)])
+    k = 1 - smoothstep((dist(g) - 1.0) / 7.0)
+    Z = Z * (1 - k) + 0.12 * k
+    # 往古堡的車道（-85,126）→（-135,109）：路的左右同高
+    return fine_out(box, st, X, Y, GX, GY, Z, A, 10.0, db < 3.2)
+
+
+def dun_front(D, base, water):
+    """州議會前面的河岸廣場：東 -320～-180、北 80～220。照同心圓：丘頂 +8 → 看台 → 平台 +5.2 → 深灰的斜面 → 河邊步道 0"""
+    import north_bank as nb
+    box, st = (-320.0, 80.0, -180.0, 220.0), 2.5
+    X, Y, GX, GY = grid_of(box, st)
+    A = base(GX, GY)
+    db = np.array([[water.distance(Point(x, y)) for x in X] for y in Y])
+    dx, dy = GX - nb.DUN[0], GY - nb.DUN[1]
+    r, brg = np.hypot(dx, dy), np.degrees(np.arctan2(dx, dy)) % 360
+    R, Zs = nb.DR, nb.DZ
+    t_ = np.clip((r - 88) / 38.0, 0, 1)
+    lawn = Zs['top'] * (0.45 * (1 - smoothstep(t_)) + 0.55 * (1 - t_)) * smoothstep((db - 7.0) / 9.0)
+    lawn = np.where(r < 86, Zs['top'], lawn)
+    front = np.interp(r, [R['step0'], R['step1'] - 3.0, R['top'] - 0.2, R['foot'] - 2.9], [Zs['top'], Zs['terrace'], Zs['terrace'], 0.0])   # 斜面是 dun_front.js 蓋的一片真的平面，地面藏在它底下半公尺
+    off = np.maximum(nb.DB0 - brg, brg - nb.DB1)                          # 離斜面那一段幾度
+    w = 1 - smoothstep((off - 3.0) / 3.2)                                 # 兩端的樓梯（3 度內）底下也照斜面
+    Z = lawn * (1 - w) + front * w
+    far = smoothstep((r - 128) / 6) * (off > 7)
+    Z = np.where(off > 7, Z * (1 - far) + np.minimum(A, 1.0) * far * smoothstep((db - 7) / 12), Z)
+    return fine_out(box, st, X, Y, GX, GY, Z, A, 8.0, db < 3.2)
+
+
 def main(path, debug=None):
     D = json.load(open(path, encoding='utf-8'))
     S = json.load(open(os.path.join(HERE, 'data', 'srtm_kuching.json')))
@@ -343,6 +501,11 @@ def main(path, debug=None):
     field, fpts, prior = south_field(fine, TX, TY)
     sel = TY < 100
     h[sel] = field(TX[None, :], TY[sel][:, None])
+    # 北岸：照量到的高度（第 36 版）；南岸在北座標 100 以上的只有西邊河岸那一小片，是平的
+    pnorth = prep(north)
+    isn = np.array([[pnorth.contains(Point(x, y)) for x in TX] for y in TY])
+    nf = north_field(fine, TX, TY)(TX[None, :], TY[:, None])
+    h = np.where(isn, nf, h)
     # 確定是平的地方
     flats = [(Polygon(poly), bl) for poly, bl in FLAT]
     dun = D.get('special', {}).get('dun')
@@ -416,7 +579,8 @@ def main(path, debug=None):
         a, b, c, d = H0[j, i], H0[j, i + 1], H0[j + 1, i], H0[j + 1, i + 1]
         return np.where(u >= v, a + (b - a) * u + (d - b) * v, a + (d - c) * u + (c - a) * v)
     out['win'] = window(D, base, fpts, prior)
-    out['fine'] = [siew_san_teng(D, base)]
+    sys.path.insert(0, HERE)
+    out['fine'] = [siew_san_teng(D, base)] + ([majestic(D, base)] if D.get('maj') else []) + [dataran(D, base, water), dun_front(D, base, water)]
     dst = os.path.join(os.path.dirname(os.path.abspath(path)), 'terrain.json')
     json.dump(out, open(dst, 'w'), separators=(',', ':'))
     nz = int((h > 0).sum())

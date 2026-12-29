@@ -19,8 +19,8 @@ export default function build(site, kit) {
       const m = lower.length >> 1, c = (lower[m - 1].cx + lower[m].cx) / 2;
       lower.splice(m - 1, 2, { x0: c - 2.3, x1: c + 2.3, y0: 0.14, y1: 4.55, arch: true, cx: c, gate: true });
     }
-    wall(P, G, 0, w, 0, H1, lower, white, { k, depth: 0.45, seg: 9 });
-    wall(P, G, 0, w, H1, PAR, upper, white, { k, depth: 0.45, seg: 9 });
+    wall(P, G, 0, w, 0, H1, lower, white, { k, depth: 0.45, seg: 9, back: 0.6 * k });   // back：走進拱廊裡往外看的那一面
+    wall(P, G, 0, w, H1, PAR, upper, white, { k, depth: 0.45, seg: 9, back: 0.6 * k });
     band(P, G, -0.12, w + 0.12, H1 - 0.12, 0.24, 0.14, white, 'ftd', k);
     band(P, G, -0.2, w + 0.2, H2, 0.22, 0.24, white, 'ftd', k);
     crenels(nw, G, 0, w, PAR, white, { w: 0.5, gap: 0.42, h: 0.42, t: 0.3, corner: true });

@@ -1,5 +1,5 @@
 // 海唇街（Jalan Main Bazaar）分隔島上的東西（使用者 2026-12-28：「路其實都有分割島的…且分隔島上幫我放花盆，以及路燈，還有紅路燈，以及黃色的減速帶」）：
-// 大黑花盆（琴葉榕、黃蟬、變葉木、龍舌蘭、小柏樹）、灰色 T 字雙臂路燈和燈桿之間的電線、直式布旗、西端的路名牌和「靠左走」圓牌。
+// 大黑花盆（琴葉榕、黃蟬、變葉木、龍舌蘭、小柏樹）、灰色 T 字雙臂路燈和燈桿之間的電線、西端的路名牌和「靠左走」圓牌。
 // 分隔島、路面、減速帶、斑馬線、紅綠燈在 tools/build_map.py（BAZ_W、BAZ_E）、build_marks.py、js/signals.js；這裡只擺島上的東西。
 // 位置、尺寸照 Google 街景 2024-09／2026-01 量的（/home/claude/refs/v35/NOTES_MB.md 的 B2～B4）。座標是資料座標 [東, 北]，會先拉回分隔島的中心線上。
 import { C, Frame, rod, fan, shade, WHITE, PARTS, partUV, cyl, box, lathe, panel } from '../lmkit.js';
@@ -13,8 +13,8 @@ const POTS = [
   [-329.2, -51.4, 'f'], [-321.3, -57.4, 'c'], [-314.5, -62.4, 'f'], [-306.2, -68.2, 'a'], [-300.5, -72.5, 'f'], [-294.1, -77.2, 'p'], [-285.9, -83, 'f'], [-276.2, -90.2, 'f'], [-271.7, -93.5, 'c'], [-262.7, -98.7, 'g'],
   [-243.8, -111, 'g'], [-238, -114.5, 'y'], [-230.7, -119.1, 'b'], [-223.3, -125, 'y'], [-214.3, -129.5, 'y'], [-206.5, -133.5, 'b'], [-198, -137.5, 'a'], [-191.4, -140.7, 'y'], [-179.3, -147.1, 'y'], [-170.9, -150.5, 'b'], [-161.6, -154.5, 'y'],
 ];
-// 路燈 [東, 北, 有沒有布旗]
-const LAMPS = [[-426.8, 16.2, 0], [-395.5, -5, 1], [-367, -25, 0], [-337.2, -46.2, 0], [-309.5, -65.8, 0], [-279.6, -87, 1], [-249.7, -107.5, 1], [-220.2, -126.3, 1], [-185.3, -143.9, 0], [-153, -158, 1]];
+// 路燈 [東, 北]（燈桿上不掛旗：使用者 2026-12-29「路燈不會加上那個旗幟，可以拿掉」）
+const LAMPS = [[-426.8, 16.2], [-395.5, -5], [-367, -25], [-337.2, -46.2], [-309.5, -65.8], [-279.6, -87], [-249.7, -107.5], [-220.2, -126.3], [-185.3, -143.9], [-153, -158]];
 
 // 地面高度、一格一格的容器：每個東西都放進它自己那一格，離得遠的才不會一起畫
 export function ground(kit) {
@@ -76,9 +76,9 @@ export default function build(site, kit) {
   };
   POTS.forEach(([x, y, k], i) => pot(x, y, k, i));
 
-  // ================================================================ T 字路燈、電線、布旗
+  // ================================================================ T 字路燈、電線
   const steel = C('#8b9095'), headC = C('#4b4f54'), glow = C('#fff1c2'), wire = C('#1c1c1e'), HL = 10.3;
-  const tops = LAMPS.map(([x0, y0, flag], id) => {
+  const tops = LAMPS.map(([x0, y0]) => {
     const [x, y, a] = snap(x0, y0), F = at(x, y), g = lv(x, y) + H0, Q = K(x, y, 'prop'), n = N(x, y, 'prop'), S = new Frame(x, -y, Math.cos(a), -Math.sin(a), Math.sin(a), Math.cos(a));   // S：+x 沿著島、+z 橫過馬路
     S.box(n, -0.2, 0.2, g, g + 0.03, -0.2, 0.2, shade(steel, 0.8), 'fblrt', 0); for (const [u, v] of [[-0.15, -0.15], [0.15, -0.15], [0.15, 0.15], [-0.15, 0.15]]) S.box(n, u - 0.02, u + 0.02, g + 0.03, g + 0.09, v - 0.02, v + 0.02, headC, 'fblrt', 0);
     cyl(Q, F, 0, 0, 0.105, 0.05, g, g + HL, steel, { seg: 8, m: 0 }); S.box(n, -0.075, 0.075, g + 0.6, g + 1.05, 0.085, 0.115, shade(steel, 0.86), 'flrtd', 0);
@@ -87,16 +87,6 @@ export default function build(site, kit) {
       const z0 = 0.45, z1 = 1.15; S.box(Q, -0.15, 0.15, g + HL + 0.02, g + HL + 0.1, s > 0 ? z0 : -z1, s > 0 ? z1 : -z0, headC, 'fblrt', 0); S.box(Q, -0.12, 0.12, g + HL, g + HL + 0.022, s > 0 ? z0 + 0.12 : -z1 + 0.05, s > 0 ? z1 - 0.05 : -z0 - 0.12, glow, 'fblrd', 0);
     }
     ball(Q, F, 0, g + HL + 0.03, 0, 0.07, 0.07, 0.07, steel, 6, 4);
-    if (flag) {   // 直式布旗：白底、一塊彩色（內容自己配的，不是照抄活動海報）
-      const c1 = ['#c23b3b', '#1f7a5a', '#2b5fa3'][id % 3], uv = kit.art(0.8 * 90, 2.2 * 90, (gx, W, H) => {
-        gx.fillStyle = '#f3efe4'; gx.fillRect(0, 0, W, H); gx.fillStyle = c1; gx.fillRect(0, H * 0.62, W, H * 0.38); gx.fillStyle = '#e2b13c'; for (let i = 0; i < 6; i++) { gx.beginPath(); gx.moveTo(W * i / 6, H * 0.62); gx.lineTo(W * (i + 0.5) / 6, H * 0.55); gx.lineTo(W * (i + 1) / 6, H * 0.62); gx.fill(); }
-        gx.textAlign = 'center'; gx.textBaseline = 'middle'; gx.fillStyle = c1; gx.font = `800 ${W * 0.27}px "Barlow Condensed", "Arial Narrow", sans-serif`; gx.fillText('SELAMAT', W / 2, H * 0.2); gx.fillText('DATANG', W / 2, H * 0.31); gx.fillStyle = '#fff'; gx.font = `700 ${W * 0.25}px "Barlow Condensed", "Arial Narrow", sans-serif`; gx.fillText('KUCHING', W / 2, H * 0.82);
-      });
-      const A = S, sg = N(x, y, 'lsign'), x0 = 0.14, x1 = 0.94, y0 = g + 2.8, y1 = g + 5; for (const h of [y0 - 0.02, y1]) S.box(n, 0, x1 + 0.03, h, h + 0.035, -0.02, 0.02, headC, 'fblrtd', 0);
-      // 布稍微鼓起來：切成四條
-      for (let i = 0; i < 4; i++) { const h0 = y0 + (y1 - y0) * i / 4, h1 = y0 + (y1 - y0) * (i + 1) / 4, b0 = 0.09 * Math.sin(Math.PI * i / 4), b1 = 0.09 * Math.sin(Math.PI * (i + 1) / 4), v0 = uv[1] + (uv[3] - uv[1]) * i / 4, v1 = uv[1] + (uv[3] - uv[1]) * (i + 1) / 4;
-        fan(sg, [A.p(x0, h0, b0), A.p(x1, h0, b0), A.p(x1, h1, b1), A.p(x0, h1, b1)], WHITE, 1, [[uv[0], v0], [uv[2], v0], [uv[2], v1], [uv[0], v1]]); fan(sg, [A.p(x1, h0, b0 - 0.012), A.p(x0, h0, b0 - 0.012), A.p(x0, h1, b1 - 0.012), A.p(x1, h1, b1 - 0.012)], WHITE, 0.9, [[uv[0], v0], [uv[2], v0], [uv[2], v1], [uv[0], v1]]); }
-    }
     w.addCircle(x, -y, 0.2); return [x, g + 7.9, -y];
   });
   for (let i = 0; i < tops.length - 1; i++) {   // 燈桿之間的電線，中間垂下來

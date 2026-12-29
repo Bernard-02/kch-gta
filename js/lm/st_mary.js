@@ -6,7 +6,7 @@
 //
 // 平面座標（全檔都用這個，不是場地的局部座標）：原點 = 外框頂點 7（西北角），x 沿長邊往東北（0～55）、z 往東南（0～56.4，朝馬路那一側）。
 // 玩家走得到的範圍只到 y = −392（大約橘色屋頂那棟的南牆），前院那一面只當背景看。
-import { C, paint, shade, panel, fan, rod, Frame } from '../lmkit.js';
+import { C, paint, shade, panel, fan, sheet, rod, Frame } from '../lmkit.js';
 
 export default function build(site, kit) {
   const P = site.K('lwall'), Q = site.K('prop'), A = site.K('awn'), S = site.K('lsign');
@@ -56,7 +56,7 @@ export default function build(site, kit) {
     face(P, G, a, b, LO, 0.14, conc); G.box(P, a, b, 0.14, 0.14, -dp, 0, conc, 't'); face(P, G, a, b, 0.14, yN(Z0 + dp) - 0.1, grey, -dp, 0.72);
     G.box(P, a, b, 3.15, 3.45, -dp, 0, white, 'ftd', 3, 0.95); face(P, G, a, b, 3.45, 4.35, grey, -0.02, 0.98); G.box(P, a, b, 5.8, top, -0.1, 0, white, 'fd', 3, 0.95);
     const m = 9; for (let i = 0; i <= m; i++) { const x = a + (b - a) * i / m, c = Math.min(b - 0.2, Math.max(a + 0.2, x)); G.box(P, c - 0.17, c + 0.17, 0.14, 5.8, -0.36, 0.03, white, 'flr', 3, 0.95); if (i === m) continue; const w = (b - a) / m; for (const y of [0.14, 3.45]) { panel(Q, G, x + 0.4, x + 1.35, y, y + 2.15, 0.04 - dp, null, C(i % 2 ? '#54718f' : '#41546b')); panel(Q, G, x + 1.7, x + w - 0.35, y + 0.95, y + 2.2, 0.04 - dp, null, dark); for (let k = 0; k < 3; k++) { const p = x + 1.76 + (w - 2.17) * k / 3; panel(n, G, p, p + (w - 2.17) / 3 - 0.06, y + 1.0, y + 2.15, 0.06 - dp, null, glass); } } }
-    for (const [x, s] of [[a, 1], [b, -1]]) fan(P, (s > 0 ? [[-dp, 0.14], [0, 0.14], [0, 6.4], [-dp, 6.4]] : [[0, 0.14], [-dp, 0.14], [-dp, 6.4], [0, 6.4]]).map(([z, y]) => G.p(x, y, z)), white, 0.7);
+    for (const [x, s] of [[a, 1], [b, -1]]) sheet(P, (s > 0 ? [[-dp, 0.14], [0, 0.14], [0, 6.4], [-dp, 6.4]] : [[0, 0.14], [-dp, 0.14], [-dp, 6.4], [0, 6.4]]).map(([z, y]) => G.p(x, y, z)), white, 0.7, null, 0.12, 1);
     fan(A, [[X(48.6), 3.5, 1.7], [X(41), 3.5, 1.7], [X(41), 4.1, 0.02], [X(48.6), 4.1, 0.02]].map((p) => G.p(...p)), tinD); // 一片小雨披
     // 南面（背對前翼）：素牆＋一排窗
     const f = E([X0, Z1], [X1, Z1]); face(P, f.G, 0, f.w, LO, yS(Z1) - 0.04, white, 0, 0.95); for (let i = 0; i < 12; i++) { const x = 3.5 + i * 3.5; panel(Q, f.G, x - 1.2, x + 1.2, 6.7, 7.7, 0.03, null, glass); }

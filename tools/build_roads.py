@@ -74,14 +74,34 @@ def polys(g):
 def main(path, debug=None):
     D = json.load(open(path))
     strips, kerbed, plain = [], [], []
+    T = D.get('tar') or {}                                    # 貓家族雕像到 Riverside Majestic：路面、分隔島直接給外框（build_map.py 的 TAR）
+    ring = lambda f: Polygon([(f[i], f[i + 1]) for i in range(0, len(f), 2)]).buffer(0)   # noqa: E731
+    tcut, tisle = unary_union([ring(q) for q in T.get('cut', [])]), unary_union([ring(q) for q in T.get('isles', [])])
     for r in D['roads']:
+        if r.get('sf'): continue
         p = r['p']
         line = LineString([(p[i], p[i + 1]) for i in range(0, len(p), 2)])
         s = line.buffer(r['w'] / 2, cap_style='round', join_style='round', quad_segs=6)
+        if not tcut.is_empty and s.intersects(tcut): s = s.difference(tcut)
         strips.append(s)
         (kerbed if (r.get('k') or r['w'] >= KERB_MIN_W) and r['t'] not in ('service', 'track') else plain).append(s)
+    if T: g = ring(T['road']); strips.append(g); kerbed.append(g)
     for q in JOIN:
         g = Polygon(q).buffer(0.6, join_style='mitre'); strips.append(g); kerbed.append(g)
+    # 窄的分隔島（build_map.py 的 MEDIANS）：兩條車道中間先填滿，最後再照中心線挖出一條等寬的島，才不會一段寬、一段窄、太窄的地方斷掉
+    med = unary_union([LineString([(m['p'][i], m['p'][i + 1]) for i in range(0, len(m['p']), 2)]).buffer(m['h'], join_style='round', quad_segs=5) for m in D.get('medians', [])])
+    for m in D.get('medians', []):
+        q = m['fill']; g = Polygon([(q[i], q[i + 1]) for i in range(0, len(q), 2)]).buffer(0); strips.append(g); kerbed.append(g)
+    tj = D.get('tj') or {'add': [], 'keep': []}      # Tun Jugah 門口（build_map.py 的 TJ_PLAN）：路面鋪到門廊的路墩前面，花槽、長島最後再挖回來
+    pt2 = lambda f: Polygon([(f[i], f[i + 1]) for i in range(0, len(f), 2)]).buffer(0)   # noqa: E731
+    keep = unary_union([pt2(q) for q in tj['keep']]) if tj['keep'] else Polygon()
+    if tj['add']: g = pt2(tj['add']); strips.append(g); kerbed.append(g)
+    MJ = D.get('maj')                                                 # Riverside Majestic 前面（第 36 版）：南側路緣照衛星圖／2026-02 街景（tools/data/majestic.json 的 kerb），以前的路窄了 2～5 公尺
+    if MJ:
+        MAJ_FRONT_ADD = [(205, -153)] + MJ['kerb'] + [(304, -189.4), (312.5, -195), (317, -194.9), (320, -195.6), (323.5, -198.6), (327, -201.2), (330, -203.8), (333, -207.3), (335.3, -210.8), (337, -214), (340, -219.6), (345.5, -223),
+                         (339.3, -204.2), (328.8, -193.7), (317.7, -185.2), (310.8, -179.8), (293, -167.9), (269, -160.5), (245.5, -155.8), (214.7, -151.4)]
+        MAJ_FRONT_WALK = Polygon(MJ['kerb'] + MJ['wall'][::-1]).buffer(0)
+        g = Polygon(MAJ_FRONT_ADD).buffer(0); strips.append(g); kerbed.append(g)
     from shapely.geometry import box as _box
     bld = [Polygon([(b['p'][i], b['p'][i + 1]) for i in range(0, len(b['p']), 2)]).buffer(0) for b in D['buildings']]
     for name, bx, side, far in WIDEN:
@@ -117,7 +137,9 @@ def main(path, debug=None):
     surface = unary_union([surface] + fills).buffer(0.02).buffer(-0.02)
     cut0 = Polygon(CUT[0]).buffer(-0.45).buffer(0.45)
     surface = surface.difference(unary_union([cut0] + [Polygon(q).buffer(-0.45).buffer(0.45).difference(unary_union(kerbed)) for q in CUT[1:]]))
-    surface = surface.difference(Polygon(STONE_ISLE).buffer(-0.35).buffer(0.35))
+    surface = surface.difference(Polygon(STONE_ISLE).buffer(-0.35).buffer(0.35)).difference(med).difference(tisle).difference(keep)
+    if MJ:
+        surface = surface.difference(unary_union([MAJ_FRONT_WALK, Polygon(MJ['isle']).buffer(0)]))
     full = surface
     # 5. 車走的地面比人行道低一階，不能伸到建築底下（不然牆腳會懸空 15 公分）：扣掉建築（外推 25 公分）和北岸的甘榜屋。
     def unflat(f):
@@ -136,6 +158,8 @@ def main(path, debug=None):
                         + [house(h).buffer(0.25, join_style='mitre') for h in D.get('houses', [])])
     surface = clean(surface.difference(solid))
     lots = clean(unary_union([Polygon(unflat(q)).buffer(0) for q in D.get('parking', [])]).difference(solid)) if D.get('parking') else Polygon()
+    if MJ:
+        lots = lots.difference(unary_union([MAJ_FRONT_WALK, Polygon(MJ['isle']).buffer(0)]))
     V = clean(unary_union([surface, lots])).simplify(0.05)          # 車走的地面（這個外框就是立面站的位置）
     surface = V.intersection(surface.buffer(0.03))                    # 路面和停車場都用 V 的邊界點，立面、路面、遮罩才會對得剛剛好
     lot_only = V.difference(surface.buffer(-0.06))                    # 停車場往路面底下多伸 6 公分：兩塊中間不能留縫（會透出下面的地磚）
@@ -159,7 +183,7 @@ def main(path, debug=None):
     extra = full.difference(R)
     npieces, farea = len([g for g in polys(extra) if g.area > 0.35]), extra.area
     # 4. 路緣石
-    K = unary_union(kerbed).difference(cut0)
+    K = unary_union(kerbed).difference(cut0).difference(med).difference(tisle).difference(keep)
     Kf = unary_union([K.buffer(SLIVER).buffer(-SLIVER)] + [f for f in fills if f.distance(K) < 0.5])
     Kf = Kf.intersection(surface.buffer(0.01)).union(K)
     Kf = Kf.buffer(0.02).buffer(-0.02)
@@ -192,6 +216,7 @@ def main(path, debug=None):
     # 其餘是素面的水泥邊。太短的路緣石（不到 2.5 公尺）併進水泥邊，夾在兩段路緣石中間的一小段水泥邊（不到 0.8 公尺）併進路緣石。
     from shapely.geometry.polygon import orient
     zone = unary_union([LineString([(k[i], k[i + 1]) for i in range(0, len(k), 2)]) for k in kerbs]).buffer(0.22) if kerbs else None
+    if zone is not None and T.get('ramps'): zone = zone.difference(unary_union([Point(x, y).buffer(r) for x, y, r in T['ramps']]))      # 行人穿越線的兩頭不放黑白路墩（素面的邊走得上去、不用跳）
     from shapely.prepared import prep
     pz = prep(zone) if zone is not None else None
     stone, lips = [], []

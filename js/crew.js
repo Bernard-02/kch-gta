@@ -21,7 +21,7 @@ const PAINT = {
   shops: makeShopAtlas, signs: makeSignAtlas, realSigns: makeRealSignAtlas, curtain: curtainTexture, decals: MT.decals, shade: MT.shade,
 };
 // 只有離起點遠的地方才用到的：進遊戲以後才畫
-const LATER = { hedge: MT.hedge, court: MT.courtSlab, wave: MT.waveSetts, greyBrick: MT.greyBrick, slate: MT.slate, octa: MT.octagon, rose: MT.roseTile, paver: MT.paver };
+const LATER = { hedge: MT.hedge, crazy: MT.crazy, court: MT.courtSlab, wave: MT.waveSetts, greyBrick: MT.greyBrick, slate: MT.slate, octa: MT.octagon, rose: MT.roseTile, paver: MT.paver };
 
 // ============================================================ 工人這邊
 // 起點附近的做完先停著，等遊戲的第一格畫出來（crew.go）才繼續做其他的：核心少的機器才不會搶

@@ -245,6 +245,9 @@ const inPoly = (poly, x, y) => { let c = false; for (let i = 0, j = poly.length 
 
 export function createLandmarks(world, env) {
   const kit = createKit(world, env);
+  // 自己登記了「踩得到的高度」（world.addGround）的地標：畫面那邊要照這份清單再跑一次它的 build（不收幾何），才拿得到那幾個函數（js/stage.js）
+  kit.grounds = [];
+  const ground0 = world.addGround, mine = (who, f) => { world.addGround = (g) => { if (!kit.grounds.includes(who)) kit.grounds.push(who); ground0(g); }; try { return f(); } finally { world.addGround = ground0; } };
   // 地勢：地標都是照「地面在 y = 0」蓋的，蓋完整棟抬到場地的高度（kit.baseY；碰撞的高度範圍、走得上去的地板也照它）。
   // 建築：坐在外框上最低的那一點（高的那一側埋進坡裡；坡腳的幾個地標在 tools/build_terrain.py 的 PADS 整平過，所以大多是 0）。
   // 不是建築的（雕像、州議會）：中心點的高度。
@@ -260,7 +263,7 @@ export function createLandmarks(world, env) {
       const L = (b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id];
       if (!L) return false;
       const site = kit.site(b, poly, L.face); (world.lmSites = world.lmSites || {})[b.id] = site.F;
-      raised(L.at ? TR.h(L.at[0], -L.at[1]) : TR && TR.top > 0 ? TR.minMax(poly, 2)[L.high ? 1 : 0] : 0, () => L.build(site, kit)); // at：坐在這一點（門口）的高度；high：坐在最高的那一點（自己有台基的涼亭）
+      raised(L.at ? TR.h(L.at[0], -L.at[1]) : TR && TR.top > 0 ? TR.minMax(poly, 2)[L.high ? 1 : 0] : 0, () => mine({ id: b.id }, () => L.build(site, kit))); // at：坐在這一點（門口）的高度；high：坐在最高的那一點（自己有台基的涼亭）
       if (L.keep && world.addKeepOut) {
         const [kx0, kx1, kz0, kz1] = L.keep, q = [[kx0, kz0], [kx1, kz0], [kx1, kz1], [kx0, kz1]].map(([x, z]) => { const p = site.F.p(x, 0, z); return [p[0], p[2]]; });
         world.addKeepOut((x, z, r = 0) => inPoly(q, x, z) || (r > 0 && q.some((c, i) => { const d = q[(i + 1) % 4], ex = d[0] - c[0], ez = d[1] - c[1], t = Math.max(0, Math.min(1, ((x - c[0]) * ex + (z - c[1]) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - c[0] - ex * t, z - c[1] - ez * t) < r; })));
@@ -277,7 +280,7 @@ export function createLandmarks(world, env) {
       if (!P) return false;
       const h = P.size / 2;
       const site = kit.site({ n: kind, id: 0, k: 'prop', lv: 1 }, [[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h]], face || P.face);
-      raised(TR ? TR.h(x, -y) : 0, () => P.build(site, kit));
+      raised(TR ? TR.h(x, -y) : 0, () => mine({ kind, x, y, face }, () => P.build(site, kit)));
       if (P.keep && world.addKeepOut) world.addKeepOut((px, pz, r = 0) => Math.hypot(px - x, pz + y) < P.keep + r);
       return true;
     },

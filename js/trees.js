@@ -4,6 +4,7 @@
 const THREE = window.THREE;
 import { json, texture } from './asset.js';
 
+export const TRUNK = [0.3, 0.45, 0.25]; // 樹幹的碰撞半徑（× 縮放）：三種樹
 const NEAR = 44, NEAR_BAND = 3.5, MID = 105, MID_BAND = 9; // 公尺
 const NEAR_TRIS = 100000, MID_TRIS = 95000;                 // 四周（不只畫面內）最多用掉的三角形，超過就把界線拉近
 
@@ -203,7 +204,7 @@ export function treeGeometry(data, name, lod) {
 // paved(x, z)：這裡是不是鋪面（要不要樹穴）
 export async function buildTrees(scene, world, trees, { hash, addCircle, paved, ready }) {
   const data = await (ready || loadTrees()), t0 = performance.now(), { head } = data;
-  const M = treeMaterials(data), BASE = [0.3, 0.45, 0.25]; // 碰撞半徑（× 縮放）
+  const M = treeMaterials(data), BASE = TRUNK;
   const kinds = [0, 1, 2].map((k) => head.trees.map((t, i) => (t.kind === k ? i : -1)).filter((i) => i >= 0));
   const items = trees.map(([x, y, kind, s, vi], i) => { // vi：指定同一種樹裡的第幾個造型（不給就照編號亂數挑）
     const h = hash(i * 7 + kind), v = kinds[kind][(vi === undefined ? hash(i * 31 + 5) : vi) % kinds[kind].length], t = head.trees[v], z = -y, rot = (h % 628) / 100;

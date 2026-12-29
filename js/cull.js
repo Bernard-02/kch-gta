@@ -13,33 +13,48 @@ const RINGS = [5, 9, 14, 20, 28, 38, 50, 65, 85, 110, 145, 190, 250, 330, 440, 6
 const LEAF = 1800, SMALL = 48, ROOT = 384;     // 一塊最多幾面、最小切到幾公尺、最外層一格幾公尺
 const GAP0 = 2400 * 3;// 兩段中間隔著不到這麼多（索引數）的看不到的東西就連起來一次畫
 
+// 切塊（純計算，背景工人也用同一份）：p 頂點、ix 索引 → { index: 照位置排好的索引, items: 每一塊從第幾個索引開始、幾個、方框 }
+export function cutPieces(p, ix) {
+  const n = ix.length / 3, cx = new Float32Array(n), cz = new Float32Array(n);
+  for (let t = 0; t < n; t++) { const a = ix[t * 3] * 3, b = ix[t * 3 + 1] * 3, c = ix[t * 3 + 2] * 3; cx[t] = (p[a] + p[b] + p[c]) / 3; cz[t] = (p[a + 2] + p[b + 2] + p[c + 2]) / 3; }
+  const leaves = [], rec = (list, x, z, s) => {
+    if (list.length <= LEAF || s <= SMALL) { leaves.push(list); return; }
+    const h = s / 2, q = [[], [], [], []];
+    for (const t of list) q[(cx[t] >= x + h ? 1 : 0) + (cz[t] >= z + h ? 2 : 0)].push(t);
+    q.forEach((l, k) => { if (l.length) rec(l, x + (k & 1 ? h : 0), z + (k & 2 ? h : 0), h); });
+  };
+  const roots = new Map();
+  for (let t = 0; t < n; t++) { const i = Math.floor(cx[t] / ROOT), j = Math.floor(cz[t] / ROOT), k = i * 4096 + j; let r = roots.get(k); if (!r) roots.set(k, (r = { i, j, l: [] })); r.l.push(t); }
+  for (const r of roots.values()) rec(r.l, r.i * ROOT, r.j * ROOT, ROOT);
+  const out = new ix.constructor(ix.length); let w = 0;
+  const box = (list) => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (const t of list) for (let k = 0; k < 3; k++) { const v = ix[t * 3 + k] * 3, x = p[v], y = p[v + 1], z = p[v + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } return [x0, x1, y0, y1, z0, z1]; };
+  const items = leaves.map((list) => { const start = w; for (const t of list) { out[w++] = ix[t * 3]; out[w++] = ix[t * 3 + 1]; out[w++] = ix[t * 3 + 2]; } const bb = box(list); return { start, count: w - start, x0: bb[0], x1: bb[1], y0: bb[2], y1: bb[3], z0: bb[4], z1: bb[5], v: true, far: false, s: false }; });
+  return { index: out, items };
+}
+
 export function createCuller(world) {
   const items = [], src = [], occ = [], cull = { enabled: true, gap: GAP0, items, src, occ, dirty: true, stat: { pieces: 0, view: 0, hidden: 0, shown: 0, runs: 0 } };
   const table = new Float32Array(NR * BINS), dMax = new Float32Array(BINS), dMin = new Float32Array(BINS), stamp = new Int32Array(BINS); let tick = 0;
   const planes = new Float64Array(24), pm = new THREE.Matrix4(), last = new THREE.Matrix4(), fr = new THREE.Frustum(), dir = new THREE.Vector3();
   const eye = { x: 0, y: 0, z: 0 }, at = { x: 1e9, y: 0, z: 1e9, dx: 0, dy: 0, dz: 0 };
 
-  // ---------- 切塊 ----------
+  // ---------- 登記 ----------
   // 把一個不會動的網格切開、登記。o.max：離鏡頭多遠就不畫（小東西用）
   cull.add = (mesh, o = {}) => {
-    const g = mesh.geometry, p = g.attributes.position.array, ix = g.index && g.index.array;
+    const g = mesh.geometry, ix = g.index && g.index.array;
     if (!ix) return;
-    const n = ix.length / 3, cx = new Float32Array(n), cz = new Float32Array(n);
-    for (let t = 0; t < n; t++) { const a = ix[t * 3] * 3, b = ix[t * 3 + 1] * 3, c = ix[t * 3 + 2] * 3; cx[t] = (p[a] + p[b] + p[c]) / 3; cz[t] = (p[a + 2] + p[b + 2] + p[c + 2]) / 3; }
-    const leaves = [], rec = (list, x, z, s) => {
-      if (list.length <= LEAF || s <= SMALL) { leaves.push(list); return; }
-      const h = s / 2, q = [[], [], [], []];
-      for (const t of list) q[(cx[t] >= x + h ? 1 : 0) + (cz[t] >= z + h ? 2 : 0)].push(t);
-      q.forEach((l, k) => { if (l.length) rec(l, x + (k & 1 ? h : 0), z + (k & 2 ? h : 0), h); });
-    };
-    const roots = new Map();
-    for (let t = 0; t < n; t++) { const i = Math.floor(cx[t] / ROOT), j = Math.floor(cz[t] / ROOT), k = i * 4096 + j; let r = roots.get(k); if (!r) roots.set(k, (r = { i, j, l: [] })); r.l.push(t); }
-    for (const r of roots.values()) rec(r.l, r.i * ROOT, r.j * ROOT, ROOT);
-    const out = new ix.constructor(ix.length); let w = 0;
-    const box = (list) => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (const t of list) for (let k = 0; k < 3; k++) { const v = ix[t * 3 + k] * 3, x = p[v], y = p[v + 1], z = p[v + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } return [x0, x1, y0, y1, z0, z1]; };
-    const made = leaves.map((list) => { const start = w; for (const t of list) { out[w++] = ix[t * 3]; out[w++] = ix[t * 3 + 1]; out[w++] = ix[t * 3 + 2]; } const bb = box(list); return { start, count: w - start, x0: bb[0], x1: bb[1], y0: bb[2], y1: bb[3], z0: bb[4], z1: bb[5], v: true, far: false, s: false }; });
-    const S = { mesh, parent: mesh.parent, attrs: g.attributes, index: new THREE.BufferAttribute(out, 1), max: o.max || 0, cast: mesh.castShadow, pool: [], items: made, runs: [], n: 0, sruns: [], sn: 0 };
-    items.push(...made); src.push(S); slot(S, 0);
+    add2(ready(mesh, cutPieces(g.attributes.position.array, ix), o));
+  };
+  // 切好的一個網格 → 登記用的那一筆（還沒加進去畫）。背景補建的先做好、傳上顯示卡，再用 swap 一次換上去
+  const ready = cull.ready = (mesh, cut, o = {}) => ({ mesh, parent: o.parent || mesh.parent, attrs: mesh.geometry.attributes, index: new THREE.BufferAttribute(cut.index, 1), max: o.max || 0, cast: mesh.castShadow, pool: [], items: cut.items, runs: [], n: 0, sruns: [], sn: 0 });
+  const add2 = (S) => { for (const i of S.items) items.push(i); src.push(S); slot(S, 0); };
+  // 一次換一批：拿掉 out（登記過的那幾筆）、放進 list；blocks：擋得住視線的房子整份換掉。網格自己由呼叫的人整組（Group）加進、移出場景
+  cull.swap = (out, list, blocks) => {
+    const gone = new Set(out), keep = src.filter((S) => !gone.has(S)); src.length = items.length = 0;
+    for (const S of keep) { src.push(S); for (const i of S.items) items.push(i); }
+    for (const S of list) add2(S);
+    if (blocks) { occ.length = 0; for (const b of blocks) occ.push(b); }
+    cull.dirty = true;
   };
   // 第 k 段用的網格（要幾段就開幾個，用過的留著）
   const slot = (S, k) => {

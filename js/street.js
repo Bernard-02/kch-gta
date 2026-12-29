@@ -1,5 +1,6 @@
 // 街道家具：護柱、花槽、路邊停放的摩托車、交通牌、配電箱、人孔蓋、水溝蓋、導盲磚、車底的陰影。
 // 位置都由固定種子決定，每次載入一樣。
+// 分兩半（見 world.js 的 createWorld）：planStreets 決定擺哪裡、蓋不會動的（背景工人裡跑）；putStreets 把可以騎走的摩托車、車底的影子放進畫面。
 import { canvasTexture } from './util.js';
 import { Batch } from './world.js';
 import { Frame, lift } from './shophouse.js';
@@ -10,7 +11,7 @@ const THREE = window.THREE;
 const C = (h) => new THREE.Color(h);
 const W1 = { r: 1, g: 1, b: 1 }, UP = [0, 1, 0];
 
-export function dressStreets(scene, world, D, o) {
+export function planStreets(scene, world, D, o) {
   const { shops, unflat, decalTex, shadeTex, mats, pave, layer, add, hash } = o;
   const fine = shops.fine, core = shops.core, HX = D.hx, HZ = D.hy;
   // 貼在地上的東西分兩包：人行道上的（walk）和馬路、停車場上的（road，比人行道低一階，world.flatLvl 問得到）。兩包用不同的模板測試畫（見 world.js 的 layer）。
@@ -169,12 +170,24 @@ export function dressStreets(scene, world, D, o) {
 
   // 路邊的汽車原本只有車頭、車尾兩個圓，人和摩托車可以從車身中間穿過去：中間補一個（開走時一起拿掉）
   for (const p of world.parked) p.ids.push(world.addCircle(p.x, p.z, 0.95));
+  world.parked.push(...bikes); // 跟路邊的汽車放在同一份清單，主程式就能一起找、一起開走（world.takeParked）
 
+  // 車底的陰影、貼地的東西（停著的車寫死在地上；能動的車每格跟著走，見 putStreets）
+  add(apron, layer(pave.map, 1.5, 0xffffff, { normalMap: pave.normalMap, roughness: 0.82 }));
+  add(decal.walk, layer(decalTex, 3.5)); add(decal.road, layer(decalTex, 3.5, 0xffffff, { sunk: true }));
+  add(shade.walk, shadeMat(world, shadeTex, false)); add(shade.road, shadeMat(world, shadeTex, true));
+}
+// 車底的陰影：乘上去的暗處。sunk = 馬路上的那一份（低一階）
+const shadeMat = (world, map, sunk) => world.groundState(new THREE.MeshBasicMaterial({ map, blending: THREE.MultiplyBlending, toneMapped: false, fog: false }), 3.6, sunk);
+
+// 放進畫面（live；js/stage.js 呼叫，停著的車換一批就重做一次）。world.parked：這一批停著的車和摩托車
+export function putStreets(scene, world, { shadeTex }, pause) {
+  const bikes = world.parked.filter((p) => p.kind === 'scooter'), once = world.once;
   // ---------- 路邊的摩托車：近的用細緻版，遠的簡化 ----------
   if (bikes.length) {
-    const paintM = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.2, side: THREE.DoubleSide }), rest = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, side: THREE.DoubleSide });
+    const [paintM, rest] = once('bikeM', () => [new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.2, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, side: THREE.DoubleSide })]);
     const sets = [1, 0].map((lod) => {
-      const g = parkedScooterGeometry(lod), n = lod ? 14 : bikes.length, out = [];
+      const g = once('bike-' + lod, () => parkedScooterGeometry(lod)), n = lod ? 14 : bikes.length, out = [];
       for (const [k, m] of [['paint', paintM], ['accent', paintM], ['rest', rest], ['basket', rest]]) {
         if (!g[k] || (k === 'basket' && !lod)) continue;
         const im = new THREE.InstancedMesh(g[k], m, n); im.frustumCulled = false; im.castShadow = lod === 1; im.receiveShadow = true; im.count = 0; im.key = k;
@@ -184,8 +197,9 @@ export function dressStreets(scene, world, D, o) {
       return out;
     });
     for (const b of bikes) { b.y = world.lvl(b.x, b.z); b.m = world.groundMatrix(new THREE.Matrix4(), b.x, b.y + 0.03, b.z, b.h); b.pc = C(b.c.paint); b.ac = C(b.c.accent || b.c.paint); } // 斜坡上車身跟著地面斜
-    world.parked.push(...bikes); // 跟路邊的汽車放在同一份清單，主程式就能一起找、一起開走（world.takeParked）
-    world.updateNear = (cx, cz) => {
+    const prev = world.updateParked;
+    world.updateParked = (cx, cz) => {
+      prev(cx, cz);
       const n = [0, 0], dist = (b) => Math.hypot(b.x - cx, b.z - cz), list = bikes.filter((b) => !b.taken && dist(b) < 130 && world.seen(b.x, b.z, 1.4, b.y + 1.5, b.y)).sort((p, q) => dist(p) - dist(q));
       for (const b of list) {
         const s = dist(b) < 32 && n[0] < 14 ? 0 : 1;
@@ -196,11 +210,9 @@ export function dressStreets(scene, world, D, o) {
     };
   }
 
-  // ---------- 車底的陰影（停著的車寫死在地上；能動的車每格跟著走） ----------
-  const shadeM = world.groundState(new THREE.MeshBasicMaterial({ map: shadeTex, blending: THREE.MultiplyBlending, toneMapped: false, fog: false }), 3.6, false);
-  const shadeR = world.groundState(new THREE.MeshBasicMaterial({ map: shadeTex, blending: THREE.MultiplyBlending, toneMapped: false, fog: false }), 3.6, true); // 馬路上的那一份
-  const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  { const u = blobGeo.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.004 + u.getX(i) * 0.492, 0.01 + u.getY(i) * 0.98); }
+  // ---------- 車底的陰影 ----------
+  const [shadeM, shadeR] = once('shadeM', () => [false, true].map((k) => shadeMat(world, shadeTex, k)));
+  const blobGeo = once('blob', () => { const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.004 + u.getX(i) * 0.492, 0.01 + u.getY(i) * 0.98); return g; });
   const mkBlob = (m) => { const b = new THREE.InstancedMesh(blobGeo, m, 600); b.frustumCulled = false; b.renderOrder = -9 + 3.6; scene.add(b); return b; };
   const blobs = { walk: mkBlob(shadeM), road: mkBlob(shadeR) }, cnt = { walk: 0, road: 0 }, parkedN = { walk: 0, road: 0 };
   // 一塊陰影：在馬路上就放進馬路那一份（低一階）
@@ -230,8 +242,4 @@ export function dressStreets(scene, world, D, o) {
     if (movers && movers[0] && movers[0].r === 0.3) setBlob(movers[0].x, movers[0].z, 0, 0.85, 0.85);
     for (const k of ['walk', 'road']) { blobs[k].count = cnt[k]; blobs[k].instanceMatrix.needsUpdate = true; }
   };
-
-  add(apron, layer(pave.map, 1.5, 0xffffff, { normalMap: pave.normalMap, roughness: 0.82 }));
-  add(decal.walk, layer(decalTex, 3.5)); add(decal.road, layer(decalTex, 3.5, 0xffffff, { sunk: true }));
-  add(shade.walk, shadeM); add(shade.road, shadeR);
 }

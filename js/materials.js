@@ -541,6 +541,7 @@ const CHUNK = {
 const NRM = `vec3 kN = abs(normalize(cross(dFdx(kPos), dFdy(kPos))));
         vec2 kUv = kN.y > 0.7 ? kPos.xz : vec2(kN.x > kN.z ? kPos.z : kPos.x, kPos.y);`;
 export function weather(m, kind = 'wall', amount = 1) {
+  m.userData.weather = [kind, amount]; // 打包材質用（js/pack.js）
   m.onBeforeCompile = (s) => {
     s.uniforms.kMacro = { value: macro() };
     s.uniforms.kAmt = { value: amount };

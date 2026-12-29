@@ -137,7 +137,7 @@ export function createShophouses(world, api) {
   let inner = null; // 目前這棟樓縮進去之後的平面
   const roomFits = (p, q) => inPoly(inner, p[0], -p[2]) && inPoly(inner, q[0], -q[2]);
   const core = new Chunks(180), fine = new Chunks(70);
-  const arc = new Map(), AG = 8; // 騎樓地面的格子索引
+  let arc = new Map(), arcList = []; const AG = 8; // 騎樓地面的格子索引
   const bays = [];               // 給街道家具用
   const stats = { bays: 0, arcade: 0, real: 0, realUp: 0, realLost: 0 };
 
@@ -150,7 +150,7 @@ export function createShophouses(world, api) {
   world.arcadeAt = (x, z) => world.arcadeY(x, z) !== undefined;
   world.addArcade = (q, y = FL) => addArcade(q, y); // 地標的迴廊、門廊也用這個（地板比路面高 14 公分、人走得上去）
   function addArcade(q, y = FL) {
-    q.y = y;
+    q.y = y; arcList.push(q);
     const xs = q.map((p) => p[0]), zs = q.map((p) => p[1]);
     for (let cx = Math.floor(Math.min(...xs) / AG); cx <= Math.floor(Math.max(...xs) / AG); cx++) for (let cz = Math.floor(Math.min(...zs) / AG); cz <= Math.floor(Math.max(...zs) / AG); cz++) {
       const k = cx * 4096 + cz;
@@ -681,5 +681,8 @@ export function createShophouses(world, api) {
     return inner;
   }
 
-  return { building, plan, core, fine, bays, stats };
+  // 工人那邊蓋好的騎樓地板（js/stage.js）：arcs() 整份交出去、setArcs() 整份換掉
+  const arcs = () => arcList.map((q) => [q.y, ...q.flat()]);
+  const setArcs = (list) => { const now = [arc, arcList]; arc = new Map(); arcList = []; for (const [y, ...f] of list) { const q = []; for (let i = 0; i < f.length; i += 2) q.push([f[i], f[i + 1]]); addArcade(q, y); } const next = [arc, arcList]; [arc, arcList] = now; return () => { [arc, arcList] = next; }; };
+  return { building, plan, core, fine, bays, stats, arcs, setArcs };
 }

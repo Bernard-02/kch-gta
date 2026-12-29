@@ -7,8 +7,14 @@ const L = window.KR_LOAD;
 
 export const url = (f) => (L && L.url(f)) || new URL('data/' + f, import.meta.url).href;
 
+// 背景工人（js/crew.js）裡面：檔案由畫面那邊下載好交過來（give），這裡等它。null = 下載失敗
+const box = new Map();
+const slot = (f) => { let q = box.get(f); if (!q) { q = {}; q.got = new Promise((ok) => { q.ok = ok; }); box.set(f, q); } return q; };
+export const give = (f, b) => slot(f).ok(b);
+
 // 檔案的內容（Blob）。already = 頁面已經在下載的那一份
 export async function blob(f) {
+  if (window.KR_WORKER) { const b = await slot(f).got; if (!b) throw new Error(f); return b; }
   const already = L && L.get(f);
   if (already) return already;
   const r = await fetch(url(f));

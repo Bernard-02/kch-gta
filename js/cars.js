@@ -54,6 +54,9 @@ let atlas = null, plateInfo = { n: 16, cols: 4, y: 768, w: 256, h: 64, size: 102
 export const PLATES = 16; // 圖集裡有幾塊車牌（每一台停著的車輪流用）
 export const carModel = (type) => MODELS[type];
 
+// 只要每一款的尺寸（背景工人決定車停哪裡用的），不拆模型
+export async function loadCarSizes() { const D = await json('cars.json'); for (const [type, M] of Object.entries(D.cars)) if (CAR_TYPES[type]) derive(Object.assign(CAR_TYPES[type], M.dims)); }
+
 export async function loadCars() {
   const [D, tex] = await Promise.all([
     json('cars.json'),

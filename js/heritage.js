@@ -107,6 +107,8 @@ import greenArchRow from './lm/green_arch_row.js';
 import atmosferah from './lm/atmosferah.js';
 import meritinHotel from './lm/meritin_hotel.js';
 import hotlinkCorner from './lm/hotlink_corner.js';
+import huanLoke from './lm/huan_loke.js';
+import tjLane from './lm/tj_lane.js';
 import goodHope from './lm/good_hope.js';
 import templeShell from './lm/temple_st_shell.js';
 import bukitMata from './lm/bukit_mata.js';
@@ -134,6 +136,7 @@ export const LANDMARKS = {
   '#76339': { build: bemBuilding, face: { to: [560, -292] } },      // 路口西南角的粉紅鋸齒樓（BEM Grace、Feast & Furious）
   '#97917': { build: busasiaRow, face: { to: [598, -270] } },       // 幼蘋樓（BusAsia、東馬一條龍）、RJ Cafe、Wisma Ho Ho Lim
   '#97918': { build: kapitRow, face: { to: [578, -400] } },         // 加帛旅社和往東七間
+  '#3040': { build: huanLoke, face: { to: [430, -330], exact: true } },   // 歡樂茶室：浮羅岸這一排最西邊、朝 Tun Jugah 車道的紅山牆（使用者 2026-12-29 附街景）
   '#3027': { build: hotlinkCorner, face: { to: [602.5, -400] } },   // Boonia 隔壁、小巷口的那一間：樓下 Hotlink、樓上刺青店
   '#3028': { build: goodHope, face: { to: [-90, -267], exact: true }, keep: [-10.6, 5, 4.4, 7.9] },          // Corner of Good Hope：壽山亭下來、大伯公廟對面的三層樓；keep：左邊的鐵皮棚、門口兩棵灌木
   '#91126': { build: templeShell, face: { to: [-90.8, -291.5], exact: true }, keep: [-8.2, 6, 10.4, 13.6] },          // Corner of Good Hope 左邊整修中的空樓：外面一圈紅色鋼架、綠色防塵網（2026-02 的街景）；看得穿，不登記 SOLID；keep：圍籬和木條護欄中間的碎石地
@@ -215,7 +218,7 @@ export const LANDMARKS = {
 const SOLID = {
   '#3029': [0, 0, [[-419.3, -7.1], [-430.7, 0.7], [-434.7, -5.3], [-423.3, -13.0]], 10.5], '#90738': [0, 0, [[-442.9, -15.9], [-450.2, -27.9], [-440.7, -33.7], [-433.4, -21.7]], 13.3],
   'Harbour View Hotel': [30, 9], 'Hilton Kuching': [9, 8], 'Wisma Bukit Mata Kuching': [14, 6], 'Wisma Hasil': [20, 6], 'Merdeka Palace Hotel & Suites': [14, 8], 'Plaza Merdeka': [12, 8],
-  'Riverside Shopping Complex': [11, 11], 'Riverbank Suites': [10, 8], 'Sarawak Plaza': [11, 8], 'Tun Jugah Mall': [12, 8], 'Abell Hotel': [18, 5], 'City Inn': [14, 5], 'Centrepoint Shopping Centre': [10, 5],
+  'Riverside Shopping Complex': [11, 11], 'Riverbank Suites': [10, 8], 'Sarawak Plaza': [11, 8], 'Tun Jugah Mall': [0, 0, [[423.3, -239.8], [417.2, -252.0], [470.8, -278.9], [477.0, -266.8]], 14.5], 'Abell Hotel': [18, 5], 'City Inn': [14, 5], 'Centrepoint Shopping Centre': [10, 5],
   'The Hills': [10, 8], 'Lagenda': [16, 8], '#37280': [16, 6], '#85008': [7, 3], 'Yayasan Sarawak Building': [16, 7], '#39823': [13, 2.9], 'Plaza Aurora': [10, 6],
   '#13545': [9.9, 3], '#76339': [11, 4.5], '#97917': [9, 4.5], '#97918': [7, 5], '#3027': [0, 0, [[598.7, -362.3], [603.7, -362.9], [606.1, -342.0], [601.4, -341.4]], 5.6], '#13913': [4, 5], '#73998': [2.9, 5], '#13587': [3.4, 5], '#42039': [10.6, 4.6, [[611.4, -366.8], [621.3, -368.1], [624.4, -345.3], [614.5, -344]], 24.4], '#97952': [0, 0, [[493.4, -222.7], [543.7, -248.4], [548.1, -239.9], [497.8, -214.1]], 13.9], '#14181': [6.2, 5.2], '#3028': [9.4, 3.6], '#90369': [10.9, 3.6],
 };
@@ -237,6 +240,7 @@ export const PROPS = {
   'tar-street': { build: tarStreet, size: 4 },   // 貓家族雕像到 Riverside Majestic：分隔島的花槽和燈、廣場的花圃、銀行前的欄杆和灌木、Grand Margherita 前面的棕櫚和白球燈（座標寫在檔案裡）
   'court-yard': { build: courtYard, size: 4 },   // 舊法庭前庭和東側草地：石墩、樹籬、綠燈柱、立體字、蒲公英燈、i 牌（座標寫在檔案裡）
   'bukit-mata': { build: bukitMata, size: 4 },   // Jalan Bukit Mata 下坡：欄杆、壽山亭停車場的小屋和圍籬、坡上的灌木、坡底的黑白路墩、松樹、竹子（座標寫在檔案裡）
+  'tj-lane': { build: tjLane, size: 4 },   // Tun Jugah 和歡樂茶室中間的車道：三球路燈、停車牌、防撞柱、長花槽、後巷的矮棚（座標寫在檔案裡）
   'abell-street': { build: abellStreet, size: 4 },   // 貓柱安全島的綠籬、石板路、路口的欄杆（座標寫在檔案裡）
   'cat-column': { build: catColumn, size: 8, face: { to: [503, -347.8], exact: true } },   // 貓柱（浮羅岸路口）：正面朝西邊的浮羅岸路
   'cat-family': { build: catFamily, size: 9, face: { to: [380, -205], exact: true } },   // 貓家族雕像（McDonald's 前面的安全島）：大白貓朝西

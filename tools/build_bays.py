@@ -32,7 +32,7 @@ CUT = [(73019, 1, -1, 14.9, 40), (95776, 16, 31.3, 40, 6), (72967, 1, -1, 8.4, 9
 # 切完斷成兩塊、兩塊都要留的：{編號: (小的那塊的新編號, 樓層)}；沒有列的只留大的那塊。小的那塊的間數照原本那條邊對（FROM）
 PIECES = {90735: (3026, 3)}
 # 34056（海南公會）整個疊在 95302 裡面：從 95302 扣掉
-MINUS = [(95302, 34056)]
+MINUS = [(95302, 34056), (13586, 3040)]   # 第二筆：浮羅岸最西邊的歡樂茶室（js/lm/huan_loke.js）
 # 一個外框其實是好幾棟：Jalan Abell 南邊，西邊四層樓、中間洗車棚、東邊紅鐵皮
 SPLIT = {97929: [
     {'k': 'shophouse', 'lv': 4, 'p': [(662.4, -341.9), (674.0, -343.7), (677.1, -318.7), (666.2, -317.3)]},
@@ -155,6 +155,8 @@ for b in out:
     if any(R['u']) or any(R['us']): nb += 1
     for k, v in R.items():
         if any(v): b[k] = v
+for b in out:                                                     # 浮羅岸 #13586 朝 Tun Jugah 後巷的那一面是店的背後，不是店面（矮棚在 js/lm/tj_lane.js）
+    if b['id'] == 13586: q = un(b['p']); b['us'] = [1 if q[(i + 1) % len(q)][0] < q[i][0] - 3 else 0 for i in range(len(q))]      # 外框是逆時針：往西走的邊 = 朝北
 json.dump(D, open(K, 'w'), ensure_ascii=False, separators=(',', ':'))
 print('；'.join(log))
 print(f'店屋：{nb} 棟、{nu} 間照實際的寬度（平均 {sum(W) / max(1, len(W)):.2f} 公尺）')

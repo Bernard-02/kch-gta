@@ -149,6 +149,9 @@ if D.get('siamWalk'):                            # Siam 門口那條便道旁邊
     S, P, N = stations(ln, 0.6); bad = [i for i in range(len(S)) if math.sin(i * 0.73) + math.sin(i * 0.31 + 2) > 1.12]
     gap = unary_union([LineString([(P[i][0] - N[i][0] * 6, P[i][1] - N[i][1] * 6), (P[i][0] + N[i][0] * 6, P[i][1] + N[i][1] * 6)]).buffer(0.31, cap_style='flat') for i in bad])
     r = unary_union([q for q in polys(ln.buffer(0.86, cap_style='flat').difference(ln.buffer(0.56)).intersection(z).difference(gap)) if q.area > 0.1]); ro.append(along(r, ln)); sl.append(along(z.difference(r), ln))
+if D.get('tj'):                                  # Tun Jugah 朝浮羅岸那一面：不是紅磚（淺色石板在 js/lm/tun_jugah.js）；歡樂茶室前面的石板人行道往西接到車道口
+    z = Polygon(un(D['tj']['yard'])).buffer(0); [carve(k, z) for k in ('brick', 'green', 'cement')]; [carve('brick', Polygon(un(q)).buffer(0.05)) for q in D['tj']['keep']]
+    W1 = un(D['tj']['walk']); z = Polygon(W1).buffer(0).difference(unary_union([drive, bld, parks, Polygon(D['siamWalk'])])).buffer(-0.02).buffer(0.02); sl.append(along(z, LineString(W1[:2])))
 # Jalan Bukit Mata：停車場那一側的人行道，坡底松樹那個島沿著路緣石的一條
 bm = next(r for r in D['roads'] if r.get('n') == 'Jalan Bukit Mata' and len(r['p']) > 30); bl = LineString(un(bm['p']))
 zone = LineString([q for q in un(bm['p']) if q[0] < 63 and q[1] < -283]).buffer(-7.5, single_sided=True).difference(bl.buffer(1.6))

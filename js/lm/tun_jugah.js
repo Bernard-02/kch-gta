@@ -321,6 +321,9 @@ export default function build(site, kit) {
   {
     // ---- 南翼的東牆（朝車道）：最南邊一格是走廊的側口，往北三格大窗，底下是通風百葉（斜坡旁邊看得到）
     const { G, w } = bigWall([EX, SF], [EX, SZ1], [{ a: 1.35, b: 2.95 }, { a: 5.3, b: 11.0, lo: [1.3, 5.0] }, { a: 13.75, b: 19.3, lo: [1.45, 5.0], v: [0.12, 1.0] }, { a: 22.3, b: 26.9, lo: [1.45, 5.0], v: [0.12, 1.0] }], { from: 2.95, id: 80 });
+    // 中間那一格大窗貼著店家的字：金輝燕窩（直寫，只有字；旁邊的商標不畫，畫一條黃點的花邊）
+    { const uv = kit.art(104, 150, (c, W, H) => { c.fillStyle = '#dcdcd6'; c.fillRect(0, 0, W, H); c.fillStyle = '#1d4a63'; c.fillRect(W * 0.72, 0, W * 0.28, H); c.fillStyle = '#e8b93a'; for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(W * 0.86, H * (0.08 + i * 0.14), W * 0.05, 0, 7); c.fill(); } c.fillStyle = '#17364a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 34px "Noto Serif TC","Songti TC","PMingLiU","Noto Serif CJK TC","Noto Sans TC",serif'; [...'金輝燕窩'].forEach((t, i) => c.fillText(t, W * 0.36, H * (0.14 + 0.24 * i))); });
+      const lsn = site.N('lsign'); panel(lsn, G, 14.95, 16.35, 1.78, 3.25, -0.375, uv); panel(lsn, G, 16.7, 18.1, 1.78, 3.25, -0.375, uv, WHITE, 0.6); }
     small(G, 1.35, 2.95, 3.9, SB - 0.05, -0.4, gMid, 2, 3); G.box(P, 1.35, 2.95, SB - 0.06, SB, -0.4, -0.2, stoneS, 'fd');
     G.box(P, 2.95, 3.6, B0, SB, -0.7, -0.001, stoneS, 'lb'); seg([EX, SF + 2.95], [EX, SZ1]);
     for (const [x, y] of [[4.1, 3.2], [12.4, 3.1], [20.8, 3.1]]) { G.box(n, x - 0.17, x + 0.17, y, y + 0.24, 0, 0.26, metal, 'fblrtd', 0); }

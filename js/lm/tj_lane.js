@@ -198,7 +198,7 @@ export default function build(site, kit) {
         if (fold) { const q = Math.round(wd / 0.22); for (let j = 0; j < q; j++) { const a = x0 + wd * j / q, b = x0 + wd * (j + 1) / q, mm = (a + b) / 2; fan(p, [Gf.p(a, 0.04, 0.045), Gf.p(mm, 0.04, 0.09), Gf.p(mm, H, 0.09), Gf.p(a, H, 0.045)], c, 0.85); fan(p, [Gf.p(mm, 0.04, 0.09), Gf.p(b, 0.04, 0.045), Gf.p(b, H, 0.045), Gf.p(mm, H, 0.09)], c, 1.08); } }
         else { Gf.box(p, x0, x0 + wd, 0.04, H, 0.03, 0.055, c, 'f', 0); Gf.box(n, x0 + wd - 0.16, x0 + wd - 0.1, 0.95, 1.1, 0.055, 0.1, steel, 'flrt', 0); }
       }
-      for (let j = 0; j < ac; j++) { const x = L - 1.2 - j * 1.05, y = h - 0.75; Gf.box(p, x - 0.42, x + 0.42, y, y + 0.56, 0.05, 0.36, C('#c9c6bb'), 'flrtd', 0); disc(n, Gf, x - 0.1, y + 0.28, 0.22, 0.375, C('#3a3b3a'), { seg: 12 }); disc(n, Gf, x - 0.1, y + 0.28, 0.06, 0.39, C('#8f8f88'), { seg: 6 }); Gf.box(n, x - 0.4, x + 0.4, y - 0.05, y, 0, 0.34, C('#6b5a48'), 'flrd', 0); rod(n, Gf.p(x + 0.44, y + 0.1, 0.05), Gf.p(x + 0.44, 0.1, 0.05), 0.018, 0.018, C('#d7d4c9'), { seg: 4 }); }
+      for (let j = 0; j < ac; j++) { const x = L - 1.1 - j * 1.35, y = h - 0.8; Gf.box(p, x - 0.4, x + 0.4, y, y + 0.54, 0.05, 0.36, C('#c9c6bb'), 'flrtd', 0); disc(n, Gf, x - 0.1, y + 0.27, 0.19, 0.375, C('#3a3b3a'), { seg: 12 }); disc(n, Gf, x - 0.1, y + 0.28, 0.06, 0.39, C('#8f8f88'), { seg: 6 }); Gf.box(n, x - 0.4, x + 0.4, y - 0.05, y, 0, 0.34, C('#6b5a48'), 'flrd', 0); rod(n, Gf.p(x + 0.44, y + 0.1, 0.05), Gf.p(x + 0.44, 0.1, 0.05), 0.018, 0.018, C('#d7d4c9'), { seg: 4 }); }
       wallSeg(kit, F, [[xa, Z], [xa, zf], [xb, zf], [xb, Z]], true);
     });
     // 長城攝影社背面的招牌（從右往左讀）

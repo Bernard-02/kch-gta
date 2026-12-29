@@ -203,7 +203,7 @@ export const LANDMARKS = {
   "St. Thomas' Cathedral": { build: stThomas, face: { to: [-545, -262] } },            // 聖多馬座堂：門廊朝西北
   'Masjid India Bandar Kuching': { build: masjidIndia, face: { to: [-667, 100] } },    // 印度清真寺（水上清真寺）：大門朝岸邊
   'Sheraton Kuching Hotel': { build: sheraton, face: { to: [380, -300] } },            // 喜來登：內凹的玻璃正面朝西北（使用者 2026-12-27 附街景要求）
-  '#39823': { build: mcdBlock, face: { to: [350, -235] } },                            // 浮羅岸路口的張和興／McDonald's／Solarvest 那一棟：正面朝西邊的停車場（使用者 2026-12-27 附街景要求）
+  '#39823': { build: mcdBlock, face: { to: [350, -235] }, keep: [-16.2, 16, -11, 12.9] },   // 浮羅岸路口的張和興／McDonald's／MIXUE／Solarvest 那一棟：正面朝西邊的停車場，四面都做、騎樓三面連通（第 36 版照 2026-02 街景重做；四周地上的東西在 lm/mcd_yard.js）
   'Hilton Kuching': { build: hilton, face: { to: [32, -185.4], exact: true } },        // Hilton：白色長條大樓，正面朝西北的 Jalan Tunku Abdul Rahman（使用者 2026-12-27 附街景要求）
   '#4740': { build: roundHouse, face: { to: [223.8, -170], exact: true } },            // Riverbank Suites 旁邊轉角那棟圓形、圓錐木瓦屋頂的（使用者 2026-12-27 附街景：「是這個才對」）
   'Riverbank Suites': { build: riverbank, face: { to: [243.7, -176.9], exact: true }, keep: [-16, 18, 17, 27] },   // Riverbank Suites + Imperial Riverbank Hotel：粉橘色那一整棟，弧形雨遮朝西南的 Jalan Tunku Abdul Rahman（兩塊外框在 build_map.py 的 MERGE 合成一塊；使用者 2026-12-27 附街景要求）
@@ -215,7 +215,7 @@ const SOLID = {
   '#3029': [0, 0, [[-419.3, -7.1], [-430.7, 0.7], [-434.7, -5.3], [-423.3, -13.0]], 10.5], '#90738': [0, 0, [[-442.9, -15.9], [-450.2, -27.9], [-440.7, -33.7], [-433.4, -21.7]], 13.3],
   'Harbour View Hotel': [30, 9], 'Hilton Kuching': [9, 8], 'Wisma Bukit Mata Kuching': [14, 6], 'Wisma Hasil': [20, 6], 'Merdeka Palace Hotel & Suites': [14, 8], 'Plaza Merdeka': [12, 8],
   'Riverside Shopping Complex': [11, 11], 'Riverbank Suites': [10, 8], 'Sarawak Plaza': [11, 8], 'Tun Jugah Mall': [12, 8], 'Abell Hotel': [18, 5], 'City Inn': [14, 5], 'Centrepoint Shopping Centre': [10, 5],
-  'The Hills': [10, 8], 'Lagenda': [16, 8], '#37280': [16, 6], '#85008': [7, 3], 'Yayasan Sarawak Building': [16, 7], '#39823': [9, 4.5], 'Plaza Aurora': [10, 6],
+  'The Hills': [10, 8], 'Lagenda': [16, 8], '#37280': [16, 6], '#85008': [7, 3], 'Yayasan Sarawak Building': [16, 7], '#39823': [13, 2.9], 'Plaza Aurora': [10, 6],
   '#13545': [9.9, 3], '#76339': [11, 4.5], '#97917': [9, 4.5], '#97918': [7, 5], '#3027': [0, 0, [[598.7, -362.3], [603.7, -362.9], [606.1, -342.0], [601.4, -341.4]], 5.6], '#13913': [4, 5], '#73998': [2.9, 5], '#13587': [3.4, 5], '#42039': [10.6, 4.6, [[611.4, -366.8], [621.3, -368.1], [624.4, -345.3], [614.5, -344]], 24.4], '#97952': [0, 0, [[493.4, -222.7], [543.7, -248.4], [548.1, -239.9], [497.8, -214.1]], 13.9], '#14181': [6.2, 5.2], '#3028': [9.4, 3.6], '#90369': [10.9, 3.6],
 };
 

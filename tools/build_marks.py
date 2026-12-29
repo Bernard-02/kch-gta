@@ -231,6 +231,9 @@ def main(path, debug=None):
             report.append(f'signal {name}: ({q[0]:.1f}, {q[1]:.1f}) 移了 {abs(best[1]) * 0.25:.1f} 公尺')
     for x, y, d, ph, arm in SIGNAL_AT:
         l = math.hypot(*d); signals.append({'x': x, 'y': y, 'd': [round(d[0] / l, 3), round(d[1] / l, 3)], 'g': len(SIGNALS) - 1, 'p': ph, 'a': arm})
+    for k, out, w in (('y', yellow, 0.12), ('w', white, 0.1)):                    # 停車場裡的線（張和興那一棟四周，座標在 build_map.py 的 LOT_LINES）
+        for x0, y0, x1, y1 in (D.get('lotLines') or {}).get(k, []):
+            L = math.dist((x0, y0), (x1, y1)); out.append(quad((x0, y0), ((x1 - x0) / L, (y1 - y0) / L), 0, L, -w / 2, w / 2))
     D['marks'] = {'y': yellow, 'w': white, 'cut': cut}; D['signals'] = signals
     json.dump(D, open(path, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print('\n'.join(report)); print(f'黃 {len(yellow)}、白 {len(white)}、號誌 {len(signals)} 支')

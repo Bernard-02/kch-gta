@@ -105,6 +105,12 @@ export function dressStreets(scene, world, D, o) {
     if ((k >>> 21) % 100 < 40) { const [x, z] = at(0.6, -1.85); pot(x, z, 0.14, k, 1.1, bayY); } // 騎樓裡：擺在這一間的地板上
   }
 
+  // 指定位置的摩托車（build_map.py 的 BIKES：張和興那一棟四周，照街景擺）：[東, 北, 車頭方向（度，北 = 0、東 = 90）, 第幾種顏色]
+  for (const [e, n, hd, c] of D.bikes || []) {
+    const x = e, z = -n, r = hd * Math.PI / 180, yaw = Math.atan2(Math.sin(r), -Math.cos(r)), sc = SCOOTER_COLORS[c % SCOOTER_COLORS.length];
+    bikes.push({ kind: 'scooter', x, z, h: yaw, c: sc, color: sc.paint, ids: [-0.66, -0.22, 0.22, 0.66].map((o) => world.addCircle(x + Math.sin(yaw) * o, z + Math.cos(yaw) * o, 0.27)), taken: false });
+  }
+
   // ---------- 路邊：護柱、花槽、交通牌 ----------
   const near = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (grid.has(GK(x + a * 24, z + b * 24))) return true; return false; };
   const bol = [], post = [];

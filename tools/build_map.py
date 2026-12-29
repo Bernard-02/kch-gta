@@ -750,31 +750,41 @@ for b in buildings:
         pois.append(rec)
 
 # ------------------------------------------------------------ 後處理：店屋前面的停車場
-# 使用者 2026-12-27（附街景）：浮羅岸路口那一棟（張和興／McDonald's／Solarvest，建築 39823）「前面明明有一排停車場」，OSM 沒畫。
-# 照街景補上：柏油鋪面（放進 parking，跟別的停車場一樣畫）＋一排一排的停車格（lotRows：遊戲照著畫格線、擺可以開走的車）。
-# edge：建築臨停車場的那一道牆（兩個端點，資料座標）；depth：停車場從牆往外多深；rows：（離牆多遠, 車頭朝裡 in / 朝外 out）
-LOTS = [{'b': 39823, 'edge': ((386.6, -251.1), (395.3, -223.6)), 'depth': 21.0, 'rows': [(3.7, 'in'), (18.0, 'out')]}]
-lot_rows = []
-for lot in LOTS:
-    bld = [b for b in buildings if b['id'] == lot['b']]
-    assert len(bld) == 1, lot['b']
-    e0, e1 = lot['edge']
-    L = math.dist(e0, e1)
-    u = ((e1[0] - e0[0]) / L, (e1[1] - e0[1]) / L)
-    c = SPoly(unflat(bld[0]['p'])).centroid.coords[0]
-    n = (-u[1], u[0])
-    if (c[0] - e0[0]) * n[0] + (c[1] - e0[1]) * n[1] > 0:      # 法線要朝建築外面
-        n = (-n[0], -n[1])
-    at = lambda p, d: (p[0] + n[0] * d, p[1] + n[1] * d)   # noqa: E731
-    poly = SPoly([at(e0, 0.3), at(e1, 0.3), at(e1, lot['depth']), at(e0, lot['depth'])])
-    parking.append(flat(list(orient(poly, 1.0).exterior.coords)[:-1]))
-    for off, mode in lot['rows']:
-        d = (-n[0], -n[1]) if mode == 'in' else n
-        lot_rows.append({'a': rnd(at(e0, off)), 'b': rnd(at(e1, off)), 'd': [round(d[0], 4), round(d[1], 4)], 'pitch': 2.6, 'len': 5.0})
-    before = len(trees)
-    keep = poly.buffer(1.5)
-    trees[:] = [t for t in trees if not keep.contains(SPoint(t[0], t[1]))]
-    print(f"lot at building {lot['b']}: {round(poly.area)} m2, {len(lot['rows'])} rows of {int(L // 2.6)} bays, removed {before - len(trees)} trees")
+# 使用者 2026-12-27（附街景）：浮羅岸路口那一棟（張和興／McDonald's／MIXUE・Solarvest，建築 39823）「前面明明有一排停車場」，OSM 沒畫。
+# 第 36 版整塊照 2026-02 街景重排：OSM 的外框是描衛星圖的屋頂（斜拍，屋頂往東偏了六公尺），東西又少了兩公尺多，結果後巷太窄停不了車、西邊停車場太深。
+# 外框改成街景量的大小（29 × 20.8 公尺，東邊兩個角切掉），東牆往西退兩公尺；四周（西邊停車場、北邊單行小路、南邊停車格、後巷西半邊）鋪成連著的一整片柏油。
+# _teo(u, v)：從西南角算起，u 往東（後巷）、v 往北（大馬路）。模型 js/lm/mcd_block.js、mcd_yard.js 用同一套尺寸，改了要一起改。
+_teo = lambda u, v: (382.79 + 0.9534 * u + 0.3016 * v, -249.89 - 0.3016 * u + 0.9534 * v)   # noqa: E731
+TEO_U, TEO_V = [0.9534, -0.3016], [0.3016, 0.9534]
+TEO_BOX = [_teo(*q) for q in ((0, 29), (0, 0), (18.2, 0), (20.8, 1.8), (20.8, 26.8), (18.9, 29))]
+TEO_APRON = SPoly([_teo(*q) for q in ((-2.3, 30.35), (-2.3, 1.2), (-0.4, -1.25), (18.6, -1.25), (20.95, 0.6), (20.95, 27.3), (19.4, 30.35))])      # 房子外面一圈：瓷磚地、水溝蓋、破水泥
+TEO_YARD = SPoly([_teo(24, 36.2), _teo(0, 36.2), (387.5, -213.9), (380.8, -213.0), (376.4, -213.3), (373.6, -215.8), (370.9, -222.5), (368.4, -230.5), (366.7, -236.0), (367.9, -239.2), (370.1, -243.2), (372.8, -248.1), (375.5, -252.3),
+                  (379.0, -257.0), (383.0, -261.9), (387.0, -266.7), (390.9, -265.8), (392.3, -267.5), (392.2, -271.0), (391.2, -273.2), (389.0, -273.8), (388.2, -276.8), (390.2, -280.0), (395.6, -285.6), (397.8, -290.4), (400.15, -284.0), (402.1, -274.5), (403.0, -264.9), (405.4, -260.1), (408, -255.5), (411.9, -241.6), (419.4, -225.3)])
+_bs = [b for b in buildings if b['id'] == 39823]
+assert len(_bs) == 1
+_bs[0]['p'] = flat([(round(x, 2), round(y, 2)) for x, y in TEO_BOX])
+_yard = TEO_YARD.difference(TEO_APRON)
+for _half in (SPoly([(300, -400), (_teo(10, -80)), (_teo(10, 80)), (300, -100)]), SPoly([_teo(10, -80), (500, -400), (500, -100), _teo(10, 80)])):      # 中間有個洞（房子），切成兩半才是單純的多邊形
+    for g in getattr(_yard.intersection(_half), 'geoms', [_yard.intersection(_half)]):
+        if g.area > 1: parking.append(flat([(round(x, 2), round(y, 2)) for x, y in list(orient(g, 1.0).exterior.coords)[:-1]]))
+for r in roads:                                                            # 車道的中線跟著改（單行：南口進來 → 停車場 → 北邊小路 → 後巷口出去）；柏油已經鋪滿，路寬只留車道
+    if r['t'] == 'service' and abs(r['p'][0] - 403.0) < 0.2 and abs(r['p'][1] + 264.9) < 0.2 and len(r['p']) > 12:
+        r['w'] = 3.0
+        r['p'] = flat([(round(x, 1), round(y, 1)) for x, y in [(403.0, -264.9), (397.5, -263.3), (391.0, -261.1), (388.1, -257.3), (384.4, -254.1), (379.4, -252.4)] + [_teo(*q) for q in ((-6.8, 0.4), (-10.4, 6), (-10.6, 25), (-8.6, 30.8), (-3.5, 32.6), (2, 32.4), (18.9, 32.4))] + [(419.8, -224.8)]])
+_row = lambda a, b, d, pitch, ln, **k: {'a': [round(c, 2) for c in _teo(*a)], 'b': [round(c, 2) for c in _teo(*b)], 'd': [round(c, 4) for c in d], 'pitch': pitch, 'len': ln, **k}   # noqa: E731
+_neg = lambda d: [-c for c in d]   # noqa: E731
+lot_rows = [_row((-4.95, 6.4), (-4.95, 28.6), _neg(TEO_U), 2.75, 5.0, f=92),                      # 店門口那一排：車頭朝外
+            _row((-16.6, 9.0), (-16.6, 29.9), _neg(TEO_U), 2.6, 5.0, f=88),                       # 靠大馬路那一排：車頭朝草地
+            _row((11.7, -3.8), (17.2, -3.8), TEO_V, 2.7, 4.8, f=100),                             # MIXUE 南邊兩格：車頭朝店
+            {'a': [382.9, -257.7], 'b': [388.3, -264.2], 'd': [-0.77, -0.638], 'pitch': 2.75, 'len': 4.6, 'f': 100},      # 南口旁邊、靠樹籬的三格
+            _row((-2.6, 35.1), (20.4, 35.1), TEO_U, 5.7, 2.0, f=100, par=1),                       # 北邊小路：靠草地停一排（沒有格子，只有 T 字線）
+            _row((22.1, 3.2), (22.1, 24.6), TEO_V, 5.3, 2.0, f=100, par=1)]                       # 後巷：靠牆停一排，車頭朝北
+LOT_LINES = {'y': [[*_teo(-1.6, 30.66), *_teo(19.4, 30.66)], [*_teo(-1.6, -1.58), *_teo(6.6, -1.58)], [*_teo(19.7, 30.5), *_teo(21.3, 27.6)]],      # 貼著水溝邊的黃線
+             'w': [[*_teo(u, 34.0), *_teo(u, 35.0)] for u in (3.1, 8.8, 14.5)] + [[*_teo(u - 0.6, 34.0), *_teo(u + 0.6, 34.0)] for u in (3.1, 8.8, 14.5)]}
+# 摩托車（東, 北, 車頭方向, 第幾種顏色）：MIXUE 門口停車場那一頭一排、東北角送餐的三台、南邊騎樓外一台。street.js 照著擺，可以騎走
+BIKES = [[*(round(c, 2) for c in _teo(u, v)), round(math.degrees(math.atan2(*d)) + a, 1), c0] for u, v, d, a, c0 in
+         ((-3.7, 0.9, _neg(TEO_U), 6, 0), (-3.6, 1.8, _neg(TEO_U), -4, 3), (-3.7, 2.7, _neg(TEO_U), 8, 5), (-3.6, 3.6, _neg(TEO_U), 0, 1), (-3.7, 4.6, _neg(TEO_U), -7, 2), (20.9, 29.3, TEO_U, -28, 4), (21.6, 28.3, TEO_U, -20, 1), (22.5, 27.4, TEO_U, -36, 6), (6.4, -2.35, TEO_V, 160, 0))]
+print(f'#39823: yard {round(_yard.area)} m2, {len(lot_rows)} rows')
 
 # Grand Margherita 門口那一排停車位（使用者 2026-12-28 的街景、衛星圖都有）：在飯店和它前面的車道中間，車頭朝飯店。
 GM_LOT = {'road': ((318.5, -157.9), (350.0, -177.7)), 'in': (0.532, 0.847), 'near': 1.6, 'deep': 7.8, 'bay': 5.1}
@@ -981,6 +991,10 @@ for l in GREENS['lawns']:
     lawn_n += 1
 print(f"greens: south bank trees {dropped} -> {added} (skipped {skipped} of {len(GREENS['trees'])}); kinds {[sum(1 for t in trees if not is_north((t[0], t[1])) and t[2] == k) for k in (0, 1, 2)]}; lawns +{lawn_n}; trees total {len(trees)}")
 
+# 張和興那一棟四周：現在沒有樹（2026-02 街景），只有樹籬和圓灌木（js/lm/mcd_yard.js）
+_keep = TEO_YARD.union(SPoly(TEO_BOX)).union(SPoly([(360, -224), (366, -212), (392, -210), (420, -220), (392, -276), (364, -240)])).buffer(1.0)
+trees[:] = [t for t in trees if not _keep.contains(SPoint(t[0], t[1]))]
+
 # ------------------------------------------------------------ 後處理：Abell 路口到貓柱（使用者 2026-12-28：「而且要幫我種些草跟裝飾性的草叢」）
 # 草地的外框可以畫大一點、壓到馬路上：馬路是另外一層，只有路緣石裡面的地方才看得到草。綠籬、石板路、欄杆在 js/lm/abell_street.js
 ABELL_LAWNS = [
@@ -1175,7 +1189,7 @@ data = {
     'south': flat(SOUTH), 'north': flat(NORTH),
     'bridge': BRIDGE,
     'roads': roads, 'peds': peds, 'buildings': buildings, 'special': special,
-    'parks': parks, 'parking': parking, 'piers': piers, 'plazas': plazas, 'noPark': no_park, 'lotRows': lot_rows,
+    'parks': parks, 'parking': parking, 'piers': piers, 'plazas': plazas, 'noPark': no_park, 'lotRows': lot_rows, 'lotLines': LOT_LINES, 'bikes': BIKES,
     'houses': houses, 'trees': trees, 'pois': pois, 'spawns': spawns, 'start': start,
 }
 with open(OUT, 'w', encoding='utf-8') as f:

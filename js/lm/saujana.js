@@ -5,7 +5,7 @@
 //
 // 平面座標 (x, d)：原點 = 外框西南角（頂點 1），x 沿南面往東、d 往裡（北）。開間、樓高是用 sv2 的相機交會出來的。
 // 拱很多：自己寫的 bay() 只畫看得到的面（玩家只會從東邊看過來，遠的開間不畫朝西的側壁）。
-import { C, paint, shade, panel, fan, sheet as board2, rod, Frame } from '../lmkit.js';
+import { inside, C, paint, shade, panel, fan, sheet as board2, rod, Frame } from '../lmkit.js';
 const THREE = window.THREE;
 
 export default function build(site, kit) {
@@ -109,7 +109,7 @@ export default function build(site, kit) {
 
   // ================================================================ 東面（貼著 Yayasan 大樓）：一層一層的護牆，中間是空的
   {
-    const { w, G } = E([LEN - 0.3, DW], NE), dk = -1.6; face(Q, G, 0, w, 0, L[4], cave, dk); G.box(P, 0, 0.9, YB, PAR, dk, 0, pinkD, 'fr'); G.box(P, w - 0.9, w, YB, PAR, dk, 0, pink, 'fl');
+    const { w, G } = E([LEN - 0.3, DW], NE), dk = -1.6; face(Q, G, 0, w, 0, L[4], cave, dk); G.box(P, 0, 0.9, YB, PAR, dk, 0, pinkD, 'frb'); G.box(P, w - 0.9, w, YB, PAR, dk, 0, pink, 'flb'); inside(Q, G, 0.9, w - 0.9, 0, L[4], 0.1 - dk, cave, 0.8);
     [[YB, 1.3], [L[1] - 1.25, L[1] + 0.15], [L[2] - 1.25, L[2] + 0.15], [L[3] - 1.25, L[3] + 0.15], [L[4] - 0.7, PAR]].forEach(([a, b]) => { G.box(P, 0.9, w - 0.9, a, b, -0.3, 0, pink, 'ftd'); G.box(P, 0, w, b - 0.12, b, 0, 0.1, line, 'ftd'); }); for (let k = 1; k < 5; k++) G.box(P, w / 5 * k - 0.35, w / 5 * k + 0.35, 1.3, L[4] - 0.7, -0.9, -0.25, pinkD, 'flr');
     fan(P, [Y(NE[0], NE[1], PAR), Y(NE[0] - 0.4, NE[1], PAR), Y(LEN - 0.7, DW, PAR), Y(LEN - 0.3, DW, PAR)].reverse(), line); { const g = E([NE[0] - 0.4, NE[1]], [LEN - 0.7, DW]).G; face(P, g, 0, w, L[4], PAR, pink, 0, 0.8); }
   }

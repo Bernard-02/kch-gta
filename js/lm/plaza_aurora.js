@@ -116,7 +116,7 @@ export default function build(site, kit) {
     for (const [p, q, west2] of [[[X1, ZG + 1.2], [X1, BK], true], [[X0, BK], [X0, ZG + 1.2], false]]) {
       const s = edge(p, q), M = s.G; plain(M, 0, s.w, LO, wy[0][0], white); plain(M, 0, s.w, wy[0][1], wy[1][0], white); plain(M, 0, s.w, wy[1][1], PB, white); for (const [a, b] of wy) { M.box(P, 0, s.w, b, b, -0.3, 0, white, 'd'); M.box(P, 0, s.w, a, a, -0.3, 0, white, 't'); }
       const cs = west2 ? [[0.5, 4.3], [5.0, 8.8], [9.5, 12.2]] : [[1, 4.8], [5.6, 9.4], [10.2, 14], [14.8, s.w - 0.5]]; let x = 0;
-      for (const [a, b] of [...cs, [s.w, s.w]]) { for (const [y0, y1] of wy) { M.box(P, x, a, y0, y1, -0.3, 0, white, 'f' + (west2 || x > 0 ? 'l' : '') + (!west2 || a < s.w ? 'r' : '')); if (b > a) panel(K, M, a, b, y0, y1, -0.28, [0, 0.3, 3, 1], west2 ? (y0 < 3 ? greenD : green) : glassC, 1); } x = b; }
+      for (const [a, b] of [...cs, [s.w, s.w]]) { for (const [y0, y1] of wy) { M.box(P, x, a, y0, y1, -0.3, 0, white, (y0 < 3 ? 'fb' : 'f') + (west2 || x > 0 ? 'l' : '') + (!west2 || a < s.w ? 'r' : '')); if (b > a) panel(K, M, a, b, y0, y1, -0.28, [0, 0.3, 3, 1], west2 ? (y0 < 3 ? greenD : green) : glassC, 1); } x = b; }
       if (west2) { panel(GL, M, 14.6, 16.6, 0, 2.6, 0.03, null, dark); panel(GL, M, 13.4, 15.2, 6.7, 7.2, 0.03, null, dark); panel(GL, M, 16.2, 17.8, 6.7, 7.2, 0.03, null, dark); }
       site.seg(...p, ...q, undefined, undefined, F);
     }

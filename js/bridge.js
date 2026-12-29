@@ -345,7 +345,7 @@ export function buildBridge(scene, world, bridge, concrete) {
     let prev = null;
     for (let s = L - 9; s <= L + 0.01; s += 1.5) {
       const e = bridge.at(s), row = [-1, 1].map((k) => { const x = off(e, k * (H + 0.02), -0.2); return [x, [x[0], Math.min(TR.h(x[0], x[2]) - 0.6, x[1] - 0.1), x[2]]]; });
-      if (prev) { K.quad(prev[1][1], row[1][1], row[1][0], prev[1][0], conc); K.quad(row[0][1], prev[0][1], prev[0][0], row[0][0], conc); }
+      if (prev) { K.quad(prev[1][1], row[1][1], row[1][0], prev[1][0], conc); K.quad(row[0][1], prev[0][1], prev[0][0], row[0][0], conc); for (const i of [0, 1]) world.addSeg(prev[i][0][0], prev[i][0][2], row[i][0][0], row[i][0][2], false, -2, e.y - 0.6); } // 兩側也擋：裡面是空心的，不能走進去
       else { K.quad(row[1][1], row[0][1], row[0][0], row[1][0], conc); world.addSeg(row[0][0][0], row[0][0][2], row[1][0][0], row[1][0][2], false, -2, e.y - 1.0); }
       prev = row;
     }

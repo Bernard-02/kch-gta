@@ -256,6 +256,9 @@ function eaves(o, F, x0, x1, z0, z1, X0, X1, Z0, Z1, ey) {
     const c = o.fascia, h = 0.16;
     fan(S, [P(X0, ey - h, Z1), P(X1, ey - h, Z1), P(X1, ey, Z1), P(X0, ey, Z1)], c); fan(S, [P(X1, ey - h, Z0), P(X0, ey - h, Z0), P(X0, ey, Z0), P(X1, ey, Z0)], c, 0.7);
     fan(S, [P(X1, ey - h, Z1), P(X1, ey - h, Z0), P(X1, ey, Z0), P(X1, ey, Z1)], c, 0.9); fan(S, [P(X0, ey - h, Z0), P(X0, ey - h, Z1), P(X0, ey, Z1), P(X0, ey, Z0)], c, 0.9);
+    const d = 0.05, xa = X0 + d, xb = X1 - d, za = Z0 + d, zb = Z1 - d, y1 = ey - 0.005; // 立板的裡面：站在屋簷底下抬頭看得到
+    fan(S, [P(xb, ey - h, zb), P(xa, ey - h, zb), P(xa, y1, zb), P(xb, y1, zb)], c, 0.6); fan(S, [P(xa, ey - h, za), P(xb, ey - h, za), P(xb, y1, za), P(xa, y1, za)], c, 0.6);
+    fan(S, [P(xb, ey - h, za), P(xb, ey - h, zb), P(xb, y1, zb), P(xb, y1, za)], c, 0.6); fan(S, [P(xa, ey - h, zb), P(xa, ey - h, za), P(xa, y1, za), P(xa, y1, zb)], c, 0.6);
   }
 }
 // 圓錐頂（圓塔上的尖頂）。r 簷口半徑、y 簷口高度、rise 尖頂比簷口高多少

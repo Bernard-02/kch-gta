@@ -8,6 +8,6 @@ python3 -I tools/build_roads.py $K | tail -1
 python3 -I tools/build_marks.py $K | tail -1
 python3 -I tools/build_decks.py $K | tail -1
 python3 -I tools/build_paving.py $K | tail -1
-python3 -I tools/build_shops.py "$1" $K js/data/shops.json | tail -1
 python3 tools/build_outer.py "$2" "$1" $K js/data/outer.json | grep -v '^$' | cut -c1-400
+python3 -I tools/build_shops.py "$2" $K js/data/shops.json | tail -5
 python3 -I tools/build_terrain.py $K

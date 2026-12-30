@@ -103,6 +103,15 @@ for k, (t, _) in o.W.items():
 U = {k: unary_union(v) if v else Polygon() for k, v in use.items()}
 core_park = unary_union([Polygon(un(p['p']), [un(h) for h in p.get('h', [])]).buffer(0) for p in D['parks']])
 
+# ------------------------------------------------------------ 已經換成店屋的（第 41 版：Jalan Padungan 後半段到大貓）：放進 kuching.json，跟老街區用同一個店屋產生器；x = 1 是外圍的
+REAL = {'236497931': 3, '236515222': 3, '236515297': 3, '236525479': 3, '236525480': 2, '236525824': 3, '236525825': 3, '236525826': 3, '236525827': 3, '236525828': 3, '236525829': 4, '236525830': 3, '236525831': 2, '236525832': 4}
+have = [Polygon(un(b['p'])).buffer(0) for b in D['buildings']]; done_real = []
+for k, lv in REAL.items():
+    g = max(polys(way_poly(k).difference(bands.buffer(.7)).buffer(-.4, join_style='mitre').buffer(.4, join_style='mitre')), key=lambda q: q.area).simplify(.35); g = Polygon(g.exterior if g.exterior.is_ccw else g.exterior.coords[::-1])       # 店屋產生器要逆時針
+    if any(h.intersection(g).area > .25 * min(g.area, h.area) for h in have): print('老街區已經有', k); continue
+    done_real.append(g); D['buildings'].append({'k': 'shophouse', 'lv': lv, 'p': fl(g.exterior.coords[:-1]), 'id': int(k) % 100000, 'x': 1})
+print('換成店屋', len(done_real), '排')
+GATE = way_poly('1388131128'); CAT = Point(1025, -673); D['special']['gate2'] = {'p': fl(GATE.exterior.coords[:-1])}
 # ------------------------------------------------------------ 房子：地圖檔的外框 → 方塊
 cb = [Polygon(un(b['p'])).buffer(0) for b in D['buildings']]; ct = STRtree(cb)
 special = [Polygon(un(v['p'])).buffer(0) for v in D['special'].values()]
@@ -240,7 +249,7 @@ def tri_union(v, i):
 road, lots = tri_union(sv, si), tri_union(lv, li); drive = unary_union([road, lots]); KL = unary_union([LineString(un(k)) for k in kh])
 bld = unary_union([b['p'] for b in near] + cb)
 sland = south.intersection(Z).difference(core_box); nland = LN.intersection(Z).difference(core_box)
-city = unary_union([U['shops']] + [b['p'].buffer(13) for b in blocks[:nreal] if b['p'].area > 150 and not b['far']]).buffer(9).buffer(-9)
+city = unary_union([U['shops']] + [g.buffer(13) for g in done_real] + [b['p'].buffer(13) for b in blocks[:nreal] if b['p'].area > 150 and not b['far']]).buffer(9).buffer(-9)
 city = city.difference(unary_union([U['park'], U['wood'], U['green']]))
 main = unary_union([g.buffer(r['w'] / 2 + 3.4) for g, r in zip(lines, roads) if r['t'] in ('primary', 'secondary', 'tertiary') and pZ.intersects(g)]).intersection(south)        # 大馬路兩邊一定有人行道
 free_ = sland.difference(drive); solid = unary_union([bld, drive])
@@ -311,7 +320,7 @@ for ri, (r, g) in enumerate(zip(roads, lines)):
             s += 38
 
 # ------------------------------------------------------------ 樹：林子、公園、草地上零星的
-trees = []; busy = unary_union([solid.buffer(1.4), WET.buffer(3), ponds.buffer(1.5), paths.buffer(.8), KL.buffer(.9), P.exterior.buffer(1.5), *[w.buffer(.2) for w in walk]]); pbz = prep(busy); tg = {}
+trees = []; busy = unary_union([solid.buffer(1.4), WET.buffer(3), ponds.buffer(1.5), paths.buffer(.8), KL.buffer(.9), P.exterior.buffer(1.5), CAT.buffer(9), GATE.buffer(5), *[w.buffer(.2) for w in walk]]); pbz = prep(busy); tg = {}
 def plant(g, per, kinds, lim=10 ** 9, gap=5.0):
     n = 0
     for q in polys(g):

@@ -505,6 +505,7 @@ def outer_field(D, fout, h, tx0, ty0):
 
 def main(path, debug=None):
     D = json.load(open(path, encoding='utf-8'))
+    ALLB = D['buildings']; D['buildings'] = [b for b in ALLB if not b.get('x')]      # x：外圍的房子，不能影響老街區的高度
     S = json.load(open(os.path.join(HERE, 'data', 'srtm_kuching.json')))
     G = np.array(S['z'], float)
     gx0, gy0, gs = S['x0'], S['y0'], S['step']
@@ -622,6 +623,7 @@ def main(path, debug=None):
                 zero[j:j + 2, i:i + 2] = True
     h[zero] = 0
     if D.get('land'):
+        D = {**D, 'buildings': ALLB}
         h, tx0, ty0, tnx, tny = outer_field(D, os.path.join(os.path.dirname(os.path.abspath(path)), 'outer.json'), h, tx0, ty0)
         TX, TY = tx0 + STEP * np.arange(tnx), ty0 + STEP * np.arange(tny)
     out = {'x0': tx0, 'y0': ty0, 'step': STEP, 'nx': tnx, 'ny': tny, 'h': [int(round(c * 100)) for row in h for c in row],

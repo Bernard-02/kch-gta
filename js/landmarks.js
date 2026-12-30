@@ -125,9 +125,10 @@ export function buildLandmarks(scene, world, D, api) {
     scene.add(M(new THREE.ConeGeometry(1.1, 3.4, 8), gold, x + r * 1.5, y + r * 1.9 + 1.7, z - r * 0.8));
   }
 
-  // ---------- 亞答街牌坊 ----------
-  if (D.special.gate) {
-    const poly = unflat(D.special.gate.p), c = centroid(poly);
+  // ---------- 牌坊：亞答街、浮羅岸大貓旁邊（字沒有對過，先留空白） ----------
+  for (const [q, words] of [[D.special.gate, '親 善 門'], [D.special.gate2, '']]) {
+    if (!q) continue;
+    const poly = unflat(q.p), c = centroid(poly);
     let best = 0, dir = [1, 0];
     for (let i = 0; i < poly.length; i++) {
       const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -160,7 +161,7 @@ export function buildLandmarks(scene, world, D, api) {
       cx.strokeStyle = '#e0a11b'; cx.lineWidth = 10; cx.strokeRect(8, 8, w - 16, h - 16);
       cx.fillStyle = '#f2c94c'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
       cx.font = '900 104px "Noto Serif TC", "Songti TC", "PMingLiU", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", serif';
-      cx.fillText('親 善 門', w / 2, h / 2 + 6);
+      cx.fillText(words, w / 2, h / 2 + 6);
     });
     for (const s of [1, -1]) {
       const b = M(new THREE.PlaneGeometry(4.6, 1.44), mat(0xffffff, { map: board, roughness: 0.5 }), 0, 8.6, s * 0.37);
@@ -171,6 +172,25 @@ export function buildLandmarks(scene, world, D, api) {
     scene.add(g);
     const ux = Math.cos(g.rotation.y), uz = -Math.sin(g.rotation.y);
     for (const s of [1, -1]) world.addCircle(c[0] + ux * s * (Wd / 2 - 0.5), -c[1] + uz * s * (Wd / 2 - 0.5), 0.8);
+  }
+
+  // ---------- 古晉大貓（浮羅岸尾端圓環）：白貓、藍眼、舉右手、鐵絲鬍鬚、紅領結 ----------
+  if (D.special.gate2) {
+    const g = new THREE.Group(), W = mat(0xf6f4ee, { roughness: 0.45 }), blue = mat(0x2a7fd0, { roughness: 0.25 }), black = mat(0x15161a, { roughness: 0.4 }), pink = mat(0xe79aa2, { roughness: 0.6 }), rd = mat(0xc4261d, { roughness: 0.5 }), stone = mat(0xb9b2a4, { roughness: 0.85 }), x = 1025, z = 673;
+    const S = (r, m, px, py, pz, sx = 1, sy = 1, sz = 1, rz = 0, rx = 0) => { const q = M(new THREE.SphereGeometry(r, 20, 14), m, px, py, pz); q.scale.set(sx, sy, sz); q.rotation.set(rx, 0, rz); g.add(q); return q; };
+    g.add(M(new THREE.CylinderGeometry(2.3, 2.5, 0.5, 28), stone, 0, 0.25, 0), M(new THREE.CylinderGeometry(1.5, 1.65, 0.7, 28), stone, 0, 0.85, 0));
+    S(0.8, W, 0, 2.15, -0.05, 1, 1.3, 0.9); S(0.62, W, 0, 3.0, 0, 1, 0.95, 0.88); S(0.72, W, 0, 3.85, 0.08, 1.12, 0.98, 0.95);                       // 肚子、胸、頭
+    for (const s of [1, -1]) {
+      S(0.42, W, s * 0.58, 1.55, 0.35, 0.8, 0.9, 1.35); S(0.25, W, s * 0.46, 1.34, 0.85, 1, 0.7, 1.5);                                                      // 腿、腳
+      const ear = M(new THREE.ConeGeometry(0.27, 0.56, 14), W, s * 0.46, 4.62, 0.02), inn = M(new THREE.ConeGeometry(0.16, 0.38, 12), pink, s * 0.455, 4.58, 0.14); ear.rotation.z = inn.rotation.z = -s * 0.24; g.add(ear, inn);
+      S(0.17, blue, s * 0.29, 3.98, 0.68, 0.95, 1.2, 0.5); S(0.085, black, s * 0.285, 3.98, 0.765, 0.6, 1.5, 0.4); S(0.19, W, s * 0.14, 3.6, 0.72, 1.05, 0.8, 0.75);     // 眼睛、嘴邊
+      for (const k of [-1, 0, 1]) { const w = M(new THREE.CylinderGeometry(0.011, 0.011, 1.05, 5), black, s * 0.78, 3.62 + k * 0.1, 0.72); w.rotation.z = Math.PI / 2 + s * k * 0.16; g.add(w); }
+      S(0.17, rd, s * 0.2, 3.13, 0.6, 1.25, 0.85, 0.5, s * 0.25);
+    }
+    S(0.07, pink, 0, 3.74, 0.86, 1.3, 0.85, 0.8); S(0.09, rd, 0, 3.13, 0.66);
+    S(0.24, W, 0.6, 2.35, 0.42, 0.85, 1.9, 0.9, 0.12, -0.35); S(0.22, W, 0.5, 1.92, 0.68);                                                                  // 左手垂下、右手舉起來
+    S(0.24, W, -0.82, 3.18, 0.2, 0.85, 1.9, 0.9, 0.5); S(0.27, W, -1.1, 3.72, 0.26, 1, 1.05, 0.85); S(0.12, pink, -1.1, 3.72, 0.47, 1.1, 1, 0.4);
+    g.position.set(x, world.hAt(x, z), z); g.rotation.y = Math.PI / 2; scene.add(g); world.addCircle(x, z, 2.5);                                                // 朝東（進城的方向）
   }
 
   // ---------- 貓雕像、大旗桿、KUCHING 字牌、紀念碑 ----------

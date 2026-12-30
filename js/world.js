@@ -1433,7 +1433,7 @@ shopRoofs(b, poly, H, inner, parapet);
   world.resolveCircle = (x, z, r, exclude, y) => {
     R.hit = false; R.other = null;
     let px = x, pz = z;
-    if (!world.opened) { // 外圍還沒補上來：先不能走出老街區
+    if (live && !world.opened) { // 外圍還沒補上來：先不能走出老街區
       const lx = HX - r, lz = HZ - r;
       if (px > lx || px < -lx) { R.nx = -Math.sign(px); R.nz = 0; px = clamp(px, -lx, lx); R.hit = true; } if (pz > lz || pz < -lz) { R.nx = 0; R.nz = -Math.sign(pz); pz = clamp(pz, -lz, lz); R.hit = true; }
     }
@@ -1675,7 +1675,7 @@ shopRoofs(b, poly, H, inner, parapet);
             if (hk % 100 >= (r.pk ? 86 : 56)) continue;   // pk：海唇街店家前面的停車格，幾乎停滿
             const off = (r.w / 2 - 1.0) * side;
             const x = a[0] + ux * d - uy * off, z = -(a[1] + uy * d + ux * off);
-            if (Math.abs(x) > HX - 6 || Math.abs(z) > HZ - 6 || !inReach(x, -z, -20)) continue;
+            if (((Math.abs(x) > HX - 6 || Math.abs(z) > HZ - 6) && !(r.n === 'Jalan Padungan' && x > 0 && x < 985)) || !inReach(x, -z, -20)) continue;
             if (world.noPark(x, z, 2.2)) continue; // 斑馬線、號誌前面不停車
             // 跟路口保持距離：車頭、車尾、中間都不能壓到別條路
             let clear = true;
@@ -1934,7 +1934,9 @@ shopRoofs(b, poly, H, inner, parapet);
     scene, mats, groundState, addSeg, addCircle, ...world.grow,
     async trees(T) { const had = world.trees, list = []; for (let i = 0; i < T.length; i += 4) list.push([T[i], T[i + 1], T[i + 2], T[i + 3]]); world.outerTrees = await buildTrees(scene, world, list, { hash, addCircle, paved: () => false, ready: treesReady }); world.trees = had; },
     lamps(L) { const n = L.length / 3, im = new THREE.InstancedMesh(lampGeometry(), lampMat(), n), o = new THREE.Object3D(), list = []; im.castShadow = true; im.count = 0; for (let i = 0; i < n; i++) { const x = L[i * 3], z = -L[i * 3 + 1]; o.position.set(x, world.lvl(x, z), z); o.rotation.set(0, L[i * 3 + 2], 0); o.updateMatrix(); list.push([x, z, o.matrix.clone()]); } scene.add(im); world.nearInst(im, list, 300); },
-    open(q) { for (const p of q.pois) world.pois.push({ n: p.n, z: p.z, x: p.x, zz: -p.y, r: p.r }); const xs = AREA.map((p) => p[0]), ys = AREA.map((p) => p[1]); world.box = [Math.min(...xs), Math.max(...xs), -Math.max(...ys), -Math.min(...ys)]; world.opened = true; },
+    open(q) { for (const p of q.pois) world.pois.push({ n: p.n, z: p.z, x: p.x, zz: -p.y, r: p.r }); const xs = AREA.map((p) => p[0]), ys = AREA.map((p) => p[1]); world.box = [Math.min(...xs), Math.max(...xs), -Math.max(...ys), -Math.min(...ys)]; world.opened = true;
+      for (const p of world.parked) if (!world.inCore(p.x, p.z)) { p.y = world.lvl(p.x, p.z); p.matrix = world.groundMatrix(new THREE.Matrix4(), p.x, p.y, p.z, p.h); }   // 外圍的路面剛剛才有，停在那裡的車放到路面上
+    },
   };
   const stage = createStage(scene, world, { openOuter: (pk, tools, pause) => openOuter(world, { ...outer, ...tools }, pk, pause), samples, job, shops, putFlags: (sc, w, f) => buildFlags(sc, w, f), putCars, putStreets: (w, sc, pause) => putStreets(sc, w, { shadeTex }, pause), stepOn, D, unflat, layer, shopMats });
   await stage.first();                      // 起點附近的（或整座城市：沒有工人的瀏覽器）

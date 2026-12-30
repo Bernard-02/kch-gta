@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Flight to Kuching</title>
 <meta name="claude:search" content="Flight to Kuching（貓城一日遊），瀏覽器裡的 3D 開放世界遊戲。從空中飛進古晉，降落在海唇街，在照真實地圖做的老城區裡走路、跑步，騎 kapcai 摩托車，或把路邊停的車開走，逛海唇街、亞答街、砂拉越河濱和黃金橋。有暫停、選項、四種語言，支援鍵盤滑鼠和手機橫屏。沒有犯罪內容，是體驗城市生活的遊戲。">
-<link rel="preload" as="font" type="font/woff2" crossorigin href="js/data/imbue.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="js/data/oranienbaum.woff2">
 <!--boot：正式版在這裡塞 tools/boot.js（同時開始下載全部的檔案）-->
 <style>
 /* 介面（第 37 版重做，使用者 2026-12-29 選的「雜誌封面」）：旅遊雜誌的感覺——照片滿版、沒有外框和色塊、整個遊戲只用一種字。
-   英文和數字 Imbue，中文思源宋體（Imbue 沒有中文字）。FH = 標題、數字用的大小；F = 跟中文排在一起的（Imbue 同字級看起來小很多，所以放大 1.32 倍） */
-@font-face{font-family:FH;src:url(js/data/imbue.woff2) format("woff2");font-weight:100 900;font-display:block}
-@font-face{font-family:F;src:url(js/data/imbue.woff2) format("woff2");font-weight:100 900;font-display:block;size-adjust:132%}
+   英文和數字 Oranienbaum（使用者 2026-12-30 指定；只有一種粗細），中文思源宋體。FH = 標題、數字；F = 跟中文排在一起的（放大 1.06 倍，看起來跟中文一樣大） */
+@font-face{font-family:FH;src:url(js/data/oranienbaum.woff2) format("woff2");font-weight:100 900;font-display:block}
+@font-face{font-family:F;src:url(js/data/oranienbaum.woff2) format("woff2");font-weight:100 900;font-display:block;size-adjust:106%}
 @font-face{font-family:KRS;src:url(js/data/krserif.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{--ink:#18211d;--w:#fff;--red:#c4261d;--zh:KRS,"Noto Serif TC","Noto Serif SC","Songti TC","Songti SC",serif;--f:F,var(--zh);--fh:FH,var(--zh);
   --l:max(40px,env(safe-area-inset-left,0px));--r:max(40px,env(safe-area-inset-right,0px));--t:max(24px,env(safe-area-inset-top,0px));--b:max(34px,env(safe-area-inset-bottom,0px));color-scheme:dark}
@@ -35,17 +35,17 @@ button:focus-visible{outline:2px solid currentColor;outline-offset:5px;border-ra
 #loading .pic{position:absolute;top:0;left:50%;width:max(var(--W),var(--H)*1.7778);height:max(var(--H),var(--W)*.5625);transform:translateX(-50%);max-width:none}
 #loading img{display:block;width:100%;height:auto;max-width:none}
 #loading .shade{position:absolute;inset:0;background:linear-gradient(transparent 58%,rgba(8,16,14,.66))}
-#loading .ttl{position:absolute;margin:0;left:calc(var(--W)*.113);right:calc(var(--W)*.113);top:calc(var(--H)*.028);color:var(--ink);font-weight:500}
-@media (min-aspect-ratio:19/10){#loading .ttl{left:calc(var(--W)*.145);right:calc(var(--W)*.145)}}
-#loading .ttl .up{display:flex;justify-content:space-between;align-items:baseline;font-size:min(calc(var(--W)*.037),calc(var(--H)*.069));line-height:1}
+#loading .ttl{position:absolute;margin:0;left:calc(var(--W)*.082);right:calc(var(--W)*.082);top:calc(var(--H)*.034);color:var(--ink);font-weight:500}
+@media (min-aspect-ratio:19/10){#loading .ttl{left:calc(var(--W)*.112);right:calc(var(--W)*.112)}}
+#loading .ttl .up{display:flex;justify-content:space-between;align-items:baseline;font-size:min(calc(var(--W)*.031),calc(var(--H)*.058));line-height:1}
 #loading .ttl .up span:last-child{font:600 min(calc(var(--W)*.021),calc(var(--H)*.044))/1 var(--f);letter-spacing:.1em;margin-right:-.1em}
 html:lang(en) #loading .ttl .up span:last-child,html:lang(ms) #loading .ttl .up span:last-child{letter-spacing:.01em;margin:0}
-#loading .big{display:flex;justify-content:space-between;font-size:min(calc(var(--W)*.2875),calc(var(--H)*.528));line-height:.72;margin-top:.075em;height:.72em;font-variation-settings:"opsz" 100}
+#loading .big{display:flex;justify-content:space-between;font-size:min(calc(var(--W)*.2255),calc(var(--H)*.414));line-height:.72;margin-top:.12em;height:.72em}
 #loading .foot{position:absolute;left:var(--l);right:var(--r);bottom:var(--b);display:grid;place-items:center;text-shadow:0 1px 14px rgba(0,0,0,.45)}
 #loading .foot>*{grid-area:1/1}
 #loading .bar-in{width:min(440px,62vw);transition:opacity .5s}
 #loading .bar-in p{margin:0 0 9px;display:flex;justify-content:space-between;align-items:baseline;font-size:19px}
-#loading .alt{font:500 27px/1 var(--fh);min-width:4.4em;text-align:right}
+#loading .alt{font:500 22px/1 var(--fh);min-width:4.4em;text-align:right}
 #loading .bar{height:1.5px;background:rgba(255,255,255,.32)}
 #loading .bar i{display:block;height:100%;background:var(--w);transform:scaleX(.02);transform-origin:0 50%;transition:transform .35s ease-out;will-change:transform}
 #loading .menu{display:flex;flex-wrap:wrap;justify-content:center;gap:0 clamp(22px,4cqw,52px);transition:opacity .7s .25s}
@@ -61,7 +61,7 @@ html:lang(en) #loading .ttl .up span:last-child,html:lang(ms) #loading .ttl .up 
 #loading.away .ttl,#loading.away .front,#loading.away .foot{opacity:0;transition:opacity .5s}
 #loading.under .ttl,#loading.under .foot{opacity:0;transition:opacity .25s}
 #loading[hidden]{display:block!important;visibility:hidden;opacity:0;pointer-events:none}
-@media (max-height:480px){#loading .menu button{font-size:17px}#loading .bar-in p{font-size:16px}#loading .alt{font-size:23px}}
+@media (max-height:480px){#loading .menu button{font-size:17px}#loading .bar-in p{font-size:16px}#loading .alt{font-size:19px}}
 </style>
 </head>
 <body data-mode="foot" data-page="load">
@@ -91,17 +91,17 @@ body:not([data-page="play"]) #hud{opacity:0;visibility:hidden;transition:opacity
 #minimap{width:148px;height:148px;border-radius:50%;background:#fff;box-shadow:0 1px 14px rgba(0,0,0,.28)}
 #street{padding-bottom:2px}
 #place{font-size:18px;line-height:1.3;margin-bottom:5px}
-#streetName{font:500 62px/.95 var(--fh);white-space:nowrap}
+#streetName{font:500 47px/1 var(--fh);white-space:nowrap}
 #streetZh{font-size:20px;line-height:1.2;letter-spacing:.14em;margin-top:7px}
-#streetName.long{font-size:42px}
+#streetName.long{font-size:33px}
 #place:empty,#streetName:empty,#streetZh:empty{display:none}
 #speed{position:absolute;right:var(--r);bottom:calc(var(--b) - 6px);display:flex;align-items:baseline;gap:12px;font-family:var(--fh)}
-#speed b{font-size:168px;line-height:.78;font-weight:500;text-align:right;font-variation-settings:"opsz" 100}
-#speed b i{display:inline-block;width:.4em;text-align:center;font-style:normal}
-#speed span{font-size:30px;line-height:1}
+#speed b{font-size:128px;line-height:.78;font-weight:500;text-align:right}
+#speed b i{display:inline-block;width:.49em;text-align:center;font-style:normal}
+#speed span{font-size:24px;line-height:1}
 body[data-mode="foot"] #speed{display:none}
 #prompt{position:absolute;left:50%;bottom:calc(var(--b) + 6px);transform:translateX(-50%);display:flex;align-items:center;gap:11px;font-size:20px;white-space:nowrap}
-#prompt kbd{display:grid;place-items:center;min-width:36px;height:36px;box-sizing:border-box;border-radius:18px;background:var(--w);color:var(--ink);font:600 26px/1 var(--fh);text-shadow:none}
+#prompt kbd{display:grid;place-items:center;min-width:36px;height:36px;box-sizing:border-box;border-radius:18px;background:var(--w);color:var(--ink);font:500 21px/1 var(--fh);text-shadow:none}
 #prompt kbd.wide{font:600 17px/1 var(--f);padding:0 13px}
 #hint{position:absolute;left:50%;top:calc(var(--t) + 4px);transform:translateX(-50%);font-size:18px;white-space:nowrap}
 #toast{position:absolute;left:50%;top:calc(var(--t) + 44px);transform:translateX(-50%);font-size:22px;font-weight:600;text-align:center;max-width:calc(100vw - 48px)}
@@ -115,7 +115,7 @@ body:not([data-page="play"]) #btnPause,body:not([data-page="fly"]) #btnSkip{disp
 #card::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(10,20,40,.46),rgba(10,20,40,.28) 26%,transparent 48%)}
 #card div{position:relative;padding:6.5% 6.7%;font-size:min(228px,31vh)}
 #card p{margin:0;font:600 .062em/1.3 var(--f);letter-spacing:.06em}
-#card h2{margin:.012em 0 0;font:500 .207em/.86 var(--fh);white-space:pre}
+#card h2{margin:.012em 0 0;font:500 .158em/.98 var(--fh);white-space:pre}
 #card.off{opacity:0;transform:translateX(26px)}
 body:not([data-page="play"]) #card{opacity:0}
 /* 手機：橫屏 */
@@ -135,19 +135,19 @@ body.touch[data-page="play"] #stick,body.touch[data-page="play"] #pad{display:bl
 body.touch #prompt,body.touch #hint{display:none}
 body.touch #where{bottom:auto;top:var(--t);align-items:center;gap:14px}
 body.touch #minimap{width:84px;height:84px}
-body.touch #streetName{font-size:38px}
-body.touch #streetName.long{font-size:28px}
+body.touch #streetName{font-size:29px}
+body.touch #streetName.long{font-size:22px}
 body.touch #streetZh{font-size:15px;margin-top:3px;letter-spacing:.12em}
 body.touch #place{font-size:14px;margin-bottom:2px}
 body.touch #speed{right:auto;left:50%;transform:translateX(-50%);bottom:var(--b);gap:8px}
-body.touch #speed b{font-size:96px}
-body.touch #speed span{font-size:21px}
+body.touch #speed b{font-size:74px}
+body.touch #speed span{font-size:17px}
 @media (max-height:480px){
   #card{right:auto;left:calc(50% + 72px);top:var(--t);margin:0;width:236px;height:104px;aspect-ratio:auto;transform:translateX(-50%);background-position:50% 74%}
   #card.off{transform:translate(-50%,-16px)} #card::before{background:linear-gradient(90deg,rgba(10,20,40,.62),rgba(10,20,40,.2))}
-  #card div{padding:12px 15px;font-size:16px} #card p{font-size:14px} #card h2{font-size:36px;line-height:1;margin-top:3px}
+  #card div{padding:12px 15px;font-size:16px} #card p{font-size:14px} #card h2{font-size:28px;line-height:1.1;margin-top:3px}
 }
-@media (min-height:700px){body.touch #minimap{width:120px;height:120px}body.touch #streetName{font-size:52px}}
+@media (min-height:700px){body.touch #minimap{width:120px;height:120px}body.touch #streetName{font-size:40px}}
 #rotate{position:fixed;inset:0;z-index:30;display:none;place-items:center;align-content:center;gap:26px;background:var(--ink);font-size:23px;text-align:center}
 @media (orientation:portrait) and (pointer:coarse) and (max-width:600px){#rotate{display:grid}}
 </style>
@@ -198,7 +198,7 @@ body.touch #speed span{font-size:21px}
 .opt input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:0}
 .opt input::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:0}
 .opt input:focus-visible{outline:2px solid #fff;outline-offset:4px}
-.opt output{font:500 28px/1 var(--fh);min-width:2em}
+.opt output{font:500 23px/1 var(--fh);min-width:2em}
 .keys{display:flex;flex-wrap:wrap;gap:22px 64px;align-items:flex-start;font-size:20px}
 .keys h3{margin:0 0 6px;font-size:18px;font-weight:600;opacity:.74}
 .keys dl{margin:0;display:grid;grid-template-columns:auto auto;gap:5px 20px;align-items:baseline;justify-content:start}

@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """介面的字型（第 37 版：整個介面只用一種字）。用法：python3 -I tools/fonts.py
 
-  js/data/imbue.woff2    英文、數字：Imbue（OFL），從 npm 的 @fontsource-variable/imbue 拿（粗細和「大小字各有一套筆畫」兩個軸都在）
+  js/data/oranienbaum.woff2    英文、數字：Oranienbaum（OFL；使用者 2026-12-30 指定），npm 的 @fontsource/oranienbaum 原檔、不要改（授權規定改過就不能叫這個名字）
   js/data/krserif.woff2  中文：思源宋體（OFL）SemiBold，只留介面、街名、地名、抵達卡有用到的字；介面加了新的字要重跑
 另外把街名、地名的繁轉簡對照寫進 js/i18n.js 的 S、H。
 """
 import json, os, re, subprocess, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IMBUE = os.environ.get('KR_IMBUE', '/home/claude/uiart/f/node_modules/@fontsource-variable/imbue/files/imbue-latin-standard-normal.woff2')
 CJK = '/usr/share/fonts/opentype/noto/NotoSerifCJK-SemiBold.ttc'
 p18 = os.path.join(root, 'js/i18n.js'); src = open(p18, encoding='utf-8').read()
 d = json.load(open(os.path.join(root, 'js/data/kuching.json'), encoding='utf-8'))
@@ -28,5 +27,4 @@ o = subset.Options(); o.flavor = 'woff2'; o.font_number = 3; o.layout_features =
 from fontTools.ttLib import TTCollection
 fonts = TTCollection(CJK).fonts; o.font_number = next(i for i, f in enumerate(fonts) if 'CJK TC' in f['name'].getDebugName(4) and 'Mono' not in f['name'].getDebugName(4))
 f = subset.load_font(CJK, o); s = subset.Subsetter(o); s.populate(unicodes=[ord(c) for c in chars]); s.subset(f); subset.save_font(f, out, o)
-open(os.path.join(root, 'js/data/imbue.woff2'), 'wb').write(open(IMBUE, 'rb').read())
-print('中文', len(han), '個地名用字、全部', len(chars), '個字', os.path.getsize(out), 'bytes；Imbue', os.path.getsize(os.path.join(root, 'js/data/imbue.woff2')))
+print('中文', len(han), '個地名用字、全部', len(chars), '個字', os.path.getsize(out), 'bytes')

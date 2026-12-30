@@ -61,7 +61,7 @@ export function createPacker() {
       hits: { segs: S, circles: C }, arcs: out.arcs.map((q) => q.length).concat(NaN, ...out.arcs), blocks: out.blocks, grounds: out.grounds, flags,
       parked: w.parked, lamps: w.lamps,
       // 其他查得到的東西（測試、介面用）
-      info: { start: w.start, spawns: w.spawns, dunBuilt: w.dunBuilt, shopStats: w.shopStats, lmAtlas: w.lmAtlas, streetSigns: w.streetSigns, flagPole: w.flagPole, backdrop: w.backdrop, railStat: w.railStat, riverStat: w.riverStat, lmProps: w.lmProps, drapeLog: w.drapeLog },
+      info: { start: w.start, spawns: w.spawns, dunBuilt: w.dunBuilt, shopStats: w.shopStats, lmAtlas: w.lmAtlas, streetSigns: w.streetSigns, flagPole: w.flagPole, railStat: w.railStat, riverStat: w.riverStat, lmProps: w.lmProps, drapeLog: w.drapeLog },
       frames, bays: give(Float64Array.from((w.shopBays || []).flatMap(({ F, w: bw, id, h, y = 0 }) => [F.ax, F.az, F.tx, F.tz, F.nx, F.nz, bw, id, h, y]))),
     };
     msg.arcs = give(Float64Array.from(msg.arcs));

@@ -89,7 +89,7 @@ async function start(saved) {
 
   // ---------- 介面 ----------
   const keep = {   // 上次的位置（開始畫面的「繼續旅程」）
-    get: () => { const p = UI.store.get('kr-trip'); return p && typeof p.x === 'number' && Math.abs(p.x) < BX && Math.abs(p.z) < BZ ? p : null; },
+    get: () => { const p = UI.store.get('kr-trip'); return p && typeof p.x === 'number' && world.inArea(p.x, p.z) ? p : null; },
     save: () => { if (live) UI.store.set('kr-trip', { x: +player.x.toFixed(2), z: +player.z.toFixed(2), h: +player.h.toFixed(3), yaw: +cam.yaw.toFixed(3), ride: player.vehicle ? player.vehicle.made : null }); },
   };
   let live = false;   // 這次有沒有真的開始玩（沒有的話不要蓋掉上次記的位置）
@@ -111,6 +111,7 @@ async function start(saved) {
   function paintMap(c, span, r = 14) {
     const g = c.getContext('2d'), S = c.width, k = S / span;
     g.fillStyle = '#eceeef'; g.fillRect(0, 0, S, S);
+    const om = world.outerMap; if (om) g.drawImage(om.c, (player.x - span / 2 - om.x0) * om.k, (player.z - span / 2 + om.y1) * om.k, span * om.k, span * om.k, 0, 0, S, S);   // 外圍那一圈
     if (world.minimap) g.drawImage(world.minimap, player.x + BX - span / 2, player.z + BZ - span / 2, span, span, 0, 0, S, S);
     for (const v of vehicles) {
       if (v === player.vehicle) continue;
@@ -264,8 +265,8 @@ async function start(saved) {
     const clipTo = hit < 1 ? Math.max(Math.min(1, 1.5 / Math.max(cam.dist * cp, 0.01)), hit - 0.06) : 1;
     cam.clip = clipTo < cam.clip ? clipTo : damp(cam.clip, clipTo, 5, dt);
     const m = 1;
-    const cx = clamp(cam.tx + (wx - cam.tx) * cam.clip, -BX + m, BX - m);
-    const cz = clamp(cam.tz + (wz - cam.tz) * cam.clip, -BZ + m, BZ - m);
+    const cx = clamp(cam.tx + (wx - cam.tx) * cam.clip, world.box[0] + m, world.box[1] - m);
+    const cz = clamp(cam.tz + (wz - cam.tz) * cam.clip, world.box[2] + m, world.box[3] - m);
     let cy = Math.max(cam.ty + Math.sin(cam.pitch) * cam.dist * cam.clip, world.groundAt(cx, cz, cam.ty) + 0.3);
     { const af = world.arcadeY(cx, cz) ?? world.arcadeY(cam.tx, cam.tz); if (af !== undefined) cy = Math.min(cy, af + 2.81); } // 騎樓有天花板，鏡頭不要穿出去
     camera.position.set(cx, cy, cz);
@@ -356,7 +357,11 @@ async function start(saved) {
   // 出發：鏡頭從空拍飛下來。繼續旅程：從上次的地方上空降下來
   function depart(go) {
     audio.start(); if (input.isTouch() && document.fullscreenEnabled && !document.fullscreenElement) { const p = UI.full(true); p && p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); }
-    const p = go && keep.get(), here = p && live;   // here：這次玩到一半回開始畫面的，人和車都還在原地
+    let p = go && keep.get(); const here = p && live;
+    if (p && !world.opened && !world.inCore(p.x, p.z)) {   // 上次停在外圍，外圍還在補：封面先等一下（很快）
+      if (!world.allReady.done) { const L = $('loading'); L.classList.remove('ready'); world.allReady.then(() => { L.classList.add('ready'); if (UI.page === 'cover') depart(go); }); return; }
+      p = null;
+    }   // here：這次玩到一半回開始畫面的，人和車都還在原地
     if (!here) resetAll(); if (p && !here) place(p); live = true; hud.moved = 0; UI.hint(false);
     for (let i = 0; i < 40; i++) stepCamera(0.05, still);
     cam.fov = portrait ? 70 : 58;

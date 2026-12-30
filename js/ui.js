@@ -26,7 +26,7 @@ export function createUI(G) { // G：main.js 給的動作
     box.hidden = !id; box.scrollTop = 0;
     box.className = page === 'look' ? 'look' : from === 'cover' ? 'cover' : '';
     for (const k in PAGES) $(PAGES[k]).hidden = k !== page;
-    if (page === 'pause') { paintPause(); G.map($('bigmap'), 900); }
+    if (page === 'pause') { paintPause(); G.map($('bigmap'), 1300); }
     if (page === 'options') paintOptions();
     if (page === 'help') paintKeys();
     if (page === 'look') paintLook();

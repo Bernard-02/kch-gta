@@ -10,7 +10,8 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CJK = '/usr/share/fonts/opentype/noto/NotoSerifCJK-SemiBold.ttc'
 p18 = os.path.join(root, 'js/i18n.js'); src = open(p18, encoding='utf-8').read()
 d = json.load(open(os.path.join(root, 'js/data/kuching.json'), encoding='utf-8'))
-names = ''.join(filter(None, [r.get('z') for r in d['roads']] + [p.get('z') for p in d['pois']])) + ''.join(re.findall(r"z: '([^']*)'", open(os.path.join(root, 'js/roadsigns.js'), encoding='utf-8').read())) + ''.join(re.findall(r"zh: '([^']*)'", src))
+d2 = json.load(open(os.path.join(root, 'js/data/outer.json'), encoding='utf-8'))
+names = ''.join(filter(None, [r.get('z') for r in d['roads'] + d2['roads']] + [p.get('z') for p in d['pois'] + d2['pois']])) + ''.join(re.findall(r"z: '([^']*)'", open(os.path.join(root, 'js/roadsigns.js'), encoding='utf-8').read())) + ''.join(re.findall(r"zh: '([^']*)'", src))
 han = sorted(set(re.findall(r'[\u4e00-\u9fff]', names)))
 try:
     sys.path[:0] = [q for q in os.environ.get('KR_PY', '').split(':') if q]

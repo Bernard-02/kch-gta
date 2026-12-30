@@ -5,7 +5,9 @@
 // 工人跑的是同一份程式（main.js 發現自己在工人裡就只叫 serve），所以地標模組、materials.js 都不用分兩種寫法；
 // document.createElement('canvas') 在工人裡換成 OffscreenCanvas（js/worker.js）。
 // 沒有這些功能的舊瀏覽器（或網址加 ?solo）：全部在畫面那條執行緒做完才開始，跟第 35 版一樣。
-import { createWorld, realShops } from './world.js';
+import { createWorld, realShops, Batch } from './world.js';
+import { buildOuter, outerBuffers } from './outer.js';
+import { createTerrain } from './terrain.js';
 import * as MT from './materials.js';
 import { makeFacadeAtlas, makeShopAtlas, makeSignAtlas, makeRealSignAtlas, makeUpperAtlas, realSignRows } from './facade.js';
 import { curtainTexture } from './lmkit.js';
@@ -40,6 +42,8 @@ const stubTex = (name) => { const t = new THREE.Texture(); t.key = name; for (co
 // 蓋一座城。near：只有這一圈是真的
 const buildCity = (near, more) => createWorld({ add() {} }, { geo: true, near, tex: stubTex, ...more });
 const strip = (draw, y0, y1) => { const c = document.createElement('canvas'); c.width = draw.size[0]; c.height = y1 - y0; const g = c.getContext('2d'); draw(g, y0, y1); return g.getImageData(0, 0, c.width, c.height).data; };
+// 擴充的地區（js/outer.js）。檔案拿不到就算了：老街區照玩
+async function outside() { try { const [O, map, ground] = await Promise.all(['outer.json', 'kuching.json', 'terrain.json'].map(json)); return buildOuter(O, createTerrain(ground), Batch, map.land); } catch (e) { console.warn('外圍沒有載進來：', e); return null; } }
 async function city({ near }) {
   const pack = createPacker(), map = await json('kuching.json').catch(() => null);
   if (!near.at && map) { const s = (map.spawns || [])[0] || map.start || { x: 0, y: 0 }; Object.assign(near, { x: s.x, y: s.y }); }
@@ -56,6 +60,7 @@ async function city({ near }) {
     for (const [m, b] of packs) postMessage(m, b);
     for (let i = 0; i < cuts.length - 1; i++) { const data = strip(draw, cuts[i], cuts[i + 1]); postMessage({ strip: { y: cuts[i], h: cuts[i + 1] - cuts[i], data, last: i === cuts.length - 2 }, full: !first }, [data.buffer]); }
   }
+  const pk = await outside(); if (pk) pk.map.c = pk.map.c.transferToImageBitmap(); postMessage({ outer: pk }, pk ? [...outerBuffers(pk), pk.map.c] : []);
 }
 const used = { realSigns: realSignRows };   // 圖集下半截還沒用到的就不用傳（畫布的高度是固定的，貼圖座標照它算）
 async function paint() {
@@ -78,7 +83,7 @@ async function paint() {
 function queue() { const have = [], want = []; return { put(v) { const w = want.shift(); if (w) w[0](v); else have.push(v); }, take: () => new Promise((ok, no) => { if (have.length) ok(have.shift()); else want.push([ok, no]); }), fail(e) { for (const w of want.splice(0)) w[1](e); } }; }
 
 export function hire(at) {
-  const slots = new Map(), cities = queue(), strips = [queue(), queue()], mores = [queue(), queue()], crew = { at, live: true, solo: false, fresh: [], onTex: null };   // fresh：畫好、還沒傳上顯示卡的貼圖
+  const slots = new Map(), outers = queue(), cities = queue(), strips = [queue(), queue()], mores = [queue(), queue()], crew = { at, live: true, solo: false, fresh: [], onTex: null };   // fresh：畫好、還沒傳上顯示卡的貼圖
   // 貼圖先給一張 1×1 的，工人畫好再換（畫面那邊改過的設定——重複幾次、多清楚——留著）
   const slot = (key) => { let t = slots.get(key); if (!t) { t = pixelTexture({ w: 1, h: 1, data: new Uint8ClampedArray(key.endsWith('normalMap') ? [128, 128, 255, 255] : [128, 126, 120, 255]) }); t.key = key; t.was = texProps(t); slots.set(key, t); } return t; };
   const fill = (key, q) => { const t = slot(key); const data = new Uint8Array(q.data.buffer); t.dispose(); t.image = { data: q.part ? null : data, width: q.w, height: q.h }; t.part = q.part ? { y: 0, h: q.part, data } : null; for (const k in t.was) if (t[k] === t.was[k]) t[k] = q.p[k]; if (q.p.repeat && t.repeat.x === 1 && t.repeat.y === 1) t.repeat.set(...q.p.repeat); t.needsUpdate = true; crew.fresh.push(t); crew.onTex?.(); };
@@ -100,7 +105,7 @@ export function hire(at) {
       const three = [...document.scripts].map((s) => s.src).find((s) => /three(\.min)?\.js/.test(s)), L = window.KR_LOAD, app = (L && L.app) || new URL('./main.js', import.meta.url).href, boot = (L && L.worker) || new URL('./worker.js', import.meta.url).href;
       const start = (files, job) => {
         const w = (L && L.team && L.team.shift()) || new Worker(boot + '#' + encodeURIComponent(JSON.stringify([three, app])), { type: 'module' });   // 正式版：頁面一打開就先開好了（tools/boot.js）
-        const hear = ({ data: m }) => { if (m.fail) return broke(m.fail); if (m.step !== undefined) { if (m.step >= 0.2 && !crew.opened) window.KR_LOAD?.step(0.3 + 0.6 * m.step, m.text); } else if (m.city) { m.city.last = m.last; cities.put(m.city); } else if (m.more) mores[m.full ? 1 : 0].put(m.more); else if (m.strip) strips[m.full ? 1 : 0].put(m.strip); else if (m.tex) { for (const k in m.tex) fill(k, m.tex[k]); } else if (m.painted) done[m.painted](); };
+        const hear = ({ data: m }) => { if (m.fail) return broke(m.fail); if (m.step !== undefined) { if (m.step >= 0.2 && !crew.opened) window.KR_LOAD?.step(0.3 + 0.6 * m.step, m.text); } else if (m.city) { m.city.last = m.last; cities.put(m.city); } else if (m.outer !== undefined) outers.put(m.outer); else if (m.more) mores[m.full ? 1 : 0].put(m.more); else if (m.strip) strips[m.full ? 1 : 0].put(m.strip); else if (m.tex) { for (const k in m.tex) fill(k, m.tex[k]); } else if (m.painted) done[m.painted](); };
         w.onerror = (e) => { e.preventDefault?.(); broke(e.message || '工人開不起來'); };
         w.onmessage = hear; if (w.bad) return broke(w.bad); for (const m of w.box || []) hear({ data: m });
         w.postMessage(job);
@@ -120,11 +125,11 @@ export function hire(at) {
     crew.next = async () => { // 一條執行緒：蓋完整的，直接拆開來用
       const out = await buildCity(null, { solo: true }), [msg] = createPacker()(out), draw = out.drawAtlas, cuts = draw.cuts(256);
       msg.minimap = out.world.minimap; msg.atlas = { w: draw.size[0], h: draw.size[1], n: cuts.length - 1 }; msg.last = true; msg.packs = 1; const all = msg.city; crew.more = async () => all;
-      crew.strip = async (i) => ({ y: cuts[i], h: cuts[i + 1] - cuts[i], data: strip(draw, cuts[i], cuts[i + 1]) });
+      crew.outer = outside; crew.strip = async (i) => ({ y: cuts[i], h: cuts[i + 1] - cuts[i], data: strip(draw, cuts[i], cuts[i + 1]) });
       return msg;
     };
-  } else { crew.next = () => (crew.broken ? Promise.reject(crew.broken) : cities.take()); crew.strip = (i, full) => strips[full ? 1 : 0].take(); crew.more = (full) => mores[full ? 1 : 0].take(); }
-  crew.go = () => { for (const w of team) w.postMessage({ go: true }); };
+  } else { crew.outer = () => outers.take(); crew.next = () => (crew.broken ? Promise.reject(crew.broken) : cities.take()); crew.strip = (i, full) => strips[full ? 1 : 0].take(); crew.more = (full) => mores[full ? 1 : 0].take(); }
+  crew.go = () => { for (const w of team) w.postMessage({ go: true }); const w = team[0]; if (w) blob('outer.json').then((b) => b, () => null).then((b) => w.postMessage({ file: 'outer.json', blob: b })); };   // 外圍的地圖：開始玩了才下載
   crew.dismiss = () => { for (const w of team.splice(0)) w.terminate(); };
   return crew;
 }

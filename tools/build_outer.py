@@ -1,0 +1,395 @@
+#!/usr/bin/env python3
+"""擴充的地區（第 39 版）：python3 -I tools/build_outer.py <新的 OSM 檔> <舊的 OSM 檔> js/data/kuching.json js/data/outer.json [檢查圖.png]
+使用者 2026-12-30：「你可以先做欸，地圖擴張的部分，但是建築物可以先block，不需要真實的那種」；範圍照他畫的紅線、貼著路切（tools/outer_area.py）。
+
+老街區（kuching.json）是中間那個長方形 CORE，做得很細、進遊戲前就要有；外圍另外一包 outer.json，進遊戲後才補上（js/outer.js）。
+兩包剛好在 CORE 的四邊接起來：馬路是「兩包的路合在一起」跑一次 build_roads.py，裡面的留給老街區（用老街區自己算的）、外面的進 outer.json，所以接縫兩邊的路一樣寬。
+這支會把 kuching.json 超出 CORE 的路面、鋪面剪掉（以前往外多畫三百公尺當背景），所以**要從 build_map.py 開始整套重跑（tools/build_all.sh）**，不能只重跑這支。
+
+outer.json：
+  area      玩的範圍的外框（擋人的線）        land  兩岸的陸地（底層地面，[南岸, 東邊那塊, 北岸]；放在 kuching.json，一開始就要）
+  surf lot kerbs lips   路面、停車場、路緣石、水泥邊（格式同 kuching.json）
+  brick cement isle green park pond   鋪面：紅磚人行道、水泥、草地、公園、水池（三角形）
+  roads     [{n, z, w, p}] 查街名、離路多遠；dash 車道線、lamps 路燈、trees 樹
+  blocks    方塊房子 [{p, h, c, r}]：外框、高度、顏色編號、r=1 有斜屋頂；far = 1 是範圍外的（不擋人）
+  banks     河岸的矮牆；bridges 過溪的橋兩側；hedge / barrier 邊界的樹籬和封路口的塑膠路障
+"""
+import json, math, os, random, subprocess, sys, tempfile, time
+T0 = time.time()
+import numpy as np
+from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
+from shapely.ops import unary_union, linemerge
+from shapely.prepared import prep
+from shapely.strtree import STRtree
+from shapely import constrained_delaunay_triangles
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+from outer_area import CORE, FARS, FARN, XW, XE, Osm, core_box, land, play_area, polys
+NEW, OLD, K, OUT = sys.argv[1:5]; DBG = sys.argv[5] if len(sys.argv) > 5 else None
+random.seed(20261230)
+un = lambda f: list(zip(f[0::2], f[1::2]))   # noqa: E731
+fl = lambda P, n=1: [round(v, n) for p in P for v in p]   # noqa: E731
+o, o0 = Osm(NEW), Osm(OLD); D = json.load(open(K, encoding='utf-8')); HX, HY = CORE
+assert abs(D['hx'] - HX) < .1 and abs(D['hy'] - HY) < .1
+if D.get('clipped'): sys.exit('kuching.json 已經剪過了：請從 build_map.py 整套重跑')
+P, EDGE, NAMES = play_area(o); LS, LN, WET, LE = land(o)
+side = []                                                            # 邊界那幾條路整條留著（連分隔島另一邊的對向車道），再加對面的人行道
+for k, (t, n) in o.W.items():
+    if t.get('name') in NAMES and t.get('highway') not in (None, 'service', 'footway') and not (t.get('layer') or '0').startswith('-'):
+        g = LineString(o.pts(k)).intersection(EDGE.buffer(24))
+        if not g.is_empty: side.append(g.buffer((int(t['lanes']) * 3.3 + .8 if t.get('lanes') else 9) / 2 + 4.4))
+side.append(EDGE.buffer(8.5)); P = unary_union([P, *side]).buffer(9).buffer(-15).buffer(6); P = Polygon(max(polys(P), key=lambda g: g.area).exterior).simplify(.25)
+Z = P.buffer(110)                                                    # 做到範圍外 110 公尺（站在邊上看出去是真的街）
+south = unary_union([LS, *LE]); pP, pZ, pcore = prep(P), prep(Z), prep(core_box)
+
+# ------------------------------------------------------------ 路
+WIDTH = {'trunk': 11, 'trunk_link': 6, 'primary': 11, 'primary_link': 6, 'secondary': 9, 'secondary_link': 5.5, 'tertiary': 7.5, 'tertiary_link': 5.5, 'residential': 6.5, 'living_street': 6, 'unclassified': 6.5, 'service': 4.2, 'track': 3}
+CAR0 = {'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'residential', 'unclassified', 'service', 'track'}       # build_map.py 會放進老街區的
+from opencc import OpenCC
+S2T = OpenCC('s2t').convert
+inside = lambda p, m: abs(p[0]) <= HX + m and abs(p[1]) <= HY + m   # noqa: E731
+known = {r['n']: r['z'] for r in D['roads'] if r.get('n') and r.get('z')}
+extra = []
+for k, (t, n) in o.W.items():
+    h = t.get('highway')
+    if h not in WIDTH or t.get('area') == 'yes' or t.get('tunnel') or (t.get('layer') or '0').startswith('-'): continue
+    pts = o.pts(k)
+    if len(pts) < 2: continue
+    if h == 'service' and t.get('service') == 'driveway' and LineString(pts).length < 28: continue
+    one = t.get('oneway') == 'yes' or t.get('junction') == 'roundabout'; w = WIDTH[h]
+    if t.get('lanes'): w = int(t['lanes']) * 3.3 + 0.8
+    elif one and h in ('trunk', 'primary', 'secondary'): w = 7.6
+    elif h == 'service': w = {'alley': 3.4, 'parking_aisle': 4.8, 'driveway': 3.6}.get(t.get('service'), 4.2)
+    lanes = int(t['lanes']) if t.get('lanes') else (max(1, round((w - .8) / 3.3)) if one else 2)
+    done = h in CAR0 and k in o0.W and any(inside(p, 60) for p in pts)          # 老街區那一包已經有這條路（到範圍外 320 公尺）：只補更遠的那一段
+    runs, run = [], []
+    for i, p in enumerate(pts):
+        if done and inside(p, 320):
+            if len(run) and not inside(run[-1], 320): run.append(p); runs.append(run)
+            run = [p]
+        else: run.append(p)
+    runs.append(run)
+    for q in runs:
+        if len(q) < 2: continue
+        for g in getattr(LineString(q).intersection(Z), 'geoms', [LineString(q).intersection(Z)]):
+            if g.geom_type != 'LineString' or g.length < 1: continue
+            r = {'t': h.replace('trunk', 'primary').replace('tertiary_link', 'tertiary').replace('living_street', 'residential'), 'w': round(w, 1), 'p': fl(g.coords)}
+            if t.get('name'):
+                r['n'] = t['name']; z = known.get(t['name']) or t.get('name:zh-Hant') or t.get('name:zh')
+                if z: r['z'] = S2T(z)
+            if one: r['o'] = 1
+            if lanes != 2: r['l'] = lanes
+            extra.append(r)
+roads = D['roads'] + extra
+lines = [LineString(un(r['p'])) for r in roads]
+bands = unary_union([g.buffer(r['w'] / 2) for g, r in zip(lines, roads)])
+print('新增的路', len(extra), '條', round(sum(LineString(un(r['p'])).length for r in extra) / 1000, 1), '公里')
+
+# ------------------------------------------------------------ 土地用途
+def way_poly(k):
+    p = o.pts(k)
+    if len(p) < 4 or o.W[k][1][0] != o.W[k][1][-1]: return None
+    g = Polygon(p).buffer(0); return g if g.area > 5 else None
+use = {k: [] for k in ('green', 'wood', 'shops', 'keep', 'pond', 'park', 'lot')}
+old_park = {k for k in o0.W if any(inside(p, 40) for p in o0.pts(k))}
+for k, (t, _) in o.W.items():
+    g = way_poly(k)
+    if g is None or not pZ.intersects(g): continue
+    if t.get('natural') == 'water': use['pond'].append(g)
+    elif t.get('landuse') in ('commercial', 'retail'): use['shops'].append(g)
+    elif t.get('landuse') == 'cemetery' or t.get('amenity') in ('school', 'college', 'hospital', 'place_of_worship') or t.get('leisure') in ('sports_centre', 'track', 'swimming_pool'): use['keep'].append(g)
+    elif t.get('natural') == 'wood' or t.get('landuse') == 'forest': use['wood'].append(g)
+    elif t.get('leisure') in ('park', 'pitch', 'garden') or t.get('landuse') in ('grass', 'recreation_ground'): use['green' if k in old_park else 'park'].append(g)
+    elif t.get('amenity') == 'parking' and 'building' not in t and not (k in o0.W and any(inside(p, 40) for p in o0.pts(k))): use['lot'].append(g)
+U = {k: unary_union(v) if v else Polygon() for k, v in use.items()}
+core_park = unary_union([Polygon(un(p['p']), [un(h) for h in p.get('h', [])]).buffer(0) for p in D['parks']])
+
+# ------------------------------------------------------------ 房子：地圖檔的外框 → 方塊
+cb = [Polygon(un(b['p'])).buffer(0) for b in D['buildings']]; ct = STRtree(cb)
+special = [Polygon(un(v['p'])).buffer(0) for v in D['special'].values()]
+blocks, bpoly = [], []
+TALL = {'Hotel Grand Continental Kuching': 11, 'Grand Supreme Hotel': 5, 'Menara MAA': 12, 'Miramar Plaza': 7, 'Kuching Park Hotel': 6}
+def add_block(t, g):
+    if g.area < 18 or not (pZ.intersects(g) or (g.distance(P) < 620 and not WET.contains(g.centroid))): return
+    if any(cb[i].intersection(g).area > .25 * min(g.area, cb[i].area) for i in ct.query(g)) or any(s.intersects(g) for s in special): return    # 老街區已經有
+    q = g.simplify(.7).difference(bands.intersection(box(*g.bounds)).buffer(.7)) if g.distance(P) < 160 else g.simplify(1.6)      # 房子讓路：路的寬度是估的，外框壓到路就往內縮
+    q = [Polygon(v.exterior).simplify(.45) for v in polys(q.buffer(-.4, join_style='mitre').buffer(.4, join_style='mitre')) if v.area > 16]
+    kind, name, a = t.get('building'), t.get('name', ''), g.area
+    if kind == 'roof': H = 4.2
+    elif t.get('building:levels', '').isdigit(): H = int(t['building:levels']) * 3.3 + .8
+    elif name in TALL: H = TALL[name] * 3.3 + 1
+    elif 'Hotel' in name or kind == 'hotel': H = 8 * 3.3
+    elif name.startswith(('Menara', 'Wisma')) or kind == 'office': H = 7 * 3.4
+    elif kind == 'parking': H = 13
+    elif kind in ('school', 'college') or U['keep'].contains(g.centroid): H = 10.4
+    elif U['shops'].contains(g.centroid) or a > 420: H = (2 if a > 4200 else 3) * 3.5 + 1.0
+    elif a < 60: H = 3.2
+    else: H = random.choice((4.2, 7.0, 7.0)) if a < 330 else 10.8
+    for v in q:
+        far = not pP.intersects(v)
+        blocks.append({'p': v, 'h': round(H + (0 if far and False else random.choice((0, 0, .3, -.3))), 1), 'c': random.randrange(6), 'r': 1 if a < 330 and H < 8 and len(v.exterior.coords) <= 8 else 0, 'far': far}); bpoly.append(v)
+for k, (t, _) in o.W.items():
+    if 'building' in t:
+        g = way_poly(k)
+        if g is not None: add_block(t, g)
+for t, m in o.R:
+    if 'building' in t:
+        for ref, role in m:
+            if role == 'outer' and ref in o.W and way_poly(ref) is not None: add_block(t, way_poly(ref))
+nreal = len(blocks); print('地圖檔裡的房子', nreal, '棟，範圍內', sum(not b['far'] for b in blocks))
+
+# 地圖檔沒畫房子的住宅區：沿著路兩邊補一間一間的（位置是推的，不是真的門牌）
+nor = prep(LN.buffer(-9)); sou = prep(south.buffer(-9))
+avoid = unary_union([bands.buffer(1.6), WET, U['green'], U['park'], U['wood'], U['keep'], U['pond'], U['lot'], core_park, core_box, P.exterior.buffer(1.2), *[g.buffer(6) for g in special], box(-560, 380, -330, 520)])
+pa = prep(avoid); bt = STRtree(bpoly + cb); allb = bpoly + cb
+grid = {}
+def free(g, m):
+    if pa.intersects(g): return False
+    if any(allb[i].distance(g) < m for i in bt.query(g.buffer(m))): return False
+    c = g.centroid; i, j = int(c.x // 25), int(c.y // 25)
+    return all(g.distance(q) > 2.2 for a in (-1, 0, 1) for b in (-1, 0, 1) for q in grid.get((i + a, j + b), ()))
+def house(x, y, ux, uy, w, d): return Polygon([(x + ux * a - uy * b, y + uy * a + ux * b) for a, b in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))])
+def along(line, step):
+    s = step * .6
+    while s < line.length - step * .4:
+        a, b = line.interpolate(max(0, s - 2)), line.interpolate(min(line.length, s + 2)); L = math.hypot(b.x - a.x, b.y - a.y) or 1; q = line.interpolate(s); yield q.x, q.y, (b.x - a.x) / L, (b.y - a.y) / L; s += step
+nh = 0
+for r, g in sorted(zip(roads, lines), key=lambda q: {'residential': 0, 'unclassified': 1, 'tertiary': 2, 'service': 3}.get(q[0]['t'], 9)):
+    if r['t'] not in ('residential', 'unclassified', 'tertiary', 'service') or not pZ.intersects(g): continue
+    for x, y, ux, uy in along(g, 13.5):
+        for sd in (1, -1):
+            north = nor.contains(Point(x, y))
+            if r['t'] == 'service' and not north: continue
+            w, d = (random.uniform(8, 10.5), random.uniform(8.5, 11)) if north else (random.uniform(9.5, 11.6), random.uniform(11, 15))
+            off = r['w'] / 2 + (3.6 if north else 5.2) + d / 2; q = house(x - uy * off * sd, y + ux * off * sd, ux, uy, w, d)
+            if random.random() < .06 or not (nor if north else sou).contains(q) or not free(q, 5 if north else 9): continue
+            c = q.centroid; grid.setdefault((int(c.x // 25), int(c.y // 25)), []).append(q); nh += 1
+            blocks.append({'p': q, 'h': 4.0 if north and random.random() < .75 else random.choice((4.2, 6.9, 6.9)), 'c': random.randrange(6), 'r': 1, 'far': not pP.intersects(q)}); bpoly.append(q)
+print('補的住家', nh, '間')
+# 更遠的背景：隨便放一些，遠遠看過去不會是空地
+far_ok = prep(P.buffer(430).difference(Z).difference(WET.buffer(14)).difference(unary_union([b for b in bpoly if b.distance(P) > 140] or [Polygon()]).buffer(8)))
+bx = P.buffer(430).bounds; nf = 0
+for i in range(5200):
+    x, y = random.uniform(bx[0], bx[2]), random.uniform(bx[1], bx[3])
+    if nf >= 620: break
+    a = random.choice((0.2, 0.2, 1.1, 1.77)); w, d = (random.uniform(22, 46), random.uniform(13, 18)) if y < 0 and random.random() < .4 else (random.uniform(9, 13), random.uniform(9, 14)); q = house(x, y, math.cos(a), math.sin(a), w, d)
+    if not far_ok.contains(q) or any(q.distance(v) < 7 for a_ in (-2, -1, 0, 1, 2) for b_ in (-2, -1, 0, 1, 2) for v in grid.get((int(x // 25) + a_, int(y // 25) + b_), ())): continue
+    grid.setdefault((int(x // 25), int(y // 25)), []).append(q); nf += 1; blocks.append({'p': q, 'h': 10.4 if w > 20 else random.choice((4.2, 6.9)), 'c': random.randrange(6), 'r': 0 if w > 20 else 1, 'far': True})
+print('遠處的背景', nf)
+
+# ------------------------------------------------------------ 路面：兩包合在一起跑 build_roads.py
+near = [b for b in blocks if b['p'].distance(P) < 160]
+D2 = {**D, 'roads': roads, 'simp': .12, 'hx': 2600, 'hy': 2300, 'parking': D['parking'] + [fl(g.exterior.coords[:-1]) for q in use['lot'] for g in polys(q.difference(core_box).difference(WET))],
+      'buildings': D['buildings'] + [{'p': fl(b['p'].exterior.coords[:-1], 2), 'k': 'x', 'lv': 1, 'id': 0} for b in near]}
+tmp = tempfile.mkdtemp(); f2 = os.path.join(tmp, 'd2.json'); json.dump(D2, open(f2, 'w')); subprocess.run([sys.executable, '-I', os.path.join(HERE, 'build_roads.py'), f2], check=True); D2 = json.load(open(f2))
+
+# ------------------------------------------------------------ 剪開：老街區留裡面、外圍留外面
+def half(poly, ax, lim, sg):                                         # 多邊形（點可以帶別的數字）留 sg·(p[ax] − lim) <= 0 的那一半
+    out = []
+    for i in range(len(poly)):
+        a, b = poly[i - 1], poly[i]; da, db = sg * (a[ax] - lim), sg * (b[ax] - lim)
+        if (da <= 0) != (db <= 0): t = da / (da - db); out.append(tuple(u + (v - u) * t for u, v in zip(a, b)))
+        if db <= 0: out.append(b)
+    return out
+def cut(V, I, A, keep_in):
+    """A：每個頂點附帶的數字 [(名字, 每點幾個, 陣列)]。回傳 (V, I, {名字: 陣列})"""
+    n = len(V) // 2; W = [tuple(V[i * 2:i * 2 + 2]) + tuple(v for _, m, a in A for v in a[i * m:i * m + m]) for i in range(n)]
+    ids, nv, ni = {}, [], []
+    def put(q):
+        if len(q) < 3: return
+        k = []
+        for p in q:
+            key = tuple(round(v, 3) for v in p)
+            if key not in ids: ids[key] = len(nv); nv.append(key)
+            if not k or k[-1] != ids[key]: k.append(ids[key])
+        if len(k) > 2 and k[0] == k[-1]: k.pop()
+        for j in range(1, len(k) - 1):
+            a, b, c = nv[k[0]], nv[k[j]], nv[k[j + 1]]
+            if len({k[0], k[j], k[j + 1]}) == 3 and abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) > 1e-3: ni.extend((k[0], k[j], k[j + 1]))
+    for j in range(0, len(I), 3):
+        t = [W[I[j]], W[I[j + 1]], W[I[j + 2]]]; xs, ys = [p[0] for p in t], [p[1] for p in t]
+        if max(xs) <= HX and min(xs) >= -HX and max(ys) <= HY and min(ys) >= -HY:
+            if keep_in: put(t)
+        elif min(xs) >= HX or max(xs) <= -HX or min(ys) >= HY or max(ys) <= -HY:
+            if not keep_in: put(t)
+        elif keep_in: put(half(half(half(half(t, 0, HX, 1), 0, -HX, -1), 1, HY, 1), 1, -HY, -1))
+        else:
+            put(half(t, 0, HX, -1)); put(half(t, 0, -HX, 1)); m = half(half(t, 0, HX, 1), 0, -HX, -1)
+            if len(m) > 2: put(half(m, 1, HY, -1)); put(half(m, 1, -HY, 1))
+    out, at = {}, 2
+    for nme, m, a in A: out[nme] = [int(round(v)) if isinstance(a[0], int) else v for p in nv for v in p[at:at + m]]; at += m
+    return [v for p in nv for v in p[:2]], ni, out
+def cut_lines(L, keep_in):
+    out = []
+    for f in L:
+        g = LineString(un(f)); q = g.intersection(core_box) if keep_in else g.difference(core_box)
+        if q.is_empty: continue
+        q = linemerge(q) if q.geom_type == 'MultiLineString' else q
+        for s in getattr(q, 'geoms', [q]):
+            if s.geom_type == 'LineString' and s.length > .05: out.append(fl(s.coords, 2))
+    return out
+kh, lh = cut_lines(D2['kerbs'], False), cut_lines(D2['lips'], False)
+sv, si, _ = cut(D2['surf']['v'], D2['surf']['i'], [], False); lv, li, _ = cut(D2['lotSurf']['v'], D2['lotSurf']['i'], [], False)
+for k in ('surf', 'lotSurf'): v, i, _ = cut(D[k]['v'], D[k]['i'], [], True); D[k] = {'v': v, 'i': i}
+for k in ('kerbs', 'lips'): D[k] = cut_lines(D[k], True)
+for k, q in D['pave'].items():
+    A = [(n, 2 if n == 't' else 1, q[n]) for n in ('a', 't', 'c') if n in q]; v, i, e = cut(q['v'], q['i'], A, True); q.update({'v': v, 'i': i, **e})
+
+# ------------------------------------------------------------ 鋪面
+def tri_union(v, i):
+    p = un(v); return unary_union([g.buffer(.012, join_style='mitre') for g in (Polygon([p[i[j]], p[i[j + 1]], p[i[j + 2]]]) for j in range(0, len(i), 3)) if g.area > 1e-6])
+road, lots = tri_union(sv, si), tri_union(lv, li); drive = unary_union([road, lots]); KL = unary_union([LineString(un(k)) for k in kh])
+bld = unary_union([b['p'] for b in near] + cb)
+sland = south.intersection(Z).difference(core_box); nland = LN.intersection(Z).difference(core_box)
+city = unary_union([U['shops']] + [b['p'].buffer(13) for b in blocks[:nreal] if b['p'].area > 150 and not b['far']]).buffer(9).buffer(-9)
+city = city.difference(unary_union([U['park'], U['wood'], U['green']]))
+main = unary_union([g.buffer(r['w'] / 2 + 3.4) for g, r in zip(lines, roads) if r['t'] in ('primary', 'secondary', 'tertiary') and pZ.intersects(g)]).intersection(south)        # 大馬路兩邊一定有人行道
+free_ = sland.difference(drive); solid = unary_union([bld, drive])
+isles = [g for g in polys(free_) if g.area < 7000 and g.boundary.distance(sland.boundary) > .5 and g.intersection(bld).area < 1]
+green, cement = [], []
+for g in isles: (cement if g.buffer(-.8).is_empty else green).append(g)
+rest = free_.difference(unary_union(isles)); band = KL.buffer(3.0, cap_style='flat', join_style='round').intersection(rest).difference(bld)
+fill = unary_union([band, solid]).buffer(3.4, join_style='mitre').buffer(-3.4, join_style='mitre')
+walk = unary_union([band, fill.intersection(KL.buffer(9)).intersection(rest)]).difference(solid).intersection(city.union(main)).buffer(-.3).buffer(.3).intersection(rest)
+walk = [q for q in polys(walk) if q.area > 10 and not q.buffer(-.45).is_empty]
+paths = unary_union([LineString(o.pts(k)).buffer(1.1, cap_style='flat') for k, (t, n) in o.W.items() if t.get('highway') in ('footway', 'path', 'pedestrian', 'steps') and len(o.pts(k)) > 1 and not t.get('tunnel') and LineString(o.pts(k)).distance(P) < 60])
+paths = paths.intersection(unary_union([sland, nland])).difference(unary_union([solid, U['pond'], *walk])).buffer(-.1).buffer(.1)
+ponds = U['pond'].difference(core_box).difference(solid)
+lawn = rest.difference(unary_union([solid, city, paths, ponds, core_park, *walk]))
+# 遊戲裡人行道高度的圖層不會畫到馬路上、房子會蓋住地板，所以真正交出去的草地、紅磚不用扣掉馬路和房子（形狀簡單很多）
+lawn2 = south.intersection(P.buffer(900)).difference(core_box).difference(unary_union([city, core_park])).simplify(.8); walk2 = polys(unary_union([q.buffer(.7, join_style='mitre') for q in walk]).intersection(city.union(main).buffer(.5)).difference(unary_union(isles) if isles else Polygon()).intersection(sland).simplify(.3))
+park = U['park'].union(U['wood']).intersection(unary_union([sland, nland]))
+cement += [q for q in polys(paths) if q.area > 2]
+def tri(gs, ang=False):
+    v, idx, a = [], [], []
+    for g in gs:
+        g = g.simplify(.12) if not ang else g; g = g if g.is_valid else g.buffer(0)
+        for g in polys(g):
+            th = 0
+            if ang:
+                sx = sy = 0; c = KL.intersection(g.buffer(1.2))
+                for l in getattr(c, 'geoms', [c]):
+                    if l.geom_type != 'LineString': continue
+                    q = list(l.coords)
+                    for (x0, y0), (x1, y1) in zip(q, q[1:]): L = math.hypot(x1 - x0, y1 - y0); t = 2 * math.atan2(y1 - y0, x1 - x0); sx += L * math.cos(t); sy += L * math.sin(t)
+                th = round(math.atan2(sy, sx) / 2, 3)
+            ids = {}
+            for t in polys(constrained_delaunay_triangles(g)):
+                k = []
+                for x, y in list(t.exterior.coords)[:3]:
+                    key = (round(x, 2), round(y, 2))
+                    if key not in ids: ids[key] = len(v) // 2; v.extend(key); a.append(th)
+                    k.append(ids[key])
+                if len(set(k)) == 3: idx += k
+    return {'v': v, 'i': idx, **({'a': a} if ang else {})}
+
+# ------------------------------------------------------------ 車道線、路燈
+tl = STRtree(lines); dash, lamps = [], []; pc = prep(core_box.buffer(1)); flip = 1; pd = prep(drive); pb = prep(bld.buffer(.5)); pw = prep(WET.buffer(1))
+def crossed(p, ri, u):
+    for j in tl.query(Point(p).buffer(8)):
+        r = roads[j]
+        if j == ri or r['w'] < 5 or lines[j].distance(Point(p)) > r['w'] / 2 - .6: continue
+        s = lines[j].project(Point(p)); a, b = lines[j].interpolate(max(0, s - 1)), lines[j].interpolate(s + 1); L = math.hypot(b.x - a.x, b.y - a.y) or 1
+        if abs((b.x - a.x) * -u[1] + (b.y - a.y) * u[0]) / L > .34: return True
+    return False
+for ri, (r, g) in enumerate(zip(roads, lines)):
+    if r['t'] in ('service', 'track') or not pZ.intersects(g): continue
+    if r['w'] >= 6 and g.length > 6:
+        n = r.get('l', 2) if r.get('o') else 2; lw = (r['w'] - .8) / n
+        for k in range(1, n):
+            off = (k - n / 2) * lw; s = 3.0
+            while s + 3 < g.length:
+                q = []
+                for e in (s, s + 3):
+                    a, b = g.interpolate(max(0, e - .5)), g.interpolate(min(g.length, e + .5)); L = math.hypot(b.x - a.x, b.y - a.y) or 1; u = ((b.x - a.x) / L, (b.y - a.y) / L); c = g.interpolate(e); q.append((c.x + u[1] * off, c.y - u[0] * off)); last = u
+                if not pc.contains(Point(q[0])) and pd.contains(Point(q[0])) and pd.contains(Point(q[1])) and not crossed(q[0], ri, last) and not crossed(q[1], ri, last): dash += fl(q, 2)
+                s += 9
+    if r['w'] >= 6.4 and pP.intersects(g):
+        s = 14.0
+        while s < g.length:
+            flip = -flip; a, b = g.interpolate(max(0, s - .5)), g.interpolate(min(g.length, s + .5)); L = math.hypot(b.x - a.x, b.y - a.y) or 1; ux, uy = (b.x - a.x) / L, (b.y - a.y) / L; off = (r['w'] / 2 + 1) * flip; c = g.interpolate(s); x, y = c.x - uy * off, c.y + ux * off; q = Point(x, y)
+            if pP.contains(q) and not pc.contains(q) and not pd.intersects(q.buffer(.5)) and not pb.contains(q) and not pw.contains(q): lamps += [round(x, 1), round(y, 1), round(math.atan2(-ux * flip, uy * flip), 2)]
+            s += 38
+
+# ------------------------------------------------------------ 樹：林子、公園、草地上零星的
+trees = []; busy = unary_union([solid.buffer(1.4), WET.buffer(3), ponds.buffer(1.5), paths.buffer(.8), KL.buffer(.9), P.exterior.buffer(1.5), *[w.buffer(.2) for w in walk]]); pbz = prep(busy); tg = {}
+def plant(g, per, kinds, lim=10 ** 9, gap=5.0):
+    n = 0
+    for q in polys(g):
+        a = prep(q); x0, y0, x1, y1 = q.bounds; want = min(lim - n, q.area / per); want = int(want) + (random.random() < want % 1); got = 0
+        for _ in range(want * 5):
+            if got >= want: break
+            x, y = random.uniform(x0, x1), random.uniform(y0, y1); s = Point(x, y); c = (int(x // 8), int(y // 8))
+            if not a.contains(s) or pbz.contains(s) or any(math.hypot(x - u, y - v) < gap for i in (-1, 0, 1) for j in (-1, 0, 1) for u, v in tg.get((c[0] + i, c[1] + j), ())): continue
+            tg.setdefault(c, []).append((x, y)); trees.append([round(x, 1), round(y, 1), random.choice(kinds), round(random.uniform(.75, 1.25), 2)]); got += 1
+        n += got
+near_ = P.buffer(90).difference(core_box)
+plant(U['wood'].intersection(near_), 270, (1, 1, 2)); plant(U['park'].intersection(near_), 480, (1, 1, 2, 0)); plant(U['keep'].intersection(near_), 1100, (1, 2)); plant(lawn.difference(U['park']).intersection(near_), 1000, (1, 2, 2, 0)); plant(nland.intersection(near_).difference(unary_union([U['wood'], U['park']])), 900, (0, 0, 1, 2, 2))
+plant(P.buffer(330).difference(near_).difference(core_box).difference(WET), 3600, (1, 1, 2, 0), gap=8)
+print('樹', len(trees), '路燈', len(lamps) // 3, '車道線', len(dash) // 4)
+
+# ------------------------------------------------------------ 河岸、橋、邊界
+banks, bridges = [], []; pzone = P.buffer(60); outerbox = box(XW + 2, FARS + 2, XE - 2, FARN - 2)
+for g in (LS, *LE, LN):
+    ring = LineString(list(g.exterior.coords if g.exterior.is_ccw else g.exterior.coords[::-1]))        # 陸地在左手邊
+    q = ring.intersection(outerbox).intersection(pzone).difference(core_box).difference(drive.buffer(.35)); q = linemerge(q) if q.geom_type == 'MultiLineString' else q
+    for s in getattr(q, 'geoms', [q]):
+        if s.geom_type != 'LineString' or s.length < .5: continue
+        c = list(s.simplify(.25).coords); mid = s.interpolate(s.length / 2); e = s.interpolate(min(s.length, s.length / 2 + .2)); L = math.hypot(e.x - mid.x, e.y - mid.y) or 1
+        if not g.contains(Point(mid.x - (e.y - mid.y) / L * .4, mid.y + (e.x - mid.x) / L * .4)): c.reverse()
+        banks.append(fl(c, 2))
+for g in polys(drive.intersection(WET.buffer(1.2)).intersection(P)):
+    if g.area < 60: continue
+    q = g.boundary.intersection(drive.boundary.buffer(.05)).intersection(WET.buffer(1.0)); q = linemerge(q) if q.geom_type == 'MultiLineString' else q
+    for s in getattr(q, 'geoms', [q]):
+        if s.geom_type == 'LineString' and s.length > 3: bridges.append(fl(s.simplify(.1).coords, 2))
+hedge, barrier = [], []; ring = P.exterior; n = int(ring.length / 2); pdz = prep(drive.buffer(.3)); wetp = prep(WET.buffer(-.5)); pbb = prep(bld.buffer(.6)); run = []
+def kind_at(i):
+    m = ring.interpolate((i % n + .5) * ring.length / n); return 'w' if wetp.contains(m) else 'r' if pdz.contains(m) else 'b' if pbb.contains(m) else 'h'
+kinds = [kind_at(i) for i in range(n)]; i = 0
+while i < n:                                                         # 邊界剛好順著一條便道走很長一段的：用樹籬，不要排五百公尺的路障
+    j = i
+    while j < n and kinds[j] == kinds[i]: j += 1
+    if kinds[i] == 'r' and j - i > 19: kinds[i:j] = 'h' * (j - i)
+    i = j
+for i in range(n):
+    a, b = ring.interpolate(i * ring.length / n), ring.interpolate((i + 1) * ring.length / n); kind = kinds[i]
+    if kind == 'r': barrier += fl(((a.x, a.y), (b.x, b.y)), 2)
+    if kind == 'h': run = run or [(a.x, a.y)]; run.append((b.x, b.y))
+    elif run: hedge.append(fl(LineString(run).simplify(.1).coords, 2)); run = []
+if run: hedge.append(fl(run, 2))
+
+# ------------------------------------------------------------ 地標名字
+pois = []
+for t, p in [(t, o.N[k]) for k, t in o.NT.items()] + [(t, way_poly(k).centroid.coords[0]) for k, (t, _) in o.W.items() if ('building' in t or 'amenity' in t or 'leisure' in t) and way_poly(k) is not None]:
+    z = t.get('name:zh-Hant') or t.get('name:zh') or ''
+    if not t.get('name') or not pP.contains(Point(p)) or inside(p, 0): continue
+    if t.get('leisure') == 'park' or (z and (t.get('tourism') in ('museum', 'attraction') or t.get('amenity') in ('townhall', 'school', 'place_of_worship'))): pois.append({'n': t['name'], 'z': S2T(z), 'x': round(p[0], 1), 'y': round(p[1], 1), 'r': 120 if t.get('leisure') == 'park' else 38})
+pois = [q for i, q in enumerate(pois) if all(q['n'] != w['n'] for w in pois[:i])]
+pois.append({'n': 'Great Cat of Kuching', 'z': '大貓雕像', 'x': 1025, 'y': -673, 'r': 45})
+
+out = {'area': fl(P.simplify(.3).exterior.coords[:-1], 2), 'surf': {'v': sv, 'i': si}, 'lot': {'v': lv, 'i': li}, 'kerbs': kh, 'lips': lh,
+       'brick': tri([q for q in walk2 if q.area > 8], True), 'cement': tri(cement), 'isle': tri(green), 'green': tri(polys(lawn2)), 'park': tri(polys(park)), 'pond': tri(polys(ponds)), 'pondEdge': [fl(q.exterior.simplify(.3).coords, 1) for q in polys(ponds) if pP.intersects(q)],
+       'roads': [{k: r[k] for k in ('n', 'z', 'w', 'p') if k in r} for r, g in zip(roads, lines) if pZ.intersects(g) and not pcore.contains(g)],
+       'dash': dash, 'lamps': lamps, 'trees': trees, 'blocks': [[fl((b['p'].exterior.coords if b['p'].exterior.is_ccw else b['p'].exterior.coords[::-1])[:-1]), b['h'], b['c'], b['r'], int(b['far'])] for b in blocks],
+       'banks': banks, 'bridges': bridges, 'hedge': hedge, 'barrier': barrier, 'pois': pois}
+json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+D['land'] = [fl(g.simplify(.15).exterior.coords[:-1], 1) for g in (LS, *LE, LN)]; D['clipped'] = 1; D['area'] = out['area']
+json.dump(D, open(K, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+print('outer.json', os.path.getsize(OUT) // 1024, 'kB，kuching.json', os.path.getsize(K) // 1024, 'kB；方塊', len(blocks), '地標', len(pois), [q['n'] for q in pois][:40]); print(round(time.time() - T0), '秒', {k: len(json.dumps(v, separators=(',', ':'))) // 1024 for k, v in out.items()})
+if DBG:
+    import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
+    from matplotlib.collections import PolyCollection
+    f, a = plt.subplots(figsize=(26, 17)); a.set_facecolor('#8fb8c4')
+    for g, c in ((LS, '#e8e2d2'), (LN, '#d6e2c6'), *[(q, '#e8e2d2') for q in LE]): a.fill(*g.exterior.xy, color=c)
+    def T(s, c):
+        p = un(s['v']); v = np.array([[p[j] for j in s['i'][k:k + 3]] for k in range(0, len(s['i']), 3)]); a.add_collection(PolyCollection(v, facecolors=c, edgecolors=c, lw=.2)) if len(v) else 0
+    for k, c in (('green', '#bcd3a2'), ('park', '#9cc381'), ('isle', '#a5c98a'), ('brick', '#b5654a'), ('cement', '#d8d4c8'), ('pond', '#6fa6b8'), ('surf', '#6a6a6e'), ('lot', '#88888c')): T(out[k], c)
+    T(D['surf'], '#555560')
+    a.add_collection(PolyCollection([un(b[0]) for b in out['blocks']], facecolors=['#cfc8ba' if b[4] else '#f7f1e2' for b in out['blocks']], edgecolors='#777', lw=.3))
+    a.add_collection(PolyCollection([un(b['p']) for b in D['buildings']], facecolors='#e2a05a'))
+    a.scatter([t[0] for t in trees], [t[1] for t in trees], s=2, c='#3b7a35'); a.scatter(lamps[0::3], lamps[1::3], s=2, c='y')
+    for h in hedge: a.plot(h[0::2], h[1::2], 'g', lw=1.6)
+    for i in range(0, len(barrier), 4): a.plot(barrier[i:i + 4:2], barrier[i + 1:i + 4:2], 'r', lw=3)
+    for h in banks: a.plot(h[0::2], h[1::2], 'k', lw=1)
+    for h in bridges: a.plot(h[0::2], h[1::2], 'm', lw=3)
+    a.set_xlim(-1500, 2350); a.set_ylim(-1800, 760); a.set_aspect('equal'); f.tight_layout(); f.savefig(DBG, dpi=110)

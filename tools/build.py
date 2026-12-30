@@ -19,7 +19,7 @@ n, docs_mode = sys.argv[1], '--docs' in sys.argv[2:]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 dist, tmp = os.path.join(root, 'dist'), os.path.join(root, 'dist.tmp')
 ESB = os.environ.get('KR_ESBUILD', '/home/claude/esb/node_modules/.bin/esbuild')
-LATER = {'hero_body.jpg', 'hero_head.jpg', 'hero_hair.png', 'loading.jpg', 'cover_front.webp', 'oranienbaum.woff2', 'krserif.woff2', 'card_bazaar.jpg', 'card_bridge.jpg', 'card_cats.jpg'}   # 不用一開始就下載的：造型 A 的貼圖（換過去才載）、抵達卡（走到才載）；開始畫面的照片和字型是網頁自己載
+LATER = {'outer.json', 'hero_body.jpg', 'hero_head.jpg', 'hero_hair.png', 'loading.jpg', 'cover_front.webp', 'oranienbaum.woff2', 'krserif.woff2', 'card_bazaar.jpg', 'card_bridge.jpg', 'card_cats.jpg'}   # 不用一開始就下載的：造型 A 的貼圖（換過去才載）、抵達卡（走到才載）；開始畫面的照片和字型是網頁自己載
 tag = lambda b: hashlib.sha256(b).hexdigest()[:10]
 for d in (dist, tmp): shutil.rmtree(d, ignore_errors=True)
 os.makedirs(dist + '/g'); os.makedirs(dist + '/d')

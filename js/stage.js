@@ -193,7 +193,14 @@ export function createStage(scene, world, K) {
       for (const o of old.group.children) if (o.isInstancedMesh) o.dispose();   // 停著的車的形狀兩批共用，只丟位置那一份
       old.own.lmSigns.dispose(); shelf.drop(old.tag);
     }
-    await crew.paintedAll; P.begin(); await feed(); crew.dismiss(); clearInterval(tick);
+    await crew.paintedAll; P.begin(); await feed(); stamp('core');
+    // 擴充的地區：蓋好的收進來、送上顯示卡，全部好了才放上去、打開邊界
+    const more = await crew.outer(); P.begin(); stamp('outer');
+    if (more) {
+      const warm = createWarmer(renderer);
+      await K.openOuter(more, { warm: async (S) => { warm(S.pool[0].geometry); await P.spend(S.bytes); }, link: async (g, pause) => { for (const o of link.picks(g.children)) { link.start(link.room([o])); await pause(); } for (let i = 0; !link.ready() && i < 600; i++) await P.rest(); await link.finish(P.pause); } }, P.pause); stamp('open');
+    }
+    crew.dismiss(); clearInterval(tick);
     world.cull.dirty = true; stamp('all'); P.slices.push([+(performance.now() - P.t0).toFixed(1), P.what]); log.slices = P.slices.length; log.longest = P.slices.reduce((a, b) => (b[0] > a[0] ? b : a));
     stage.allReady.done = true; resolveAll(true);
   };

@@ -53,7 +53,7 @@
 - `js/bridge.js`：達魯哈納橋（第 23 版重做，使用者 2026-12-28 給四張照片）。資料是 `D.bridge`（`tools/build_bridge.py` 對著衛星圖量的中心線、每 2 公尺一個高度、觀景台和塔的位置 → `tools/data/bridge.json` → `build_map.py` 放進地圖）。`createBridge(D, TR)` 給「踩得到的地面」（`bridge.ground`：橋面上下兩層、兩座觀景台、南岸平台和樓梯）、`bridge.at(s)`（沿橋 s 公尺的點）、`bridge.frames[0|1].p(u, y, v)`（南／北觀景台的座標：u 沿橋、v 往觀景台，塔往 −v 倒）；`buildBridge` 蓋外觀和碰撞。**橋上的東西擋人要給高度範圍**（`world.addSeg(..., y0, y1)`；`addCircle` 沒有高度，橋下的柱子會把橋面上的人也擋住）。
 - `js/signals.js`：馬路上的黃色橫條、斑馬線、停止線、黃色網格（`paintMarks`，疊在車道線上面一層）和會變燈的紅綠燈（`buildSignals`；`world.signals.state(i, t)` 問第 i 支現在幾號燈：0 紅 1 黃 2 綠，之後做車流用）。資料 `D.marks`、`D.signals` 是 `tools/build_marks.py` 算的：檔案最上面的清單寫「哪條路的哪一段」（對著衛星圖讀的），左右寬度自動貼合遊戲的路面。要加、要改就改那幾張清單。`world.noPark(x, z)`：斑馬線、號誌旁邊不停車。
 - `js/boats.js`：河上的船（第 24 版）：舢舨渡船（四條路線在兩岸之間來回、靠岸停十幾秒）、遊河船、快船。停的位置 `MOORED`、路線 `ROUTES` 在檔案中間；玩家還不能上船。
-- `js/backdrop.js`：圍籬外面的背景城市（第 25 版）：隨機排的店屋、大樓、樹，玩家走不到，不是真的街道。`planBackdrop` 的 `clear` 是不要蓋東西的範圍（總督府、博物館前面）。
+- `js/outer.js`：擴充的地區（第 40 版），見「第 40 版做了什麼」。（以前的 `js/backdrop.js` 隨機背景城市已經拿掉）
 - `js/roadsigns.js`：街名路牌（第 26 版；使用者給三張實拍）：綠底白邊、一頭圓的、中文街名、黃色郵遞區號，北市 DBKU／南市 MBKS 兩種樣子。`SIGNS` 是每條街的中文名、郵遞區號、樣式，HUD 的街名牌也用它。標「照實物」的是照片或街景看到的。
 - 北岸（第 36 版）：州議會前面的河岸、大旗桿的廣場、樹林的形狀和位置都在 `tools/north_bank.py`（`build_map.py`、`build_paving.py`、`build_terrain.py` 都讀它，JS 讀 `kuching.json` 的 `D.ibu`）；模型是 `js/lm/ibu_pertiwi.js`、`js/lm/dun_front.js`，鋪面是 `D.pave.tint`（一種碎石拼花貼圖、顏色在頂點上）。要刪樹就把那個編號填成別的樹，不要讓後面的編號往前移。
 - `js/landmarks.js`：舊的地標（牌坊、大旗的旗布；桿子在 `ibu_pertiwi.js`；舊的州議會還留在檔案裡當備用，`world.dunBuilt` 是 true 就不蓋）。
@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 39 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 40 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -436,9 +436,16 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 第一次打開一律是簡體中文（使用者指定），不看瀏覽器的語言；選過語言的照他選的（`js/i18n.js` 的 `FIRST`、`tools/boot.js`、`index.html` 三個地方要一致）。
 四種語言的字級、行高、位置都一樣，切換時畫面不會跳（使用者指定）：不要替某一種語言另外寫大小；`.opt` 左欄是固定寬度；選到的項目只加底線、不加粗。
 
-## 下一次擴充地圖的範圍（使用者 2026-12-30 畫的，**還沒開始做，等他說可以**）
-邊界照路切，不切矩形；描好的多邊形在 `tools/next_area.json`。西邊 Jalan Haji Taha → 南邊 Jalan Satok → Taman Budaya 入口、Jalan Reservoir → Jalan Tabuan 往下 → Jalan Central Timur → Jalan Ellis → Jalan Sekama → 東邊 Jalan Padungan 尾端，往北直接過河（這一段不是路）→ 北岸 Kampung 後面往西到州議會、城堡後面 → 過河回到 Jalan Haji Taha。原料是使用者給的 `map_1.osm`（1.54472–1.5645, 110.33758–110.36865），完全蓋住這個範圍；檔案沒有放進 repo。
-注意：`tools/build_map.py` 的原點是用 OSM 檔的 bounds 中心算的，換檔之前要先把原點固定成舊檔的中心（1.5596, 110.34948），不然手工擺的東西全部會移位。
+## 第 40 版做了什麼（2026-12-30）：地圖擴張
+使用者照路畫紅線（`tools/next_area.json`；西 Jalan Haji Taha、南 Satok／Reservoir／Tabuan／Central Timur／Ellis／Sekama、東到 Jalan Padungan 尾端、北含對岸 Kampung），「建築物可以先 block，不需要真實的那種」。範圍 1.2 → 4.7 平方公里。
+- **兩包**：老街區（`kuching.json`，中間那個長方形，一個東西都沒動、超出去的剪掉了）進遊戲前載；外圍（`outer.json`）開始玩了才下載，背景工人用 `js/outer.js` 的 `buildOuter` 蓋，`stage.rest()` 最後叫 `openOuter` 一次放上去、打開邊界（`world.opened`）。拿不到檔案就停在老街區。
+- `tools/outer_area.py`：讀 OSM、把紅線用最短路徑貼到真的路上、算兩岸陸地。`tools/build_outer.py`：路、停車場、路緣石（把兩包的路合起來跑一次 `build_roads.py` 再沿長方形剪開，接縫才對得起來）、人行道、草地、方塊房子、補的住家、車道線、路燈、樹、河岸、橋、邊界。欄位說明在檔案開頭。
+- 重跑：`sh tools/build_all.sh <老街區 OSM> <map_1.osm>`（兩個檔都是使用者給的，沒放進 repo；要用沒加 -I 的 python 才有 opencc），之後 `rm js/data/kuching-occupancy.png`、`python3 tools/fonts.py`（新街名的字）。原點固定在老街區 OSM 檔的中心。
+- 地勢：`build_terrain.py` 的 `outer_field()`，SRTM（`tools/data/srtm_outer.json`）推的，**沒有沿路量過**；馬路坡度壓在 9% 以內。老街區的格子點一個都沒變。
+- 方塊：地圖檔裡的房子 970 棟（位置、外框是真的，高度多半是猜的）、沿住宅區的路補的住家約 1,700 間（位置也是推的）、遠處背景 620。之後要把某一區做成真的：把那些房子從 `blocks` 拿掉，照老街區的做法做。
+- 邊界：路口紅白路障、其他地方樹籬、整圈看不見的線擋人。舊的長方形圍籬和 `js/backdrop.js` 拿掉了。
+- 簡化的地方：Satok 高架橋做成平面；外圍還沒有停著的車、路牌、紅綠燈、碼頭。
+- 檢查：開車走完 42 條最長的路、撞邊界 60 處、接縫 28 處拍照、破洞 0、剔除差異 0。
 
 ## 待辦（依使用者意見排序，做之前先跟主 agent 確認）
 0.5. 坡度的後續：使用者看過之後哪裡的坡不對，在 `tools/build_terrain.py` 調（哪一條路要更陡／更平、哪一塊要整平）；Hilton 靠山那一側的擋土牆；斜坡店屋門口的樓梯。

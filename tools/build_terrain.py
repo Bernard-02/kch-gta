@@ -21,6 +21,7 @@
      用兩條線（W = 擋土牆、F = 後巷的牆）隔開：window()。立面（牆）由 js/lm/wawasan.js 照兩邊的高度差蓋。
   9. 希爾頓後面、壽山亭停車場那一塊（FINE；使用者 2026-12-28 晚上：「hilton那邊往下坡，右手邊應該是一個壽山亭停車場，跟一些比較高大的樹」）用 5 公尺的細格子：
      停車場是平的，南邊的 Jalan Bukit Mata 從比它高六公尺的地方繞下來，中間是長滿大樹的陡坡，北邊是一座小土丘：siew_san_teng()。
+ 11. 第 39 版以後：地圖擴充，格子變大（outer_field()）；老街區原本的格子點不動。
  10. 北岸（第 36 版）：沿路量到的九個點＋環景、空拍估的點（NORTH_ALT、CTRLN36），做法跟南岸一樣：north_field()。旗桿廣場、州議會前面的河岸各有一塊 2.5 公尺的細格子：dataran()、dun_front()。
 輸出：js/data/terrain.json = { x0, y0, step, nx, ny, h: [公分的整數, 一列一列（北往上：第 j 列是 y0 + j·step）], win: {…見 window()} }
       座標是資料座標（東, 北）。格子點高度是 0 的地方就是平地。
@@ -450,6 +451,58 @@ def dun_front(D, base, water):
     return fine_out(box, st, X, Y, GX, GY, Z, A, 8.0, db < 3.2)
 
 
+# ---------------------------------------------------------------- 擴充的地區（第 39 版以後）：外圍用 SRTM（tools/data/srtm_outer.json）推，還沒有沿路量過
+OUT_DEAD, OUT_SCALE, GRADE = 4.0, 0.85, 0.09   # 低於幾公尺當平地；打幾折；馬路最陡（每公尺上升幾公尺，超過就抹平一點）
+
+
+def outer_field(D, fout, h, tx0, ty0):
+    """把老街區的格子放進大格子裡（原本的格子點一個都不動），外面接 SRTM 推的地勢。回傳新的 (h, tx0, ty0, nx, ny)"""
+    O = json.load(open(fout, encoding='utf-8')); S = json.load(open(os.path.join(HERE, 'data', 'srtm_outer.json'))); G = np.array(S['z'], float); gs = S['step']
+    land = unary_union([Polygon(unflat(q)).buffer(0) for q in D['land']]); area = Polygon(unflat(O['area'])).buffer(0)
+    X0, Y0, X1, Y1 = S['x0'], S['y0'], S['x0'] + gs * (S['nx'] - 1), S['y0'] + gs * (S['ny'] - 1); R = 0.2; W, H = int((X1 - X0) * R) + 1, int((Y1 - Y0) * R) + 1
+    Q = lambda p: (int(round((p[0] - X0) * R)), int(round((p[1] - Y0) * R)))  # noqa: E731
+    ras = np.zeros((H, W), np.float32)
+    for pp, hh in [(b['p'], TALL.get(b.get('n'), b.get('lv', 2) * 3.6)) for b in D['buildings']] + [(b[0], b[1]) for b in O['blocks'] if not b[4]]: cv2.fillPoly(ras, [np.array([Q(p) for p in unflat(pp)], np.int32)], float(hh))
+    for x, y, k, sz in [t[:4] for t in O['trees']]: cv2.circle(ras, Q((x, y)), 1, 6.0, -1)      # 樹冠也會被量進去
+    blur = cv2.GaussianBlur(ras, (0, 0), SIG_BLD * R)
+    J, I = np.meshgrid(np.arange(S['ny']), np.arange(S['nx']), indexing='ij'); B = blur[np.clip((J * gs * R).astype(int), 0, H - 1), np.clip((I * gs * R).astype(int), 0, W - 1)]
+    pl = prep(land.buffer(-25)); m = np.array([[pl.contains(Point(X0 + i * gs, Y0 + j * gs)) for i in range(S['nx'])] for j in range(S['ny'])])
+    v = G - K_BLD * B - BASE; w = m.astype(float); sm = ndi.gaussian_filter(np.where(m, v, 0.0), SMOOTH, mode='nearest') / np.maximum(ndi.gaussian_filter(w, SMOOTH, mode='nearest'), 1e-6)
+    sm = sm[tuple(ndi.distance_transform_edt(~m, return_distances=False, return_indices=True))]
+    nx0, ny0 = math.ceil((X0 - tx0) / STEP) * STEP + tx0, math.ceil((Y0 - ty0) / STEP) * STEP + ty0; nx, ny = int((X1 - nx0) / STEP) + 1, int((Y1 - ny0) / STEP) + 1
+    TX, TY = nx0 + STEP * np.arange(nx), ny0 + STEP * np.arange(ny); gx, gy = np.meshgrid((TX - X0) / gs, (TY - Y0) / gs)
+    f = ndi.map_coordinates(sm, [gy, gx], order=3, mode='nearest'); t = f - OUT_DEAD; g = np.where(t <= 0, 0.0, np.where(t < RAMP, t * t / (2 * RAMP), t - RAMP / 2)) * OUT_SCALE
+    gx, gy = np.meshgrid(TX, TY); far = np.array([[area.distance(Point(x, y)) for x in TX] for y in TY]); g *= 1 - smoothstep((far - 170) / 190)       # 範圍外慢慢收回平地
+    wet = np.array([[land.boundary.distance(Point(x, y)) if land.contains(Point(x, y)) else 0 for x in TX] for y in TY]); g *= smoothstep((wet - BANK0) / (BANK1 - BANK0))
+    # 馬路不要太陡：沿路量坡度，太陡的地方附近抹平
+    HX, HY = D['hx'], D['hy']; at = lambda a, x, y: ndi.map_coordinates(a, [[(y - ny0) / STEP], [(x - nx0) / STEP]], order=1, mode='nearest')[0]  # noqa: E731
+    for turn in range(14):
+        bad = np.zeros_like(g); worst = 0
+        for r in O['roads']:
+            c = unflat(r['p'])
+            for a, b in zip(c, c[1:]):
+                L = math.dist(a, b); n = max(1, int(L / 20))
+                for k in range(n):
+                    u = [a[e] + (b[e] - a[e]) * k / n for e in (0, 1)]; w2 = [a[e] + (b[e] - a[e]) * (k + 1) / n for e in (0, 1)]
+                    if L / n < 6: continue
+                    q = abs(at(g, *u) - at(g, *w2)) / (L / n); worst = max(worst, q)
+                    if q > GRADE: bad[int(round((u[1] - ny0) / STEP)) % ny, int(round((u[0] - nx0) / STEP)) % nx] = 1
+        if not bad.any(): break
+        k = np.clip(cv2.GaussianBlur(bad.astype(np.float32), (0, 0), 1.6) * 6, 0, 1); g = g * (1 - k) + ndi.gaussian_filter(g, 1.3) * k
+    # 老街區：原本的值在裡面和外面 40 公尺內完全照舊，40～140 公尺換成外圍的（跟第 5 步同一條曲線）
+    d = np.hypot(np.maximum(np.abs(gx) - HX, 0), np.maximum(np.abs(gy) - HY, 0)); g = g * smoothstep((d - EDGE0) / (EDGE1 - EDGE0)); i0, j0 = int(round((tx0 - nx0) / STEP)), int(round((ty0 - ny0) / STEP)); out = g.copy(); out[j0:j0 + h.shape[0], i0:i0 + h.shape[1]] += h
+    out[(wet < 3.5) & (d > 1)] = 0; out[out < 0.03] = 0
+    from shapely.geometry import box as sbox
+    pb = prep(land.boundary.buffer(3.0)); z = np.zeros_like(out, bool)
+    for j in range(ny - 1):
+        for i in range(nx - 1):
+            if out[j:j + 2, i:i + 2].any() and pb.intersects(sbox(TX[i], TY[j], TX[i + 1], TY[j + 1])): z[j:j + 2, i:i + 2] = True
+    z[j0:j0 + h.shape[0], i0:i0 + h.shape[1]] &= d[j0:j0 + h.shape[0], i0:i0 + h.shape[1]] > 0; out[z] = 0
+    out[0, :] = out[-1, :] = 0; out[:, 0] = out[:, -1] = 0
+    print(f'外圍地勢 {nx} × {ny}，最高 {g.max():.1f} 公尺，馬路最陡 {worst * 100:.0f}%（抹了 {turn} 次）')
+    return out, float(nx0), float(ny0), nx, ny
+
+
 def main(path, debug=None):
     D = json.load(open(path, encoding='utf-8'))
     S = json.load(open(os.path.join(HERE, 'data', 'srtm_kuching.json')))
@@ -568,6 +621,9 @@ def main(path, debug=None):
             if (h[j, i] or h[j, i + 1] or h[j + 1, i] or h[j + 1, i + 1]) and wb.intersects(sbox(TX[i], TY[j], TX[i + 1], TY[j + 1])):
                 zero[j:j + 2, i:i + 2] = True
     h[zero] = 0
+    if D.get('land'):
+        h, tx0, ty0, tnx, tny = outer_field(D, os.path.join(os.path.dirname(os.path.abspath(path)), 'outer.json'), h, tx0, ty0)
+        TX, TY = tx0 + STEP * np.arange(tnx), ty0 + STEP * np.arange(tny)
     out = {'x0': tx0, 'y0': ty0, 'step': STEP, 'nx': tnx, 'ny': tny, 'h': [int(round(c * 100)) for row in h for c in row],
            'src': 'SRTM GL1 v3 (NASA, public domain) via api.opentopodata.org; processed by tools/build_terrain.py'}
     H0 = np.array(out['h'], float).reshape(tny, tnx) / 100
@@ -583,7 +639,7 @@ def main(path, debug=None):
     out['fine'] = [siew_san_teng(D, base)] + ([majestic(D, base)] if D.get('maj') else []) + [dataran(D, base, water), dun_front(D, base, water)]
     dst = os.path.join(os.path.dirname(os.path.abspath(path)), 'terrain.json')
     json.dump(out, open(dst, 'w'), separators=(',', ':'))
-    nz = int((h > 0).sum())
+    nz = int((h > 0).sum()); tny, tnx = h.shape
     print(f'地勢 {tnx} × {tny} 格（{STEP:.0f} 公尺），有坡的格子點 {nz}（{nz * 100 / h.size:.0f}%），最高 {h.max():.1f} 公尺；寫到 {dst}（{os.path.getsize(dst) // 1024} kB）')
     if debug:
         F = 1.0

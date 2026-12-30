@@ -1,5 +1,5 @@
 #!/bin/sh
-# 整套地圖資料依序重跑：sh tools/build_all.sh <OSM 檔>
+# 整套地圖資料依序重跑：sh tools/build_all.sh <老街區的 OSM 檔> <擴充範圍的 OSM 檔>（要有 opencc：不加 -I 的那一支）
 set -e
 K=js/data/kuching.json
 python3 -I tools/build_map.py "$1" $K | tail -6
@@ -9,4 +9,5 @@ python3 -I tools/build_marks.py $K | tail -1
 python3 -I tools/build_decks.py $K | tail -1
 python3 -I tools/build_paving.py $K | tail -1
 python3 -I tools/build_shops.py "$1" $K js/data/shops.json | tail -1
+python3 tools/build_outer.py "$2" "$1" $K js/data/outer.json | grep -v '^$' | cut -c1-400
 python3 -I tools/build_terrain.py $K

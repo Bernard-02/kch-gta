@@ -511,6 +511,7 @@ export async function createWorld(scene, job) {
       const cx = (XE + XW) / 2, q = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector2(x, y)), sh = new THREE.Shape(q(-WW / 2, -WF, WW / 2, WF)); sh.holes.push(new THREE.Path(q(255 - cx, -200, 306 - cx, -164).reverse()));
       wGeo = new THREE.ShapeGeometry(sh); const P = wGeo.attributes.position, U = wGeo.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / WW + 0.5, P.getY(i) / (WF * 2) + 0.5);
     }
+    world.waterMat = waterMat;
     const water = new THREE.Mesh(wGeo, waterMat);
     water.rotation.x = -Math.PI / 2;
     water.position.set((XE + XW) / 2, -1.25, 0);

@@ -12,7 +12,7 @@ outer.json：
   brick cement isle green park pond   鋪面：紅磚人行道、水泥、草地、公園、水池（三角形）
   roads     [{n, z, w, p}] 查街名、離路多遠；dash 車道線、lamps 路燈、trees 樹
   blocks    方塊房子 [{p, h, c, r}]：外框、高度、顏色編號、r=1 有斜屋頂；far = 1 是範圍外的（不擋人）
-  banks     河岸的矮牆；bridges 過溪的橋兩側；hedge / barrier 邊界的樹籬和封路口的塑膠路障
+  banks     河岸的矮牆；bridges 過溪的橋兩側；barrier 邊界的紐澤西護欄
 """
 import json, math, os, random, subprocess, sys, tempfile, time
 T0 = time.time()
@@ -351,21 +351,17 @@ for g in polys(drive.intersection(WET.buffer(1.2)).intersection(P)):
     q = g.boundary.intersection(drive.boundary.buffer(.05)).intersection(WET.buffer(1.0)); q = linemerge(q) if q.geom_type == 'MultiLineString' else q
     for s in getattr(q, 'geoms', [q]):
         if s.geom_type == 'LineString' and s.length > 3: bridges.append(fl(s.simplify(.1).coords, 2))
-hedge, barrier = [], []; ring = P.exterior; n = int(ring.length / 2); pdz = prep(drive.buffer(.3)); wetp = prep(WET.buffer(-.5)); pbb = prep(bld.buffer(.6)); run = []
+# 邊界一整圈都是紐澤西護欄（使用者 2026-12-31：「封路的部分，全部都用紐澤西護欄，不要有類似草叢的護欄」）：barrier = [[種類, x, y, …]…]；種類 2 在馬路上（一塊一塊、貼著路面）、1 離路 6 公尺以內（一塊一塊）、0 遠的（連成一條、省面數）
+barrier = []; ring = P.exterior; n = int(ring.length / 2); pdz = prep(drive.buffer(.3)); near = prep(drive.buffer(6)); wetp = prep(WET.buffer(-.5)); pbb = prep(bld.buffer(.6)); run = None
 def kind_at(i):
-    m = ring.interpolate((i % n + .5) * ring.length / n); return 'w' if wetp.contains(m) else 'r' if pdz.contains(m) else 'b' if pbb.contains(m) else 'h'
-kinds = [kind_at(i) for i in range(n)]; i = 0
-while i < n:                                                         # 邊界剛好順著一條便道走很長一段的：用樹籬，不要排五百公尺的路障
-    j = i
-    while j < n and kinds[j] == kinds[i]: j += 1
-    if kinds[i] == 'r' and j - i > 19: kinds[i:j] = 'h' * (j - i)
-    i = j
+    m = ring.interpolate((i % n + .5) * ring.length / n); return None if wetp.contains(m) else 2 if pdz.contains(m) else None if pbb.contains(m) else 1 if near.contains(m) else 0
+def close(run):
+    if run: barrier.append([run[0]] + fl(LineString(run[1]).simplify(.08).coords, 2))
 for i in range(n):
-    a, b = ring.interpolate(i * ring.length / n), ring.interpolate((i + 1) * ring.length / n); kind = kinds[i]
-    if kind == 'r': barrier += fl(((a.x, a.y), (b.x, b.y)), 2)
-    if kind == 'h': run = run or [(a.x, a.y)]; run.append((b.x, b.y))
-    elif run: hedge.append(fl(LineString(run).simplify(.1).coords, 2)); run = []
-if run: hedge.append(fl(run, 2))
+    a, b = ring.interpolate(i * ring.length / n), ring.interpolate((i + 1) * ring.length / n); kind = kind_at(i)
+    if run and run[0] != kind: close(run); run = None
+    if kind is not None: run = run or (kind, [(a.x, a.y)]); run[1].append((b.x, b.y))
+close(run)
 
 # ------------------------------------------------------------ 地標名字
 pois = []
@@ -380,7 +376,7 @@ out = {'area': fl(P.simplify(.3).exterior.coords[:-1], 2), 'surf': {'v': sv, 'i'
        'brick': tri([q for q in walk2 if q.area > 8], True), 'cement': tri(cement), 'isle': tri(green), 'green': tri(polys(lawn2)), 'park': tri(polys(park)), 'pond': tri(polys(ponds)), 'pondEdge': [fl(q.exterior.simplify(.3).coords, 1) for q in polys(ponds) if pP.intersects(q)],
        'roads': [{k: r[k] for k in ('n', 'z', 'w', 'p') if k in r} for r, g in zip(roads, lines) if pZ.intersects(g) and not pcore.contains(g)],
        'dash': dash, 'lamps': lamps, 'trees': trees, 'blocks': [[fl((b['p'].exterior.coords if b['p'].exterior.is_ccw else b['p'].exterior.coords[::-1])[:-1]), b['h'], b['c'], b['r'], int(b['far'])] for b in blocks],
-       'banks': banks, 'bridges': bridges, 'hedge': hedge, 'barrier': barrier, 'pois': pois}
+       'banks': banks, 'bridges': bridges, 'barrier': barrier, 'pois': pois}
 json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 D['land'] = [fl(g.simplify(.15).exterior.coords[:-1], 1) for g in (LS, *LE, LN)]; D['clipped'] = 1; D['area'] = out['area']
 json.dump(D, open(K, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
@@ -397,8 +393,7 @@ if DBG:
     a.add_collection(PolyCollection([un(b[0]) for b in out['blocks']], facecolors=['#cfc8ba' if b[4] else '#f7f1e2' for b in out['blocks']], edgecolors='#777', lw=.3))
     a.add_collection(PolyCollection([un(b['p']) for b in D['buildings']], facecolors='#e2a05a'))
     a.scatter([t[0] for t in trees], [t[1] for t in trees], s=2, c='#3b7a35'); a.scatter(lamps[0::3], lamps[1::3], s=2, c='y')
-    for h in hedge: a.plot(h[0::2], h[1::2], 'g', lw=1.6)
-    for i in range(0, len(barrier), 4): a.plot(barrier[i:i + 4:2], barrier[i + 1:i + 4:2], 'r', lw=3)
+    for q in barrier: a.plot(q[1::2], q[2::2], 'r', lw=3)
     for h in banks: a.plot(h[0::2], h[1::2], 'k', lw=1)
     for h in bridges: a.plot(h[0::2], h[1::2], 'm', lw=3)
     a.set_xlim(-1500, 2350); a.set_ylim(-1800, 760); a.set_aspect('equal'); f.tight_layout(); f.savefig(DBG, dpi=110)

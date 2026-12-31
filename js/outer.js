@@ -94,22 +94,31 @@ export function buildOuter(O, TR, Batch, land) {
       for (let d = 0; d <= L; d += 2) { const t = d / L, e = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], g = [e[0] + (q[0] - p[0]) / L * 0.09, e[1] + (q[1] - p[1]) / L * 0.09]; b.quad(V(e, 0.02), V(g, 0.02), V(g, 1.02), V(e, 1.02), null, white); }
     } } }
 
-  // 邊界：路口用紅白塑膠路障封起來，其他的是矮樹籬。擋人的是整圈的線（房子、河本來就過不去的地方不放東西）
+  // 邊界：整圈都是紐澤西護欄（照 Jalan Tun Jugah 的 ART 工地，2026-01 街景）：土黃／深灰的水泥座，上面插紅／白塑膠板，中間穿一條鋼索。擋人的是整圈的線（房子、河本來就過不去的地方不放東西）
   { const A = un(O.area); for (let i = 0; i < A.length; i++) wall(A[i], A[(i + 1) % A.length], false); }
-  { const b = bat('hedge'), c1 = col('#b4d08c'), c2 = col('#c4dc9c');
-    for (const f of O.hedge) { const P = un(f); let s = 0; for (let i = 0; i < P.length - 1; i++) {
-      const L = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]), m = Math.max(1, Math.ceil(L / 5)), nx = -(P[i + 1][1] - P[i][1]) / L * 0.38, ny = (P[i + 1][0] - P[i][0]) / L * 0.38;
-      for (let k = 0; k < m; k++) {
-        const e = (t) => [P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t], p = e(k / m), q = e((k + 1) / m), yp = TR.hd(p[0], p[1]), yq = TR.hd(q[0], q[1]), V = (o, y, sd) => [o[0] + nx * sd, y, -(o[1] + ny * sd)], u = [s / 2, 0, (s + L / m) / 2, 0.45]; s += L / m;
-        b.quad(V(p, yp - 0.2, -1), V(q, yq - 0.2, -1), V(q, yq + 0.86, -1), V(p, yp + 0.86, -1), u, c1); b.quad(V(q, yq - 0.2, 1), V(p, yp - 0.2, 1), V(p, yp + 0.86, 1), V(q, yq + 0.86, 1), u, c1); b.quad(V(p, yp + 0.86, -1), V(q, yq + 0.86, -1), V(q, yq + 0.86, 1), V(p, yp + 0.86, 1), u, c2, up);
-      }
-    } } }
-  { const b = bat('plast'), PC = [col('#d64a24'), col('#eceae2')], S = [[0.27, 0], [0.27, 0.22], [0.15, 0.42], [0.11, 0.98]], F = O.barrier;
-    for (let n = 0; n < F.length; n += 4) {
-      const p = [F[n], -F[n + 1]], q = [F[n + 2], -F[n + 3]], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, tx = (q[0] - p[0]) / L, tz = (q[1] - p[1]) / L, y = TR.hd((F[n] + F[n + 2]) / 2, (F[n + 1] + F[n + 3]) / 2) + RY, c = PC[(n / 4) & 1];
-      const at = (e, i, sd) => { const o = e ? L - 0.04 : 0.04; return [p[0] + tx * o - tz * S[i][0] * sd, y + S[i][1], p[1] + tz * o + tx * S[i][0] * sd]; };
-      for (const sd of [1, -1]) for (let i = 0; i < 3; i++) b.quad(at(0, i, sd), at(1, i, sd), at(1, i + 1, sd), at(0, i + 1, sd), null, c);
-      b.quad(at(0, 3, 1), at(1, 3, 1), at(1, 3, -1), at(0, 3, -1), null, c); for (const e of [0, 1]) for (let i = 0; i < 3; i++) b.quad(at(e, i, 1), at(e, i, -1), at(e, i + 1, -1), at(e, i + 1, 1), null, c);
+  { const b = bat('jersey'), PIT = 1.06, S = [[0.3, -0.25, 0], [0.3, 0.09, 0.05], [0.165, 0.35, 0.19], [0.1, 0.78, 0.44]], T = [[0.125, 0.72, 0.45], [0.115, 0.86, 0.53], [0.075, 0.9, 0.55], [0.075, 1.7, 0.99]];   // [離中線, 高, 貼圖的 v]
+    // 從 p 到 q 拉一段：兩面＋頂；u0、u1 是貼圖的左右
+    const put = (p, q, yp, yq, prof, u0, u1, ends) => {
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / L, ny = (q[0] - p[0]) / L, V = (e, y, o, h) => [e[0] + nx * o, y + h, -(e[1] + ny * o)], A = (r, sd) => V(p, yp, r[0] * sd, r[1]), B = (r, sd) => V(q, yq, r[0] * sd, r[1]), n = prof.length - 1, a = prof[n];
+      for (let i = 0; i < n; i++) { const r = prof[i], t = prof[i + 1]; b.quad(A(r, -1), B(r, -1), B(t, -1), A(t, -1), [u0, r[2], u1, t[2]]); b.quad(B(r, 1), A(r, 1), A(t, 1), B(t, 1), [u0, r[2], u1, t[2]]); }
+      b.quad(A(a, -1), B(a, -1), B(a, 1), A(a, 1), [u0 + 0.02, a[2] - 0.012, u1 - 0.02, a[2] - 0.004], null, up);
+      if (ends) for (const [E, k] of [[A, 1], [B, -1]]) for (const [lo, hi] of prof === S ? [[1, 2], [2, 3]] : [[0, n]]) b.quad(E(prof[lo], k), E(prof[lo], -k), E(prof[hi], -k), E(prof[hi], k), [u0 + 0.04, prof[lo][2] + 0.01, u0 + 0.05, prof[hi][2] - 0.02]);
+    };
+    let odd = 0;
+    for (const f of O.barrier) {
+      const kind = f[0], P = un(f.slice(1)), dy = kind === 2 ? RY : 0, hd = (e) => TR.hd(e[0], e[1]) + dy, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+      const len = cum[cum.length - 1]; if (len < 0.5) continue;
+      const at = (s) => { let i = 1; while (i < P.length - 1 && cum[i] < s) i++; const t = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t]; };
+      if (kind) {
+        const n = Math.max(1, Math.round(len / PIT)), g = len / n; let hole = null;
+        for (let i = 0; i < n; i++) {
+          const u = odd++ % 2 * 0.5, j = Math.sin(odd * 12.9) * 0.02, p = at(i * g + 0.035), q = at((i + 1) * g - 0.035), p2 = at(i * g + 0.01), q2 = at((i + 1) * g - 0.01);
+          put(p, q, hd(p), hd(q), S, u, u + 0.5, true); put(p2, q2, hd(p2) + j, hd(q2) + j, T, u, u + 0.5, true);
+          const m = at((i + 0.5) * g), L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(q[1] - p[1]) / L * 0.09, ny = (q[0] - p[0]) / L * 0.09, y = hd(m) + 1.44, now = {};   // 鋼索：一塊穿到下一塊
+          for (const sd of [-1, 1]) { const c = now[sd] = [m[0] + nx * sd, y, -(m[1] + ny * sd)]; if (hole) { const o = hole[sd]; b.quad([o[0], o[1] - 0.012, o[2]], [c[0], c[1] - 0.012, c[2]], [c[0], c[1] + 0.012, c[2]], [o[0], o[1] + 0.012, o[2]], [0.6, 0.572, 0.61, 0.576]); } }
+          hole = now;
+        }
+      } else for (let i = 0; i + 1 < P.length; i++) { const L = cum[i + 1] - cum[i], m = Math.max(1, Math.ceil(L / 8)); for (let k = 0; k < m; k++) { const s0 = cum[i] + L * k / m, s1 = cum[i] + L * (k + 1) / m, p = at(s0), q = at(s1); for (const W of [S, T]) put(p, q, hd(p), hd(q), W, s0 / PIT / 2, s1 / PIT / 2); } }
     } }
   for (const f of O.pondEdge) { const P = un(f); for (let i = 0; i < P.length - 1; i++) wall(P[i], P[i + 1], false); }
   for (let i = 0; i < O.lamps.length; i += 3) circles.push(O.lamps[i], -O.lamps[i + 1], 0.16);
@@ -141,15 +150,33 @@ export function outerBuffers(pk) { const o = [pk.segs, pk.circles, pk.blocks, pk
 // ============================================================ 畫面這邊
 // 方塊牆的貼圖：一格 3.4 公尺見方，一層樓一條線、一點點窗戶的影子，看得出有幾層樓高就好
 const blockTexture = () => { const t = canvasTexture(128, 128, (g, w, h) => { g.fillStyle = '#fbfaf7'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(70,66,58,0.065)'; g.fillRect(w * 0.2, h * 0.24, w * 0.6, h * 0.4); g.fillStyle = 'rgba(60,56,48,0.17)'; g.fillRect(0, h - 5, w, 5); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+// 護欄的貼圖：左半紅板＋土黃座、右半白板＋深灰座（v：0~0.45 水泥座、0.45~1 塑膠板）
+const jerseyTexture = () => { const t = canvasTexture(1024, 1024, (g, W, H) => {
+  const Y = (v) => H * (1 - v), rnd = (n) => { const s = Math.sin(n * 91.7) * 43758.5; return s - Math.floor(s); };
+  [['#a5322c', '#822621', '#c25247', '#ad832f', '#221f1a'], ['#e2e0d9', '#b9b7b0', '#f6f5f1', '#4b5055', '#17181a']].forEach(([c, dk, lt, base, ink], k) => {
+    const x = k * W / 2, w = W / 2;
+    g.fillStyle = base; g.fillRect(x, Y(0.45), w, H * 0.45);
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${i % 2 ? '255,245,220' : '30,24,16'},${0.03 + rnd(i + k * 300) * 0.06})`; const s = 6 + rnd(i * 3) * 60; g.fillRect(x + rnd(i * 5 + k) * (w - s), Y(0.45) + rnd(i * 7 + k) * H * 0.44, s, 2 + rnd(i * 11) * 14); }
+    const gr = g.createLinearGradient(0, Y(0.2), 0, Y(0)); gr.addColorStop(0, 'rgba(40,34,26,0)'); gr.addColorStop(1, 'rgba(40,34,26,0.5)'); g.fillStyle = gr; g.fillRect(x, Y(0.2), w, H * 0.2);
+    g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(x, Y(0.45), w, 10);
+    g.fillStyle = ink; g.font = '900 62px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KUTS', x + w / 2, Y(0.375));
+    g.fillStyle = c; g.fillRect(x, 0, w, Y(0.45));
+    const fr = (a, b0, b1, inn) => { const X = x + w * a, X1 = x + w * (1 - a), T = Y(b1), D = Y(b0), e = 9; g.fillStyle = inn ? dk : lt; g.fillRect(X, T, X1 - X, e); g.fillRect(X, T, e, D - T); g.fillStyle = inn ? lt : dk; g.fillRect(X, D - e, X1 - X, e); g.fillRect(X1 - e, T, e, D - T); };
+    fr(0.03, 0.56, 0.985, false); fr(0.15, 0.61, 0.935, true); fr(0.22, 0.645, 0.9, false); fr(0.38, 0.745, 0.8, true);
+    g.fillStyle = dk; g.fillRect(x + w * 0.03, Y(0.545), w * 0.94, 7); for (const q of [0.06, 0.4, 0.74]) { g.fillRect(x + w * q, Y(0.525), w * 0.2, 6); g.fillRect(x + w * q, Y(0.48), w * 0.2, 6); }
+    for (const [a, v] of [[0.27, 0.87], [0.73, 0.87], [0.27, 0.675], [0.73, 0.675]]) { g.fillStyle = '#3a3532'; g.beginPath(); g.arc(x + w * a, Y(v), 11, 0, 7); g.fill(); g.fillStyle = lt; g.beginPath(); g.arc(x + w * a - 2, Y(v) - 3, 5, 0, 7); g.fill(); }
+    for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(60,44,30,${0.02 + rnd(i + k * 77) * 0.07})`; g.fillRect(x + rnd(i * 13 + k) * w * 0.97, rnd(i * 17 + k) * Y(0.5), 3 + rnd(i) * 7, 20 + rnd(i * 19) * 90); }
+    g.fillStyle = 'rgba(18,16,14,0.75)'; g.fillRect(x, Y(0.45), 13, H * 0.45); g.fillRect(x + w - 13, Y(0.45), 13, H * 0.45); g.fillStyle = 'rgba(18,16,14,0.45)'; g.fillRect(x, 0, 4, Y(0.45)); g.fillRect(x + w - 4, 0, 4, Y(0.45));
+  }); }); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 export async function openOuter(world, K, pk, pause) {
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, ...o }), own = {
-    block: MT.weather(std({ map: blockTexture() }), 'wall', 0.35), blockTop: MT.weather(std({}), 'wall', 0.4), stone: std({ side: THREE.DoubleSide }), plast: std({ roughness: 0.55, side: THREE.DoubleSide }), hedge: std({ map: K.mats.green.map, roughness: 0.95, side: THREE.DoubleSide }),
+    block: MT.weather(std({ map: blockTexture() }), 'wall', 0.35), blockTop: MT.weather(std({}), 'wall', 0.4), stone: std({ side: THREE.DoubleSide }), jersey: std({ map: jerseyTexture(), roughness: 0.7, side: THREE.DoubleSide }),
     marks: K.groundState(MT.weather(std({ color: 0xf2f0e8, side: THREE.DoubleSide }), 'paint'), 4, true), pond: K.groundState(new THREE.MeshStandardMaterial({ color: 0x6d8a86, roughness: 0.12, metalness: 0.55, normalMap: world.ripple }), 1.6),
   };
   const group = new THREE.Group(), list = []; group.name = 'outer'; group.matrixAutoUpdate = false;
   for (const q of pk.mesh) {
     const m0 = K.mats[q.m] || own[q.m], g = new THREE.BufferGeometry(); for (const k in q.a) g.setAttribute(k, new THREE.BufferAttribute(q.a[k], k === 'uv' ? 2 : 3));
-    const m = new THREE.Mesh(g, m0); m.receiveShadow = q.m !== 'hole'; m.castShadow = ['block', 'blockTop', 'plast', 'hedge'].includes(q.m); m.name = 'outer-' + q.m; if (m0.userData.order !== undefined) m.renderOrder = -9 + m0.userData.order;
+    const m = new THREE.Mesh(g, m0); m.receiveShadow = q.m !== 'hole'; m.castShadow = ['block', 'blockTop', 'jersey'].includes(q.m); m.name = 'outer-' + q.m; if (m0.userData.order !== undefined) m.renderOrder = -9 + m0.userData.order;
     const S = world.cull.ready(m, { index: q.x, items: readPieces(q.it) }, { parent: group }); world.cull.open(S); list.push(S); group.add(m); await pause();
   }
   await K.link(group, pause); for (const S of list) await K.warm(S);                    // 著色器、形狀先送上顯示卡

@@ -1,7 +1,10 @@
 // 古晉地標：州議會大廈、達魯哈納橋、貓雕像、亞答街牌坊、大旗桿、路牌等
 import { buildHornbill } from './lm/hornbill_fountain.js';
 import { buildTempleIsle } from './lm/temple_isle.js';
-import { buildGate, buildCat } from './lm/padungan_gate.js';
+import { buildArch } from './lm/padungan_arch.js';
+import { buildMemorial } from './lm/padungan_memorial.js';
+import { buildGarden } from './lm/padungan_garden.js';
+import { buildCat } from './lm/great_cat.js';
 import { mat, rod, canvasTexture } from './util.js';
 import { buildStreetSigns } from './roadsigns.js';
 import { WIND, bigFlag } from './cloth.js';
@@ -131,7 +134,7 @@ export function buildLandmarks(scene, world, D, api) {
   // ---------- 牌坊：亞答街 ----------
   if (D.tpkIsle) buildTempleIsle(scene, world);
   if (D.horn) buildHornbill(scene, world, D.horn);
-  if (D.special.gate2) { buildGate(scene, world, centroid(unflat(D.special.gate2.p))); buildCat(scene, world, 1025, 673); }   // 浮羅岸尾端（js/lm/padungan_gate.js）
+  if (D.special.gate2) { buildArch(scene, world, centroid(unflat(D.special.gate2.p))); buildMemorial(scene, world, 998.2, 662.2); buildGarden(scene, world); buildCat(scene, world, 1025, 673); }   // 浮羅岸尾端（js/lm/padungan_*.js、great_cat.js）
   if (D.special.gate) {
     const q = D.special.gate;
     const poly = unflat(q.p), c = centroid(poly);

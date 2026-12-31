@@ -1,4 +1,5 @@
 // 古晉地標：州議會大廈、達魯哈納橋、貓雕像、亞答街牌坊、大旗桿、路牌等
+import { buildTempleIsle } from './lm/temple_isle.js';
 import { buildGate, buildCat } from './lm/padungan_gate.js';
 import { mat, rod, canvasTexture } from './util.js';
 import { buildStreetSigns } from './roadsigns.js';
@@ -127,6 +128,7 @@ export function buildLandmarks(scene, world, D, api) {
   }
 
   // ---------- 牌坊：亞答街 ----------
+  if (D.tpkIsle) buildTempleIsle(scene, world);
   if (D.special.gate2) { buildGate(scene, world, centroid(unflat(D.special.gate2.p))); buildCat(scene, world, 1025, 673); }   // 浮羅岸尾端（js/lm/padungan_gate.js）
   if (D.special.gate) {
     const q = D.special.gate;

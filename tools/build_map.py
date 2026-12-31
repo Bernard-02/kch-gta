@@ -1272,6 +1272,8 @@ for r in roads:
 no_park += [[x, y, 6.0] for x, y in ((578, -286), (588, -288), (598, -290), (608, -291), (618, -292.5), (628, -294), (638, -295), (648, -296.5), (658, -298), (568, -300.5), (578, -299.5), (588, -300.5), (598, -302), (608, -303.5), (618, -305), (628, -306.5), (638, -308))]   # 黃線，不停車
 trees += [[658.4, -287.8, 0, 0.62, 1], [655.0, -287.2, 0, 0.57, 1], [651.7, -286.6, 0, 0.64, 1]]       # City Inn 前面、celcomdigi 旁邊那三棵棕櫚
 
+TPK_ISLE = [(-88.2, -240.3), (-80.8, -241.5), (-74.9, -242.2), (-70.5, -241.8), (-63.9, -240.5), (-58, -240.4), (-52.2, -241.2), (-46.3, -242.6), (-38.9, -244.1), (-33, -245.1), (-26.9, -246.4), (-20, -247.4),
+            (-20, -248.0), (-27.2, -247.9), (-33, -246.8), (-38.9, -245.8), (-46.3, -244.3), (-52.2, -242.9), (-57.3, -242.2), (-62.4, -242.4), (-67.6, -244.1), (-72.7, -247.2), (-77.9, -251.8), (-80.8, -254.6), (-82.4, -256.0), (-83.3, -255.6), (-83.9, -253.3), (-85.1, -248.1), (-86.3, -244.1)]   # 大伯公廟前面的安全島
 ISLE_EDGE = [flat(BAZ_W), flat(BAZ_E), flat(ABELL_MED), flat([(558, -286.2), (572, -289.6), (585, -292.4)]), flat([(558.5, -295), (564.4, -294.7), (572, -293), (585, -293.6)])]     # 海唇街分隔島的中心線（旁邊畫白實線、花盆和路燈照它擺）
 # ---- 第 36 版：貓家族雕像到 Riverside Majestic（TAR 那一段的草地、花圃、停車場、樹）
 _bk = SLine(_cr(T_BANK))
@@ -1345,7 +1347,7 @@ import north_bank   # noqa: E402
 north_bank.apply_map(houses, trees, roads, peds, pois, parks)
 data = {
     'ibu': north_bank.GEO,
-    'isleEdge': ISLE_EDGE, 'medians': MEDIANS, 'brickDark': BRICK_DARK, 'tar': TAR_D, 'tj': TJ_PLAN, 'siam': SIAM, 'siamWalk': SIAM_WALK, 'whiteKerb': WHITE_KERB, 'greyKerb': GREY_KERB, 'flush': flat([(-491.5, 54.5), (-489.5, 49), (-475, 37), (-470.2, 38.0), (-470.2, 42), (-482, 52)]),
+    'tpkIsle': flat(TPK_ISLE), 'isleEdge': ISLE_EDGE, 'medians': MEDIANS, 'brickDark': BRICK_DARK, 'tar': TAR_D, 'tj': TJ_PLAN, 'siam': SIAM, 'siamWalk': SIAM_WALK, 'whiteKerb': WHITE_KERB, 'greyKerb': GREY_KERB, 'flush': flat([(-491.5, 54.5), (-489.5, 49), (-475, 37), (-470.2, 38.0), (-470.2, 42), (-482, 52)]),
     'hx': round(HX, 1), 'hy': round(HY, 1),
     'south': flat(SOUTH), 'north': flat(NORTH),
     'bridge': BRIDGE,

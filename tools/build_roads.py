@@ -73,7 +73,7 @@ def polys(g):
 
 def main(path, debug=None):
     D = json.load(open(path))
-    strips, kerbed, plain = [], [], []
+    strips, kerbed, plain = [], [], []; pt0 = lambda f: Polygon(list(zip(f[0::2], f[1::2]))).buffer(0)   # noqa: E731
     T = D.get('tar') or {}                                    # 貓家族雕像到 Riverside Majestic：路面、分隔島直接給外框（build_map.py 的 TAR）
     ring = lambda f: Polygon([(f[i], f[i + 1]) for i in range(0, len(f), 2)]).buffer(0)   # noqa: E731
     tcut, tisle = unary_union([ring(q) for q in T.get('cut', [])]), unary_union([ring(q) for q in T.get('isles', [])])
@@ -90,6 +90,8 @@ def main(path, debug=None):
         g = Polygon(q).buffer(0.6, join_style='mitre'); strips.append(g); kerbed.append(g)
     # 窄的分隔島（build_map.py 的 MEDIANS）：兩條車道中間先填滿，最後再照中心線挖出一條等寬的島，才不會一段寬、一段窄、太窄的地方斷掉
     med = unary_union([LineString([(m['p'][i], m['p'][i + 1]) for i in range(0, len(m['p']), 2)]).buffer(m['h'], join_style='round', quad_segs=5) for m in D.get('medians', [])])
+    # 大伯公廟前面的安全島（第 43 版；照衛星圖描的外框，2026-02 街景）：從海唇街口一整塊紅磚島，往東收窄、接到 Jalan Tunku Abdul Rahman 的分隔島
+    if D.get('tpkIsle'): g = pt0(D['tpkIsle']); med = unary_union([med, g]); g = g.buffer(1.2); strips.append(g); kerbed.append(g)
     for m in D.get('medians', []):
         q = m['fill']; g = Polygon([(q[i], q[i + 1]) for i in range(0, len(q), 2)]).buffer(0); strips.append(g); kerbed.append(g)
     tj = D.get('tj') or {'add': [], 'keep': []}      # Tun Jugah 門口（build_map.py 的 TJ_PLAN）：路面鋪到門廊的路墩前面，花槽、長島最後再挖回來

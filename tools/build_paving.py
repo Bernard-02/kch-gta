@@ -18,7 +18,7 @@ K = sys.argv[1]; D = json.load(open(K))
 un = lambda f: list(zip(f[0::2], f[1::2]))   # noqa: E731
 polys = lambda g: [q for q in (g.geoms if hasattr(g, 'geoms') else [g]) if q.geom_type == 'Polygon' and not q.is_empty]   # noqa: E731
 FAR = 950
-BRICK_ISLES = [(350.5, -205.3), (-385.3, -12.7), (-349.0, -37.73), (-220.2, -126.0)]             # 整塊鋪紅磚的安全島（貓家族雕像那一塊、海唇街的兩段分隔島，使用者的街景）
+BRICK_ISLES = [(-79, -246), (350.5, -205.3), (-385.3, -12.7), (-349.0, -37.73), (-220.2, -126.0)]             # 整塊鋪紅磚的安全島（貓家族雕像那一塊、海唇街的兩段分隔島，使用者的街景）
 CEMENT_ISLES = [(460.9, -325.2), (450.0, -319.6), (490.0, -340.6)]             # 整塊素水泥的路墩：浮羅岸 Siam 門口那一條（使用者的街景：窄窄的黑白路墩，不是草地）
 SIDE_ISLES = [(365.2, -228.0)]      # 不夠寬、但是靠大路那一邊有紅磚人行道的安全島（張和興那一棟的停車場外圈，2026-02 街景：紅磚靠馬路、草地靠停車場）
 BAND, FILL, REACH = 3.0, 3.4, 9.0          # 靠路那一條至少多寬；離房子剩不到 2×FILL 就整片鋪滿；最遠鋪到離路多遠
@@ -45,6 +45,8 @@ for name, line, sgn in (('south', D['south'], -1), ('north', D['north'], 1)):
         side = Polygon() if thin or name == 'north' or (g.buffer(-4.5).is_empty and not any(Point(p).within(g) for p in SIDE_ISLES)) else KL.buffer(2.4, cap_style='flat').intersection(g2).buffer(-0.2).buffer(0.2)
         if brick and g.contains(Point(350.5, -205.3)):                      # 貓雕像島往西那一長條細的分隔島頂面是水泥（長著零星的草），只有廣場是紅磚
             thin_w = g2.intersection(box(-400, -400, 326.5, 400)); out['cement'] += [q for q in polys(thin_w) if q.area > 0.05]; g2 = g2.difference(thin_w); side = side.difference(thin_w)
+        if brick and g.contains(Point(-79, -246)):                          # 大伯公廟前面的島：往東收窄以後是一條種矮灌木的土，只有前面那一大塊是紅磚
+            tail = g2.intersection(box(-55, -400, 760, 400)); out['green'] += [q for q in polys(tail) if q.area > 0.05]; g2 = g2.difference(tail); side = Polygon()
         for q in polys(g2.difference(side.buffer(0.01))):
             if q.area < 0.4: continue
             out['brick' if brick else 'cement' if thin or q.buffer(-0.8).is_empty else 'green'].append(q)

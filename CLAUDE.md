@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 45 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 46 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -449,6 +449,12 @@ python3 -I tools/shot.py steps.json  # steps = [[截圖檔名, 要執行的 JS],
 
 ## 第 41 版做了什麼（2026-12-30）
 Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求用最少 token，所以**沒有對街景**：樓層是估的，店名是 OSM 有的約 40 家，其餘用內建的）。做法：`build_outer.py` 的 `REAL`（OSM way 編號 → 幾層）→ 放進 `kuching.json` 的 buildings（`x: 1`），之後別條街照加編號就好（馬路要在老街區外 320 公尺內，不然店屋找不到臨街面）。大貓、牌坊、鐘塔在 `js/lm/padungan_gate.js`（第 42 版照 2026-02 街景重做；字由右到左：東面南海、瀛洲，西面物華、天寶；市徽不做）。`build_shops.py` 改讀 map_1.osm。
+
+## 第 46 版做了什麼（2026-12-31）
+使用者：「把那個拱門還有那個紀念碑還有那隻貓的部分，比照現實中的樣子去修改，現在都太簡陋了」（三個子 agent 分頭做）；「水池有沒有更省效能的做法，但同時在某個角度下它不會穿幫，本身是有體積的…流下去的水跟水池差很多」。
+- 浮羅岸尾端：`js/lm/padungan_arch.js`（牌坊）、`padungan_memorial.js`（石頭鐘塔＝Padungan Clock Tower，砂拉越抗日殉難烈士紀念碑）、`padungan_garden.js`（分隔島花園）、`great_cat.js`（大貓：隱函數融合出來的一整張曲面）。過年布置、市徽不做；看不清楚的字用刻痕。牌坊往北移 2.3 公尺，北柱站的草地尖端是 `build_outer.py` 的 `cutIsles`。街景反算大貓真的位置大約在 (1028.7, 671.7)，遊戲在 (1025, 673)，沒移。
+- 比對工具（不進 repo）：`/home/claude/v46/shot.py`，把鏡頭擺在街景相機的位置，輸出實景／遊戲並排；參考圖 `/home/claude/refs/v46/`、交辦 `/home/claude/v46/BRIEF.md`。
+- 噴泉的水：一個網格、一種材質，波紋和水珠都在著色器裡算（`hornbill_fountain.js` 的 `wave()`，圈圈撞到池壁彈回來是用倒影的來源做的），每一格只改一個時間；水有側面、瀑布從水面連續彎下去。
 
 ## 第 45 版做了什麼（2026-12-31）
 - 噴泉水面：`hornbill_fountain.js` 的 `pond`／`step`／`show` 是一格一格算的波動（高低、法線、泛白），五張網格；看不到或 100 公尺外不算。

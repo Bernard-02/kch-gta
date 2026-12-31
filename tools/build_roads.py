@@ -91,6 +91,7 @@ def main(path, debug=None):
     # 窄的分隔島（build_map.py 的 MEDIANS）：兩條車道中間先填滿，最後再照中心線挖出一條等寬的島，才不會一段寬、一段窄、太窄的地方斷掉
     med = unary_union([LineString([(m['p'][i], m['p'][i + 1]) for i in range(0, len(m['p']), 2)]).buffer(m['h'], join_style='round', quad_segs=5) for m in D.get('medians', [])])
     # 大伯公廟前面的安全島（第 43 版；照衛星圖描的外框，2026-02 街景）：從海唇街口一整塊紅磚島，往東收窄、接到 Jalan Tunku Abdul Rahman 的分隔島
+    if D.get('cutIsles'): med = unary_union([med] + [pt0(f) for f in D['cutIsles']])      # 直接給外框、從路面挖掉（牌坊北邊那根柱子站的草地尖端）
     if D.get('tpkIsle'): g = pt0(D['tpkIsle']); med = unary_union([med, g]); g = g.buffer(1.2); strips.append(g); kerbed.append(g)
     for m in D.get('medians', []):
         q = m['fill']; g = Polygon([(q[i], q[i + 1]) for i in range(0, len(q), 2)]).buffer(0); strips.append(g); kerbed.append(g)

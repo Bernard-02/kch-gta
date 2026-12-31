@@ -187,7 +187,7 @@ print('遠處的背景', nf)
 
 # ------------------------------------------------------------ 路面：兩包合在一起跑 build_roads.py
 near = [b for b in blocks if b['p'].distance(P) < 160]
-D2 = {**D, 'roads': roads, 'simp': .12, 'hx': 2600, 'hy': 2300, 'parking': D['parking'] + [fl(g.exterior.coords[:-1]) for q in use['lot'] for g in polys(q.difference(core_box).difference(WET))],
+D2 = {**D, 'cutIsles': [fl([(1021, -658.65), (1016, -658.3), (1011.5, -657.75), (1009, -657.1), (1007.5, -656), (1007, -654.8), (1007.6, -653.6), (1009.2, -652.9), (1013, -652.75), (1016.4, -652.4), (1020, -653)])], 'roads': roads, 'simp': .12, 'hx': 2600, 'hy': 2300, 'parking': D['parking'] + [fl(g.exterior.coords[:-1]) for q in use['lot'] for g in polys(q.difference(core_box).difference(WET))],
       'buildings': D['buildings'] + [{'p': fl(b['p'].exterior.coords[:-1], 2), 'k': 'x', 'lv': 1, 'id': 0} for b in near]}
 tmp = tempfile.mkdtemp(); f2 = os.path.join(tmp, 'd2.json'); json.dump(D2, open(f2, 'w')); subprocess.run([sys.executable, '-I', os.path.join(HERE, 'build_roads.py'), f2], check=True); D2 = json.load(open(f2))
 

@@ -25,49 +25,39 @@ export function buildHornbill(scene, world, H) {
       for (let j = 0; j < 4; j++) { const g = (j + 1) % 4; quad('dark', W(...P[j], h0), W(...P[g], h0), W(...P[g], T[g]), W(...P[j], T[j])); } quad('dark', ...P.map((r, j) => W(...r, T[j])));
     }
   };
-  // ---- 會動的水面（使用者 2026-12-31：「水池應該要有一些浮動，模擬水的物理效果」）：每一格水是一張小網格，照波動方程式算高低：
-  // 水柱落下的地方一直往下敲，圈圈往外跑、碰到池邊彈回來、慢慢消掉；波峰和落水的地方泛白
-  const ponds = [], pond = (map, nu, nv, h, src = []) => {
-    const w = nu + 1, n = w * (nv + 1), pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = [], du = new Float32Array(n * 2), dv = new Float32Array(n * 2);
-    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const k = j * w + i, p = W(...map(i / nu, j / nv), h); pos.set(p, k * 3); uv[k * 2] = p[0] / 5; uv[k * 2 + 1] = p[2] / 5; if (i < nu && j < nv) idx.push(k, k + 1, k + w + 1, k, k + w + 1, k + w); }
-    // 每一點附近往 +i、+j 走一格是哪個方向、多少公尺（算斜度用）
-    const g = (a, b, o, k) => { const dx = pos[b * 3] - pos[a * 3], dz = pos[b * 3 + 2] - pos[a * 3 + 2], q = dx * dx + dz * dz || 1; o[k * 2] = dx / q; o[k * 2 + 1] = dz / q; };
-    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const k = j * w + i; g(i ? k - 1 : k, i < nu ? k + 1 : k, du, k); g(j ? k - w : k, j < nv ? k + w : k, dv, k); }
-    const G = new THREE.BufferGeometry(), nor = new Float32Array(n * 3), cl = new Float32Array(n * 3).fill(1), A = (a) => { const q = new THREE.BufferAttribute(a, 3); q.usage = THREE.DynamicDrawUsage; return q; };
-    G.setAttribute('position', A(pos)); G.setAttribute('normal', A(nor)); G.setAttribute('color', A(cl)); G.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); G.setIndex(idx);
-    ponds.push({ G, map, nu, nv, h, src, pos, nor, cl, du, dv, a: new Float32Array(n), v: new Float32Array(n), foam: new Float32Array(n) });
+  // ---- 水（第 46 版重做；使用者 2026-12-31：「有沒有更省效能的做法，但同時在某個角度下它不會穿幫，本身是有體積的…流下去的水跟水池差很多」）
+  // 水池、四格水道、四道小瀑布是同一個網格、同一種材質：水面四周往下折（有厚度、從石縫看不到底下是空的），瀑布是從水面一路彎下去的一塊水。
+  // 波紋在顯示卡上用公式算（wave()），網格不更新、不重傳，每一格只改一個時間。
+  const wp = [], wn = [], wl = [], wk = [], wi = [];   // 位置、法線、[u, v]、[哪一格, 瀑布 0~1, 起伏 0~1, 從哪裡落下來]
+  const vert = (u, v, h, n, id, fall, amp, v0) => { wp.push(...W(u, v, h)); wn.push(ay * n[0] + ax * n[1], n[2], ax * n[0] - ay * n[1]); wl.push(u, v); wk.push(id, fall, amp, v0); return wp.length / 3 - 1; };
+  const pond = (map, nu, nv, h, id, v0) => {
+    const g = [], up = [0, 0, 1], D = 0.55;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [u, v] = map(i / nu, j / nv); g.push(vert(u, v, h, up, id, 0, i && j && i < nu && j < nv ? 1 : 0, v0)); }
+    const at2 = (i, j) => g[j * (nu + 1) + i];
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) wi.push(at2(i, j), at2(i + 1, j), at2(i + 1, j + 1), at2(i, j), at2(i + 1, j + 1), at2(i, j + 1));
+    const rim = []; for (let i = 0; i < nu; i++) rim.push([i, 0]); for (let j = 0; j < nv; j++) rim.push([nu, j]); for (let i = nu; i > 0; i--) rim.push([i, nv]); for (let j = nv; j > 0; j--) rim.push([0, j]);
+    rim.forEach((p, k) => { const q = rim[(k + 1) % rim.length], a = map(p[0] / nu, p[1] / nv), b = map(q[0] / nu, q[1] / nv), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L, 0], c = [vert(...a, h, n, id, 0, 0, v0), vert(...b, h, n, id, 0, 0, v0), vert(...b, h - D, n, id, 0, 0, v0), vert(...a, h - D, n, id, 0, 0, v0)]; wi.push(c[0], c[2], c[1], c[0], c[3], c[2]); });
   };
-  const near = (P, u, v) => { let b = 0, d = 1e9; for (let j = 1; j < P.nv; j++) for (let i = 1; i < P.nu; i++) { const q = P.map(i / P.nu, j / P.nv), e = (q[0] - u) ** 2 + (q[1] - v) ** 2; if (e < d) { d = e; b = j * (P.nu + 1) + i; } } return b; };
-  let seed = 7; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const step = (P) => { // 1/60 秒
-    const { a, v, foam, nu, nv } = P, w = nu + 1, n = a.length, hit = (k, f) => { v[k] -= f; v[k - 1] -= f * 0.5; v[k + 1] -= f * 0.5; v[k - w] -= f * 0.5; v[k + w] -= f * 0.5; };
-    for (const [k, f] of P.src) if (rng() < 0.3) { const e = k + Math.round((rng() - 0.5) * 3) + w * Math.round((rng() - 0.5) * 3), x = e % w, y = (e / w) | 0; if (x > 0 && x < nu && y > 0 && y < nv) { hit(e, f * (0.4 + rng() * 0.8)); foam[e] = Math.min(1, foam[e] + 0.5); } }
-    if (rng() < 0.05) hit((1 + ((rng() * (nv - 1)) | 0)) * w + 1 + ((rng() * (nu - 1)) | 0), 0.006);          // 風、落葉
-    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const k = j * w + i, c = a[k]; v[k] += 0.17 * ((i ? a[k - 1] : c) + (i < nu ? a[k + 1] : c) + (j ? a[k - w] : c) + (j < nv ? a[k + w] : c) - 4 * c); }
-    let m = 0; for (let k = 0; k < n; k++) { v[k] *= 0.991; a[k] += v[k]; m += a[k]; foam[k] *= 0.965; } m /= n; for (let k = 0; k < n; k++) a[k] -= m;   // 水量不變
-  };
-  const show = (P) => {
-    const { a, pos, nor, cl, du, dv, foam, nu, nv, h } = P, w = nu + 1;
-    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-      const k = j * w + i, x = a[i < nu ? k + 1 : k] - a[i ? k - 1 : k], z = a[j < nv ? k + w : k] - a[j ? k - w : k], nx = -(x * du[k * 2] + z * dv[k * 2]) * 3.2, nz = -(x * du[k * 2 + 1] + z * dv[k * 2 + 1]) * 3.2, l = 1 / Math.sqrt(nx * nx + nz * nz + 1), f = Math.max(0.55, 1 + foam[k] * 4.5 + a[k] * 16);
-      pos[k * 3 + 1] = h + Math.max(-0.09, Math.min(0.09, a[k])); nor[k * 3] = nx * l; nor[k * 3 + 1] = l; nor[k * 3 + 2] = nz * l; cl[k * 3] = cl[k * 3 + 1] = f; cl[k * 3 + 2] = f * 0.97;
-    }
-    for (const q of ['position', 'normal', 'color']) P.G.attributes[q].needsUpdate = true;
+  const spill = (m, v, h1, h0, id) => { // 從石堰上漫過去、彎下來、鑽進下一格水裡；v＝石堰靠下游的那一面
+    const d = h1 - h0, X = [[-0.4, 0], [-0.12, 0], [0, 0.012], [0.07, 0.05], [0.115, 0.05 + d * 0.25], [0.14, 0.05 + d * 0.55], [0.155, d + 0.02], [0.16, d + 0.12]], n = X.length, N = 10;
+    const nor = X.map((p, i) => { const a = X[Math.max(0, i - 1)], b = X[Math.min(n - 1, i + 1)], x = b[0] - a[0], y = b[1] - a[1], L = Math.hypot(x, y) || 1; return i < 2 ? [0, 0, 1] : [0, y / L, x / L]; }), rows = X.map((p, i) => { const r = []; for (let k = 0; k <= N; k++) r.push(vert((k / N * 2 - 1) * m, v + p[0], h1 - p[1], nor[i], id, Math.min(1, i < 2 ? i * 0.04 : 0.1 + p[1] / d * 0.9), 0, v - 0.4)); return r; });
+    for (let i = 0; i + 1 < n; i++) for (let k = 0; k < N; k++) wi.push(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i][k], rows[i + 1][k + 1], rows[i + 1][k]);
+    for (const e of [-1, 1]) for (let i = 1; i + 1 < n; i++) { const q = [X[i], X[i + 1]], c = [vert(e * m, v + q[0][0], h1 - q[0][1], [e, 0, 0], id, 0.5, 0, v), vert(e * m, v + q[1][0], h1 - q[1][1], [e, 0, 0], id, 0.7, 0, v), vert(e * m, v - 0.14, h1 - q[1][1], [e, 0, 0], id, 0.7, 0, v), vert(e * m, v - 0.14, h1 - q[0][1], [e, 0, 0], id, 0.5, 0, v)]; e > 0 ? wi.push(c[0], c[1], c[2], c[0], c[2], c[3]) : wi.push(c[0], c[2], c[1], c[0], c[3], c[2]); }   // 兩側封起來
   };
   // ---- 水池：前面一道圓弧，兩邊往水道收
   const arc = []; const R = 13.2; for (let i = 0; i <= 18; i++) { const u = -7.45 + 14.9 * i / 18; arc.push([u, R - 2.35 - Math.sqrt(R * R - u * u)]); }
   const E = 9.2, hw = 3.1, top = base + 0.82, wat = base + 0.6, lo = base - 0.8;
   wall('stone', arc, 0.55, lo, top); wall('stone', arc.map(([u, v]) => [u * 1.035, v - 0.34]), 0.4, lo, base + 0.36);
   block([7.45, 0], [hw, E], lo, top); block([hw, E], [2.5, E], lo, top - 0.06); block([-2.5, E], [-hw, E], lo, top - 0.06); box('dark', -2.5, 2.5, E, E + 0.4, lo, wat - 0.005); block([-hw, E], [-7.45, 0], lo, top);
-  pond((s, t) => { const k = s * 18, i = Math.min(17, Math.floor(k)), f = k - i, u = arc[i][0] + (arc[i + 1][0] - arc[i][0]) * f, v0 = arc[i][1] + (arc[i + 1][1] - arc[i][1]) * f + 0.2; return [(u + (u / 7.45 * hw - u) * t) * 0.965, v0 + (E - v0) * t]; }, 72, 52, wat);
+  pond((s, t) => { const k = s * 18, i = Math.min(17, Math.floor(k)), f = k - i, u = arc[i][0] + (arc[i + 1][0] - arc[i][0]) * f, v0 = arc[i][1] + (arc[i + 1][1] - arc[i][1]) * f + 0.2; return [(u + (u / 7.45 * hw - u) * t) * 0.965, v0 + (E - v0) * t]; }, 36, 20, wat, 0, 0);
   // ---- 水道：四格，一格比一格低、也窄一點
-  const V = [E + 0.4, 15.4, 21.4, 27.4, 33.2]; let prev = base, lastW = 0; const sheets = [];
+  const V = [E + 0.4, 15.4, 21.4, 27.4, 33.2]; let prev = base, lastW = 0; 
   for (let i = 0; i < 4; i++) {
-    const v0 = V[i], v1 = V[i + 1], w0 = i ? 2.15 : 3.1, w1 = 2.15, g = Math.min(prev, Math.max(gy(...at(0, v0)), gy(...at(0, v1)), gy(...at(-2.6, v1)), gy(...at(2.6, v1)))), T = g + 0.5 - i * 0.03, w = g + 0.38 - i * 0.085; prev = g; sheets.push([i ? 1.75 : 2.5, v0, (i ? lastW : wat) + 0.015, w]); lastW = w;
+    const v0 = V[i], v1 = V[i + 1], w0 = i ? 2.15 : 3.1, w1 = 2.15, g = Math.min(prev, Math.max(gy(...at(0, v0)), gy(...at(0, v1)), gy(...at(-2.6, v1)), gy(...at(2.6, v1)))), T = g + 0.5 - i * 0.03, w = g + 0.38 - i * 0.085; prev = g; spill(i ? w0 - 0.2 : 2.5, v0, i ? lastW : wat, w, i + 1); lastW = w;
     block([w0, v0], [w1, v1], g - 0.9, T); block([-w1, v1], [-w0, v0], g - 0.9, T);
     wall('stone', [[w0 + 0.42, v0], [w1 + 0.42, v1]], 0.42, g - 0.9, T - 0.2); wall('stone', [[-w1 - 0.42, v1], [-w0 - 0.42, v0]], 0.42, g - 0.9, T - 0.2);
     if (i < 3) box('stone', -w1, w1, v1 - 0.4, v1, g - 0.9, w - 0.02); else { const e = []; for (let j = 0; j <= 10; j++) { const a = Math.PI * j / 10; e.push([Math.cos(a) * 2.55, v1 + Math.sin(a) * 1.1]); } wall('stone', e, 0.5, g - 0.9, T); }
-    pond((s, t) => { const x = s * 2 - 1, v = v0 + (v1 + (i < 3 ? 0 : Math.sqrt(1 - x * x * 0.7) * 1.1) - v0) * t, m = w0 + (w1 - w0) * Math.min(1, (v - v0) / (v1 - v0)); return [x * m, v]; }, 16, 24, w, [2, 5, 8, 11, 14].map((q) => [17 * 2 + q, 0.016]));
+    pond((s, t) => { const x = s * 2 - 1, v = v0 + (v1 + (i < 3 ? -0.4 : Math.sqrt(1 - x * x * 0.7) * 1.1) - v0) * t, m = w0 + (w1 - w0) * Math.min(1, (v - v0) / (v1 - v0)) - 0.2; return [x * m, v]; }, 8, 12, w, i + 1, v0);
   }
   // 碰撞：外圈
   const ring = [...arc.map(([u, v]) => [u * 1.035, v - 0.34]), [hw + 0.4, E], [2.6, 15.4], [2.6, 33.2], [1.7, 34.3], [-1.7, 34.3], [-2.6, 33.2], [-2.6, 15.4], [-hw - 0.4, E]];
@@ -124,29 +114,53 @@ export function buildHornbill(scene, world, H) {
   for (const [x, y, t] of [[-58.4, -230.2, 0], [-54.6, -231.2, 1], [-51.0, -231.9, 1], [-46.9, -232.6, 1], [-41.6, -233.6, 1], [-35.8, -234.6, 1], [-30.4, -235.8, 1]]) pot('black', x, y, 0.42, 0.62, 'hedge', t);
   for (const [x, y] of [[-32.3, -226.4], [-30.6, -227.4], [-29.3, -224.6], [-31, -222]]) pot('cream', x, y, 0.45, 0.55, 'hedge', 0);
   // ---- 收成一個材質一個網格
-  const M = { stone: mat(0x8b8a84, { roughness: 0.85 }), dark: mat(0x45484a, { roughness: 0.55 }), water: (() => { const m = world.waterMat ? world.waterMat.clone() : mat(0x3a4438, { roughness: 0.15, metalness: 0.6 }).clone(); m.color.set(0x3c4638); m.envMapIntensity = 0.75; m.normalScale?.set(0.35, 0.35); return m; })(), steel: mat(0xb9bcbb, { roughness: 0.3, metalness: 0.88, side: THREE.DoubleSide }), hedge: mat(0xffffff, { vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), black: mat(0x29292b, { roughness: 0.7 }), cream: mat(0xcabd9c, { roughness: 0.8 }), soil: mat(0x54412f, { roughness: 1 }), bark: mat(0x6b5a48, { roughness: 1 }) };
-  for (const k in bag) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(bag[k], 3)); g.computeVertexNormals(); if (k === 'water') { const p = bag[k], uv = []; for (let i = 0; i < p.length; i += 3) uv.push(p[i] / 5, p[i + 2] / 5); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); }
+  const M = { stone: mat(0x8b8a84, { roughness: 0.85 }), dark: mat(0x45484a, { roughness: 0.55 }), steel: mat(0xb9bcbb, { roughness: 0.3, metalness: 0.88, side: THREE.DoubleSide }), hedge: mat(0xffffff, { vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), black: mat(0x29292b, { roughness: 0.7 }), cream: mat(0xcabd9c, { roughness: 0.8 }), soil: mat(0x54412f, { roughness: 1 }), bark: mat(0x6b5a48, { roughness: 1 }) };
+  for (const k in bag) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(bag[k], 3)); g.computeVertexNormals();
     if (k === 'hedge') { const c = [], a = new THREE.Color(0x35571f), b = new THREE.Color(0x7d9c40), e = new THREE.Color(); for (let i = 0; i < bag[k].length / 9; i++) { e.copy(a).lerp(b, rnd(i, 3) * 0.75); for (let j = 0; j < 3; j++) c.push(e.r, e.g, e.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); }
-    const m = new THREE.Mesh(g, M[k]); m.name = 'hornbill-' + k; m.castShadow = k !== 'water'; m.receiveShadow = true; scene.add(m); }
-  // ---- 水面、漫過堰的水簾、噴水。沒看到、離得遠就停下來不算
-  M.water.vertexColors = true; M.water.color.set(0x43584c); M.water.normalScale?.set(0.22, 0.22);
-  const c0 = at(0, 12), mid = new THREE.Vector3(c0[0], wat, -c0[1]), eye = { d: 1e9, seen: false }, look = (r, sn, cam) => { eye.seen = true; eye.d = cam.position.distanceToSquared(mid); };
-  for (const P of ponds) { const m = new THREE.Mesh(P.G, M.water); m.name = 'hornbill-pond'; m.receiveShadow = true; m.onBeforeRender = look; P.G.computeBoundingSphere(); P.G.boundingSphere.radius += 0.2; scene.add(m); }
-  const fall = new THREE.BufferGeometry(), fp = [], fu = [], fi = [], L = 5;
-  sheets.forEach(([m, v, h1, h0]) => { for (let j = 0; j <= L; j++) { const t = j / L, k = fp.length / 3; for (const sd of [-1, 1]) { fp.push(...W(sd * m, v + (j ? 0.02 + 0.12 * t : -0.4), h1 - (h1 - h0 + 0.02) * t * t)); fu.push(sd * m / 1.2, t * 0.6); } if (j < L) fi.push(k, k + 2, k + 3, k, k + 3, k + 1); } });
-  fall.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fall.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2)); fall.setIndex(fi); fall.computeVertexNormals();
-  let streak = null; if (typeof document !== 'undefined') { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); for (let i = 0; i < 110; i++) { g.fillStyle = `rgba(255,255,255,${0.1 + rnd(i, 1) * 0.3})`; const x = rnd(i, 4) * 128, y = rnd(i, 2) * 64, w = 1 + rnd(i, 5) * 3, l = 8 + rnd(i, 3) * 30; g.fillRect(x, y, w, l); g.fillRect(x, y - 64, w, l); } streak = new THREE.CanvasTexture(c); streak.wrapS = streak.wrapT = THREE.RepeatWrapping; }
-  const fm = new THREE.Mesh(fall, new THREE.MeshStandardMaterial({ color: 0xdfeaec, map: streak, transparent: true, opacity: 0.85, roughness: 0.25, side: THREE.DoubleSide, depthWrite: false })); fm.name = 'hornbill-fall'; scene.add(fm);
-  const J = [[-2.2, 3.4, 1.7], [-1.2, 2.4, 1.2], [-3.3, 2.6, 1.2], [0.6, 5.2, 1.4], [3.0, 3.0, 1.1]], n = 120, big = ponds[0]; big.src = J.map(([u, v, hh]) => [near(big, u, v), 0.024 * hh]);
-  const q = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.027), new THREE.MeshBasicMaterial({ color: 0xf4f9fa, transparent: true, opacity: 0.62, depthWrite: false }), J.length * n), o = new THREE.Object3D();
-  q.name = 'hornbill-jets'; q.frustumCulled = false; scene.add(q);
-  const drops = (t) => {
-    J.forEach(([u, v, hh], j) => { for (let i = 0; i < n; i++) { const a = (i * 0.618 + j * 0.31) % 1, T = (t * 0.95 + a) % 1, w = i * 2.4 + j, r = (0.05 + 0.6 * ((i * 0.37) % 1)) * T, p = at(u + C(w) * r, v + Sn(w) * r), k = 0.7 + ((i * 0.53) % 1) * 0.7; o.position.set(p[0], wat + 4 * hh * T * (1 - T) * (0.65 + 0.35 * ((i * 0.71) % 1)), -p[1]); o.scale.set(k, k * (1.2 + 1.5 * Math.abs(1 - 2 * T)), k); o.updateMatrix(); q.setMatrixAt(j * n + i, o.matrix); } }); q.instanceMatrix.needsUpdate = true;
+    const m = new THREE.Mesh(g, M[k]); m.name = 'hornbill-' + k; m.castShadow = true; m.receiveShadow = true; scene.add(m); }
+  // ---- 水的材質：高低和斜度都從 wave() 來；近噴水、近瀑布的地方泛白，瀑布上是往下流的白絲
+  const J = [[-2.2, 3.4, 1.7], [-1.2, 2.4, 1.2], [-3.3, 2.6, 1.2], [0.6, 5.2, 1.4], [3.0, 3.0, 1.1]], time = { value: 0 }, vec = (a) => `vec3(${a.map((x) => x.toFixed(2)).join(',')})`;
+  // 圈圈的來源：五個噴水＋池壁的倒影（倒影傳過來的就是撞到池壁彈回來的那一圈）
+  const SRC = [...J.map(([u, v, h]) => [u, v, h * 0.62]), [-1.2, -6.2, 0.95], [-10.2, 6.6, 0.75], [9.6, 7.0, 0.65]];
+  const GLSL = `uniform float uT; const vec3 SRC[${SRC.length}] = vec3[${SRC.length}](${SRC.map(vec).join(',')});
+    float hs(vec2 p){ p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+    float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
+    vec3 wave(vec2 p, vec4 k){ // x、y：斜度；z：高低（公尺）
+      vec3 r = vec3(0.0);
+      if (k.x < 0.5) for (int i = 0; i < ${SRC.length}; i++) { vec2 d = p - SRC[i].xy; float l = length(d) + 0.05, a = SRC[i].z * 0.021 * exp(-l * 0.16) / (0.55 + l * 0.45), q = l * 7.5 - uT * 7.0 + float(i) * 1.7; r += vec3(d / l * cos(q) * 7.5 * a, sin(q) * a); }
+      else { float l = max(p.y - k.w, 0.0), a = 0.02 * exp(-l * 0.42), q = l * 8.0 - uT * 7.5 + 1.1 * sin(p.x * 1.9 + uT * 0.7); r += vec3(cos(q) * a * 2.1 * cos(p.x * 1.9 + uT * 0.7), cos(q) * a * 8.0, sin(q) * a); }
+      vec2 w1 = vec2(2.3, 1.1), w2 = vec2(-1.4, 2.7), w3 = vec2(4.1, -3.3); float c1 = dot(p, w1) - uT * 1.9, c2 = dot(p, w2) - uT * 2.3, c3 = dot(p, w3) + uT * 3.1;   // 風吹的小起伏
+      r += vec3(w1 * cos(c1) * 0.007 + w2 * cos(c2) * 0.006 + w3 * cos(c3) * 0.0035, sin(c1) * 0.007 + sin(c2) * 0.006 + sin(c3) * 0.0035); return r; }
+`;
+  const wm = new THREE.MeshStandardMaterial({ color: 0x43584c, roughness: 0.16, metalness: 0.58, envMapIntensity: 0.8 });
+  wm.onBeforeCompile = (o) => {
+    o.uniforms.uT = time;
+    o.vertexShader = 'attribute vec2 aL; attribute vec4 aK; varying vec2 vL; varying vec4 vK;\n' + GLSL + o.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vL = aL; vK = aK; if (aK.z > 0.0) transformed.y += wave(aL, aK).z * aK.z;');
+    o.fragmentShader = 'varying vec2 vL; varying vec4 vK;\n' + GLSL + o.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 wv = wave(vL, vK); float fall = vK.y, foam = 0.0;
+        if (vK.x < 0.5) { for (int i = 0; i < ${J.length}; i++) foam += smoothstep(0.8, 0.1, length(vL - SRC[i].xy)); if (foam > 0.0) foam *= 0.1 + 0.9 * ns(vL * 7.0 + uT * vec2(1.7, -2.3)); }
+        else if (vL.y - vK.w < 1.0) foam = smoothstep(1.0, 0.12, vL.y - vK.w) * smoothstep(0.3, 0.75, ns(vec2(vL.x * 5.0, vL.y * 4.0 - uT * 3.2)) * 0.65 + 0.35 * ns(vL * 11.0 + uT));
+        foam *= 1.0 - fall;
+        float st = 0.5; if (fall > 0.0) st = ns(vec2(vL.x * 9.0, fall * 1.6 - uT * 3.4)) * 0.6 + ns(vec2(vL.x * 23.0, fall * 2.4 - uT * 5.2)) * 0.4;   // 瀑布的白絲：越往下越多，底色還是水的顏色
+        foam += smoothstep(0.04, 0.9, fall) * smoothstep(0.42, 0.82, st) * 0.5;
+        diffuseColor.rgb *= clamp(1.0 + wv.z * 14.0 * (1.0 - fall) + 0.35 * (ns(vL * 0.7) - 0.5), 0.6, 1.6);
+        foam = clamp(foam * 0.8, 0.0, 0.6); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.7, 0.68), foam);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.7, foam);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor *= 1.0 - foam;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec2 g = wv.xy * 1.5 * (1.0 - fall) + vec2(st - 0.5, 0.0) * fall * 0.5; normal = normalize(normal - (viewMatrix * vec4(g.x * vec3(${ay.toFixed(5)}, 0.0, ${ax.toFixed(5)}) + g.y * vec3(${ax.toFixed(5)}, 0.0, ${(-ay).toFixed(5)}), 0.0)).xyz); }`);
   };
-  for (const P of ponds) { for (let i = 0; i < 150; i++) step(P); show(P); }
-  let last = 0, owe = 0; drops(0);
-  world.anim.push((t) => {
-    owe = Math.min(0.05, owe + Math.max(0, t - last)); last = t; const on = eye.seen && eye.d < 10000; q.visible = eye.seen && eye.d < 22500; eye.seen = false; if (!on) return;       // 100 公尺外看不出來
-    drops(t); if (streak) streak.offset.y = (t * 1.1) % 1; const N = Math.floor(owe * 60); if (!N) return; owe -= N / 60; for (const P of ponds) { for (let i = 0; i < N; i++) step(P); show(P); }
-  });
+  wm.customProgramCacheKey = () => 'hornbill-water';
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute('normal', new THREE.Float32BufferAttribute(wn, 3)); wg.setAttribute('aL', new THREE.Float32BufferAttribute(wl, 2)); wg.setAttribute('aK', new THREE.Float32BufferAttribute(wk, 4)); wg.setIndex(wi);
+  const wm1 = new THREE.Mesh(wg, wm); wm1.name = 'hornbill-water'; wm1.receiveShadow = true; scene.add(wm1);
+  // ---- 噴水：水珠的拋物線也在顯示卡上算
+  const n = 100, dg = new THREE.InstancedBufferGeometry(), oct = new THREE.OctahedronGeometry(0.027), ja = new Float32Array(J.length * n * 4), jb = new Float32Array(J.length * n * 3); dg.setAttribute('position', oct.attributes.position); dg.instanceCount = J.length * n;
+  J.forEach(([u, v, hh], j) => { for (let i = 0; i < n; i++) { const k = j * n + i, a = i * 2.4 + j, r = 0.05 + 0.6 * ((i * 0.37) % 1), p = at(u, v), q = at(u + Math.cos(a) * r, v + Math.sin(a) * r); ja.set([p[0], -p[1], q[0] - p[0], -(q[1] - p[1])], k * 4); jb.set([(i * 0.618 + j * 0.31) % 1, 4 * hh * (0.65 + 0.35 * ((i * 0.71) % 1)), 0.7 + ((i * 0.53) % 1) * 0.7], k * 3); } });
+  dg.setAttribute('aA', new THREE.InstancedBufferAttribute(ja, 4)); dg.setAttribute('aB', new THREE.InstancedBufferAttribute(jb, 3)); { const p = at(0, 3.6); dg.boundingSphere = new THREE.Sphere(new THREE.Vector3(p[0], wat + 1, -p[1]), 5); }
+  const dm = new THREE.MeshBasicMaterial({ color: 0xf4f9fa, transparent: true, opacity: 0.62, depthWrite: false });
+  dm.onBeforeCompile = (o) => { o.uniforms.uT = time; o.vertexShader = 'uniform float uT; attribute vec4 aA; attribute vec3 aB;\n' + o.vertexShader.replace('#include <begin_vertex>', `float T = fract(uT * 0.95 + aB.x); vec3 transformed = position * aB.z * vec3(1.0, 1.2 + 1.5 * abs(1.0 - 2.0 * T), 1.0) + vec3(aA.x + aA.z * T, ${wat.toFixed(3)} + aB.y * T * (1.0 - T), aA.y + aA.w * T);`); };
+  dm.customProgramCacheKey = () => 'hornbill-jets';
+  const jm = new THREE.Mesh(dg, dm); jm.name = 'hornbill-jets'; scene.add(jm);
+  world.anim.push((t) => { time.value = t % 3600; });
 }

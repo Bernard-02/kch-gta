@@ -134,7 +134,10 @@ export function buildLandmarks(scene, world, D, api) {
   // ---------- 牌坊：亞答街 ----------
   if (D.tpkIsle) buildTempleIsle(scene, world);
   if (D.horn) buildHornbill(scene, world, D.horn);
-  if (D.special.gate2) { buildArch(scene, world, centroid(unflat(D.special.gate2.p))); buildMemorial(scene, world, 998.2, 662.2); buildGarden(scene, world); buildCat(scene, world, 1025, 673); }   // 浮羅岸尾端（js/lm/padungan_*.js、great_cat.js）
+  if (D.special.gate2) { // 浮羅岸尾端（js/lm/padungan_*.js、great_cat.js）；離遠了就整組不畫
+    const near = (x, z, far, fn) => { const l = new THREE.LOD(), g = new THREE.Group(); l.position.set(x, 0, z); g.position.set(-x, 0, -z); fn(g); l.addLevel(g, 0); l.addLevel(new THREE.Object3D(), far); scene.add(l); };
+    near(1004, 667, 900, (g) => buildArch(g, world, centroid(unflat(D.special.gate2.p)))); near(998, 662, 450, (g) => buildMemorial(g, world, 998.2, 662.2)); near(1022, 672, 320, (g) => buildGarden(g, world)); near(1025, 673, 500, (g) => buildCat(g, world, 1025, 673));
+  }
   if (D.special.gate) {
     const q = D.special.gate;
     const poly = unflat(q.p), c = centroid(poly);

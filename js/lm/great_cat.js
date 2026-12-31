@@ -5,55 +5,57 @@
 import { mat, canvasTexture } from '../util.js';
 const THREE = window.THREE;
 
-const HEAD_TURN = 0.62, PLINTH = 0.34;   // 頭比腳往右轉多少；台座多高
+const HEAD_TURN = 0.1, PLINTH = 0.34;   // 頭比腳往右轉多少；台座多高
 const AX = 0.3;                          // 扭轉、貼圖座標的中心軸（x = 0、z = AX）
+const PINK = 0xffd3d8;                 // 耳朵裡、鼻子、肉墊都是同一種粉（使用者 2027-01-01）
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const hash = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
 // ---------------------------------------------------------------- 形狀
 // 頭（含五官、鬍鬚）用自己的尺寸寫，再放大兩成擺到脖子上
-const S = 1.2, hy = (y) => 2.36 + (y - 2.42) * S, hz = (z) => 0.4 + (z - 0.42) * S;
+const S = 1.2, hy = (y) => 2.48 + (y - 2.42) * S, hz = (z) => 0.4 + (z - 0.42) * S;
 const HEAD = [], ops = [];   // 依序融合；kind 0 橢圓體、1 圓錐柱、2 耳朵；cut = 挖掉
 const ball = (x, y, z, a, b, c, k = 0.1, cut = 0) => ops.push({ kind: 0, x, y, z, a, b, c, k, cut });
 const limb = (x, y, z, r, X, Y, Z, R, k = 0.1, cut = 0) => { const dx = X - x, dy = Y - y, dz = Z - z, l2 = dx * dx + dy * dy + dz * dz; ops.push({ kind: 1, x, y, z, r, dx, dy, dz, l2, rr: R - r, k, cut }); };
 const hball = (x, y, z, a, b, c, k, cut) => ball(x * S, hy(y), hz(z), a * S, b * S, c * S, k, cut);
-const ear = (s, cut) => { // 有弧度的長三角片：寬 w、厚 t、從底到尖 h，開口朝前外側
-  const yaw = s * 0.2, up = [s * 0.09, 0.955, 0.28], n = [Math.sin(yaw), -0.2 * Math.cos(yaw), Math.cos(yaw)], u = [up[1] * n[2] - up[2] * n[1], up[2] * n[0] - up[0] * n[2], up[0] * n[1] - up[1] * n[0]];
-  ops.push({ kind: 2, x: s * 0.245 * S, y: hy(cut ? 2.59 : 2.5), z: hz(cut ? 0.54 : 0.52), up, n, u, h: (cut ? 0.345 : 0.47) * S, w: (cut ? 0.14 : 0.198) * S, t: (cut ? 0.08 : 0.115) * S, off: cut ? 0.112 : 0, k: cut ? 0.055 : 0.11, cut });
+const ear = (s, cut) => { // 又尖又挺的三角耳朵：往前傾（側面看，耳尖在耳根的前面）、開口朝前外側，背面鼓、裡面凹
+  const nrm = (v) => { const l = Math.hypot(...v); return v.map((q) => q / l); }, up = nrm([s * 0.1, 0.84, 0.5]), f = [s * 0.42, -0.3, 1], e = f[0] * up[0] + f[1] * up[1] + f[2] * up[2], n = nrm(f.map((q, i) => q - up[i] * e)), u = [up[1] * n[2] - up[2] * n[1], up[2] * n[0] - up[0] * n[2], up[0] * n[1] - up[1] * n[0]];
+  ops.push({ kind: 2, x: s * 0.268, y: cut ? 2.7 : 2.6, z: cut ? 0.5 : 0.465, up, n, u, h: cut ? 0.4 : 0.54, w: cut ? 0.152 : 0.2, t: cut ? 0.13 : 0.19, off: cut ? 0.145 : 0, k: cut ? 0.03 : 0.1, cut });
 };
 // 尾巴：從後面貼著台座繞過貓的右邊，到前面往上翹、尖端勾一下 [x, y, z, 粗]
-const PAW = [0.575, 1.6, 0.68];
+const PAW = [0.6, 1.66, 0.7];
 const TAIL = [[0.05, 0.2, -0.52, 0.13], [-0.27, 0.13, -0.72, 0.125], [-0.56, 0.115, -0.5, 0.115], [-0.67, 0.1, -0.12, 0.105], [-0.66, 0.11, 0.2, 0.095], [-0.6, 0.27, 0.43, 0.082], [-0.55, 0.52, 0.52, 0.067], [-0.52, 0.71, 0.6, 0.053], [-0.505, 0.76, 0.68, 0.042], [-0.5, 0.745, 0.75, 0.032]];
 {
-  // 身體：坐姿、往前傾，背是一條弧線
-  ball(0, 0.46, -0.27, 0.52, 0.54, 0.51); ball(0, 1.04, -0.18, 0.48, 0.64, 0.57, 0.18); ball(0, 1.38, -0.04, 0.46, 0.52, 0.64, 0.18);
-  ball(0, 1.72, 0.12, 0.41, 0.38, 0.49, 0.18); ball(0, 1.36, 0.31, 0.32, 0.46, 0.31, 0.16); ball(0, 0.72, 0.08, 0.3, 0.5, 0.33, 0.12);
-  limb(0, 1.7, 0.14, 0.4, 0, 2.02, 0.36, 0.4, 0.14);
-  for (const s of [1, -1]) { ball(s * 0.36, 0.48, -0.2, 0.27, 0.47, 0.47, 0.1); ball(s * 0.31, 1.46, s > 0 ? -0.02 : 0.12, 0.23, 0.38, 0.36, 0.14); }   // 大腿、肩膀
-  // 站著的右前腳；左後腳往前伸、跟它並排；右後腳收在尾巴旁邊
-  limb(-0.21, 1.25, 0.32, 0.22, -0.17, 0.2, 0.47, 0.13, 0.1); limb(0.34, 0.4, 0.0, 0.26, 0.19, 0.17, 0.42, 0.135, 0.1);
-  const foot = (x, z, w, l) => { ball(x, 0.1, z, w, 0.125, l, 0.06); for (const [q, e] of [[-0.69, -0.03], [-0.24, 0], [0.24, 0], [0.69, -0.03]]) ball(x + q * w, 0.075, z + l * 0.72 + e, w * 0.29, 0.1, 0.1, 0.022); };
-  foot(-0.17, 0.54, 0.15, 0.2); foot(0.19, 0.5, 0.15, 0.2); foot(-0.42, 0.24, 0.115, 0.18);
+  // 身體照 2020 年側面照的輪廓量（每 1 公尺 295 像素）：背是一條從後腦斜斜滑到屁股的線，脖子跟頭一樣粗，胸口往前頂
+  ball(0, 0.5, -0.24, 0.6, 0.56, 0.56); ball(0, 1.0, -0.15, 0.52, 0.62, 0.54, 0.2); ball(0, 1.42, 0.0, 0.46, 0.5, 0.56, 0.2);
+  ball(0, 1.68, 0.1, 0.39, 0.42, 0.47, 0.2); ball(0, 1.2, 0.22, 0.36, 0.55, 0.33, 0.18);
+  ball(0, 1.98, 0.22, 0.335, 0.42, 0.44, 0.16);
+  for (const s of [1, -1]) { ball(s * 0.36, 0.48, -0.14, 0.27, 0.47, 0.5, 0.1); ball(s * 0.33, 1.42, -0.04, 0.22, 0.42, 0.42, 0.16); }   // 大腿、肩膀
+  // 站著的右前腳是一根直直的柱子；左後腳在它旁邊、後面一點；右後腳收在尾巴旁邊
+  limb(-0.14, 1.25, 0.32, 0.23, -0.1, 0.2, 0.44, 0.145, 0.12); limb(0.34, 0.4, -0.02, 0.26, 0.24, 0.17, 0.22, 0.14, 0.1);
+  const foot = (x, z, w, l) => { ball(x, 0.1, z, w, 0.13, l, 0.06); for (const [q, e] of [[-0.69, -0.03], [-0.24, 0], [0.24, 0], [0.69, -0.03]]) ball(x + q * w, 0.08, z + l * 0.72 + e, w * 0.29, 0.105, 0.1, 0.02); };
+  foot(-0.1, 0.52, 0.175, 0.2); foot(0.26, 0.3, 0.165, 0.2); foot(-0.42, 0.2, 0.115, 0.18);
   limb(0, 0.2, -0.55, 0.15, -0.2, 0.14, -0.7, 0.1, 0.1);   // 尾巴的根部（尾巴本身是一條管子，見 buildCat）
   const h0 = ops.length;
-  // 頭：後腦、兩側平平的臉頰、額頭、往前縮窄的鼻樑、兩團鬍鬚墊、下巴
-  hball(0, 2.38, 0.46, 0.395, 0.36, 0.42, 0.08); hball(0, 2.2, 0.5, 0.388, 0.3, 0.36, 0.1); hball(0, 2.47, 0.62, 0.3, 0.2, 0.24, 0.08);
-  limb(0, hy(2.42), hz(0.7), 0.17 * S, 0, hy(2.24), hz(0.93), 0.085 * S, 0.09);
-  for (const s of [1, -1]) { hball(s * 0.27, 2.2, 0.66, 0.13, 0.15, 0.16, 0.1); hball(s * 0.092, 2.11, 0.875, 0.125, 0.1, 0.125, 0.045); }
-  hball(0, 1.99, 0.82, 0.14, 0.085, 0.125, 0.06); hball(0, 2.235, 0.985, 0.078, 0.045, 0.055, 0.022);
+  // 頭：大、前後長（鼻尖到後腦一公尺），頭頂平、兩側直，額頭到鼻子一路往前斜下去，下巴厚
+  ball(0, 2.35, 0.4, 0.42, 0.385, 0.42, 0.14); ball(0, 2.3, 0.6, 0.385, 0.36, 0.35, 0.1); ball(0, 2.5, 0.58, 0.35, 0.235, 0.28, 0.1);
+  for (const s of [1, -1]) ball(s * 0.2, 2.2, 0.5, 0.225, 0.3, 0.33, 0.1);
+  limb(0, 2.42, 0.76, 0.15, 0, 2.24, 0.93, 0.095, 0.12); ball(0, 2.02, 0.6, 0.32, 0.17, 0.32, 0.1);
+  for (const s of [1, -1]) ball(s * 0.1, 2.115, 0.885, 0.14, 0.115, 0.14, 0.05);
+  ball(0, 1.96, 0.83, 0.16, 0.095, 0.13, 0.07); ball(0, 2.265, 0.99, 0.085, 0.05, 0.055, 0.025);
   HEAD.push(...ops.slice(h0));
-  // 舉起來的左手
-  limb(0.42, 1.27, -0.12, 0.25, 0.54, 1.45, 0.46, 0.18, 0.09); ball(PAW[0], PAW[1], PAW[2] - 0.1, 0.225, 0.25, 0.14, 0.035);
-  for (const [x, y, r] of [[-0.145, 0.13, 0.068], [-0.055, 0.2, 0.075], [0.055, 0.2, 0.075], [0.145, 0.13, 0.068]]) ball(PAW[0] + x, PAW[1] + y, PAW[2] - 0.08, r, r * 1.15, 0.095, 0.03);
+  // 舉起來的左手：手肘收在身體後面，前臂平平往前伸、手掌立在下巴旁邊
+  limb(0.36, 1.5, -0.12, 0.22, 0.47, 1.17, -0.34, 0.19, 0.1); limb(0.47, 1.19, -0.36, 0.19, 0.57, 1.46, 0.4, 0.15, 0.06); ball(PAW[0], PAW[1], PAW[2] - 0.12, 0.235, 0.25, 0.15, 0.07);
+  for (const [x, y, r] of [[-0.155, 0.12, 0.074], [-0.058, 0.2, 0.08], [0.058, 0.2, 0.08], [0.155, 0.12, 0.074]]) ball(PAW[0] + x, PAW[1] + y, PAW[2] - 0.1, r, r * 1.15, 0.1, 0.025);
   ear(1, 0); ear(-1, 0); ear(1, 1); ear(-1, 1);
-  for (const s of [1, -1]) hball(s * 0.215, 2.365, 0.87, 0.115, 0.075, 0.075, 0.05, 1);   // 眼窩
+  for (const s of [1, -1]) ball(s * 0.245, 2.405, 0.91, 0.13, 0.066, 0.085, 0.05, 1);   // 眼窩
 }
 const one = (o, x, y, z) => {
   const px = x - o.x, py = y - o.y, pz = z - o.z;
   if (o.kind === 0) { const a = px / o.a, b = py / o.b, c = pz / o.c, k0 = Math.sqrt(a * a + b * b + c * c), A = a / o.a, B = b / o.b, C = c / o.c, k1 = Math.sqrt(A * A + B * B + C * C); return k1 < 1e-6 ? -Math.min(o.a, o.b, o.c) : (k0 * (k0 - 1)) / k1; }
   if (o.kind === 1) { const t = clamp((px * o.dx + py * o.dy + pz * o.dz) / o.l2, 0, 1), a = px - o.dx * t, b = py - o.dy * t, c = pz - o.dz * t; return Math.sqrt(a * a + b * b + c * c) - o.r - o.rr * t; }
-  const u = px * o.u[0] + py * o.u[1] + pz * o.u[2], v = px * o.up[0] + py * o.up[1] + pz * o.up[2], q = px * o.n[0] + py * o.n[1] + pz * o.n[2] - o.off, h = v / o.h, f = Math.sqrt(Math.max(0.004, 1 - Math.max(0, h) ** 1.5)), w = o.w * f * (v < 0 ? (o.cut ? Math.sqrt(Math.max(0.02, 1 - (v * v) / 0.0144)) : Math.max(0.3, 1 + v * 3.2)) : 1), t = o.t * (0.35 + 0.65 * f) * (o.cut ? f * (0.5 + 0.5 * clamp(v / 0.16, 0, 1)) : 1), e = Math.sqrt((u * u) / (w * w) + (q * q) / (t * t)), d = (e - 1) * Math.min(w, t) * 0.9;
+  const u = px * o.u[0] + py * o.u[1] + pz * o.u[2], v = px * o.up[0] + py * o.up[1] + pz * o.up[2], q = px * o.n[0] + py * o.n[1] + pz * o.n[2] - o.off, h = v / o.h, f = Math.max(0.04, 1 - Math.max(0, h) ** 1.35) ** 0.8, w = o.w * f * (v < 0 ? (o.cut ? Math.sqrt(Math.max(0.02, 1 - (v * v) / 0.0144)) : Math.max(0.3, 1 + v * 3.2)) : 1), t = o.t * (0.2 + 0.8 * f) * (o.cut ? f * (0.5 + 0.5 * clamp(v / 0.16, 0, 1)) : 1), e = Math.sqrt((u * u) / (w * w) + (q * q) / (t * t)), d = (e - 1) * Math.min(w, t) * 0.9;
   return Math.max(d, v - o.h, -v - 0.2);
 };
 const field = (x, y, z, list) => {
@@ -74,7 +76,7 @@ const grad = (x, y, z, list, e = 0.006) => { // 四點取斜率；回傳長度�
 // ---------------------------------------------------------------- 取表面
 const lines = (...seg) => { const o = [seg[0][0]]; for (const [a, b, d] of seg) { const n = Math.ceil((b - a) / d); for (let i = 1; i <= n; i++) o.push(a + ((b - a) * i) / n); } return o; };
 function skin() {
-  const X = lines([-0.72, -0.42, 0.05], [-0.42, 0.42, 0.035], [0.42, 0.82, 0.045]), Y = lines([-0.03, 0.24, 0.036], [0.24, 1.42, 0.08], [1.42, 1.7, 0.045], [1.7, 3.14, 0.0385]), Z = lines([-0.96, 0.24, 0.075], [0.24, 1.16, 0.0375]);
+  const X = lines([-0.72, -0.42, 0.05], [-0.42, 0.42, 0.035], [0.42, 0.92, 0.045]), Y = lines([-0.03, 0.24, 0.036], [0.24, 1.42, 0.08], [1.42, 1.7, 0.045], [1.7, 3.2, 0.036]), Z = lines([-0.96, 0.24, 0.075], [0.24, 1.16, 0.0375]);
   const nx = X.length, ny = Y.length, nz = Z.length, V = new Float32Array(nx * ny * nz), at = (i, j, k) => i + nx * (j + ny * k), B = 4, bx = Math.ceil(nx / B), by = Math.ceil(ny / B), bz = Math.ceil(nz / B), lists = new Array(bx * by * bz);
   // 一塊一塊來：離表面遠的整塊跳過，近的只算附近那幾個零件
   for (let c = 0; c < bz; c++) for (let b = 0; b < by; b++) for (let a = 0; a < bx; a++) {
@@ -111,7 +113,7 @@ const turn = (p, n, i, y0 = p[i + 1]) => {
 };
 
 // ---------------------------------------------------------------- 貼圖：整隻貓捲成一張（正面、頭占的位置放大）
-const MAP = 1024, uOf = (x, z) => { const f = Math.atan2(x, z - AX) / Math.PI, s = Math.abs(f); return 0.5 + (0.5 * (s < 0.36 ? s * 1.9 : 0.684 + (s - 0.36) * 0.49375)) * Math.sign(f); }, vOf = (y) => (y < 1.62 ? ((y + 0.05) / 1.67) * 0.3 : 0.3 + ((y - 1.62) / 1.5) * 0.7);
+const MAP = 1024, uOf = (x, z) => { const f = Math.atan2(x, z - AX) / Math.PI, s = Math.abs(f); return 0.5 + (0.5 * (s < 0.36 ? s * 1.9 : 0.684 + (s - 0.36) * 0.49375)) * Math.sign(f); }, vOf = (y) => (y < 1.62 ? ((y + 0.05) / 1.67) * 0.3 : 0.3 + ((y - 1.62) / 1.62) * 0.7);
 const front = (x, y, from = 1.3) => { let z = from; for (let i = 0; i < 40; i++) { const d = field(x, y, z, HEAD); if (d < 0.0008) break; z -= d * 0.8; if (z < 0) break; } return z; };
 const LIP = [[0, 2.105], [0.03, 2.075], [0.07, 2.045], [0.115, 2.036], [0.15, 2.045], [0.18, 2.066]];
 function paint(g, W, H) {
@@ -130,19 +132,18 @@ function paint(g, W, H) {
     for (let i = 0; i < 9; i++) path([[s * (0.1 + i * 0.012), 2.475 + i * 0.004], [s * (0.12 + i * 0.016), 2.5 + i * 0.002]], 1.3, 'rgba(120,120,130,.32)');                                      // 眉毛
     for (let i = 0; i < 20; i++) { const x = 0.12 + hash(i + 70) * 0.13, y = 2.04 + hash(i + 170) * 0.12, l = 0.03 + hash(i + 270) * 0.04; path([[s * x, y], [s * (x + l * 0.3), y - l * 0.5], [s * (x + l * 0.4), y - l]], 1.2, 'rgba(110,112,122,.30)'); }   // 腮邊的毛
     for (let i = 0; i < 9; i++) { const [x, y] = at(s * (0.1 + (i % 3) * 0.03), 2.1 + Math.floor(i / 3) * 0.022); g.fillStyle = 'rgba(120,100,105,.55)'; g.beginPath(); g.arc(x, y, 1.7, 0, 7); g.fill(); }                                                      // 鬍鬚孔
-    path(lip.map((p) => [s * p.x, p.y]), 9, '#a5506c'); path(lip.map((p) => [s * p.x, p.y + 0.003]), 4, '#cd7a94');
+    path(lip.map((p) => [s * p.x * 0.8, p.y]), 8, '#db9da3'); path(lip.map((p) => [s * p.x * 0.8, p.y + 0.003]), 4, '#f6c4c9');
   }
   // 鼻子：上寬下窄，下面接人中
   const nose = [[-0.035, 2.275], [0.035, 2.275], [0.07, 2.262], [0.084, 2.238], [0.07, 2.213], [0.042, 2.2], [0.03, 2.175], [0.022, 2.14], [0.008, 2.105], [-0.008, 2.105], [-0.022, 2.14], [-0.03, 2.175], [-0.042, 2.2], [-0.07, 2.213], [-0.084, 2.238], [-0.07, 2.262]];
-  g.fillStyle = '#dd9db2'; g.beginPath(); nose.forEach((p, i) => (i ? g.lineTo(...at(...p)) : g.moveTo(...at(...p)))); g.closePath(); g.fill(); g.strokeStyle = 'rgba(141,63,88,.75)'; g.lineWidth = 2.5; g.stroke();
-  for (const s of [1, -1]) path([[s * 0.035, 2.214], [s * 0.052, 2.222], [s * 0.066, 2.232]], 5, '#7a3249'); path([[0, 2.185], [0, 2.1]], 3.5, '#8d3f58');
+  g.fillStyle = '#ffd3d8'; g.beginPath(); nose.forEach(([x, y], i) => (i ? g.lineTo(...at(x * 0.84, y)) : g.moveTo(...at(x * 0.84, y)))); g.closePath(); g.fill(); g.strokeStyle = 'rgba(214,148,156,.8)'; g.lineWidth = 2.5; g.stroke();
+  for (const s of [1, -1]) path([[s * 0.035, 2.214], [s * 0.052, 2.222], [s * 0.066, 2.232]], 5, '#b07a7b'); path([[0, 2.185], [0, 2.1]], 3.5, '#d9999f');
 }
-function iris(g, W, H) { // 眼珠：藍色放射紋、直的瞳孔、高光
-  const cx = W * 0.5, cy = H * 0.5, R = W * 0.5; g.fillStyle = '#20262f'; g.fillRect(0, 0, W, H);
-  const q = g.createRadialGradient(cx, cy, 0, cx, cy, R * 0.98); q.addColorStop(0, '#c4e2ff'); q.addColorStop(0.42, '#8fbcf6'); q.addColorStop(0.8, '#5c8de0'); q.addColorStop(1, '#2c478c'); g.fillStyle = q; g.beginPath(); g.arc(cx, cy, R * 0.97, 0, 7); g.fill();
-  for (let i = 0; i < 90; i++) { const a = (i / 90) * Math.PI * 2 + hash(i) * 0.05, r0 = R * (0.2 + hash(i + 40) * 0.15), r1 = R * (0.55 + hash(i + 80) * 0.38); g.strokeStyle = i % 2 ? 'rgba(205,228,255,.42)' : 'rgba(34,60,130,.34)'; g.lineWidth = W / 130; g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke(); }
-  g.fillStyle = '#0b0f18'; g.beginPath(); g.ellipse(cx, cy, R * 0.15, R * 0.5, 0, 0, 7); g.fill();
-  g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.ellipse(cx - R * 0.26, cy - R * 0.3, R * 0.13, R * 0.17, 0.4, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(cx + R * 0.26, cy + R * 0.3, R * 0.1, R * 0.07, -0.5, 0, 7); g.fill();
+function iris(g, W, H) { // 眼珠：米白色、黑色直瞳孔（使用者 2027-01-01；2020 年的照片）
+  const cx = W * 0.5, cy = H * 0.5, R = W * 0.5, q = g.createRadialGradient(cx, cy, 0, cx, cy, R); q.addColorStop(0, '#f7f0dc'); q.addColorStop(0.6, '#efe5cb'); q.addColorStop(1, '#c9bb9a'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 60; i++) { const a = (i / 60) * Math.PI * 2 + hash(i) * 0.06; g.strokeStyle = i % 2 ? 'rgba(255,252,240,.5)' : 'rgba(150,128,90,.2)'; g.lineWidth = W / 130; g.beginPath(); g.moveTo(cx + Math.cos(a) * R * 0.32, cy + Math.sin(a) * R * 0.32); g.lineTo(cx + Math.cos(a) * R * 0.9, cy + Math.sin(a) * R * 0.9); g.stroke(); }
+  g.fillStyle = '#0d0c0b'; g.beginPath(); g.ellipse(cx, cy, R * 0.24, R * 0.62, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.ellipse(cx - R * 0.12, cy - R * 0.26, R * 0.085, R * 0.11, 0.4, 0, 7); g.fill();
 }
 
 // ---------------------------------------------------------------- 收頂點
@@ -168,7 +169,7 @@ const rgb = (h) => new THREE.Color(h).toArray();
 export function buildCat(scene, world, x, z) {
   const g = new THREE.Group(), cat = new THREE.Group();
   // ---- 皮
-  const { P, near, I } = skin(), n0 = P.length / 3, N = new Array(P.length), C = new Array(P.length), T = new Array(n0 * 2), pink = rgb(0xf6c6cc), cut = ops.filter((o) => o.kind === 2 && o.cut);
+  const { P, near, I } = skin(), n0 = P.length / 3, N = new Array(P.length), C = new Array(P.length), T = new Array(n0 * 2), pink = rgb(PINK), ears = ops.filter((o) => o.kind === 2 && !o.cut);
   for (let i = 0; i < n0; i++) {
     const q = i * 3, L = near[i]; let px = P[q], py = P[q + 1], pz = P[q + 2]; const s = grad(px, py, pz, L), d = clamp(G[3] / Math.max(0.5, s), -0.02, 0.02);
     px = P[q] = px - G[0] * d; py = P[q + 1] = py - G[1] * d; pz = P[q + 2] = pz - G[2] * d;
@@ -176,8 +177,11 @@ export function buildCat(scene, world, x, z) {
     N[q] = nx + nz * tuft; N[q + 1] = ny; N[q + 2] = nz - nx * tuft;
     // 凹的地方深一點：往外走兩步，看離表面的距離有沒有跟著變大；朝下和貼近台座的也深一點
     const a1 = field(px + nx * 0.05, py + ny * 0.05, pz + nz * 0.05, L) / 0.05, a2 = field(px + nx * 0.14, py + ny * 0.14, pz + nz * 0.14, L) / 0.14, ao = (0.7 + 0.3 * smooth(0.1, 0.9, a1)) * (0.76 + 0.24 * smooth(0.05, 0.9, a2)) * (0.92 + 0.08 * smooth(-0.9, 0.2, ny)) * (0.8 + 0.2 * smooth(-0.02, 0.22, py));
-    let k = 0; if (py > 2.5) for (const o of cut) k = Math.max(k, smooth(0.012, -0.004, one(o, px, py, pz)) * smooth(hy(2.54), hy(2.64), py));
-    for (let c = 0; c < 3; c++) C[q + c] = (ao + (1 - ao) * 0.6 * k) ** (c === 2 ? 0.88 : 1) * (1 + (pink[c] - 1) * k);
+    let k = 0; if (py > 2.6) for (const o of ears) { // 耳朵朝前那一面，除了邊邊一圈白的，整片粉
+      const ex = px - o.x, ey = py - o.y, ez = pz - o.z, u = ex * o.u[0] + ey * o.u[1] + ez * o.u[2], h = (ex * o.up[0] + ey * o.up[1] + ez * o.up[2]) / o.h, w = o.w * Math.max(0.04, 1 - Math.max(0, h) ** 1.35) ** 0.8, face = nx * o.n[0] + ny * o.n[1] + nz * o.n[2];
+      if (Math.abs(u) < o.w * 1.2) k = Math.max(k, smooth(0.86, 0.66, Math.abs(u) / w) * smooth(0.22, 0.36, h) * smooth(0.93, 0.8, h) * smooth(-0.15, 0.15, face));
+    }
+    for (let c = 0; c < 3; c++) C[q + c] = (ao + (1 - ao) * 0.85 * k) ** (c === 2 ? 0.88 : 1) * (1 + (pink[c] - 1) * k);
     T[i * 2] = uOf(px, pz); T[i * 2 + 1] = vOf(py);
   }
   // 背後的接縫：跨過去的三角形另外給一份貼圖座標
@@ -190,11 +194,11 @@ export function buildCat(scene, world, x, z) {
   const tex = canvasTexture(MAP, MAP, paint); tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = 8;
   const skinMat = mat(0xf7f9fd, { map: tex, vertexColors: true, roughness: 0.46, envMapIntensity: 1.3 });
   // ---- 眼睛、眼線、肉墊
-  const E = bag(), K = bag(), dark = rgb(0x2b2320), tan = rgb(0x9c7f66), pad = rgb(0xf2adc8), padEdge = rgb(0xd088a6);
+  const E = bag(), K = bag(), dark = rgb(0x2b2320), tan = rgb(0x9c7f66), pad = rgb(PINK), padEdge = rgb(0xe9b9b9);
   for (const s of [1, -1]) {
-    const c = [s * 0.212 * S, hy(2.362), hz(0.78)], f = [s * 0.5, 0.06, 1], tilt = s * 0.2, almond = (k) => (a) => { const u = Math.cos(a), v = Math.sin(a), w = 0.11 * k * u, h = 0.071 * k * Math.sign(v) * Math.abs(v) ** 1.25 * (v > 0 ? 1.08 : 0.92); return [w * Math.cos(tilt) - h * Math.sin(tilt), w * Math.sin(tilt) + h * Math.cos(tilt)]; };
-    patch(E, c, f, almond(1), 0.022, 0.006, { rings: 5, seg: 28, uv: (u, v) => [0.5 + u / 0.172, 0.5 + v / 0.172] });
-    patch(K, c, f, almond(1.1), 0, 0.007, { rings: 2, seg: 28, r0: 0.84, col: dark }); patch(K, c, f, almond(1.24), 0, 0.003, { rings: 2, seg: 28, r0: 0.8, col: tan });
+    const c = [s * 0.238, 2.41, hz(0.78)], f = [s * 0.42, 0.04, 1], tilt = s * 0.3, almond = (k) => (a) => { const u = Math.cos(a), v = Math.sin(a), w = (0.113 * k + 0.004) * u * (u * s > 0 ? 1.08 : 0.95), h = 0.064 * k * Math.sign(v) * Math.abs(v) ** 1.45 * (v > 0 ? 0.88 : 1.02); return [w * Math.cos(tilt) - h * Math.sin(tilt), w * Math.sin(tilt) + h * Math.cos(tilt)]; };
+    patch(E, c, f, almond(1), 0.014, 0.004, { rings: 5, seg: 28, uv: (u, v) => [0.5 + u / 0.24, 0.5 + v / 0.15] });
+    patch(K, c, f, almond(1.12), 0, 0.006, { rings: 2, seg: 28, r0: 0.84, col: dark }); 
   }
   const c0 = PAW, face = [0, 0.04, 1], toe = (u, v, rx, ry, a0) => patch(K, [c0[0] + u, c0[1] + v, c0[2]], face, (a) => { const p = Math.cos(a) * rx, q = Math.sin(a) * ry; return [p * Math.cos(a0) - q * Math.sin(a0), p * Math.sin(a0) + q * Math.cos(a0)]; }, 0.02, 0.004, { rings: 4, seg: 18, col: pad, side: padEdge });
   toe(-0.15, 0.06, 0.033, 0.05, 0.3); toe(-0.056, 0.15, 0.036, 0.06, 0.08); toe(0.056, 0.15, 0.036, 0.06, -0.08); toe(0.15, 0.06, 0.033, 0.05, -0.3);
@@ -207,7 +211,7 @@ export function buildCat(scene, world, x, z) {
   }
   for (const b of [E, K]) for (let i = 0; i < b.p.length; i += 3) turn(b.p, null, i); for (let i = 0; i < Wk.p.length; i += 3) turn(Wk.p, Wk.n, i, 2.2); for (let i = 0; i < P.length; i += 3) turn(P, N, i);
   cat.add(done({ p: P, n: N, c: C, t: T, i: I }, skinMat));
-  cat.add(done(E, mat(0xffffff, { map: canvasTexture(256, 256, iris), roughness: 0.12, envMapIntensity: 1.3 }), false), done(K, mat(0xffffff, { vertexColors: true, roughness: 0.55 }), false), done(Wk, mat(0xf6f5f2, { roughness: 0.5 }), false));
+  cat.add(done(E, mat(0xffffff, { map: canvasTexture(256, 256, iris), roughness: 0.12, envMapIntensity: 1.3 }), false), done(K, mat(0xffffff, { vertexColors: true, roughness: 0.6, envMapIntensity: 1.5 }), false), done(Wk, mat(0xf6f5f2, { roughness: 0.5 }), false));
   cat.position.y = PLINTH; g.add(cat);
   // ---- 台座：下面一階、上面出簷的石板，前面中間是斜坡，嵌一塊深色石牌
   const stone = mat(0xd9d2c4, { roughness: 0.9 }), base = new THREE.Group(), w = 0.9, zb = -0.95, zf = 1.12, r = 0.44, zr = 0.66;
@@ -218,5 +222,6 @@ export function buildCat(scene, world, x, z) {
   const top = PLINTH; for (let i = 0; i < all.p.length; i += 3) { all.i.push(i / 3); const k = 0.9 + 0.1 * smooth(0, top, all.p[i + 1]); all.c.push(k, k, k); } stone.vertexColors = true; base.add(done(all, stone));
   const len = Math.hypot(zf + 0.01 - zr, rise), plate = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.03, len - 0.13), mat(0x3f4248, { roughness: 0.35 })); plate.rotation.x = Math.atan2(rise - 0.02, zf + 0.01 - zr); plate.position.set(0, (0.085 + PLINTH - 0.01) / 2 + 0.008, (zr + zf + 0.01) / 2); plate.receiveShadow = true; base.add(plate);
   g.add(base);
-  const face0 = Math.PI / 2 - 0.35; base.rotation.y = 0.42; g.position.set(x, world.hAt(x, z), z); g.rotation.y = face0; scene.add(g); world.addCircle(x, z, 1.5);
+  const face0 = 0.58; base.rotation.y = 1.17;   // 貓臉朝東南（方位約 147 度），台座的斜坡朝東
+  g.position.set(x, world.hAt(x, z), z); g.rotation.y = face0; scene.add(g); world.addCircle(x, z, 1.5);
 }

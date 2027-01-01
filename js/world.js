@@ -1139,7 +1139,8 @@ const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length -
   const isParty = (x, y, self) => boxes.some((q) => q.b !== self && q.b.k !== 'roof' && x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1 && inPoly(q.p, x, y));
   const shops = createShophouses(world, { isParty, inPoly, realBy });
   if (job.near) { const all = shops.fine.get; shops.fine.get = function (x, z, n) { return inReach(x, -z, -20) ? all.call(this, x, z, n) : NO_BATCH; }; }   // 只在近處畫的小零件：遠的先不做
-  const lmk = createLandmarks(world, live ? { core: NO_CHUNK, fine: NO_CHUNK } : { core: shops.core, fine: shops.fine, atlasH: job.near ? 2560 : 4096 }); // 照真實外觀蓋的地標（js/heritage.js）
+  const BIG = (() => { try { const g = new OffscreenCanvas(1, 1).getContext('webgl2'), m = g.getParameter(g.MAX_TEXTURE_SIZE); g.getExtension('WEBGL_lose_context')?.loseContext(); return m >= 8192; } catch { return false; } })();   // 招牌的大圖：顯示卡放得下就高一點（第 52 版），放不下的舊手機每塊牌子縮一成
+  const lmk = createLandmarks(world, live ? { core: NO_CHUNK, fine: NO_CHUNK } : { core: shops.core, fine: shops.fine, atlasH: job.near ? 2560 : BIG ? 5120 : 4096, atlasK: job.near || BIG ? 1 : 0.9 }); // 照真實外觀蓋的地標（js/heritage.js）
   const ALWAYS = new Set(['dun', 'ibu-pertiwi', 'dun-front']);   // 河對面的州議會、大旗桿：一開始就看得到，不管多遠都先蓋真的
   const prop = lmk.prop; lmk.prop = (k, x, y, o) => (live ? STEP_ON.has(k) : ALWAYS.has(k) || inReach(x, y)) && prop(k, x, y, o);
   const props = () => {
@@ -1149,6 +1150,7 @@ const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length -
   world.D = D; lmk.prop('abell-street', 549.7, -365.1, { to: [549.7, -300], exact: true });
   lmk.prop('bukit-mata', -88, -270, { to: [-88, -100], exact: true });
   lmk.prop('bazaar-median', -342, -44, { to: [-342, 100], exact: true }); lmk.prop('court-yard', -460, 20, { to: [-460, 100], exact: true }); if (D.tar) lmk.prop('tar-street', 330, -190, { to: [330, 0], exact: true });
+  lmk.prop('plaza-front', 458, -219, { to: [452, -235], exact: true });
   lmk.prop('tj-lane', 436, -285, { to: [436, -100], exact: true });
   if (D.maj) lmk.prop('majestic-front', 250, -158, { to: [250, -100], exact: true });
   if (D.ibu) { lmk.prop('ibu-pertiwi', D.ibu.flag[0], D.ibu.flag[1], { to: [D.ibu.ax[2][0], D.ibu.ax[2][1]], exact: true }); lmk.prop('dun-front', -258, 168, { to: [-300, 130], exact: true }); } // 大旗桿的廣場、州議會前面的河岸
@@ -1639,6 +1641,16 @@ shopRoofs(b, poly, H, inner, parapet);
   world.parked = parked;
   const cuts = (D.marks && D.marks.cut) || [], sigs = D.signals || [], quiet = [...(D.noPark || [])]; // quiet：整段不停車的地方（大伯公廟前面那個路口）
   world.noPark = (x, z, m = 0) => quiet.some((c) => Math.hypot(x - c[0], z + c[1]) < c[2]) || cuts.some((c) => Math.hypot(x - c[0], z + c[1]) < c[2] + m) || sigs.some((c) => Math.hypot(x - c.x, z + c.y) < 5 + m);
+  // 停好：整台車的四個邊都要在柏油上。壓到路緣就往旁邊（前後）挪一點點，挪不進去就不停這一台（第 52 版；外圍的路面晚點才有，到時候在 outer.open 裡再挪一次）
+  world.carTypes = CAR_TYPES;
+  const SHIFTS = []; for (let a = -7; a <= 7; a++) for (let b = -4; b <= 4; b++) SHIFTS.push([a * 0.2, b * 0.4, Math.abs(a) * 0.2 + Math.abs(b) * 0.55]); SHIFTS.sort((a, b) => a[2] - b[2]);
+  const settle = world.settle = (x, z, h, type, side = 1.4, along = 1.6, force = false) => {
+    if (!force && !world.inCore(x, -z) && !world.inCore(x, z)) return [x, z];
+    const T = CAR_TYPES[type], s = Math.sin(h), c = Math.cos(h), hl = T.L / 2 + 0.06, hw = T.W / 2 + 0.1;
+    const ok = (X, Z) => { for (let i = -4; i <= 4; i++) for (const q of i === -4 || i === 4 ? [-1, 0, 1] : [-1, 1]) { const a = i / 4 * hl, b = q * hw; if (!world.sunk(X + s * a + c * b, Z + c * a - s * b)) return false; } return true; };
+    for (const [a, b] of SHIFTS) { if (Math.abs(a) > side + 1e-6 || Math.abs(b) > along + 1e-6) continue; const X = x + c * a + s * b, Z = z - s * a + c * b; if (ok(X, Z)) return [X, Z, a || b]; }
+    return null;
+  };
   if (geo) {
     // 大車（公車、小貨車）：cars.js 的 PARK_FIXED。靠到最近那條路的左邊，沿著路前後找放得下的地方（不壓到路口、斑馬線、別的東西），周圍不再停別的車
     for (const [type, e, n, color] of PARK_FIXED) {
@@ -1682,7 +1694,7 @@ shopRoofs(b, poly, H, inner, parapet);
             const hk = hash(ri * 7919 + i * 131 + Math.round(d) + (side > 0 ? 0 : 50000));
             if (hk % 100 >= (r.pk ? 86 : 56)) continue;   // pk：海唇街店家前面的停車格，幾乎停滿
             const off = (r.w / 2 - 1.0) * side;
-            const x = a[0] + ux * d - uy * off, z = -(a[1] + uy * d + ux * off);
+            let x = a[0] + ux * d - uy * off, z = -(a[1] + uy * d + ux * off);
             if (((Math.abs(x) > HX - 6 || Math.abs(z) > HZ - 6) && !(r.n === 'Jalan Padungan' && x > 0 && x < 985)) || !inReach(x, -z, -20)) continue;
             if (world.noPark(x, z, 2.2)) continue; // 斑馬線、號誌前面不停車
             // 跟路口保持距離：車頭、車尾、中間都不能壓到別條路
@@ -1696,7 +1708,7 @@ shopRoofs(b, poly, H, inner, parapet);
             })) continue;
             const facing = r.o || side > 0 ? 1 : -1;
             const type = parkType(hk);
-            const h = Math.atan2(ux * facing, -uy * facing);
+            const h = Math.atan2(ux * facing, -uy * facing), st = settle(x, z, h, type); if (!st || (st[2] && world.resolveCircle(st[0], st[1], 1, null).hit)) continue; [x, z] = st;
             const reach = CAR_TYPES[type].L / 2 - 1;
             const ids = [addCircle(x + Math.sin(h) * reach, z + Math.cos(h) * reach, 0.95), addCircle(x - Math.sin(h) * reach, z - Math.cos(h) * reach, 0.95)];
             parked.push({ type, x, z, h, color: parkColor(hk, type), ids, taken: false });
@@ -1719,8 +1731,8 @@ shopRoofs(b, poly, H, inner, parapet);
       if (row.par) { // 順著路停的一排：沒有格線，一台一台稍微停得不齊
         for (let k = 0; k < n; k++) {
           const hk = hash(ri * 9973 + k * 131 + 77); if (hk % 100 >= row.f) continue;
-          const j = ((hk >> 8) % 100) / 100 - 0.5, x = ax + ux * (m0 + (k + 0.5) * row.pitch + j * 0.7) - uz * j * 0.16, z = az + uz * (m0 + (k + 0.5) * row.pitch + j * 0.7) + ux * j * 0.16; if (!inReach(x, -z, -20) || world.resolveCircle(x, z, 0.95, null).hit) continue;
-          const type = parkType(hk), reach = CAR_TYPES[type].L / 2 - 1, h2 = h + (((hk >> 4) % 100) / 100 - 0.5) * 0.05, ids = [addCircle(x + Math.sin(h2) * reach, z + Math.cos(h2) * reach, 0.95), addCircle(x - Math.sin(h2) * reach, z - Math.cos(h2) * reach, 0.95)];
+          const j = ((hk >> 8) % 100) / 100 - 0.5, x0 = ax + ux * (m0 + (k + 0.5) * row.pitch + j * 0.7) - uz * j * 0.16, z0 = az + uz * (m0 + (k + 0.5) * row.pitch + j * 0.7) + ux * j * 0.16, h2 = h + (((hk >> 4) % 100) / 100 - 0.5) * 0.05, type = parkType(hk), st = inReach(x0, -z0, -20) && settle(x0, z0, h2, type); if (!st || world.resolveCircle(st[0], st[1], 0.95, null).hit) continue;
+          const [x, z] = st, reach = CAR_TYPES[type].L / 2 - 1, ids = [addCircle(x + Math.sin(h2) * reach, z + Math.cos(h2) * reach, 0.95), addCircle(x - Math.sin(h2) * reach, z - Math.cos(h2) * reach, 0.95)];
           parked.push({ type, x, z, h: h2, color: parkColor(hk, type), ids, taken: false });
         }
         return;
@@ -1729,7 +1741,7 @@ shopRoofs(b, poly, H, inner, parapet);
         [lx + ux * wd + dx * hl, MARK_Y, lz + uz * wd + dz * hl], [lx - ux * wd + dx * hl, MARK_Y, lz - uz * wd + dz * hl], null, null, [0, 1, 0]);
       let prev = false;
       for (let k = 0; k < n; k++) {
-        const x = ax + ux * (m0 + (k + 0.5) * row.pitch), z = az + uz * (m0 + (k + 0.5) * row.pitch);
+        let x = ax + ux * (m0 + (k + 0.5) * row.pitch), z = az + uz * (m0 + (k + 0.5) * row.pitch);
         let clear = true;
         for (const t of [-0.96, -0.5, 0, 0.5, 0.96].map((v) => v * hl)) if (world.roadDist(x + dx * t, z + dz * t, -1, row.st) < 0.25) clear = false;
         if (!clear) { prev = false; continue; }
@@ -1738,7 +1750,7 @@ shopRoofs(b, poly, H, inner, parapet);
         prev = true;
         const hk = hash(ri * 9973 + k * 131 + 77);
         if (hk % 100 >= (row.f || 72) || world.resolveCircle(x, z, 1.05, null).hit) continue;
-        const type = parkType(hk), reach = CAR_TYPES[type].L / 2 - 1;
+        const type = parkType(hk), reach = CAR_TYPES[type].L / 2 - 1, st = settle(x, z, h, type, 0.4, 1.2); if (!st) continue; [x, z] = st;
         const ids = [addCircle(x + dx * reach, z + dz * reach, 0.95), addCircle(x - dx * reach, z - dz * reach, 0.95)];
         parked.push({ type, x, z, h, color: parkColor(hk, type), ids, taken: false });
       }
@@ -1810,6 +1822,7 @@ shopRoofs(b, poly, H, inner, parapet);
       p.taken = true;
       for (const id of p.ids) circles[id][2] = -1;
     };
+    world.moveParked = (p, x, z) => { const dx = x - p.x, dz = z - p.z; p.x = x; p.z = z; p.ids = p.ids.map((id) => { const c = circles[id], r = c[2]; c[2] = -1; return addCircle(c[0] + dx, c[1] + dz, r); }); };   // 挪一點點（只在全部蓋好以後用）
   }
 
   // ------------------------------------------------------------ 路燈
@@ -1943,7 +1956,7 @@ shopRoofs(b, poly, H, inner, parapet);
     async trees(T) { const had = world.trees, list = []; for (let i = 0; i < T.length; i += 4) list.push([T[i], T[i + 1], T[i + 2], T[i + 3]]); world.outerTrees = await buildTrees(scene, world, list, { hash, addCircle, paved: () => false, ready: treesReady }); world.trees = had; },
     lamps(L) { const n = L.length / 3, im = new THREE.InstancedMesh(lampGeometry(), lampMat(), n), o = new THREE.Object3D(), list = []; im.castShadow = true; im.count = 0; for (let i = 0; i < n; i++) { const x = L[i * 3], z = -L[i * 3 + 1]; o.position.set(x, world.lvl(x, z), z); o.rotation.set(0, L[i * 3 + 2], 0); o.updateMatrix(); list.push([x, z, o.matrix.clone()]); } scene.add(im); world.nearInst(im, list, 300); },
     open(q) { for (const p of q.pois) world.pois.push({ n: p.n, z: p.z, x: p.x, zz: -p.y, r: p.r }); const xs = AREA.map((p) => p[0]), ys = AREA.map((p) => p[1]); world.box = [Math.min(...xs), Math.max(...xs), -Math.max(...ys), -Math.min(...ys)]; world.opened = true;
-      for (const p of world.parked) if (!world.inCore(p.x, p.z)) { p.y = world.lvl(p.x, p.z); p.matrix = world.groundMatrix(new THREE.Matrix4(), p.x, p.y, p.z, p.h); }   // 外圍的路面剛剛才有，停在那裡的車放到路面上
+      for (const p of world.parked) if (!world.inCore(p.x, p.z)) { if (!p.taken && !p.bike && world.carTypes[p.type] && world.carTypes[p.type].L > 2.6) { const st = world.settle(p.x, p.z, p.h, p.type, 1.4, 1.6, true); if (!st) { world.takeParked(p); continue; } if (st[2]) world.moveParked(p, st[0], st[1]); } p.y = world.lvl(p.x, p.z); p.matrix = world.groundMatrix(new THREE.Matrix4(), p.x, p.y, p.z, p.h); }   // 外圍的路面剛剛才有，停在那裡的車放到路面上
     },
   };
   const stage = createStage(scene, world, { openOuter: (pk, tools, pause) => openOuter(world, { ...outer, ...tools }, pk, pause), samples, job, shops, putFlags: (sc, w, f) => buildFlags(sc, w, f), putCars, putStreets: (w, sc, pause) => putStreets(sc, w, { shadeTex }, pause), stepOn, D, unflat, layer, shopMats });

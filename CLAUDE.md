@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 51 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 52 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -514,3 +514,12 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - **招牌圖集快滿了**（4096 列用到約 4020）：`js/lmkit.js` 的架子底下剩的空間會再利用，浮羅岸的招牌一公尺 51 像素、霉牆 16 像素。下次再加一排店之前要先想辦法（例如把遠的地區分到第二張圖集），不然會印「地標圖集放不下了」、招牌變灰。
 - 沒有做的：酒類廣告、看不清楚的招牌（留白）、龍記的龍、養生足道的立體圖案和 Olive 旁邊的壁畫（換成自己畫的）、過年的燈籠紅布條白帳篷。舊的那段分隔島上過年的黃彎燈和紅布條也拿掉了（`js/lm/abell_street.js`）。
 - 預覽一排店：`python3 -I /home/claude/v49/look.py js/lm/檔名.js:函式 排 名字:s,離牆,高,看s,看高`。
+
+## 第 52 版做了什麼（2027-01-01）
+- 使用者：「mixue前面竟然有草叢出現在路上，或是街邊的車子直接卡在路墩上」「我指的是（Jalan Abell）這條路上的店面」「把padungan附近的白色區塊都幫我做出來吧」。
+- **停著的車**：`js/world.js` 的 `settle(x, z, h, type, …)` 拿整台車的外框問 `world.sunk`，壓到路緣就往旁邊挪（最多 1.6 公尺），挪不動就不放；擴充範圍打開的時候 `outer.open()` 再檢查一次。Mixue 前面的草叢拿掉，改成照街景的紅磚人行道＋草帶（`cutIsles`／`greenIsle`）；分隔島的矮籬縮窄；長在柏油上的 11 棵樹 → `tools/fix_trees.py`（build_all.sh 最後一步）。
+- **整棟整棟的樓改成寫資料**：`js/lm/blocks_kit.js`（`buildBlock`，欄位說明在檔頭）、`blocks_data.js`（Jalan Abell 老街區那一段和南側）、`blocks_data2.js`（Jalan Abell 北側、Jalan Padungan Utara、Jalan Nipah、Jalan Macis、消防局、油站）、`blocks_data3.js`（Jalan Song Thian Cheok 兩邊、Wisma Phoenix、Maybank、Jalan Ban Hock 轉角）、`blocks.js`（編號 → 資料；沒指名的用 `b.st` 挑 `STYLES`）。外框、編號、草地、停車格、檳榔樹都在 **`tools/pad_blocks.py`**（`CORE` 老街區、`OUTER` 擴充範圍、`ZONE` 範圍內沒指名的方塊照大小挑樣式）。要再做別的區：加 `OUTER` 一筆＋`BLOCKS3` 一筆；先只要「不是白方塊」就把 `ZONE` 加大。
+- **Sarawak Plaza 門口**：`js/lm/plaza_front.js`（花台、KFC 的白帳篷頂——一直都在的、不是過年的——Pizza Hut、郵筒、直立招牌、黑白路緣）；`sarawak_plaza.js` 加 LSC 和品牌那一條（只寫字）。東口斑馬線改黃色。
+- **招牌圖集**：顯示卡吃得下 8192 的給 5120 列，不行的 4096 列、字縮成 0.9 倍（`atlasH`、`atlasK`）。現在用到約 4750 列。空白的招牌不再佔圖集。
+- 檢查工具（`/home/claude/v49/`）：`audit.py`（車有沒有壓路緣、柏油上有沒有東西）、`trees.py`（樹有沒有長在柏油上）、`shot.sh`／`cmp.py`（同一個街景鏡頭左右對照）、`st.sh`（自己給座標拍）、`use.py`（圖集用量）。
+- 沒有做的：酒吧和賣酒的店名、看不清楚的中文招牌（留白）、品牌的商標圖案、別人的海報。後面小路看不到街景的幾排是照衛星圖的外框和附近的樣式挑的。

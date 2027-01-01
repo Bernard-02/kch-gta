@@ -120,7 +120,7 @@ export default function build(site, kit) {
 
   // ================================================================ 銀行前面：沿路緣石的銀灰直條欄杆，中間一個缺口
   {
-    const sv = C('#a9b0b3'), sX = bank.near(337.6, -215.2), sG0 = bank.near(347.2, -234.1), sG1 = bank.near(348.9, -237.6), sE = bank.near(366.0, -267.2);
+    const sv = C('#a9b0b3'), sX = bank.near(337.6, -215.2), sG0 = bank.near(347.2, -234.1), sG1 = bank.near(348.9, -237.6), sE = bank.near(363.9, -263.6);
     for (const [a, b] of [[sX, sG0], [sG1, sE]]) {
       const m = Math.max(1, Math.round((b - a) / 2.0)), P = Array.from({ length: m + 1 }, (_, i) => bank.at(a + (b - a) * i / m, -0.62));
       P.forEach((p, i) => { const Q = K(p.x, p.y, 'prop'), n = N(p.x, p.y, 'prop'); rod(Q, V(p.x, p.y, -0.1), V(p.x, p.y, 1.08), 0.032, 0.032, sv, { seg: 6 }); if (i === m) return;

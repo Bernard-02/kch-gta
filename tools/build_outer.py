@@ -142,6 +142,9 @@ for k, (t, _) in o.W.items():
     elif t.get('natural') == 'wood' or t.get('landuse') == 'forest': use['wood'].append(g)
     elif t.get('leisure') in ('park', 'pitch', 'garden') or t.get('landuse') in ('grass', 'recreation_ground'): use['green' if k in old_park else 'park'].append(g)
     elif t.get('amenity') == 'parking' and 'building' not in t and not (k in o0.W and any(inside(p, 40) for p in o0.pts(k))): use['lot'].append(g)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import pad_blocks      # noqa: E402,E702
+use['lot'] += pad_blocks.LOTS
+use['lot'].append(Polygon([(848.6, -410.2), (897.0, -467.6), (890.4, -473.0), (842.6, -415.0)]))      # Yung Kong Abell 前面的停車場（第 52 版，街景）
 U = {k: unary_union(v) if v else Polygon() for k, v in use.items()}
 core_park = unary_union([Polygon(un(p['p']), [un(h) for h in p.get('h', [])]).buffer(0) for p in D['parks']])
 
@@ -318,6 +321,10 @@ lawn2 = south.intersection(P.buffer(900)).difference(core_box).difference(unary_
 park = U['park'].union(U['wood']).intersection(unary_union([sland, nland]))
 cement += [q for q in polys(paths) if q.area > 2]
 _g = Polygon([(980.5, -666.1), *PAD_S[2:], (1043, -712), (1025, -697), (1000, -686), (980.5, -676)]).buffer(.3).union(unary_union([front_strip(f, -2.2, 1).buffer(1.5, join_style='mitre') for f in PAD_F.values()] + [front_strip([PAD_F[i][1], PAD_F[j][0]], -2.2, 14) for i, j in ((3107, 3108), (3106, 3105), (3109, 3110), (3110, 3111), (3103, 3104))] + [Polygon(un(q)).buffer(0) for q in D.get('stone', [])])); _gi = unary_union([Polygon(un(q)).buffer(0) for q in D.get('greenIsle', [])]).difference(core_box); green += [q for q in polys(_gi.difference(drive)) if q.area > .2]; walk2 = [q for w in walk2 for q in polys(w.difference(_gi)) if q.area > .5]; cement += [q for z in D.get('lanes', []) for q in polys(Polygon(un(z)).buffer(.6).difference(unary_union([drive, bld, *cement]))) if q.area > .5]; cement += [q for w in walk2 for q in polys(w.intersection(_g)) if q.area > .5]; walk2 = [q for w in walk2 for q in polys(w.difference(_g)) if q.area > .5]      # 牌坊南邊的人行道是灰石磚
+# 浮羅岸附近（第 52 版）：組屋中間是草地、店屋和車行門口是水泥地
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import pad_blocks      # noqa: E402,E702
+NEWB = pad_blocks.outer(blocks, {b['id'] for b in D['buildings']}); _lw = unary_union(pad_blocks.LAWN).difference(KL.buffer(3.3)); _fc = unary_union([Polygon(un(b['p'])).buffer(7.5, join_style='mitre') for b in NEWB if b['id'] in pad_blocks.FORE]).difference(_lw)
+lawn2 = lawn2.union(_lw); walk2 = [q for g in walk2 for q in polys(g.difference(unary_union([_lw, _fc])))]; cement = [q for g in cement for q in polys(g.difference(_lw))] + polys(_fc.difference(unary_union(green)) if green else _fc)
 def tri(gs, ang=False):
     v, idx, a = [], [], []
     for g in gs:
@@ -428,10 +435,11 @@ for t, p in [(t, o.N[k]) for k, t in o.NT.items()] + [(t, way_poly(k).centroid.c
 pois = [q for i, q in enumerate(pois) if all(q['n'] != w['n'] for w in pois[:i])]
 pois.append({'n': 'Great Cat of Kuching', 'z': '大貓雕像', 'x': 1027.7, 'y': -671.3, 'r': 45})
 
+D['buildings'] += NEWB; D['lotRows'] = D.get('lotRows', []) + pad_blocks.PARK_OUT; trees += [list(t) for t in pad_blocks.PALMS]; D['abellPots'] = [v for q in pad_blocks.POTS for v in q]      # 浮羅岸附近的方塊換成照街景做的房子（第 52 版）
 out = {'area': fl(P.simplify(.3).exterior.coords[:-1], 2), 'surf': {'v': sv, 'i': si}, 'lot': {'v': lv, 'i': li}, 'kerbs': kh, 'lips': lh,
        'brick': tri([q for q in walk2 if q.area > 8], True), 'cement': tri(cement), 'isle': tri(green), 'green': tri(polys(lawn2)), 'park': tri(polys(park)), 'pond': tri(polys(ponds)), 'pondEdge': [fl(q.exterior.simplify(.3).coords, 1) for q in polys(ponds) if pP.intersects(q)],
        'roads': [{k: r[k] for k in ('n', 'z', 'w', 'p') if k in r} for r, g in zip(roads, lines) if pZ.intersects(g) and not pcore.contains(g)],
-       'dash': dash, 'bw': D.get('bw', []) + [fl(q) for q in [pad_band(.5, 21.5, (3107, 7), (3102, 20)), pad_band(.5, 21.5, (3102, 18), (3102, 75))] + [Polygon(PAD_ISLE).buffer(1).simplify(.3).exterior.coords[:-1], LineString(PAD_S).buffer(1).simplify(.3).exterior.coords[:-1]]], 'bwi': D.get('bwi', []) + [fl(Polygon(q).buffer(1).simplify(.3).exterior.coords[:-1]) for q in PAD_MED + [PAD_ISLE, [pad_pt(3102, 10, 8.5), pad_pt(3102, 50, 8.5), pad_pt(3102, 75, 9), pad_pt(3102, 75, 13), pad_pt(3102, 50, 12), pad_pt(3102, 10, 12.3)]]], 'lamps': lamps, 'trees': trees, 'blocks': [[fl((b['p'].exterior.coords if b['p'].exterior.is_ccw else b['p'].exterior.coords[::-1])[:-1]), b['h'], b['c'], b['r'], int(b['far'])] for b in blocks],
+       'dash': dash, 'bw': D.get('bw', []) + [fl(q) for q in [pad_band(.5, 21.5, (3107, 7), (3102, 20)), pad_band(.5, 21.5, (3102, 18), (3102, 75))] + [Polygon(PAD_ISLE).buffer(1).simplify(.3).exterior.coords[:-1], LineString(PAD_S).buffer(1).simplify(.3).exterior.coords[:-1]]], 'bwi': D.get('bwi', []) + [fl(Polygon(q).buffer(1).simplify(.3).exterior.coords[:-1]) for q in PAD_MED + [PAD_ISLE, [pad_pt(3102, 10, 8.5), pad_pt(3102, 50, 8.5), pad_pt(3102, 75, 9), pad_pt(3102, 75, 13), pad_pt(3102, 50, 12), pad_pt(3102, 10, 12.3)]]], 'lamps': lamps, 'trees': trees, 'blocks': [[fl((b['p'].exterior.coords if b['p'].exterior.is_ccw else b['p'].exterior.coords[::-1])[:-1]), b['h'], b['c'], b['r'], int(b['far'])] for b in blocks if not b.get('x')],
        'banks': banks, 'bridges': bridges, 'barrier': barrier, 'pois': pois}
 json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 D['land'] = [fl(g.simplify(.15).exterior.coords[:-1], 1) for g in (LS, *LE, LN)]; D['clipped'] = 1; D['area'] = out['area']

@@ -1,0 +1,13 @@
+// 浮羅岸附近整棟整棟的樓（第 52 版）：編號有專屬資料的照街景蓋，其他的照地圖資料上的樣式（b.st：row 店屋、house 住家、flat3 flat6 flat2 組屋、hall、shed）蓋
+import { buildBlock } from './blocks_kit.js';
+import { BLOCKS, STYLES } from './blocks_data.js';
+import { BLOCKS2 } from './blocks_data2.js';
+import { BLOCKS3, office } from './blocks_data3.js';
+const ALL = { ...BLOCKS, ...BLOCKS2, ...BLOCKS3 };
+STYLES.office = office;
+const rndOf = (id) => { let s = (id * 48271) % 2147483647 || 11; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
+export const isBlock = (b) => !!(ALL[b.id] || (b.st && STYLES[b.st]));
+const spec = (b) => ALL[b.id] || (typeof STYLES[b.st] === 'function' ? STYLES[b.st](b, rndOf(b.id)) : STYLES[b.st]);
+export const block = { build: (site, kit) => buildBlock(site, kit, spec(site.b)), face: [0, 1] };
+// 擋得住視線的高度（給 cull.js）
+export const blockSolid = (b) => { const D = spec(b); return D.hall ? null : [Math.max(0, D.H - 1.6), 2.6]; };

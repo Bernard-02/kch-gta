@@ -256,6 +256,10 @@ export default function build(site, kit) {
     wall(P, F, x0, x1, y0, y1, [g], white, { z, depth: 0.45 }); F.box(P, x0, x1, y0, y1, 0, z, white, 'lrt'); face(GL, F, g.x0, g.x1, g.y0, g.y1, C('#6b7f7c'), z - 0.43); for (let i = 1; i < 5; i++) { const x = g.x0 + (g.x1 - g.x0) * i / 5; F.box(n, x - 0.04, x + 0.04, g.y0, g.y1, z - 0.43, z - 0.35, C('#8f9694'), 'flr', 0); }
     F.box(P, g.x0 - 0.4, g.x1 + 0.4, 7.92, 8.17, z, z + 0.7, white, 'flrtd');
     const H = 1.82, txt = 'sarawak plaza', w = wordW(LOW, txt, H); word(P, F, LOW, txt, (g.x0 + g.x1) / 2 - w / 2 + 0.1, 8.88, H, 0.038, z, z + 0.24, letter, false);
+    // 第 52 版：旁邊運動用品店的字、上面一條白底的品牌名（只寫字）
+    const sign = (a, b, c, d, bg, list, zz) => panel(S, F, a, b, c, d, zz, kit.art((b - a) * 42, (d - c) * 42, (q, X, Yy) => { q.fillStyle = bg; q.fillRect(0, 0, X, Yy); q.textAlign = 'center'; q.textBaseline = 'middle'; for (const [s, x, y, e, col, ft = 'italic 900'] of list) { q.font = `${ft} ${e * Yy}px Arial, Helvetica, sans-serif`; q.fillStyle = col; q.fillText(s, X * x, Yy * y, X * 0.95); } }));
+    sign(23.2, 29.4, 6.0, 9.6, '#7c837e', [['LSC', 0.5, 0.36, 0.56, '#e8482c'], ['TOTALSPORTS', 0.5, 0.8, 0.22, '#f2f1ec', '700']], 0.05);
+    sign(23.2, 45.0, 11.0, 12.25, '#eeeeea', [['adidas', 0.09, 0.5, 0.6, '#1c1d1f', '900'], ['NIKE', 0.29, 0.5, 0.62, '#d8502c'], ['PUMA', 0.49, 0.5, 0.58, '#1c1d1f', '900'], ['UNDER ARMOUR', 0.71, 0.5, 0.4, '#c8302c', '800'], ['STAR SPORT', 0.91, 0.5, 0.4, '#1c1d1f', '800']], 0.8);
   }
 
   // ================================================================ 前面的矮牆、坡道、樓梯

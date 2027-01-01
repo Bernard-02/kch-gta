@@ -141,6 +141,8 @@ import padS9 from './lm/padungan_s9.js';
 import padN9 from './lm/padungan_n9.js';
 const pw = { s6a, s6b, s6c, s7, s8a, s8b, s8c, s8d, n7: padN7, n8, n8c, ht: padHotel, s9: padS9, n9: padN9 };   // 浮羅岸往西那一段（外框在 tools/padungan_w.py 切）
 import indiaStreet from './lm/india_street.js';
+import plazaFront from './lm/plaza_front.js';
+import { block, isBlock, blockSolid } from './lm/blocks.js';   // 浮羅岸附近整棟整棟的樓（第 52 版；一棟一份資料）
 
 // 名稱要跟 kuching.json 裡 buildings[].n 一樣；地圖上沒有名字的建築用「#編號」（buildings[].id）。face：正面朝哪——{ to: [東, 北] } 朝著那個點（資料座標）
 // keep：[x0, x1, z0, z1]（地標的局部座標）外框以外另外要空出來的一塊（雨遮底下、前院）：路燈、護柱、花槽不要長在這裡
@@ -285,6 +287,7 @@ export const PROPS = {
   memorial: { build: brookeMemorial, size: 10, face: { to: [-464.3, 68], exact: true }, keep: 4 },              // 舊法院前的布洛克紀念碑
   wawasan: { build: wawasan, size: 4 },   // Jalan Wawasan 爬坡段的擋土牆、欄杆、有頂的斜坡走廊（位置和高度照 terrain.json 的 win）
   'bazaar-median': { build: bazaarMedian, size: 4 },   // 海唇街分隔島：花盆、T 字路燈、電線、路名牌（座標寫在檔案裡）
+  'plaza-front': { build: plazaFront, size: 4 },   // Sarawak Plaza 門口：花台、KFC 的帳篷頂、Pizza Hut、郵筒（第 52 版；座標寫在檔案裡）
   'tar-street': { build: tarStreet, size: 4 },   // 貓家族雕像到 Riverside Majestic：分隔島的花槽和燈、廣場的花圃、銀行前的欄杆和灌木、Grand Margherita 前面的棕櫚和白球燈（座標寫在檔案裡）
   'court-yard': { build: courtYard, size: 4 },   // 舊法庭前庭和東側草地：石墩、樹籬、綠燈柱、立體字、蒲公英燈、i 牌（座標寫在檔案裡）
   'majestic-front': { build: majesticFront, size: 4 },   // Riverside Majestic 前面：架高停車平台的白牆欄杆、旗桿、半地下的店、花圃、招牌、候車亭（座標在 tools/data/majestic.json 和檔案裡）
@@ -316,12 +319,12 @@ export function createLandmarks(world, env) {
   return {
     kit,
     stepOn: (b) => STEP_ON.has(b.n) || STEP_ON.has('#' + b.id),
-    has: (b) => !!((b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id]),
+    has: (b) => !!((b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id] || isBlock(b)),
     // 擋得住視線的部分（給 cull.js）：[高度, 外框往內縮幾公尺]；沒有列的（開放的、形狀跟外框差很多的）不算
-    solid: (b) => SOLID[b.n] || SOLID['#' + b.id],
+    solid: (b) => SOLID[b.n] || SOLID['#' + b.id] || (!(b.n && LANDMARKS[b.n]) && !LANDMARKS['#' + b.id] && isBlock(b) ? blockSolid(b) : undefined),
     // 蓋這一棟。回傳 true = 這棟由地標程式負責（碰撞也是），world.js 不用再照一般建築畫
     build(b, poly) {
-      const L = (b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id];
+      const L = (b.n && LANDMARKS[b.n]) || LANDMARKS['#' + b.id] || (isBlock(b) ? block : null);
       if (!L) return false;
       const site = kit.site(b, poly, L.face); (world.lmSites = world.lmSites || {})[b.id] = site.F;
       raised(L.at ? TR.h(L.at[0], -L.at[1]) : TR && TR.top > 0 ? TR.minMax(poly, 2)[L.high ? 1 : 0] : 0, () => mine({ id: b.id }, () => L.build(site, kit))); // at：坐在這一點（門口）的高度；high：坐在最高的那一點（自己有台基的涼亭）

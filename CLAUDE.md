@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 56 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 57 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -553,3 +553,8 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - 新的共用小工具：`hip`（四坡屋頂，中心＋朝向）、`condo`（一棟一棟錯開的高樓）、`canopy`（往外挑的斜撐屋簷）、`row`／`S`（沿街店屋的簡寫）。
 - 招牌圖集：大顯示卡 5632 列、小的 4096 列字縮 0.84 倍；目前用到約 4950 列。
 - 沒寫的字：看不清楚的招牌留白；彩票、酒的招牌不寫；國旗、徽章不畫。`VOID` 多三個點（Wisma Mahmud 門廊上的雨棚、Hock Lee 前面兩個崗亭）。
+
+## 第 57 版做了什麼（2027-01-02）
+- **北岸**：`js/lm/blocks_data7.js`（3501～3510）：甘榜波央清真寺和前面的小吃攤、河邊的小吃中心（紅屋頂、四面開著走得進去）＋石板廣場＋白色涼亭圈、Surau Al Kornia、雙溪勿迪的清真寺、SK Gersik 五棟。經文、書法不畫。老街區裡的（3501、3502、3510）在 `pad_blocks.py` 的 `CORE`，`KVOID` 是不放甘榜屋的地方。
+- **甘榜屋重畫**（`js/city.js` 種類 1）：顏色照街景加了紫、綠、土耳其藍、橘；門口有浪板雨棚、木頭走廊、欄杆、有扶手的樓梯；兩層的多半一樓水泥、二樓木板。**老街區北岸那四百棟也改用同一種畫法**：外框在 `outer.json` 的 `kh`，`outer.js` 呼叫 `drawCity` 畫；`world.js` 只留碰撞（`D.houses`）。
+- 使用者說的三版（55 南、56 東、57 北）到這裡做完。**下一步（使用者定的順序）：細修騎樓、馬路 → 再調整遊戲規則。**

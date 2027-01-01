@@ -87,7 +87,7 @@ export const roofTex = (kind) => { const t = canvasTexture(256, 256, (g, W) => {
 
 // ============================================================ 形狀
 const uvOf = (name, m, sub) => { const c = CELLS[name].i, x = c % NX, y = Math.floor(c / NX), P = PAD; let y0 = y + P, y1 = y + 1 - P; if (sub !== undefined) { y0 = y + sub / 4 + 0.004; y1 = y + (sub + 1) / 4 - 0.004; } const a = (x + P) / NX, b = (x + 1 - P) / NX; return m ? [b, 1 - y1 / NY, a, 1 - y0 / NY] : [a, 1 - y1 / NY, b, 1 - y0 / NY]; };
-const PAL = { shop: ['#f2eee4', '#efe3c4', '#f2e6d2', '#dfe6e2', '#f0d9cf', '#d9e2e9', '#e9e4da', '#f3e2cc', '#cfdccb', '#f4e6b4'], pop: ['#e39a5a', '#6fa8b8', '#d97a6a', '#9ab86a', '#e6c04a', '#7f93c0'], home: ['#f3efe6', '#efe6d0', '#f6ece0', '#e2e8e4', '#f2e2b8', '#dfe6ee', '#f4e4da', '#f0ece8'], wood: ['#a98a68', '#c9b898', '#8fae9a', '#9ab4c4', '#d9cfb4', '#b9a08a', '#e0d4a8'], flat: ['#efe9dc', '#e2dccf', '#dfe3e6', '#f3eadc', '#e6e0d4'], office: ['#e6e4de', '#d9dadb', '#e4dac8', '#cfd6da'], shed: ['#c9ced0', '#b9c6cc', '#d4d0c4', '#a9bcb4', '#c4b8ac'] };
+const PAL = { shop: ['#f2eee4', '#efe3c4', '#f2e6d2', '#dfe6e2', '#f0d9cf', '#d9e2e9', '#e9e4da', '#f3e2cc', '#cfdccb', '#f4e6b4'], pop: ['#e39a5a', '#6fa8b8', '#d97a6a', '#9ab86a', '#e6c04a', '#7f93c0'], home: ['#f3efe6', '#efe6d0', '#f6ece0', '#e2e8e4', '#f2e2b8', '#dfe6ee', '#f4e4da', '#f0ece8'], wood: ['#a98a68', '#c9b898', '#8fae9a', '#9ab4c4', '#d9cfb4', '#b9a08a', '#e0d4a8', '#7fb8b4', '#8a74a8', '#8fc47a', '#6f9fc0', '#f0ece0', '#f0ece0', '#e0b070', '#d9a89a'], flat: ['#efe9dc', '#e2dccf', '#dfe3e6', '#f3eadc', '#e6e0d4'], office: ['#e6e4de', '#d9dadb', '#e4dac8', '#cfd6da'], shed: ['#c9ced0', '#b9c6cc', '#d4d0c4', '#a9bcb4', '#c4b8ac'] };
 const TILE = ['#a8553c', '#9a4a36', '#8a5040', '#6f5a50', '#b5694a', '#5f6a74', '#7a4a44'], ZINC = ['#9aa4a8', '#8a5a48', '#5f8a78', '#6a8aa8', '#a84a3c', '#b9bcb8', '#7f8a8c'], FLAT = ['#b9b6ae', '#a9a7a0', '#c4c0b6', '#9fa19e'];
 const C0 = {}; const K = (h) => C0[h] || (C0[h] = col(h)), WHITE = new THREE.Color(1, 1, 1), mul = (c, k) => new THREE.Color(c.r * k, c.g * k, c.b * k);
 const ARC = 2.3;   // 騎樓多深
@@ -105,9 +105,9 @@ export function drawCity(O, TR, bat, wall, circles, occ) {
     const W = (F, x0, x1, y0, y1, name, c, z = 0, m = false, sub) => B.quad(F(x0, y0, z), F(x1, y0, z), F(x1, y1, z), F(x0, y1, z), uvOf(name, m, sub), c);
 
     // ---- 這一棟的做法
-    const k = kind, LV = Math.max(1, Math.round((H - 0.5) / 3.4)), fac = (...a) => pick(a); let U = 4.2, up, gr, side = 'blank', sideG = 'plainG', back = 'vents', backG = 'backD', base, lev = LV, arcade = false, ledge = 0, par = 0.7, roof = 'flat', bump = 0;
+    const k = kind, LV = Math.max(1, Math.round((H - 0.5) / 3.4)), fac = (...a) => pick(a); let U = 4.2, up, gr, side = 'blank', sideG = 'plainG', back = 'vents', backG = 'backD', base, lev = LV, arcade = false, ledge = 0, par = 0.7, roof = 'flat', bump = 0, gcol = null;
     if (k === 0 || k === 13) { U = 4; up = side = back = 'home'; gr = 'homeD'; sideG = backG = 'homeW'; base = K(pick(PAL.home)); roof = k === 13 ? 'zinc' : 'tile'; lev = H > 5.6 ? 2 : 1; if (k === 13) { U = 3; gr = 'homeW'; } }
-    else if (k === 1) { U = 4; up = side = back = 'plankW'; gr = 'plankD'; sideG = backG = 'plankW'; base = K(pick(PAL.wood)); roof = 'zinc'; lev = H > 5.6 ? 2 : 1; bump = 0.9; }
+    else if (k === 1) { U = 4; up = side = back = 'plankW'; gr = 'plankD'; sideG = backG = 'plankW'; base = K(pick(PAL.wood)); roof = 'zinc'; lev = H > 5.6 ? 2 : 1; bump = 0.9; if (lev > 1 && r() < 0.7) { bump = 0; gr = 'homeD'; sideG = backG = 'homeW'; gcol = K(pick(PAL.home)); } }      // 兩層的：多半是一樓水泥、二樓木板
     else if (k === 2) { U = 5.6; up = fac('louver', 'sash', 'slide', 'pairAC', 'grilleW', 'fins', 'louverW', 'slide', 'pairAC'); base = K(pick(PAL.shop)); arcade = true; ledge = r() < 0.6 ? 0.5 : 0; roof = lev <= 2 && r() < 0.7 ? fac('zinc', 'tile', 'zinc') : 'flat'; }
     else if (k === 14) { U = 6.4; up = fac('home', 'grilleW', 'slide'); gr = 'homeD'; back = 'grilleW'; base = K(pick(PAL.home)); roof = fac('tile', 'tile', 'zinc'); ledge = 0.6; lev = Math.min(lev, 3); }
     else if (k === 3) { U = 4.6; up = fac('balcony', 'corr', 'balcony'); gr = fac('gate', 'homeW', 'corr'); back = 'grilleW'; side = 'vents'; base = K(pick(PAL.flat)); ledge = 0.25; }
@@ -138,7 +138,7 @@ export function drawCity(O, TR, bat, wall, circles, occ) {
       const g = isF ? gr : isB ? backG : sideG, v = isF ? up : isB ? back : side;
       if (!(canArc && isF)) { // 一樓
         const nm = m, a = x0, w = (x1 - x0) / nm; if (bump) { for (let j = 0; j < m; j++) W(F, j * u, (j + 1) * u, y0, bump, 'stilt', WHITE); } else if (y0 < -0.35) W(F, x0, x1, y0, 0, 'plainG', base);
-        for (let j = 0; j < nm; j++) { const c = isF && (k === 2) ? WHITE : isF || isB ? unitCol(j) : base; let q = g; if (k === 2 && isF) q = shopCell(r); else if (isF && (k === 0 || k === 1) && j) q = k ? 'plankW' : 'homeW'; else if (!isF && !isB && k === 0 && r() < 0.35) q = 'plainG'; else if (k === 8 && isF) q = r() < 0.35 ? 'bigopen' : j % 2 ? 'sheet' : 'bigroll'; else if (k === 5 && !isF) q = 'plainG'; W(F, a + j * w, a + (j + 1) * w, bump, bump + fh, q, c, 0, r() < 0.5 && k !== 2); }
+        for (let j = 0; j < nm; j++) { const c = gcol || (isF && (k === 2) ? WHITE : isF || isB ? unitCol(j) : base); let q = g; if (k === 2 && isF) q = shopCell(r); else if (isF && (k === 0 || k === 1) && j) q = k && !gcol ? 'plankW' : 'homeW'; else if (!isF && !isB && k === 0 && r() < 0.35) q = 'plainG'; else if (k === 8 && isF) q = r() < 0.35 ? 'bigopen' : j % 2 ? 'sheet' : 'bigroll'; else if (k === 5 && !isF) q = 'plainG'; W(F, a + j * w, a + (j + 1) * w, bump, bump + fh, q, c, 0, r() < 0.5 && k !== 2); }
       }
       for (let s = 1; s < lev; s++) for (let j = 0; j < m; j++) { let q = v; if (isF && (k === 2 || k === 3) && r() < 0.12) q = 'pairAC'; if (k === 0 && !isF && r() < 0.3) q = 'blank'; W(F, j * u, (j + 1) * u, bump + s * fh, bump + (s + 1) * fh, q, isF || isB ? unitCol(j) : base); }
       if (far) continue;
@@ -150,7 +150,14 @@ export function drawCity(O, TR, bat, wall, circles, occ) {
       if ((k === 0 || k === 14) && isF && open && L > 7) { // 車棚
         const list = k === 14 ? Array.from({ length: m }, (_, j) => [j * u + 0.15, (j + 1) * u - 0.15]) : [[L * 0.06, L * 0.06 + Math.min(5.2, L * 0.56)]]; for (const [a, b] of list) { const d = k === 14 ? 2.6 : 3.0, y = fh - 0.3; box(F, a, b, y, y + 0.14, 0, d, K('#cfcac0'), 'flrtd'); for (const x of [a + 0.15, b - 0.15]) { box(F, x - 0.11, x + 0.11, lo - hi - 0.2, y, d - 0.32, d - 0.1, mul(base, 0.96), 'flrb'); const q = F(x, 0, d - 0.2); circles.push(q[0], q[2], 0.16); } }
       }
-      if (k === 1 && isF && open) { box(F, L * 0.32, L * 0.68, y0, bump, 0, 1.3, K('#8a7a66'), 'flrt'); box(F, L * 0.36, L * 0.64, y0, bump * 0.55, 1.3, 1.7, K('#8a7a66'), 'flrt'); }
+      if (k === 1 && isF && open) { // 門口：浪板雨棚、木頭走廊、樓梯（甘榜屋，照 2026-02 街景）
+        const wd = K(pick(['#8a7a66', '#6d4f38', '#efece2', '#a9aca8'])), zc = K(pick(ZINC)), ph = bump + Math.min(fh, 3) - 0.3, porch = r() < 0.65, dp = porch ? 1.9 : 1.1, a = porch ? L * 0.05 : Math.max(0.1, u * 0.1), b = porch ? L * (0.55 + 0.4 * r()) : Math.min(L - 0.1, u * 0.9), sx = porch ? b - 1.3 : (a + b) / 2, g0 = lo - hi - 0.05;
+        const slope = (x0, x1, y1, y0s, z1) => { Z.quad(F(x0, y0s, z1), F(x1, y0s, z1), F(x1, y1, 0), F(x0, y1, 0), [0, 0, (x1 - x0) / 2, 1], zc); B.quad(F(x1, y0s - 0.05, z1), F(x0, y0s - 0.05, z1), F(x0, y1 - 0.05, 0), F(x1, y1 - 0.05, 0), uvOf('white'), K('#6f6a62')); box(F, x0, x1, y0s - 0.14, y0s, z1 - 0.03, z1, mul(zc, 0.7), 'f'); };
+        slope(a - 0.3, b + 0.3, ph + 0.35, ph - 0.1, dp + 0.5);
+        if (porch) { box(F, a, b, bump - 0.14, bump + 0.02, 0, dp, wd, 'flrtd'); for (const x of [a + 0.08, (a + b) / 2, b - 0.08]) { box(F, x - 0.06, x + 0.06, g0 - 0.3, ph, dp - 0.14, dp - 0.02, wd, 'flrb'); const q = F(x, 0, dp - 0.1); if (circles) circles.push(q[0], q[2], 0.14); }
+          if (bump) { const e1 = sx - 0.6; for (const y of [0.45, 0.85]) box(F, a, e1, bump + y, bump + y + 0.06, dp - 0.1, dp - 0.04, wd, 'flrtd'); for (let x = a + 0.3; x < e1; x += 0.3) box(F, x, x + 0.04, bump, bump + 0.85, dp - 0.09, dp - 0.05, wd, 'flr'); } }
+        if (bump) { const z0 = porch ? dp : 0, m2 = 4, tr = bump / m2; if (!porch) box(F, sx - 0.65, sx + 0.65, bump - 0.14, bump, 0, 0.9, wd, 'flrtd'); const zs = porch ? dp : 0.9; for (let j = 0; j < m2; j++) box(F, sx - 0.55, sx + 0.55, j === m2 - 1 ? g0 - 0.3 : bump - tr * (j + 1) - 0.08, bump - tr * (j + 1) + 0.06, zs + j * 0.27, zs + (j + 1) * 0.27, K('#a39a8a'), 'flrt'); void z0; for (const x of [sx - 0.6, sx + 0.6]) { const p = F(x, bump + 0.85, zs), q = F(x, 0.85, zs + 1.1), t = 0.05; B.quad([p[0], p[1] - t, p[2]], [q[0], q[1] - t, q[2]], q, p, uvOf('white'), wd); B.quad([q[0], q[1] - t, q[2]], [p[0], p[1] - t, p[2]], p, q, uvOf('white'), wd); box(F, x - 0.03, x + 0.03, g0, 0.85, zs + 1.05, zs + 1.11, wd, 'flrb'); } }
+      }
     }
     if (canArc) { // 騎樓裡面：地磚、天花板、店面、柱子
       const F = frame(front), m = Math.max(1, Math.round(L0 / U)), u = L0 / m, a = P[front], b = P[(front + 1) % 4], V = (p, y) => [p[0], hi + y, -p[1]], mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], top = fh - 0.1;
@@ -185,7 +192,7 @@ export function drawCity(O, TR, bat, wall, circles, occ) {
       for (let i = 0; i < m; i++) { const a = at(i, 0), b = at(i + 1, 0); B.quad([a[0], yt, a[2]], [b[0], yt, b[2]], b, a, uvOf('white'), K('#f4f3ee')); for (let j = 0; j < v; j++) B.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), uvOf('white'), dc); }
       const F = frame(front), MH = H + q * 2 + 7; box(F, 0.6, 2.6, 0, MH, -3.2, -1.2, K('#f4f3ee'), 'flrbt'); box(F, 0.3, 2.9, MH - 3, MH - 2.7, -3.5, -0.9, K('#e0ded4'), 'flrbtd'); for (const [s, o] of [[0, 1.0], [1, 0.55], [2, 0.15]]) box(F, 1.6 - o, 1.6 + o, MH + s * 0.7, MH + s * 0.7 + 0.7, -2.2 - o, -2.2 + o, dc, 'flrbt');
     }
-    if (!far && H > 3.5) { const q = canArc ? [P[(front + 3) % 4], inL, inR, P[(front + 2) % 4]].flat() : f; occ.push(q.length / 2, yt - 0.8, ...q); }
+    if (!far && occ && H > 3.5) { const q = canArc ? [P[(front + 3) % 4], inL, inR, P[(front + 2) % 4]].flat() : f; occ.push(q.length / 2, yt - 0.8, ...q); }
   }
 }
 const SHOPS = ['roll0', 'kopi0', 'mart', 'roll1', 'glassD', 'tools', 'roll2', 'fold', 'glassW', 'kopi1', 'roll3', 'tyre', 'glassD', 'roll4', 'mart'];

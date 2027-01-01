@@ -210,7 +210,7 @@ blocks += _ms; bpoly += [b['p'] for b in _ms]
 def _hs(b):
     q = list(b['p'].minimum_rotated_rectangle.exterior.coords); c = b['p'].centroid; w, d = math.dist(q[0], q[1]), math.dist(q[1], q[2]); return [round(c.x, 1), round(c.y, 1), round(math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]), 2), round(w, 1), round(d, 1), b['c']]
 _hz = prep(unary_union([b['p'].buffer(1.6) for b in _in])); _n0 = len(D['trees']); D['trees'] = [t for t in D['trees'] if t[1] < 150 or not _hz.contains(Point(t[:2]))]; print('木屋位置上的樹拿掉', _n0 - len(D['trees']))
-print('老街區北岸的木屋', len(D['houses']), '→', len(_in)); D['houses'] = [_hs(b) for b in _in if b['p'].area > 30]
+print('老街區北岸的木屋', len(D['houses']), '→', len(_in)); _in = [b for b in _in if b['p'].area > 30 and math.dist(b['p'].centroid.coords[0], (-154.6, 384.3)) > 1 and not pad_blocks.KVOID.intersects(b['p'])]; D['houses'] = [_hs(b) for b in _in]
 
 # ------------------------------------------------------------ 路面：兩包合在一起跑 build_roads.py
 near = [b for b in blocks if b['p'].distance(P) < 160]
@@ -412,12 +412,15 @@ pois.append({'n': 'Great Cat of Kuching', 'z': '大貓雕像', 'x': 1027.7, 'y':
 
 import city_kinds      # noqa: E402
 city_kinds.classify(blocks, roads, lines, U['shops'], U['keep'], lambda c: nor.contains(c), bands)
+for b in _in: b['p'] = Polygon(b['p'].minimum_rotated_rectangle.exterior.coords); b['k0'] = 1      # 老街區北岸的甘榜屋：同一種畫法（js/city.js）
+city_kinds.classify(_in, roads, lines, U['shops'], U['keep'], lambda c: True, bands)
 import collections as _c; print('方塊的種類', sorted(_c.Counter((b['k'], int(b['far'])) for b in blocks if not b.get('x')).items())); print('有名字的', [(b['n'], b['k'], round(b['p'].centroid.x), round(b['p'].centroid.y), round(b['p'].area)) for b in blocks if b.get('n') and not b.get('x') and not b['far']])
 D['buildings'] += NEWB; D['lotRows'] = D.get('lotRows', []) + pad_blocks.PARK_OUT; trees += [list(t) for t in pad_blocks.PALMS]; D['abellPots'] = [v for q in pad_blocks.POTS for v in q]      # 浮羅岸附近的方塊換成照街景做的房子（第 52 版）
 out = {'area': fl(P.simplify(.3).exterior.coords[:-1], 2), 'surf': {'v': sv, 'i': si}, 'lot': {'v': lv, 'i': li}, 'kerbs': kh, 'lips': lh,
        'brick': tri([q for q in walk2 if q.area > 8], True), 'cement': tri(cement), 'isle': tri(green), 'green': tri(polys(lawn2)), 'park': tri(polys(park)), 'pond': tri(polys(ponds)), 'pondEdge': [fl(q.exterior.simplify(.3).coords, 1) for q in polys(ponds) if pP.intersects(q)],
        'roads': [{k: r[k] for k in ('n', 'z', 'w', 'p') if k in r} for r, g in zip(roads, lines) if pZ.intersects(g) and not pcore.contains(g)],
        'dash': dash, 'bw': D.get('bw', []) + [fl(q) for q in [pad_band(.5, 21.5, (3107, 7), (3102, 20)), pad_band(.5, 21.5, (3102, 18), (3102, 75))] + [Polygon(PAD_ISLE).buffer(1).simplify(.3).exterior.coords[:-1], LineString(PAD_S).buffer(1).simplify(.3).exterior.coords[:-1]]], 'bwi': D.get('bwi', []) + [fl(Polygon(q).buffer(1).simplify(.3).exterior.coords[:-1]) for q in PAD_MED + [PAD_ISLE, [pad_pt(3102, 10, 8.5), pad_pt(3102, 50, 8.5), pad_pt(3102, 75, 9), pad_pt(3102, 75, 13), pad_pt(3102, 50, 12), pad_pt(3102, 10, 12.3)]]], 'lamps': lamps, 'trees': trees, 'blocks': [[fl((b['p'].exterior.coords if b['p'].exterior.is_ccw else b['p'].exterior.coords[::-1])[:-1]), b['h'], b['c'], b['r'], int(b['far']), b['k'], b['f'], b['o']] for b in blocks if not b.get('x')],
+       'kh': [[fl((b['p'].exterior.coords if b['p'].exterior.is_ccw else b['p'].exterior.coords[::-1])[:-1]), b['h'], b['c'], 0, 0, 1, b['f'], b['o']] for b in _in],
        'banks': banks, 'bridges': bridges, 'barrier': barrier, 'pois': pois}
 json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 D['land'] = [fl(g.simplify(.15).exterior.coords[:-1], 1) for g in (LS, *LE, LN)]; D['clipped'] = 1; D['area'] = out['area']

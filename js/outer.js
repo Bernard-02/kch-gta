@@ -71,6 +71,7 @@ export function buildOuter(O, TR, Batch, land) {
 
   // 房子（js/city.js）：還沒照街景做的都在這裡
   const blocks = []; drawCity(O, TR, bat, wall, circles, blocks);
+  if (O.kh) drawCity({ blocks: O.kh }, TR, bat, () => {}, [], null);      // 老街區北岸的甘榜屋（碰撞在 world.js 的 D.houses）
 
   // 河岸的矮牆（陸地在左手邊）
   { const b = bat('stone'), stone = col('#bdb6a6'), dark = col('#8f897c');

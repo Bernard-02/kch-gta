@@ -1284,31 +1284,10 @@ shopRoofs(b, poly, H, inner, parapet);
     if (b.k === 'modern' || b.k === 'heritage' || b.k === 'temple' || (b.k === 'hall' && b.lv > 1)) blockView(poly, H + SITE.ref - 1.2, 0.5);
   }
 
-  // 甘榜屋（北岸）：高腳屋、鋅板屋頂。坡上的屋子：地板在腳下最高的那一點，牆腳各自落地
-  if (geo) for (const [x, y, rot, w, d, ci] of D.houses) {
-    const c = Math.cos(rot), s = Math.sin(rot);
-    const corner = (lx, ly) => [x + c * lx - s * ly, y + s * lx + c * ly];
-    const poly = [corner(-w / 2, -d / 2), corner(w / 2, -d / 2), corner(w / 2, d / 2), corner(-w / 2, d / 2)];
-    const id = hash(Math.round(x * 10) + Math.round(y * 10) * 977) % 100000, wall = PAL.kampungWall[ci], zinc = PAL.zinc[(ci + id) % PAL.zinc.length];
-    const H = 4.1;
-    SITE = siteOf(poly, false);
-    addWalls(poly, { seed: id, bayW: 4.2, floors: [{ h: H, cell: () => CELL.KW }], tint: () => wall });
-    // 兩面坡的屋頂，屋脊沿著長邊
-    const along = w >= d;
-    const e = 0.6, hw = w / 2 + e, hd = d / 2 + e, rise = 1.9;
-    const P = (lx, ly, yy) => { const q = corner(lx, ly); return [q[0], yy + SITE.ref, -q[1]]; };
-    if (along) {
-      roofB.quad(P(-hw, -hd, H), P(hw, -hd, H), P(hw, 0, H + rise), P(-hw, 0, H + rise), null, zinc);
-      roofB.quad(P(hw, hd, H), P(-hw, hd, H), P(-hw, 0, H + rise), P(hw, 0, H + rise), null, zinc);
-      roofB.tri(P(hw, -hd + e, H), P(hw, hd - e, H), P(hw, 0, H + rise), wall);
-      roofB.tri(P(-hw, hd - e, H), P(-hw, -hd + e, H), P(-hw, 0, H + rise), wall);
-    } else {
-      roofB.quad(P(hw, -hd, H), P(hw, hd, H), P(0, hd, H + rise), P(0, -hd, H + rise), null, zinc);
-      roofB.quad(P(-hw, hd, H), P(-hw, -hd, H), P(0, -hd, H + rise), P(0, hd, H + rise), null, zinc);
-      roofB.tri(P(hw - e, hd, H), P(-hw + e, hd, H), P(0, hd, H + rise), wall);
-      roofB.tri(P(-hw + e, -hd, H), P(hw - e, -hd, H), P(0, -hd, H + rise), wall);
-    }
-    wallPoly(poly);
+  // 甘榜屋（北岸）：只有碰撞；樣子在 js/city.js（outer.json 的 kh，第 57 版起跟擴充範圍的木屋同一種畫法）
+  if (geo) for (const [x, y, rot, w, d] of D.houses) {
+    const c = Math.cos(rot), s = Math.sin(rot), corner = (lx, ly) => [x + c * lx - s * ly, y + s * lx + c * ly];
+    wallPoly([corner(-w / 2, -d / 2), corner(w / 2, -d / 2), corner(w / 2, d / 2), corner(-w / 2, d / 2)]);
   }
   SITE = { ref: 0, sloped: false };
 

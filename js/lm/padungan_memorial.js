@@ -130,6 +130,6 @@ export function buildMemorial(scene, world, x, z) {
   }
   const parts = partMap(), stone = stoneMap(), o = { vertexColors: true };
   g.add(S.mesh(mat(0xd3d4d6, { map: stone, roughness: 0.95, emissive: 0x9a9a9a, emissiveMap: stone, ...o })), M.mesh(mat(0xffffff, { map: parts, roughness: 0.6, ...o })), B.mesh(mat(0xffffff, { map: parts, roughness: 0.4, metalness: 0.6, emissive: 0x505050, emissiveMap: parts, ...o })));
-  g.position.set(x, world.hAt(x, z), z); g.rotation.y = 1.154; scene.add(g);                 // 跟牌坊平行
+  g.position.set(x, world.hAt(x, z), z); g.rotation.y = 1.12; scene.add(g);                 // 跟牌坊平行（第 50 版：底板四個角投影回地面量的，邊的方位 25.8°、站在分隔島正中間）
   world.addCircle(x, z, 1.55);
 }

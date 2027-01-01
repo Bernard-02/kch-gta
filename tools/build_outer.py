@@ -81,7 +81,10 @@ for k, (t, n) in o.W.items():
             extra.append(r)
 roads = D['roads'] + extra
 # 一間一間照街景蓋的那幾排（js/lm/padungan_n1.js…，第 49 版）：從街區前面切 14 公尺下來當新的一棟。臨街線：站在馬路上看由左到右
-PAD_ROWS = {'236525827': (3101, [(953.3, -627.6), (989.2, -646.5)], 2), '236525825': (3102, [(907.6, -600.9), (946.5, -625.1)], 3), '236525824': (3103, [(973.3, -662.0), (936.0, -643.0)], 2), '236525828': (3104, [(932.1, -639.6), (900.5, -623.4)], 2)}
+PAD_ROWS = {'236525827': [(3101, [(953.3, -627.6), (989.2, -646.5)], 2)], '236525825': [(3102, [(907.6, -600.9), (946.5, -625.1)], 3)], '236525824': [(3103, [(973.3, -662.0), (936.0, -643.0)], 2)], '236525828': [(3104, [(932.1, -639.6), (900.5, -623.4)], 2)],
+            '236525829': [(3105, [(863.5, -565.57), (902.4, -595.98)], 2)], '236525831': [(3106, [(820.9, -530.5), (859.1, -562.0)], 2)], '236497931': [(3107, [(751.7, -445.75), (778.8, -485.35)], 2), (3108, [(782.2, -490.9), (815.6, -526.1)], 2)],      # 第 50 版：往西到警局；警局那一塊中間有一條小巷
+            '236525830': [(3109, [(885.9, -609.1), (858.1, -589.3)], 2)], '236525826': [(3110, [(854.3, -585.3), (810.4, -551.7)], 2)], '236525832': [(3111, [(807.58, -548.58), (768.83, -509.83)], 2)]}
+PAD_F = {i: f for v in PAD_ROWS.values() for i, f, _ in v}
 def front_strip(f, a, b):      # 臨街線往街區裡面 a～b 公尺那一條（負的是往馬路）
     (x0, y0), (x1, y1) = f; l = math.hypot(x1 - x0, y1 - y0); nx, ny = -(y1 - y0) / l, (x1 - x0) / l
     return Polygon([(x0 + nx * a, y0 + ny * a), (x1 + nx * a, y1 + ny * a), (x1 + nx * b, y1 + ny * b), (x0 + nx * b, y0 + ny * b)])
@@ -101,10 +104,24 @@ _rd = lambda q, r=.5: Polygon(q).buffer(-r).buffer(2 * r).buffer(-r)   # noqa: E
 PAD_ADD = [PAD_S + [(1054, -702), (1046, -690), (1041.5, -681), (1040, -672), (1040, -664), (1039, -657), (1035, -652.5)] + PAD_N[::-1] + [(1000, -652), (986, -646.5), (973, -641.5), (973, -661.5)],
            [(1000, -645), (1006, -642), (1013, -639), (1024, -641), (1023, -648), (1016.5, -651.9), (1012.5, -650.4), (1004, -646.9)]]
 PAD_NODASH = Polygon([(980, -657), (1006, -668.3), (1038, -684.8), (1042, -697), (1008, -680), (980, -668)])      # 牌坊前後的標線在 js/lm/padungan_side.js
-PAD_WALK = [front_strip(f, -w, .5) for (_, f, _), w in zip(PAD_ROWS.values(), (1.5, 1.6, 1.8, 1.8))]      # 店門口的人行道：街景量的路緣離柱子 1.6～2 公尺
-_e = lambda i, j, w: front_strip(PAD_ROWS[i][1], -w, .5).exterior.coords[j]      # noqa: E731
-PAD_WALK.append(Polygon([_e('236525824', 1, 1.8), _e('236525828', 0, 1.8), _e('236525828', 3, 1.8), _e('236525824', 2, 1.8)]).convex_hull)      # 南側兩排中間的小巷口：路緣接成一條
-PAD_CUT = PAD_WALK + [_rd(PAD_ISLE), _rd(PAD_N[:-1] + [(1034.5, -652.2), (1037.5, -649.8), (1034, -648.8), (1030.5, -650.3), (1024, -650.4), (1016.5, -651.9), (1012.5, -650.3), (1004.3, -646.8), (1002.3, -648), (1002.1, -651)]), Polygon(PAD_S + [(1043, -706), (1036, -695), (1028, -691.5), (1010, -683), (998, -677), (980.5, -670)])]
+PAD_W = {3101: 1.5, 3102: 1.6, 3103: 1.8, 3104: 1.8}; PAD_WALK = [front_strip(f, -PAD_W.get(i, 1.7), .5) for i, f in PAD_F.items()]      # 店門口的人行道：街景量的路緣離柱子 1.6～2 公尺
+for i, j in ((3103, 3104), (3107, 3108), (3106, 3105), (3109, 3110), (3110, 3111)):      # 兩排中間的小巷口：路緣接成一條（i 在左、j 在右，站在馬路上看）
+    a, b = (front_strip(PAD_F[q], -PAD_W.get(q, 1.7), .5).exterior.coords for q in (i, j)); PAD_WALK.append(Polygon([a[1], b[0], b[3], a[2]]).convex_hull)
+# 每排頭尾：人行道比原來的路緣寬 1 公尺的地方，斜斜接過去
+# 分隔島（第 50 版）：衛星圖＋2026-02 街景量的，離北側店面 8.7～11.5 公尺、整條一樣寬；兩座紅磚斑馬道把它切斷。pt(排, s, t)：沿著店面 s、往馬路 t
+def pad_pt(i, s, t):
+    (x0, y0), (x1, y1) = PAD_F[i]; l = math.hypot(x1 - x0, y1 - y0); ux, uy = (x1 - x0) / l, (y1 - y0) / l; return (x0 + ux * s + uy * t, y0 + uy * s - ux * t)
+def pad_line(t, a, b):      # 從 a 到 b（(排, s)）離店面 t 公尺的折線
+    N = [3107, 3108, 3106, 3105, 3102]; i, j = N.index(a[0]), N.index(b[0]); L = [pad_pt(*a, t)]
+    for k in range(i, j): L.append(tuple(LineString([pad_pt(N[k], -200, t), pad_pt(N[k], 300, t)]).intersection(LineString([pad_pt(N[k + 1], -300, t), pad_pt(N[k + 1], 200, t)])).coords[0]))
+    return L + [pad_pt(*b, t)]
+pad_band = lambda t0, t1, a, b: pad_line(t0, a, b) + pad_line(t1, a, b)[::-1]      # noqa: E731
+PAD_WALK += [Polygon([pad_pt(i, s0, t0), pad_pt(i, s1, 1.7), pad_pt(i, s1, .4), pad_pt(i, s0, .2)]) for i, s0, t0, s1 in ((3107, -9, .69, .3), (3109, -7, .9, .3))]
+PAD_MED = [pad_band(8.7, 11.5, (3107, 16.2), (3105, 1.0)), pad_band(8.7, 11.5, (3105, 9.6), (3105, 48)) ]
+PAD_MED[1] = pad_line(8.7, (3105, 9.6), (3105, 48)) + [pad_pt(3102, 8, 9.0), pad_pt(3102, 19, 9.3), pad_pt(3102, 19, 11.7), pad_pt(3102, 8, 11.6)] + pad_line(11.5, (3105, 9.6), (3105, 48))[::-1]
+PAD_ADD += [pad_band(1.5, 19.3, (3107, 7.6), (3107, 16.4)), pad_band(1.5, 19.3, (3105, .8), (3105, 9.8)), pad_band(1.5, 9.6, (3107, 14), (3102, 18)), pad_band(11.0, 19.3, (3107, 14), (3102, 18)), pad_band(8, 12.5, (3107, 14), (3102, 12))]
+PAD_NODASH = unary_union([PAD_NODASH, Polygon(pad_band(11.0, 21, (3107, 7), (3102, 50))), Polygon(pad_band(0, 21, (3107, 7), (3107, 17))), Polygon(pad_band(0, 21, (3105, 0), (3105, 11)))])      # 南邊那一道只有一線車道＋停車格，斑馬道上沒有虛線
+PAD_CUT = PAD_WALK + [_rd(q) for q in PAD_MED] + [_rd(PAD_ISLE), _rd(PAD_N[:-1] + [(1034.5, -652.2), (1037.5, -649.8), (1034, -648.8), (1030.5, -650.3), (1024, -650.4), (1016.5, -651.9), (1012.5, -650.3), (1004.3, -646.8), (1002.3, -648), (1002.1, -651)]), Polygon(PAD_S + [(1043, -706), (1036, -695), (1028, -691.5), (1010, -683), (998, -677), (980.5, -670)])]
 lines = [LineString(un(r['p'])) for r in roads]
 bands = unary_union([g.buffer(r['w'] / 2) for g, r in zip(lines, roads)])
 print('新增的路', len(extra), '條', round(sum(LineString(un(r['p'])).length for r in extra) / 1000, 1), '公里')
@@ -129,15 +146,19 @@ U = {k: unary_union(v) if v else Polygon() for k, v in use.items()}
 core_park = unary_union([Polygon(un(p['p']), [un(h) for h in p.get('h', [])]).buffer(0) for p in D['parks']])
 
 # ------------------------------------------------------------ 已經換成店屋的（第 41 版：Jalan Padungan 後半段到大貓）：放進 kuching.json，跟老街區用同一個店屋產生器；x = 1 是外圍的
-REAL = {'236497931': 3, '236515222': 3, '236515297': 3, '236525479': 3, '236525480': 2, '236525824': 2, '236525825': 3, '236525826': 3, '236525827': 2, '236525828': 2, '236525829': 4, '236525830': 3, '236525831': 2, '236525832': 4}
+REAL = {'236497931': 2, '236515222': 3, '236515297': 3, '236525479': 3, '236525480': 2, '236525824': 2, '236525825': 3, '236525826': 2, '236525827': 2, '236525828': 2, '236525829': 2, '236525830': 2, '236525831': 2, '236525832': 2}
 have = [Polygon(un(b['p'])).buffer(0) for b in D['buildings']]; done_real = []
 for k, lv in REAL.items():
     g = max(polys(way_poly(k).difference(bands.buffer(.7)).buffer(-.4, join_style='mitre').buffer(.4, join_style='mitre')), key=lambda q: q.area).simplify(.35); g = Polygon(g.exterior if g.exterior.is_ccw else g.exterior.coords[::-1])       # 店屋產生器要逆時針
     if any(h.intersection(g).area > .25 * min(g.area, h.area) for h in have): print('老街區已經有', k); continue
     if k in PAD_ROWS:
-        i, f, n = PAD_ROWS[k]; q = front_strip(f, 0, 14); D['buildings'].append({'k': 'shophouse', 'lv': n, 'p': fl((q.exterior if q.exterior.is_ccw else Polygon(q.exterior.coords[::-1]).exterior).coords[:-1]), 'id': i, 'x': 1}); done_real.append(q)
-        g = max(polys(g.difference(front_strip(f, -3, 14.02)).buffer(-.5, join_style='mitre').buffer(.5, join_style='mitre')), key=lambda q: q.area); g = Polygon(g.exterior if g.exterior.is_ccw else g.exterior.coords[::-1])
-    done_real.append(g); D['buildings'].append({'k': 'shophouse', 'lv': lv, 'p': fl(g.exterior.coords[:-1]), 'id': int(k) % 100000, 'x': 1})
+        for i, f, n in PAD_ROWS[k]:
+            q = front_strip(f, 0, 14); D['buildings'].append({'k': 'shophouse', 'lv': n, 'p': fl((q.exterior if q.exterior.is_ccw else Polygon(q.exterior.coords[::-1]).exterior).coords[:-1]), 'id': i, 'x': 1}); done_real.append(q); g = g.difference(front_strip(f, -4, 14.02))
+        if k == '236525832': g = g.difference(Polygon([pad_pt(3111, 54.75, -13), pad_pt(3111, 62, -13), pad_pt(3111, 62, -80), pad_pt(3111, 54.75, -80)]))      # 西邊側牆跟前面那棟對齊
+        if k == '236497931': g = g.difference(front_strip([PAD_F[3107][1], PAD_F[3108][0]], -4, 60))      # 丁丁麵和民豐居中間的小巷一路通到後街
+        g = sorted((q for q in polys(g.buffer(-.5, join_style='mitre').buffer(.5, join_style='mitre')) if q.area > 60), key=lambda q: -q.area)[:2 if k == '236497931' else 1]
+    else: g = [g]
+    for n, q in enumerate(g): q = Polygon(q.exterior if q.exterior.is_ccw else q.exterior.coords[::-1]); done_real.append(q); D['buildings'].append({'k': 'shophouse', 'lv': lv, 'p': fl(q.exterior.coords[:-1]), 'id': int(k) % 100000 + n * 500000, 'x': 1})
 print('換成店屋', len(done_real), '排')
 GATE = way_poly('1388131128'); CAT = Point(1025, -673); D['special']['gate2'] = {'p': fl(GATE.exterior.coords[:-1])}
 # ------------------------------------------------------------ 房子：地圖檔的外框 → 方塊
@@ -296,7 +317,7 @@ lawn = rest.difference(unary_union([solid, city, paths, ponds, core_park, *walk]
 lawn2 = south.intersection(P.buffer(900)).difference(core_box).difference(unary_union([city, core_park])).simplify(.8); walk2 = polys(unary_union([q.buffer(.7, join_style='mitre') for q in walk]).intersection(city.union(main).buffer(.5)).difference(unary_union(isles) if isles else Polygon()).intersection(sland).simplify(.3))
 park = U['park'].union(U['wood']).intersection(unary_union([sland, nland]))
 cement += [q for q in polys(paths) if q.area > 2]
-_g = Polygon([(980.5, -666.1), *PAD_S[2:], (1043, -712), (1025, -697), (1000, -686), (980.5, -676)]).buffer(.3).union(unary_union([front_strip(f, -2.2, 1).buffer(1.5, join_style='mitre') for _, f, _ in PAD_ROWS.values()])); cement += [q for w in walk2 for q in polys(w.intersection(_g)) if q.area > .5]; walk2 = [q for w in walk2 for q in polys(w.difference(_g)) if q.area > .5]      # 牌坊南邊的人行道是灰石磚
+_g = Polygon([(980.5, -666.1), *PAD_S[2:], (1043, -712), (1025, -697), (1000, -686), (980.5, -676)]).buffer(.3).union(unary_union([front_strip(f, -2.2, 1).buffer(1.5, join_style='mitre') for f in PAD_F.values()] + [front_strip([PAD_F[i][1], PAD_F[j][0]], -2.2, 14) for i, j in ((3107, 3108), (3106, 3105), (3109, 3110), (3110, 3111), (3103, 3104))])); cement += [q for w in walk2 for q in polys(w.intersection(_g)) if q.area > .5]; walk2 = [q for w in walk2 for q in polys(w.difference(_g)) if q.area > .5]      # 牌坊南邊的人行道是灰石磚
 def tri(gs, ang=False):
     v, idx, a = [], [], []
     for g in gs:
@@ -365,6 +386,9 @@ near_ = P.buffer(90).difference(core_box)
 plant(U['wood'].intersection(near_), 270, (1, 1, 2)); plant(U['park'].intersection(near_), 480, (1, 1, 2, 0)); plant(U['keep'].intersection(near_), 1100, (1, 2)); plant(lawn.difference(U['park']).intersection(near_), 1000, (1, 2, 2, 0)); plant(nland.intersection(near_).difference(unary_union([U['wood'], U['park']])), 900, (0, 0, 1, 2, 2))
 plant(P.buffer(330).difference(near_).difference(core_box).difference(WET), 3600, (1, 1, 2, 0), gap=8)
 trees += [[1021.3, -653.2, 1, .85], [1028.8, -651.6, 1, .95]] + [[x, y, k, z] for x, y, k, z in ((983, -672.5, 2, .85), (986.5, -677.5, 1, 1), (983, -682, 1, 1), (995, -688, 2, .9), (989, -689, 1, 1.1), (1005, -688.5, 1, .9), (1014, -693.5, 2, 1), (1023, -698.5, 1, 1.05), (1032, -703.5, 2, .95), (980, -696, 1, 1))]      # 牌坊兩側（衛星圖）
+_pb = Polygon(pad_band(0, 21.5, (3107, 7), (3102, 50))).buffer(1)      # 這一段的路燈改用 js/lm/padungan_median.js 的深藍金環燈
+trees += [[round(x, 1), round(y, 1), 1, z] for (x, y), z in ((pad_pt(3107, 8.2, 10), 1.0), (pad_pt(3108, -3.4, 10), 1.3), (pad_pt(3106, 36.7, 10), 1.25), (pad_pt(3106, 44.6, 10), 1.15), (pad_pt(3105, -1.3, 10), 1.05), (pad_pt(3105, 15.8, 10), 1.1), (pad_pt(3102, -2.8, 10.2), 1.1), (pad_pt(3102, 8, 10.2), 1.3), (pad_pt(3102, 13.2, 10.3), 1.15), (pad_pt(3102, 39.9, 9.8), 1.15))]      # 路中間的大雨樹（街景投影到地面）
+lamps = [v for i in range(0, len(lamps), 3) if not _pb.contains(Point(lamps[i], lamps[i + 1])) for v in lamps[i:i + 3]]
 lamps = [v for i in range(0, len(lamps), 3) if min(math.hypot(lamps[i] - x, lamps[i + 1] - y) for x, y in ((999.6, -674.6), (1004.1, -665.3), (1005.3, -662.7), (1009.8, -653.4))) > 3.5 for v in lamps[i:i + 3]]      # 不要貼著牌坊的柱子
 print('樹', len(trees), '路燈', len(lamps) // 3, '車道線', len(dash) // 4)
 
@@ -407,7 +431,7 @@ pois.append({'n': 'Great Cat of Kuching', 'z': '大貓雕像', 'x': 1027.7, 'y':
 out = {'area': fl(P.simplify(.3).exterior.coords[:-1], 2), 'surf': {'v': sv, 'i': si}, 'lot': {'v': lv, 'i': li}, 'kerbs': kh, 'lips': lh,
        'brick': tri([q for q in walk2 if q.area > 8], True), 'cement': tri(cement), 'isle': tri(green), 'green': tri(polys(lawn2)), 'park': tri(polys(park)), 'pond': tri(polys(ponds)), 'pondEdge': [fl(q.exterior.simplify(.3).coords, 1) for q in polys(ponds) if pP.intersects(q)],
        'roads': [{k: r[k] for k in ('n', 'z', 'w', 'p') if k in r} for r, g in zip(roads, lines) if pZ.intersects(g) and not pcore.contains(g)],
-       'dash': dash, 'lamps': lamps, 'trees': trees, 'blocks': [[fl((b['p'].exterior.coords if b['p'].exterior.is_ccw else b['p'].exterior.coords[::-1])[:-1]), b['h'], b['c'], b['r'], int(b['far'])] for b in blocks],
+       'dash': dash, 'bw': [fl(q) for q in [pad_band(.5, 21.5, (3107, 7), (3102, 20)), pad_band(.5, 21.5, (3102, 18), (3102, 75))] + [Polygon(PAD_ISLE).buffer(1).simplify(.3).exterior.coords[:-1], LineString(PAD_S).buffer(1).simplify(.3).exterior.coords[:-1]]], 'bwi': [fl(Polygon(q).buffer(1).simplify(.3).exterior.coords[:-1]) for q in PAD_MED + [PAD_ISLE, [pad_pt(3102, 10, 8.5), pad_pt(3102, 50, 8.5), pad_pt(3102, 75, 9), pad_pt(3102, 75, 13), pad_pt(3102, 50, 12), pad_pt(3102, 10, 12.3)]]], 'lamps': lamps, 'trees': trees, 'blocks': [[fl((b['p'].exterior.coords if b['p'].exterior.is_ccw else b['p'].exterior.coords[::-1])[:-1]), b['h'], b['c'], b['r'], int(b['far'])] for b in blocks],
        'banks': banks, 'bridges': bridges, 'barrier': barrier, 'pois': pois}
 json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 D['land'] = [fl(g.simplify(.15).exterior.coords[:-1], 1) for g in (LS, *LE, LN)]; D['clipped'] = 1; D['area'] = out['area']

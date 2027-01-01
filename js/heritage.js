@@ -97,6 +97,13 @@ import bazaarE1 from './lm/bazaar_e1.js';
 import bazaarE2 from './lm/bazaar_e2.js';
 import bazaarW1 from './lm/bazaar_w1.js';
 import padN1 from './lm/padungan_n1.js';
+import padN3 from './lm/padungan_n3.js';
+import padN4 from './lm/padungan_n4.js';
+import padN5 from './lm/padungan_n5.js';
+import padN6 from './lm/padungan_n6.js';
+import padS3 from './lm/padungan_s3.js';
+import padS4 from './lm/padungan_s4.js';
+import padS5 from './lm/padungan_s5.js';
 import padN2 from './lm/padungan_n2.js';
 import padS1 from './lm/padungan_s1.js';
 import padS2 from './lm/padungan_s2.js';
@@ -141,6 +148,13 @@ export const LANDMARKS = {
   '#3102': { build: padN2, face: { to: [911.2, -638.5], exact: true } },             // 北側 Lavender～Lima Sekawan
   '#3103': { build: padS1, face: { to: [968.3, -625.8], exact: true } },             // 南側街角茶室～白牆灰邊那間
   '#3104': { build: padS2, face: { to: [930.0, -604.8], exact: true } },             // 南側 Saloon Supplies～慶福汽車零件
+  '#3105': { build: padN3, face: { to: [864.5, -604.4], exact: true } },            // 北側萬能燒臘～義成貸款（第 50 版）
+  '#3106': { build: padN4, face: { to: [820.9, -569.4], exact: true } },            // 北側古晉新世界～永香（第 50 版）
+  '#3107': { build: padN5, face: { to: [740.5, -482.5], exact: true } },            // 北側警局～丁丁麵（第 50 版）
+  '#3108': { build: padN6, face: { to: [777.1, -529.1], exact: true } },            // 北側民豐居～轉角（第 50 版）
+  '#3109': { build: padS3, face: { to: [889.4, -574.8], exact: true } },            // 南側砂樂水果、HAI-O（第 50 版）
+  '#3110': { build: padS4, face: { to: [850.6, -544.7], exact: true } },            // 南側成園～粉紅轉角（第 50 版）
+  '#3111': { build: padS5, face: { to: [809.4, -508.0], exact: true } },            // 南側新寶寶茶室～石板藍轉角（第 50 版）
   '#90738': { build: opengGrey, face: { to: [-459.7, -13.9], exact: true } },       // 白樓南邊隔一條空巷的灰樓（以前是銀行）：凹進去的花崗石板子、直鰭片
   // 第 29 版：Tunku Abdul Rahman／Abell 路口到貓柱（使用者 2026-12-28：「這些店屋在游戲裏都不正確」）
   '#13545': { build: cimbRow, face: { to: [602, -300] } },          // CIMB 那一排：路口東北角的停車場後面

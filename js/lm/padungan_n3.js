@@ -1,0 +1,84 @@
+// 浮羅岸北側第三排（#25829 前面 14 公尺；第 50 版）：萬能燒臘到義成貸款，十間。照 2026-02 街景，說明見 padungan_n1.js。
+import { row, ballLamp, P, C, WHITE, shade, panel, fan, rod } from './padungan_kit.js';
+const DK = C('#1c1c1c'), ALU = C('#c9cccb'), gate = (c, k = 1.25) => shade(C(c), k);
+
+export default function build(site, kit) {
+  const R = row(site, kit, [[863.5, -565.57], [902.4, -595.98]], { n: 10, seed: 61 }), { shop, rnd } = R, flat = (c, q = {}) => ({ k: 'flat', back: 0.9, fas: C(c), top: C('#a9a59a'), ...q });
+
+  // ================================================================ 1 萬能燒臘（西邊臨小巷）：三角山牆、拱窗
+  const W1 = P('#dcd8cc', 1.25), PIL = P('#b79a68', 1.15);
+  shop(0, 1, { h: 7.9, col: W1, pier: PIL, side: P('#8a8880', 1.1), endCol: P('#8a8880', 1.1), roof: flat('#8a8678'), endE: true, tank: false, floor: C('#8a7a6a'), front: [{ k: 'roller', x0: 0.35, x1: 4.75, col: C('#6a6a66') }] }, (T) => {
+    const w = T.w; T.ped(7.88, 8.05, 9.45, W1, P('#c9c4b4'), 0.35, w - 0.35); T.mould(T.G, 0.3, w - 0.3, 7.2, 7.88, '#c9c5b8', 0.6); for (const x of [0.2, w - 0.2]) { T.bx(T.W, x - 0.2, x + 0.2, 3.1, 8.3, 0, 0.12, PIL, 'flrt'); T.urn(x, 8.3, C('#5a564c')); } T.ledge(7.75, 7.88, 0.2, W1); T.awn(0.3, w - 0.3, 7.2, 6.95, 0.7, C('#a9aba6'), { k: 'zinc' });
+    T.fanWin(1.15, 3.95, 4.55, 6.55, 0.95, 6, C('#8a8f88'), C('#2b2a29'), { yt: [5.5] }); for (const x of [1.15, 2.3, 3.2]) T.shut(x, x + 0.6, 4.62, 5.5, C('#3f7a4a')); T.grime(0.4, w - 0.4, 6.9, 1.4, 0.45); T.ledge(4.28, 4.42, 0.14, W1, 0.4, w - 0.4); T.ledge(3.98, 4.06, 0.1, W1, 0.4, w - 0.4);
+    T.txt(0.75, 4.75, 3.1, 3.92, '#f0eeea', [['GrabFood', 0.14, 0.62, 0.3, '#ffffff', { wt: 800, max: 0.24 }], ['萬能燒臘', 0.64, 0.4, 0.58, '#9a2f3a', { f: 'kai', wt: 900, max: 0.58 }], ['WAN NURN CAFE', 0.64, 0.85, 0.2, '#9a2f3a', { max: 0.5 }]], { pre: (g, W, H) => { g.fillStyle = '#2fa35a'; g.fillRect(0, 0, W * 0.28, H); } });
+    T.awn(0.1, w, 3.05, 2.72, 1.2, C('#5f8a70'), { k: 'zinc' }); T.txt(0.9, 4.4, 2.1, 2.62, '#2f8a4c', [['GrabFood', 0.3, 0.5, 0.5, '#e8f4e4', { wt: 800 }], ['萬能燒臘', 0.72, 0.5, 0.46, '#f0d870', { f: 'cjk' }]], { z: -0.35, d: 0.03 }); T.blade(w - 0.25, 4.1, 6.9, 0.5, '#8a5a44', [], { side: '#e6e4de' }); T.plant(w - 0.1, 0.35, 1.7, C('#b98a5a'), C('#6a8a3c'));
+    T.mould(T.E, 0.05, 13.9, 3.05, 7.85, '#8f8d84', 1.3); T.sw(T.E, [[4.2, 5.0, 1.0, 1.2, '#8a4a44'], [8.6, 5.0, 1.0, 1.2, '#8a4a44']]);
+  });
+
+  // ================================================================ 2、3 兩間蘋果綠
+  const GR = P('#bcd98e', 1.25), GD = P('#9cc46a', 1.2);
+  const green = (T) => { const w = T.w; for (const x of [0.16, w - 0.16]) T.bx(T.W, x - 0.16, x + 0.16, 3.1, 7.7, 0, 0.12, GD, 'flr'); T.ledge(7.7, 7.85, 0.16, GD); T.ledge(7.15, 7.25, 0.1, GR, 0.3, w - 0.3); T.ledge(4.25, 4.36, 0.14, GR, 0.3, w - 0.3); T.ledge(3.3, 3.4, 0.12, GR, 0.3, w - 0.3); T.bx(T.nw, 0.6, w - 0.6, 3.65, 4.05, 0, 0.04, GR, 'flrtd'); T.grime(0.05, w - 0.05, 7.68, 0.5, 0.55); T.awn(0, w, 3.02, 2.72, 1.3, C('#8a8f92'), { k: 'zinc' }); };
+  shop(1, 1, { h: 8.0, col: GR, pier: GR, roof: flat('#9cc46a'), floor: C('#8f8a80'), front: [{ k: 'gate', x0: 0.3, x1: 4.8, col: gate('#a9a8a4') }] }, (T) => { green(T); T.fanWin(1.1, 3.95, 4.55, 6.5, 1.0, 4, C('#8a5a3c'), C('#7a7468'), { yt: [5.5] }); T.arc(2.52, 5.5, 1.5, 1.08, 0.14, 0.08, GR); T.awn(0.5, w0(T) - 0.4, 7.1, 6.85, 0.6, C('#a9aba6'), { k: 'zinc' }); T.vine(0.3, 5.2, 6.8, 0.35); });
+  shop(2, 1, { h: 8.0, col: GR, pier: GR, roof: flat('#9cc46a'), floor: C('#8f8a80'), wins: [{ k: 'grid', x0: 1.2, x1: 3.95, y0: 4.7, y1: 6.3, n: 4, m: 1, fr: ALU, gl: C('#3b4246') }], front: [{ k: 'gate', x0: 0.3, x1: 4.8, col: gate('#a9a8a4') }] }, (T) => { green(T); T.bx(T.nw, 0.6, T.w - 0.6, 6.55, 7.0, 0, 0.04, GR, 'flrtd'); T.arcs([1.3, 2.55, 3.8], 6.98, 0.55, 0.06, 0.06, GD, -0.28); for (let i = 0; i < 3; i++) T.table(1.0 + i * 1.5, -1.1, { n: 2, chair: '#c8342c', top: '#d9d6cf' }); T.pipe(T.w - 0.05, 0.2, 7.6, C('#e6e8e6'), 0.16); });
+
+  // ================================================================ 4 新福華機件
+  const OC = P('#dca864', 1.25);
+  shop(3, 1, { h: 8.1, col: OC, pier: P('#cf8f52'), roof: flat('#c98f58'), floor: C('#a06a44'), front: [{ k: 'open', x0: 0.3, x1: 4.8, y1: 2.55, cs: ['#55585a', '#7a4a34', '#33363a', '#8a8d90'] }] }, (T) => {
+    const w = T.w; T.ped(8.08, 8.2, 8.75, OC, P('#c98f58')); T.bx(T.nw, 1.4, 3.7, 7.55, 7.9, 0, 0.04, P('#e6bc7a'), 'flrtd'); T.awn(-0.05, w, 7.5, 7.1, 0.95, C('#7a3a2c'), { k: 'tile' }); T.fanWin(1.15, 4.0, 4.9, 6.75, 1.3, 5, C('#26282a'), C('#2f3638'), { yt: [5.5] }); T.arc(2.57, 5.45, 1.5, 1.36, 0.14, 0.08, P('#e6bc7a')); T.ac(0.15, 5.1, 0.05); T.ac(w - 1.0, 5.1, 0.05); T.grime(0.1, w - 0.1, 7.0, 1.0, 0.6);
+    T.txt(0.1, w - 0.1, 3.1, 4.78, '#e8d8b4', [['新福華機件有限公司', 0.5, 0.15, 0.2, '#c0392b', { f: 'kai', wt: 900, max: 0.9 }], ['SIN HOCK HUA AUTO PARTS SDN. BHD.', 0.5, 0.39, 0.15, '#2b3a8a', { wt: 800, max: 0.92 }]], { d: 0.14, pre: (g, W, H) => { const cs = ['#c8302a', '#2b4fa8', '#55585a', '#e0a02a', '#2f8a5a']; for (let j = 0; j < 2; j++) for (let i = 0; i < 7; i++) { g.fillStyle = cs[(i * 2 + j) % 5]; g.beginPath(); g.ellipse(W * (0.16 + i * 0.115), H * (0.62 + j * 0.2), W * 0.036, H * 0.055, 0, 0, 7); g.fill(); g.strokeStyle = '#f4ecd6'; g.stroke(); } } });
+    for (const x of [1.0, 2.2]) T.table(x, -0.9, { n: 1, chair: '#c8342c', top: '#e0b03a', r: 0.25 }); T.crate(4.0, 4.6, 0.14, 1.0, -1.0, -0.5, '#33363a');
+  });
+
+  // ================================================================ 5 MariGold Pharmacy
+  const PK = P('#dcb09e', 1.25);
+  shop(4, 1, { h: 8.1, col: PK, pier: P('#d3a088'), roof: flat('#5a4a5a'), floor: C('#a8684a'), wins: [{ k: 'louvre', x0: 0.75, x1: 1.3, y0: 4.8, y1: 6.2, n: 1, fr: C('#dfe2e0') }, { k: 'grid', x0: 1.35, x1: 3.7, y0: 4.8, y1: 6.2, n: 4, m: 1, fr: ALU, gl: C('#4a5254') }, { k: 'louvre', x0: 3.75, x1: 4.3, y0: 4.8, y1: 6.2, n: 1, fr: C('#dfe2e0') }], front: [{ k: 'gate', x0: 0.3, x1: 3.9, col: gate('#8a8884') }, { k: 'dark', x0: 4.0, x1: 4.8 }] }, (T) => {
+    const w = T.w; for (const y of [7.15, 7.3, 6.4]) T.ledge(y, y + 0.08, 0.14, y > 7.2 ? C('#3a3048') : PK); T.bx(T.nw, 0.5, w - 0.5, 6.6, 7.0, 0, 0.04, PK, 'flrtd'); for (const x of [0.16, w - 0.16]) T.bx(T.W, x - 0.16, x + 0.16, 3.1, 7.1, 0, 0.1, PK, 'flr'); T.grime(0.1, w - 0.1, 8.0, 0.8, 0.5); T.ac(3.65, 4.5, 0.05);
+    T.txt(0.12, w - 0.12, 3.72, 4.5, '#e6e8ea', [['MariGold Pharmacy', 0.57, 0.53, 0.5, '#26407a', { wt: 800, max: 0.78 }]], { pre: (g, W, H) => { g.fillStyle = '#26407a'; g.beginPath(); g.arc(W * 0.09, H * 0.5, H * 0.3, 0, 7); g.fill(); g.fillStyle = '#e6e8ea'; g.beginPath(); g.ellipse(W * 0.09, H * 0.56, H * 0.16, H * 0.08, -0.3, 0, 7); g.fill(); } }); T.txt(1.3, 2.6, 2.3, 2.6, '#7a5a30', [['藥房', 0.5, 0.52, 0.7, '#e6c878', { f: 'kai' }]], { z: -0.3, d: 0.04 });
+  });
+
+  // ================================================================ 6 Wawasan Majuria：上緣發黑；門口停大型機車的店
+  const WG = P('#d9d8d2', 1.25);
+  shop(5, 1, { h: 7.95, col: WG, pier: WG, roof: flat('#6a6862'), floor: C('#77706a'), wins: [{ k: 'grid', x0: 0.35, x1: 4.75, y0: 4.85, y1: 6.45, n: 8, m: 3, fr: C('#e6e8e4'), gl: C('#4a5254') }], front: [{ k: 'open', x0: 0.3, x1: 4.8, cs: ['#33363a', '#8a2f2a', '#55585a', '#26282a'] }] }, (T) => {
+    const w = T.w; T.mould(T.G, 0.03, w - 0.03, 6.8, 7.92, '#a3a198', 1); T.ledge(6.7, 6.82, 0.16, WG); T.txt(0.08, w - 0.08, 3.3, 4.55, '#dfe2e6', [['WAWASAN MAJURIA SDN. BHD.', 0.5, 0.5, 0.5, '#2f4fa8', { wt: 800, max: 0.94 }]], { d: 0.14 }); for (let i = 0; i < 4; i++) { const x = 0.7 + i * 1.05; T.crate(x, x + 0.34, 0.3, 0.9, -1.5, -0.3, ['#26282a', '#a8302a', '#33363a', '#c9cccb'][i]); T.crate(x + 0.05, x + 0.29, 0.14, 0.75, -0.45, 0.1, '#17181a'); T.bx(T.nq, x - 0.2, x + 0.54, 1.0, 1.05, -0.45, -0.38, ALU, 'fblrtd'); }
+  });
+
+  // ================================================================ 7 1928 年的紅樓（Little Hainan）：雙龍、金字、黑百葉
+  const CR = P('#a82c3c', 1.3), GO = C('#d9a640'), TQ = C('#4fb39a');
+  shop(6, 1, { h: 8.15, col: CR, pier: CR, beam: CR, roof: flat('#8a2230'), tank: false, floor: C('#8a8a86'), inner: P('#3a2a2a'), front: [{ k: 'dark', x0: 0.4, x1: 1.8 }, { k: 'wood', x0: 2.0, x1: 3.3, n: 2, col: C('#3a2a26') }, { k: 'dark', x0: 3.5, x1: 4.7 }], wins: [{ k: 'louvre', x0: 0.55, x1: 4.6, y0: 4.6, y1: 5.95, n: 6, fr: C('#2a2c2f') }] }, (T) => {
+    const w = T.w, G = T.G; T.dome(8.13, 8.2, 8.75, CR, C('#8a2230'), 0.05, w - 0.05); for (const x of [0.17, w - 0.17]) T.bx(T.W, x - 0.17, x + 0.17, 3.1, 8.1, 0, 0.12, CR, 'flr'); for (const y of [7.1, 6.05, 4.42, 3.5]) { T.ledge(y, y + 0.1, 0.16, TQ, 0.05, w - 0.05); T.ledge(y + 0.1, y + 0.14, 0.18, C('#e6d9b0'), 0.05, w - 0.05); }
+    T.txt(1.5, 3.65, 7.4, 7.95, '#8a2230', [['AD 1928', 0.5, 0.52, 0.76, '#e6b84a', { f: 'serif', wt: 700 }]], { d: 0.06, side: '#d9a640' });
+    { const uv = kit.art(260, 48, (g, W, H) => { g.fillStyle = '#26407a'; g.fillRect(0, 0, W, H); for (const s of [1, -1]) { g.save(); if (s < 0) { g.translate(W, 0); g.scale(-1, 1); } g.lineCap = 'round'; for (const [c, l] of [['#e6c04a', 15], ['#1f7a78', 12], ['#4fc0a8', 6], ['#f0e0a0', 1.5]]) { g.strokeStyle = c; g.lineWidth = l; g.beginPath(); g.moveTo(W * 0.04, H * 0.7); for (let i = 1; i < 33; i++) g.lineTo(W * (0.04 + i * 0.0108), H * (0.52 + 0.25 * Math.sin(1 + i * 0.36))); g.stroke(); } g.fillStyle = '#e6c04a'; g.beginPath(); g.ellipse(W * 0.41, H * 0.46, 11, 8, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(W * 0.42, H * 0.2); g.lineTo(W * 0.39, H * 0.35); g.lineTo(W * 0.44, H * 0.35); g.fill(); g.fillStyle = '#c8302a'; g.beginPath(); g.arc(W * 0.425, H * 0.42, 2.4, 0, 7); g.fill(); g.restore(); } g.fillStyle = '#e0702a'; g.beginPath(); g.arc(W / 2, H / 2, 7, 0, 7); g.fill(); g.fillStyle = '#f4d86a'; g.beginPath(); g.arc(W / 2, H / 2, 4, 0, 7); g.fill(); }); T.bx(T.Q, 0.5, w - 0.5, 6.28, 7.02, 0, 0.06, GO, 'lrtd'); panel(T.S, G, 0.5, w - 0.5, 6.28, 7.02, 0.06, uv); }
+    for (const [a, b, c] of [[0.55, 1.65, TQ], [1.9, 3.25, GO], [3.5, 4.6, TQ]]) { T.bx(T.Q, a, b, 3.72, 4.32, 0, 0.03, C('#e6d9b0'), 'flrtd'); T.bx(T.nq, a + 0.06, b - 0.06, 3.78, 4.26, 0.03, 0.05, c, 'flrtd'); }
+    { const q = T.at(w / 2, -0.1); void q; for (const s of [-1, 1]) fan(T.Q, [G.p(w / 2, 8.9, 0), G.p(w / 2 + s * 0.5, 9.25, 0), G.p(w / 2, 9.15, 0)].sort(() => (s > 0 ? 0 : -1)), C('#6a4a22'), 1); T.bx(T.nq, w / 2 - 0.07, w / 2 + 0.07, 8.72, 9.3, -0.06, 0.06, C('#6a4a22'), 'fblrt'); }
+    T.blade(0.1, 3.9, 7.0, 0.62, '#eceae4', [['海', 0.5, 0.2, 0.17, '#ffffff', { f: 'kai', wt: 900 }], ['南', 0.5, 0.4, 0.17, '#ffffff', { f: 'kai', wt: 900 }], ['LITTLE', 0.5, 0.76, 0.06, '#26282a', { max: 0.9 }], ['HAINAN', 0.5, 0.84, 0.07, '#c8302a', { max: 0.9 }]], { pre: (g, W, H) => { g.fillStyle = '#c8302a'; g.beginPath(); g.ellipse(W / 2, H * 0.3, W * 0.42, H * 0.24, 0, 0, 7); g.fill(); } });
+    for (const [x, h] of [[0.4, 1.6], [0.9, 1.1], [1.5, 0.9], [3.8, 1.2], [4.4, 1.7], [4.75, 1.0]]) T.plant(x, -0.1 + 0.3 * rnd(), h, C('#a4583a'), C('#5b8a3c')); T.vine(w - 0.1, 3.4, 7.6, 0.5); T.vine(0.5, 2.6, 3.5, 0.45); T.vine(2.6, 2.7, 3.4, 0.5);
+  });
+
+  // ================================================================ 8 奶油色現代店面：四台冷氣、100PLUS 招牌
+  const CRM = P('#efd9a8', 1.28);
+  shop(7, 1, { h: 7.85, col: CRM, pier: CRM, roof: flat('#d9c08a', { back: 0.5 }), floor: C('#8a7a6a'), wins: [{ k: 'grid', x0: 0.65, x1: 2.45, y0: 4.9, y1: 6.05, n: 3, m: 1, fr: ALU, gl: C('#3b4246') }, { k: 'grid', x0: 2.75, x1: 4.55, y0: 4.9, y1: 6.05, n: 3, m: 1, fr: ALU, gl: C('#3b4246') }], front: [{ k: 'gate', x0: 0.3, x1: 2.4, col: gate('#a8342c') }, { k: 'open', x0: 2.5, x1: 4.8, cs: ['#8a8d90', '#4a8a5a', '#a8342c'] }] }, (T) => {
+    const w = T.w; for (const x of [0.15, w - 0.15]) T.bx(T.W, x - 0.15, x + 0.15, 3.1, 7.8, 0, 0.4, CRM, 'flrtd'); T.bx(T.W, 0, w, 7.55, 7.85, 0, 0.4, CRM, 'flrtd'); for (const x of [0.4, 1.25, 2.95, 3.85]) T.ac(x, 6.55, 0.05); T.ledge(6.4, 6.5, 0.2, CRM, 0.3, w - 0.3); for (let i = 0; i < 9; i++) T.bx(T.nq, 1.3 + i * 0.45, 1.33 + i * 0.45, 7.85, 8.35, -0.4, -0.37, C('#a9adb0'), 'fblr'); T.bx(T.nq, 1.3, 4.95, 8.33, 8.37, -0.41, -0.36, C('#a9adb0'), 'fblrtd'); T.ac(0.2, 7.85, -0.8);
+    T.txt(-0.05, w + 0.1, 3.45, 4.75, '#e6ebee', [['100PLUS', 0.19, 0.46, 0.5, '#1f7fa0', { wt: 800, max: 0.3 }], ['100PLUS', 0.84, 0.48, 0.3, '#1f7fa0', { wt: 800, it: true, max: 0.24 }]], { d: 0.44, pre: (g, W, H) => { g.strokeStyle = '#8fc0d0'; g.lineWidth = 2; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(W * 0.72, H * (0.74 + i * 0.06)); g.lineTo(W * 0.97, H * (0.6 + i * 0.06)); g.stroke(); } } }); T.awn(0, w, 3.2, 2.8, 1.1, C('#6a4038'), { k: 'tile' });
+  });
+
+  // ================================================================ 9 興宏潘 Phua Hong Hin：樓上燒空了，拱門看得到後面的磚牆
+  const RU = P('#bdb9ac', 1.15);
+  shop(8, 1, { h: 7.85, col: RU, pier: P('#c9b48a', 1.1), roof: flat('#55524a', { back: 2.8 }), tank: false, floor: C('#6a655e'), wins: [{ k: 'none', x0: 1.2, x1: 3.9, y0: 4.75, y1: 6.7, dp: 2.5 }], front: [{ k: 'gate', x0: 0.3, x1: 4.8, col: gate('#8a8884') }] }, (T) => {
+    const w = T.w, G = T.G; panel(T.Q, G, 1.0, 4.1, 4.5, 7.0, -2.5, null, C('#8fb0c4')); fan(T.Q, [G.p(1.0, 4.5, -2.48), G.p(4.1, 4.5, -2.48), G.p(4.1, 5.2, -2.48), G.p(1.0, 6.6, -2.48)], C('#96573c'), 1); for (let i = 0; i < 9; i++) T.bx(T.nq, 1.0, 4.1 - i * 0.2, 4.6 + i * 0.22, 4.62 + i * 0.22, -2.47, -2.46, C('#b98a70'), 'f');
+    { const r = 1.35, cx = 2.55, yc = 5.35, m = 8; for (const s of [-1, 1]) { const pts = [[cx + s * r, 6.72]]; for (let i = 0; i <= m; i++) { const a = Math.PI / 2 * i / m; pts.push([cx + s * Math.cos(a) * r, yc + Math.sin(a) * r]); } fan(T.W, (s > 0 ? pts : pts.slice().reverse()).map(([x, y]) => G.p(x, y, 0.005)), RU, 0.95); } T.arc(cx, yc, r, r, 0.14, 0.1, RU); }
+    T.mould(G, 0.03, w - 0.03, 7.05, 7.82, '#8f8c82', 1); T.ledge(6.95, 7.05, 0.18, RU); T.grime(0.05, 1.15, 6.95, 2.0, 0.3); T.grime(3.95, w - 0.05, 6.95, 2.0, 0.3); T.awn(0.2, w, 7.0, 6.8, 0.5, C('#a9a79c'), { k: 'zinc' }); T.ledge(4.5, 4.62, 0.14, RU);
+    T.txt(0.35, w - 0.3, 3.35, 4.4, '#dcd9cf', [['興宏潘', 0.5, 0.42, 0.56, '#b98a3a', { f: 'kai', wt: 900, max: 0.42 }], ['PHUA HONG HIN', 0.5, 0.84, 0.24, '#3a4a8a', { wt: 800, max: 0.5 }]], { pre: (g, W, H) => { g.strokeStyle = '#b9a48a'; g.lineWidth = 2; for (const x of [0.13, 0.87]) { g.beginPath(); g.ellipse(W * x, H * 0.5, W * 0.085, H * 0.38, 0, 0, 7); g.stroke(); } } }); T.awn(0, w, 3.05, 2.75, 1.2, C('#5f7a68'), { k: 'zinc' });
+    { const c = C('#6f6d66'), p = G.p(3.9, 8.2, -2.4); rod(T.nq, G.p(3.9, 5, -2.4), p, 0.04, 0.04, c, { seg: 4 }); const m = 14, q = (i, r, y) => G.p(3.9 + Math.cos(i * 2 * Math.PI / m) * r, 8.5 + y + Math.sin(i * 2 * Math.PI / m) * r * 0.5, -2.4 - Math.sin(i * 2 * Math.PI / m) * r * 0.8); for (let i = 0; i < m; i++) fan(T.A, [q(i, 0.9, 0.12), q(i + 1, 0.9, 0.12), q(i + 1, 0.05, -0.1), q(i, 0.05, -0.1)], c, 0.9 + 0.2 * (i % 2)); }
+  });
+
+  // ================================================================ 10 義成貸款／義成摩多：三角山牆、兩個寶瓶
+  const WH = P('#dcd8ca', 1.22);
+  shop(9, 1, { h: 7.9, col: WH, pier: P('#cfc4a8'), side: P('#8f8a7c', 1.05), roof: flat('#a39d8c'), tank: false, floor: C('#6a655e'), wins: [{ k: 'none', x0: 1.05, x1: 4.0, y0: 4.85, y1: 6.25, dp: 0.8 }], front: [{ k: 'open', x0: 0.3, x1: 4.8, cs: ['#33363a', '#2f4f8a', '#8a2f2a', '#55585a'] }] }, (T) => {
+    const w = T.w; T.ped(7.88, 8.05, 9.4, WH, P('#a86a4a'), 0.35, w - 0.35); for (const x of [0.2, w - 0.2]) { T.bx(T.W, x - 0.2, x + 0.2, 3.1, 8.25, 0, 0.12, WH, 'flrt'); T.urn(x, 8.25, C('#4f4a40')); } T.ledge(7.72, 7.86, 0.2, WH); T.grime(0.4, w - 0.4, 7.7, 0.5, 0.4); panel(T.Q, T.G, 1.0, 4.05, 4.8, 6.3, -0.8, null, C('#26231f')); T.ledge(4.55, 4.68, 0.14, WH, 0.4, w - 0.4);
+    T.txt(0.5, w - 0.4, 6.4, 7.6, '#b04450', [['義成貸款有限公司', 0.5, 0.33, 0.38, '#f0e4d0', { f: 'kai', wt: 900, max: 0.92 }], ['GHEE SENG CREDIT SDN. BHD.', 0.5, 0.76, 0.24, '#f0e4d0', { wt: 800, max: 0.92 }]], { d: 0.14 });
+    T.txt(0.3, w + 0.05, 3.3, 4.5, '#262a5a', [['KEDAI MOTOSIKAL', 0.16, 0.14, 0.14, '#f0f0ea', { max: 0.3 }], ['HI-REV', 0.4, 0.5, 0.5, '#f0c83a', { wt: 800, it: true, max: 0.42 }], ['GHEE SENG MOTOR', 0.81, 0.58, 0.18, '#f0c83a', { wt: 800, max: 0.34 }], ['義成摩多', 0.81, 0.82, 0.18, '#f0f0ea', { f: 'cjk', max: 0.3 }], ['MINYAK PELINCIR', 0.42, 0.9, 0.12, '#f0f0ea', { max: 0.4 }]], { d: 0.14, pre: (g, W, H) => { g.strokeStyle = '#f0f0ea'; for (let i = 0; i < 4; i++) g.strokeRect(W * (0.67 + i * 0.075), H * 0.14, W * 0.055, H * 0.2); } }); T.awn(0, w, 3.02, 2.72, 1.2, C('#5f7a68'), { k: 'zinc' }); T.vine(w - 0.3, 4.6, 5.4, 0.4); for (let i = 0; i < 3; i++) { const x = 1.2 + i * 1.1; T.crate(x, x + 0.3, 0.3, 0.85, -1.4, -0.3, ['#2f6fb8', '#26282a', '#a8302a'][i]); T.crate(x + 0.04, x + 0.26, 0.14, 0.7, -0.45, 0.05, '#17181a'); }
+  });
+  ballLamp(site, kit, 861.84, -565.73); ballLamp(site, kit, 896.56, -592.88);
+  R.done(); void DK; void WHITE;
+}
+const w0 = (T) => T.w;

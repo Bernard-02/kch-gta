@@ -41,7 +41,8 @@ const slabMap = () => canvasTexture(512, 512, (c, W) => { // 灰色水泥石板�
   }
 });
 
-export function buildGarden(scene, world) {
+// 種樹種草的工具（第 50 版拆出來，分隔島 padungan_median.js 也用）：L 葉子、S 木石陶
+export function plants(world) {
   const L = new Bag(), S = new Bag(), D = new Bag(), T = new Bag(); // 葉子、木石陶、鋪石、石板
   const at = (e, n) => world.hAt(e, -n), C = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, dim = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
   let seed = 1; const rnd = () => H(++seed, 9173);
@@ -97,6 +98,23 @@ export function buildGarden(scene, world) {
   const log = (e, n, h, r = 0.062) => { const y = at(e, n), k = H(Math.round(e * 97), Math.round(n * 89)), c = mix(WOOD, C(0x8a7a62), k * 0.6), hh = h * (0.86 + k * 0.28), P = (i, R, Y) => { const a = i * 1.0472 + k * 3; return [e + Math.cos(a) * R, y + Y, -n - Math.sin(a) * R]; }; for (let i = 0; i < 6; i++) { S.quad(P(i, r, -0.05), P(i + 1, r, -0.05), P(i + 1, r * 0.94, hh), P(i, r * 0.94, hh), dim(c, 0.62 + H(i, Math.round(e * 50)) * 0.55)); if (i < 4) S.tri(P(0, r * 0.94, hh), P(i + 1, r * 0.94, hh), P(i + 2, r * 0.94, hh), dim(c, 1.45)); } };
   const logs = (pts, h) => { for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.round(l / 0.128); for (let j = 0; j < k; j++) log(a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k, h); } };
 
+  const blade = (p, a, len, w, rise, fall, col, col2, n = 5) => { const c = Math.cos(a), s = Math.sin(a), f = (t) => { const o = len * t * (0.5 + 0.35 * t); return [p[0] + c * o, p[1] + len * (rise * t - fall * t * t), p[2] - s * o]; }, W = (t) => w * Math.sin(Math.PI * (0.1 + 0.9 * t) ** 0.85) + (t < 0.05 ? w * 0.05 : 0); let L0, C0, R0; for (let i = 0; i <= n; i++) { const t = i / n, m = f(t), k = W(t), y = k * 0.35, l = [m[0] - s * k, m[1] + y, m[2] - c * k], r = [m[0] + s * k, m[1] + y, m[2] + c * k], q = mix(col, col2, t * 0.7), up = unit([c * 0.35, 1, -s * 0.35]); if (i) { const b = 0.88 + rnd() * 0.2; L.quad(C0, m, l, L0, dim(q, b), up); L.quad(R0, r, m, C0, dim(q, b * 0.8), up); } [L0, C0, R0] = [l, m, r]; } };
+  const cage = (e, n, rot, s = 0.3) => { const y = at(e, n), I = C(0x2b2724), h = 0.56, co = Math.cos(rot), si = Math.sin(rot), P = (x, z) => [e + x * co - z * si, n + x * si + z * co], b = 0.011;
+    for (let i = -3; i <= 3; i++) for (const q of [-1, 1]) { box(...P(i * s / 3, q * s), y - 0.03, y + h, b, b, rot, I); if (Math.abs(i) < 3) box(...P(q * s, i * s / 3), y - 0.03, y + h, b, b, rot, I); }
+    for (const Y of [0.03, h - 0.02]) for (const q of [-1, 1]) { box(...P(0, q * s), y + Y, y + Y + 0.022, s, b * 1.2, rot, I); box(...P(q * s, 0), y + Y, y + Y + 0.022, b * 1.2, s, rot, I); }
+    for (let i = -2; i <= 2; i++) box(...P(i * s / 3, 0), y + h - 0.012, y + h, b * 0.8, s, rot, I);
+    box(...P(0, 0), y - 0.02, y + 0.1, 0.05, 0.05, rot, I); box(...P(0, 0.03), y + 0.12, y + 0.36, 0.17, 0.045, rot, C(0x35383c), 0.5); box(...P(0, -0.035), y + 0.14, y + 0.35, 0.145, 0.012, rot, C(0x9aa4a8), 0.5); world.addCircle(e, -n, s + 0.04); };
+  const G = new Bag(); { const c0 = [0.24, 0.34, 0.2], c1 = [1.05, 1.0, 0.62]; for (let i = 0; i < 68; i++) { const a = i * 2.39996 + H(i, 21) * 0.5, q = (i + 0.5) / 68, r0 = 0.3 * Math.sqrt(q), len = 0.66 + H(i, 22) * 0.36, lean = 0.3 + q * 0.62, w = 0.016 + H(i, 23) * 0.008, k = 0.72 + H(i, 24) * 0.5, c = Math.cos(a), s = Math.sin(a), f = (t) => { const o = r0 + len * lean * t * (0.62 + 0.38 * t); return [c * o, len * ((1.55 - q * 0.15) * t - (0.95 + q * 0.72) * t * t), s * o]; }; let A0, B0; for (let j = 0; j <= 3; j++) { const t = j / 3, m = f(t * (0.98 + 0.02)), z = w * (1 - t * t * 0.4), col = dim(mix(c0, c1, Math.min(1, t * 1.6)), k), n = unit([c * 0.5, 1, s * 0.5]), l = [m[0] - s * z, m[1], m[2] + c * z], r = [m[0] + s * z, m[1], m[2] - c * z]; if (j === 3) G.tri(A0, B0, m, dim(c1, k), n); else if (j) G.quad(A0, B0, r, l, col, n); [A0, B0] = [l, r]; } } }
+  const clumps = []; const grass = (e, n, s, h = 1) => clumps.push([e, n, s, h]);
+  const leafMat = (o) => { const m = mat(0xffffff, { vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, ...o }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.08;'); }; return m; }; // 葉子兩面一樣亮、背光面稍微提亮
+  const clumpMesh = () => { const im = new THREE.InstancedMesh(G.geo(), leafMat(), clumps.length), M = new THREE.Matrix4(), q4 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), cc = new THREE.Color();
+    clumps.forEach(([e, n, s, h], i) => { const g = H(i, 31); im.setMatrixAt(i, M.compose(new THREE.Vector3(e, at(e, n) - 0.02, -n), q4.setFromAxisAngle(Y, g * 6.28), new THREE.Vector3(s * 1.12, 1.1 * s * h * (0.92 + H(i, 32) * 0.2), s * 1.12))); im.setColorAt(i, cc.set(g > 0.6 ? 0x7c7f1c : g > 0.3 ? 0x6c791b : 0x5c7019)); mound(e, n, 0.36 * s); });
+    return im; };
+  return { L, S, D, T, at, C, dim, rnd, box4, leaf, bloom, blob, bush, hedge, tube, lathe, box, SOIL, WOOD, MULCH, mound, log, logs, ico, blade, cage, grass, clumpMesh, leafMat };
+}
+
+export function buildGarden(scene, world) {
+  const { L, S, D, T, at, C, dim, rnd, bloom, blob, bush, hedge, tube, lathe, box, SOIL, MULCH, mound, log, logs, ico, blade, cage, grass, clumpMesh, leafMat } = plants(world);
   // ---- 雲片盆景：樹幹＋幾枝＋幾團扁球，外面一圈木樁
   const bonsai = (e, n, h, ring, o, pads) => {
     const y = at(e, n), k = 0.3, bark = C(0x64574a), base = [e, y + 0.05, -n], f = [e + 0.1, y + h * 0.3, -n + 0.05], top = pads[0], tp = [e + top[0], y + top[1] - top[3] * 0.4, -n - top[2]];
@@ -143,7 +161,6 @@ export function buildGarden(scene, world) {
   const purple = { col: C(0x3a2830), col2: C(0x584340), leaf: 58, size: 0.12, amp: 0.1, step: 0.34, round: 0.2 }, low = { ...ixora, bloom: 20, br: 0.062, amp: 0.08, step: 0.34, round: 0.18, leaf: 58 };
   row(4.5, -1.9, 13.4, -2.0, 1.0, 0.62, purple); row(5.4, -0.65, 13.6, -0.7, 1.2, 0.66, low); row(4.6, 1.75, 9.2, 2.1, 0.8, 0.72, { ...ixora, bloom: 0.8, step: 0.34, leaf: 58, amp: 0.08 });
   // 長葉：一片沿著中線往外彎、中間寬兩頭尖；n 段；美人蕉、朱蕉用
-  const blade = (p, a, len, w, rise, fall, col, col2, n = 5) => { const c = Math.cos(a), s = Math.sin(a), f = (t) => { const o = len * t * (0.5 + 0.35 * t); return [p[0] + c * o, p[1] + len * (rise * t - fall * t * t), p[2] - s * o]; }, W = (t) => w * Math.sin(Math.PI * (0.1 + 0.9 * t) ** 0.85) + (t < 0.05 ? w * 0.05 : 0); let L0, C0, R0; for (let i = 0; i <= n; i++) { const t = i / n, m = f(t), k = W(t), y = k * 0.35, l = [m[0] - s * k, m[1] + y, m[2] - c * k], r = [m[0] + s * k, m[1] + y, m[2] + c * k], q = mix(col, col2, t * 0.7), up = unit([c * 0.35, 1, -s * 0.35]); if (i) { const b = 0.88 + rnd() * 0.2; L.quad(C0, m, l, L0, dim(q, b), up); L.quad(R0, r, m, C0, dim(q, b * 0.8), up); } [L0, C0, R0] = [l, m, r]; } };
   for (const [u, v] of [[6.2, 0.65], [8.6, 0.75]]) { const [e, n] = Q(u, v), y = at(e, n); mound(e, n, 0.5); for (let k = 0; k < 4; k++) { const E = e + (H(k, 81) - 0.5) * 0.4, N = n + (H(k, 82) - 0.5) * 0.4, h = 0.7 + H(k, 83) * 0.75; tube([[E, y - 0.03, -N], [E, y + h, -N]], [0.025, 0.018], C(0x5a4038), 5); for (let i = 0; i < 13; i++) blade([E, y + h - 0.02 * i, -N], i * 2.4 + k, 0.42 + H(i, k + 84) * 0.22, 0.045, 1.15 - i * 0.06, 0.55 + i * 0.03, C(0x5c1c2a), C(0x8f2b40), 3); } }
   // ================================================================ 牌坊西側：大陶盆種美人蕉
   const TERRA = C(0x9c5539), CANNA = C(0x274d1e), CANNA2 = C(0x4a7a2c);
@@ -154,23 +171,14 @@ export function buildGarden(scene, world) {
       if (k % 5 === 2) for (let i = 0; i < 4; i++) { const q = P(1.06 + i * 0.05); q[0] += (H(k, i + 60) - 0.5) * 0.12; q[2] += (H(k, i + 64) - 0.5) * 0.12; bloom(q, unit([H(k, i + 68) - 0.5, 0.8, H(k, i + 72) - 0.5]), 0.06, C(0xe8552a)); } }
   }
   // ================================================================ 黑色鐵籠地燈、幾塊石頭
-  const cage = (e, n, rot, s = 0.3) => { const y = at(e, n), I = C(0x2b2724), h = 0.56, co = Math.cos(rot), si = Math.sin(rot), P = (x, z) => [e + x * co - z * si, n + x * si + z * co], b = 0.011;
-    for (let i = -3; i <= 3; i++) for (const q of [-1, 1]) { box(...P(i * s / 3, q * s), y - 0.03, y + h, b, b, rot, I); if (Math.abs(i) < 3) box(...P(q * s, i * s / 3), y - 0.03, y + h, b, b, rot, I); }
-    for (const Y of [0.03, h - 0.02]) for (const q of [-1, 1]) { box(...P(0, q * s), y + Y, y + Y + 0.022, s, b * 1.2, rot, I); box(...P(q * s, 0), y + Y, y + Y + 0.022, b * 1.2, s, rot, I); }
-    for (let i = -2; i <= 2; i++) box(...P(i * s / 3, 0), y + h - 0.012, y + h, b * 0.8, s, rot, I);
-    box(...P(0, 0), y - 0.02, y + 0.1, 0.05, 0.05, rot, I); box(...P(0, 0.03), y + 0.12, y + 0.36, 0.17, 0.045, rot, C(0x35383c), 0.5); box(...P(0, -0.035), y + 0.14, y + 0.35, 0.145, 0.012, rot, C(0x9aa4a8), 0.5); world.addCircle(e, -n, s + 0.04); };
   cage(1033.3, -673.9, 0.5); cage(1002.9, -662.0, -0.45); cage(1001.6, -664.3, -0.45); cage(1006.7, -665.5, -0.45);
   for (const [e, n, r] of [[1029.2, -665.05, 0.16], [1027.05, -665.45, 0.13], [1032.05, -667.85, 0.14], [1029.85, -667.7, 0.17], [1031.9, -675.9, 0.15]]) { const p = ico(1), y = at(e, n); for (let i = 0; i < p.length; i += 9) { const f = (j) => { const k = r * (1 + 0.35 * noise(p[j] * 1.7 + e, p[j + 1] * 1.7, p[j + 2] * 1.7)); return [e + p[j] * k * 1.35, y + r * 0.35 + p[j + 1] * k * 0.8, -n + p[j + 2] * k]; }; S.tri(f(i), f(i + 3), f(i + 6), dim(C(0x7a6d5c), 0.85 + H(i, 7) * 0.3)); } }
 
   // ================================================================ 長葉草：一叢 68 片，往外彎下去；每叢換大小、方向、深淺
-  const G = new Bag(); { const c0 = [0.24, 0.34, 0.2], c1 = [1.05, 1.0, 0.62]; for (let i = 0; i < 68; i++) { const a = i * 2.39996 + H(i, 21) * 0.5, q = (i + 0.5) / 68, r0 = 0.3 * Math.sqrt(q), len = 0.66 + H(i, 22) * 0.36, lean = 0.3 + q * 0.62, w = 0.016 + H(i, 23) * 0.008, k = 0.72 + H(i, 24) * 0.5, c = Math.cos(a), s = Math.sin(a), f = (t) => { const o = r0 + len * lean * t * (0.62 + 0.38 * t); return [c * o, len * ((1.55 - q * 0.15) * t - (0.95 + q * 0.72) * t * t), s * o]; }; let A0, B0; for (let j = 0; j <= 3; j++) { const t = j / 3, m = f(t * (0.98 + 0.02)), z = w * (1 - t * t * 0.4), col = dim(mix(c0, c1, Math.min(1, t * 1.6)), k), n = unit([c * 0.5, 1, s * 0.5]), l = [m[0] - s * z, m[1], m[2] + c * z], r = [m[0] + s * z, m[1], m[2] - c * z]; if (j === 3) G.tri(A0, B0, m, dim(c1, k), n); else if (j) G.quad(A0, B0, r, l, col, n); [A0, B0] = [l, r]; } } }
-  const clumps = []; const grass = (e, n, s, h = 1) => clumps.push([e, n, s, h]);
   for (const q of [[1032.16, -664.6, 1.15, 1.05], [1031.95, -664.0, 1.0], [1031.78, -664.85, 1.1], [1032.17, -665.4, 1.05], [1032.28, -666.2, 0.8], [1031.53, -664.1, 0.85], [1031.70, -664.4, 0.7], [1030.80, -664.95, 0.8], [1029.50, -665.25, 0.75], [1029.30, -666.4, 0.8], [1028.90, -667.2, 0.75], [1031.97, -667.0, 0.6],       // 北側
     [1031.50, -676.1, 1.15, 1.05], [1030.60, -675.7, 0.95], [1031.80, -677.2, 1.0], [1030.80, -678.3, 0.95], [1031.70, -676.25, 0.85], [1030.80, -676.85, 0.85], [1030.60, -675.85, 0.75], [1029.20, -675.55, 0.7], [1028.60, -675.9, 0.62], [1023.70, -672.8, 0.62], [1023.20, -673.2, 0.58],                                 // 南側
     [1020.50, -667.8, 0.7], [1020.00, -666.1, 0.65], [1017.70, -665.5, 0.65]]) grass(...q);
-  const leafMat = (o) => { const m = mat(0xffffff, { vertexColors: true, roughness: 0.85, side: THREE.DoubleSide, ...o }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.08;'); }; return m; }; // 葉子兩面一樣亮、背光面稍微提亮
-  const im = new THREE.InstancedMesh(G.geo(), leafMat(), clumps.length), M = new THREE.Matrix4(), q4 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), cc = new THREE.Color();
-  clumps.forEach(([e, n, s, h], i) => { const g = H(i, 31); im.setMatrixAt(i, M.compose(new THREE.Vector3(e, at(e, n) - 0.02, -n), q4.setFromAxisAngle(Y, g * 6.28), new THREE.Vector3(s * 1.12, 1.1 * s * h * (0.92 + H(i, 32) * 0.2), s * 1.12))); im.setColorAt(i, cc.set(g > 0.6 ? 0x7c7f1c : g > 0.3 ? 0x6c791b : 0x5c7019)); mound(e, n, 0.36 * s); });
+  const im = clumpMesh();
 
   const add = (m) => { m.castShadow = m.receiveShadow = true; scene.add(m); return m; }, vc = { vertexColors: true };
   add(new THREE.Mesh(L.geo(), leafMat())); add(im); add(new THREE.Mesh(S.geo(), mat(0xffffff, { ...vc, roughness: 0.9 })));

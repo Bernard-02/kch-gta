@@ -5,6 +5,7 @@ import { buildArch } from './lm/padungan_arch.js';
 import { buildMemorial } from './lm/padungan_memorial.js';
 import { buildGarden } from './lm/padungan_garden.js';
 import { buildPadunganSide } from './lm/padungan_side.js';
+import { buildMedian } from './lm/padungan_median.js';
 import { buildCat } from './lm/great_cat.js';
 import { mat, rod, canvasTexture } from './util.js';
 import { buildStreetSigns } from './roadsigns.js';
@@ -137,7 +138,7 @@ export function buildLandmarks(scene, world, D, api) {
   if (D.horn) buildHornbill(scene, world, D.horn);
   if (D.special.gate2) { // 浮羅岸尾端（js/lm/padungan_*.js、great_cat.js）；離遠了就整組不畫
     const near = (x, z, far, fn) => { const l = new THREE.LOD(), g = new THREE.Group(); l.position.set(x, 0, z); g.position.set(-x, 0, -z); fn(g); l.addLevel(g, 0); l.addLevel(new THREE.Object3D(), far); scene.add(l); };
-    near(1005, 664, 900, (g) => buildArch(g, world, [1004.7, -664.0])); near(998, 662, 450, (g) => buildMemorial(g, world, 998.2, 662.2)); near(1022, 672, 320, (g) => buildGarden(g, world)); near(1018, 678, 380, (g) => buildPadunganSide(g, world)); near(1027, 672, 500, (g) => buildCat(g, world, 1027.7, 671.3));
+    near(1005, 664, 900, (g) => buildArch(g, world, [1004.7, -664.0])); near(998, 661, 450, (g) => buildMemorial(g, world, 998.05, 661.2)); near(1022, 672, 320, (g) => buildGarden(g, world)); near(1018, 678, 380, (g) => buildPadunganSide(g, world)); near(868, 555, 460, (g) => buildMedian(g, world)); near(1027, 672, 500, (g) => buildCat(g, world, 1027.7, 671.3));
   }
   if (D.special.gate) {
     const q = D.special.gate;

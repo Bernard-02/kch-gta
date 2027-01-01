@@ -34,6 +34,7 @@ export function buildOuter(O, TR, Batch, land) {
 
   // 路緣石、水泥邊：立面、壓頂、黃線（跟 world.js 的 edgeLine 同一種做法）
   const CONC = col('#b9b4a8'), YEL = col('#e8b81a'), up = [0, 1, 0];
+  const inside = (f, x, y) => { let c = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) if (f[i + 1] > y !== f[j + 1] > y && x < (f[j] - f[i]) * (y - f[i + 1]) / (f[j + 1] - f[i + 1]) + f[i]) c = !c; return c; };
   const edge = (f, stone) => {
     const P = un(f), n = P.length; if (n < 2) return;
     const closed = Math.hypot(P[0][0] - P[n - 1][0], P[0][1] - P[n - 1][1]) < 0.01, N = [];
@@ -46,8 +47,16 @@ export function buildOuter(O, TR, Batch, land) {
     }
     const at = (i, off, y) => [P[i][0] + N[i][0] * off, y, -(P[i][1] + N[i][1] * off)], face = bat(stone ? 'kerb' : 'lip'), top = bat(stone ? 'kerbTop' : 'lipTop'), w = stone ? 0.3 : 0.14, c0 = stone ? null : CONC, mk = bat('marks');
     let d = 0;
+    // 浮羅岸：黑白相間的路緣（一塊 0.75 公尺），路中間那條旁邊是白線、店家那邊沒有線
+    const BW = (x, y) => (O.bw || []).some((f) => inside(f, x, y)), ISL = (x, y) => O.bwi.some((f) => inside(f, x, y)), WHT = [1.25, 1.24, 1.2], BLK = [0.13, 0.13, 0.14];
     for (let i = 0; i < n - 1; i++) {
       const L = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); if (L < 1e-4) continue;
+      if (stone && BW((P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2)) {
+        const A = (t, off, y) => { const p = at(i, off, y), q = at(i + 1, off, y); return [p[0] + (q[0] - p[0]) * t, y, p[2] + (q[2] - p[2]) * t]; }; let a = 0;
+        while (a < L - 1e-3) { const k = Math.floor((d + a) / 0.75 + 1e-6), b = Math.min(L, (k + 1) * 0.75 - d), t0 = a / L, t1 = b / L, c = k % 2 ? WHT : BLK, u = [(d + b) / 2, 0, (d + a) / 2, 1]; face.quad(A(t1, 0, RY), A(t0, 0, RY), A(t0, 0, KTOP), A(t1, 0, KTOP), u, c); top.quad(A(t1, 0, KTOP), A(t0, 0, KTOP), A(t0, w, KTOP), A(t1, w, KTOP), u, c, up); a = b; }
+        if (ISL((P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2)) mk.quad(at(i + 1, -0.5, MARK_Y), at(i, -0.5, MARK_Y), at(i, -0.34, MARK_Y), at(i + 1, -0.34, MARK_Y), null, null, up);
+        d += L; continue;
+      }
       const u0 = d / 2, u1 = (d + L) / 2; d += L;
       face.quad(at(i + 1, 0, RY), at(i, 0, RY), at(i, 0, KTOP), at(i + 1, 0, KTOP), [u1, 0, u0, 1], c0);
       top.quad(at(i + 1, 0, KTOP), at(i, 0, KTOP), at(i, w, KTOP), at(i + 1, w, KTOP), [u1, 0, u0, 1], c0, up);

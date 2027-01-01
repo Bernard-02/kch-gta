@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 54 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 55 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -540,3 +540,10 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - 緊貼大馬路的排屋改成店屋（city_kinds.py）。
 - 新檢查：房子有沒有壓到馬路、車有沒有停在房子裡（這一版都是 0）。
 - 接下來：55 南邊（Ban Hock、Central、Tabuan）、56 東邊（Ang Cheng Ho、MBKS）、57 北岸的地標和大馬路店面。位置已經全部是真的，剩外觀。
+
+## 第 55 版做了什麼（2027-01-01）
+- 使用者：「你接下來就直接做到57，不需要問過我」→ 55 南、56 東、57 北岸連著做，不停下來問。
+- **南邊地標和店面**：`js/lm/blocks_data5.js`（3421～3449，外框在 `tools/pad_blocks.py` 的 `OUTER |=`）：大洲酒店、興都廟（還在蓋，外面灰鐵皮）、Grand Supreme、Ban Hock 一路的店屋（橄欖綠那棟、弧形那棟、Michelle Bridal 那排、中間綠玻璃的辦公樓）、Telang Usan、Menara MAA、Lot 10、**St Peter's Church**、舊博物館、自然史博物館、藝術博物館、Fata Garden、The Borneo Hotel、稅務學院、KIMGRES／聯冠 UNACO、Jalan Central Timur 的高樓。
+- 新的共用小工具（檔案裡 export）：`slab`（中心、朝向、寬深高的高樓，回傳四面）、`grid`（一面牆一格一格的窗）；檔案內還有 `gablet`（小山牆）、`spire`（小尖塔）。
+- 看不清楚、留白的：3437 的紅招牌、Jalan Central Timur 高樓裙樓上的手寫字。酒吧名沒寫。
+- 拍照工具：`/home/claude/v49/shot.py 名字,x,y,朝向[,仰角] …`（同街景的位置和方向，結果拼成 /tmp/sheet.jpg）；檢查一次跑完：`sh /home/claude/v49/check.sh`；街景批次：`sv.py`。

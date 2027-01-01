@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 47 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 48 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -481,3 +481,10 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 7. 燈籠、遮雨棚跟著風擺動（接 `cloth.js` 的 `WIND`）。
 8. 警察通緝、下雨、任務。
 9. 在真的手機和顯示卡上量效能；Vercel 部署（repo `Bernard-02/kch-gta` 已可直接部署）。
+
+## 第 48 版做了什麼（2027-01-01）
+- 使用者：「拱門跟貓咪雕像的位置你沒有抓好…像拱門的脚就直接且到路墩跟馬路之間，這在現實中是不可能發生的事情」。原因是那個路口的路面是 OSM 中心線加寬度畫出來的，南側車道寬了 2 公尺、分隔島偏了 2～3 公尺，牌坊也偏南 1.5 公尺。
+- **路口的外框改成描的**：`tools/build_outer.py` 的 `PAD_S`（南側路緣）、`PAD_N`（北邊草地）、`PAD_ISLE`（分隔島＋貓咪公園，一整塊）、`PAD_ADD`（先補成路面：新的 `fillRoad`）、`PAD_CUT`（再挖掉：`cutIsles`）。別的路口不準時照這個做法。中心線也跟著挪（`_mv`）。
+- **量法**：`/home/claude/v46/proj.py` 把街景像素投影到地面（鏡頭 2.5 公尺高），離鏡頭 8 公尺內的點誤差約 0.3 公尺、30 公尺外會差 2～3 公尺，所以柱腳要用最近的鏡頭量。衛星圖上高的東西會往東偏（每公尺高約 0.45 公尺），只能拿來描地面。
+- 牌坊中心 (1004.7, −664.0)、角度 1.12；柱子改成接近正方形（以前太薄）。貓 (1027.7, −671.3)；花園跟著移，超出島的收進來；牌坊東側加一條石板路。
+- 新檔 `js/lm/padungan_side.js`：南側朱蕉、蜘蛛蘭、椰子樹，公車道 BUS ONLY、斜線區、黃框減速帶。南側人行道改灰石磚。

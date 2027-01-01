@@ -243,17 +243,17 @@ export function buildArch(scene, world, c) {
   { const arc = []; for (let i = 0; i <= 14; i++) { const t = Math.PI * (1 - i / 14); arc.push([Math.cos(t) * 0.7, 4.62 + Math.sin(t) * 0.52]); } B.prism([[0.74, 6.08], [-0.74, 6.08], [-0.74, 4.5], [-0.7, 4.5], ...arc, [0.7, 4.5], [0.74, 4.5]], -0.2, 0.2, K.rose, K.roseD, undefined, true); for (const [sx, sz] of FACES) { B.at(sx, sz); B.line([[-0.7, 4.5], ...arc, [0.7, 4.5]].map(([x, y]) => [x * 0.97, 4.5 + (y - 4.5) * 1.03]), 0.09, 0.2, 0.235, K.maroon); } }
 
   // ───────── 四根柱子 ─────────
-  // SHIFT：整座沿著自己的長邊往北移幾公尺。遊戲的分隔島在中心的 −0.8～+5.2，街景量出來的牌坊也偏北約 2.7；北邊那根柱子站的草地尖端在 build_outer.py 的 cutIsles 補長了
-  const a = 1.154, SHIFT = 2.3, x0 = c[0] + Math.cos(a) * SHIFT, z0 = -c[1] - Math.sin(a) * SHIFT, OUT = 11.78, IN = 1.42;
+  // c、a（第 48 版）：2026-02 兩個近距離街景鏡頭交叉量的中心和方向；四根柱腳離路緣 0.4～0.7 公尺，路緣是 build_outer.py 的 PAD_*
+  const a = 1.12, x0 = c[0], z0 = -c[1], OUT = 11.78, IN = 1.42;
   for (const [px, hw, cap] of [[OUT, 0.87, 1], [-OUT, 0.87, 1], [IN, 0.7, 0], [-IN, 0.7, 0]]) {
-    B.at(1, 1); const hd = 0.38, bw = hw + 0.27, bd = hd + 0.27;
+    B.at(1, 1); const hd = 0.8, bw = hw + 0.24, bd = hd + 0.24, e = hd - 0.38;
     B.stack(px, [[-0.4, bw, bd, K.red], [0.62, bw, bd, K.red], [0.7, bw - 0.06, bd - 0.06, K.redD], [1.22, bw - 0.07, bd - 0.07, K.red], [1.3, hw + 0.03, hd + 0.03, K.redD], [1.3, hw, hd, K.redD], [6.1, hw, hd, K.pink]]);
-    if (cap) B.stack(px, [[6.04, hw, hd, K.yel], [6.09, 0.92, 0.44, K.yelD], [7.06, 0.92, 0.44, K.yel], [7.07, 0.945, 0.465, K.yel], [7.13, 0.945, 0.465, K.yel], [7.14, 0.87, 0.4, K.yelD], [7.25, 0.89, 0.42, K.rose], [7.26, 0.86, 0.39, K.yel], [7.35, 0.86, 0.39, K.yel], [7.36, 0.9, 0.43, K.rose], [7.5, 0.92, 0.45, K.rose]], K.rose);
+    if (cap) B.stack(px, [[6.04, hw, 0.38, K.yel], [6.09, 0.92, 0.44, K.yelD], [7.06, 0.92, 0.44, K.yel], [7.07, 0.945, 0.465, K.yel], [7.13, 0.945, 0.465, K.yel], [7.14, 0.87, 0.4, K.yelD], [7.25, 0.89, 0.42, K.rose], [7.26, 0.86, 0.39, K.yel], [7.35, 0.86, 0.39, K.yel], [7.36, 0.9, 0.43, K.rose], [7.5, 0.92, 0.45, K.rose]].map(([y, w, d, k]) => [y, w, d + e, k]), K.rose);
     // 金線框：四角往內凹；框裡兩行不成字的刻痕。側面也有一圈細框
     const F = (w, r) => { const q = [], y0 = 1.52, y1 = 5.86; for (const [sx, sy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { const cx = sx * w, cy = sy > 0 ? y1 : y0, s = []; for (let i = 0; i <= 5; i++) { const t = i / 5 * Math.PI / 2; s.push([cx - sx * Math.sin(t) * r, cy - sy * Math.cos(t) * r]); } q.push(...(sx * sy > 0 ? s : s.reverse())); } return q; };
     FACES.forEach(([sx, sz], f) => { B.at(sx, sz, px * 1); B.x0 = px * sx; S.at(sx, sz, px * sx); B.line(F(hw - 0.15, 0.13), 0.032, hd, hd + 0.02, K.gold, true); B.line(F(hw - 0.2, 0.12), 0.012, hd, hd + 0.015, K.yelD, true);
       const n = cap ? 11 : 12; for (let r = 0; r < n; r++) for (const s of [-1, 1]) { const y = 5.5 - r * 3.72 / (n - 1), id = Math.floor(hash(px * 3 + f * 7 + r * 2.3 + s) * 10); S.sticker(s * (cap ? 0.21 : 0.17), y, hd + 0.016, 0.24, 0.24, K.bronze, R_MARK(id)); S.sticker(s * (cap ? 0.21 : 0.17) , y, hd + 0.026, 0.24, 0.24, K.letter, R_MARK(id)); } });
-    for (const s of [1, -1]) if (cap || s * px > 0) { B.at(s, 1, px * s); const m = (u, v, w) => [w, v, u]; B.line([[-0.24, 1.55], [0.24, 1.55], [0.24, 5.82], [-0.24, 5.82]], 0.026, hw, hw + 0.018, K.gold, true, m); }
+    for (const s of [1, -1]) if (cap || s * px > 0) { B.at(s, 1, px * s); const m = (u, v, w) => [w, v, u]; B.line([[-0.62, 1.55], [0.62, 1.55], [0.62, 5.82], [-0.62, 5.82]], 0.026, hw, hw + 0.018, K.gold, true, m); }
     for (const q of [-1, 0, 1]) world.addCircle(x0 + Math.cos(a) * (px + q * (bw - bd)), z0 - Math.sin(a) * (px + q * (bw - bd)), bd + 0.03);
   }
 

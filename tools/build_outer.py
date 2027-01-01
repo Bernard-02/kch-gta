@@ -80,6 +80,23 @@ for k, (t, n) in o.W.items():
             if lanes != 2: r['l'] = lanes
             extra.append(r)
 roads = D['roads'] + extra
+# 浮羅岸牌坊的路口（第 48 版）：OSM 的中心線是概略畫的，路面比實際寬、分隔島偏了兩三公尺，牌坊的腳才會踩在路緣上。
+# 這裡的路緣照衛星圖描、再用 2026-02 的四個街景鏡頭交叉量過（每根柱腳離路緣約 0.4～0.7 公尺）
+_mv = {(1030.2, -685.6): [(1038.5, -688.6), (1030.5, -684.4)], (1015.4, -677.8): [(1015, -676.8), (1002, -670)], (989.3, -665.9): [(989.3, -663.8)], (980.2, -660.5): [(980.2, -659.6)],
+       (1010.1, -660.3): [(1009.5, -659.2), (1015.5, -660.5)], (1021.1, -662.8): [(1022, -660.3)], (1033.2, -658.9): [(1032, -657.3)]}
+roads = [dict(r) for r in roads]
+for r in roads:
+    q = un(r['p'])
+    if r['w'] > 7 and any(tuple(a) in _mv for a in q): r['p'] = fl([b for a in q for b in _mv.get(tuple(a), [a])])
+PAD_S = [(980.5, -666.1), (984.5, -666.5), (988.8, -667.9), (993.4, -669.9), (999.5, -672.6), (1005.3, -675.4), (1011, -678.4), (1018, -681.9), (1025, -685), (1031.3, -687.6), (1036, -690.3), (1039, -693), (1041.6, -696.3), (1045.6, -701.8), (1050.1, -706)]   # 南側路緣
+PAD_N = [(1003.6, -653), (1005, -653.7), (1009, -655.1), (1012, -656), (1016, -656.8), (1019.5, -656.9), (1024, -656.3), (1031, -654.5), (1033.2, -653.4)]                                                                                                         # 北邊那根柱子站的草地，靠路的一側
+PAD_ISLE = [(973, -648), (980, -650.9), (984, -652.5), (990.7, -655.4), (995.5, -657.7), (999.5, -659.5), (1003, -660.4), (1006, -661.3), (1009.9, -663.1), (1013.1, -664.1), (1017.3, -664.4), (1021.5, -664.1), (1025.3, -662.9), (1031.4, -660.4),
+            (1032.8, -661.8), (1033.5, -668.5), (1034, -673.7), (1035.3, -678.3), (1037.7, -683.9), (1036.2, -684.3), (1029.8, -681.2), (1021.5, -676.9), (1014, -672.8), (1008.5, -669.7), (1004, -667.2), (997.7, -663.8), (990.2, -660), (985, -657), (980, -655.1), (973, -651.9)]   # 分隔島＋貓咪公園：同一塊
+_rd = lambda q, r=.5: Polygon(q).buffer(-r).buffer(2 * r).buffer(-r)   # noqa: E731
+PAD_ADD = [PAD_S + [(1054, -702), (1046, -690), (1041.5, -681), (1040, -672), (1040, -664), (1039, -657), (1035, -652.5)] + PAD_N[::-1] + [(1000, -652), (986, -646.5), (973, -641.5), (973, -661.5)],
+           [(1000, -645), (1006, -642), (1013, -639), (1024, -641), (1023, -648), (1016.5, -651.9), (1012.5, -650.4), (1004, -646.9)]]
+PAD_NODASH = Polygon([(980, -657), (1006, -668.3), (1038, -684.8), (1042, -697), (1008, -680), (980, -668)])      # 牌坊前後的標線在 js/lm/padungan_side.js
+PAD_CUT = [_rd(PAD_ISLE), _rd(PAD_N[:-1] + [(1034.5, -652.2), (1037.5, -649.8), (1034, -648.8), (1030.5, -650.3), (1024, -650.4), (1016.5, -651.9), (1012.5, -650.3), (1004.3, -646.8), (1002.3, -648), (1002.1, -651)]), Polygon(PAD_S + [(1043, -706), (1036, -695), (1028, -691.5), (1010, -683), (998, -677), (980.5, -670)])]
 lines = [LineString(un(r['p'])) for r in roads]
 bands = unary_union([g.buffer(r['w'] / 2) for g, r in zip(lines, roads)])
 print('新增的路', len(extra), '條', round(sum(LineString(un(r['p'])).length for r in extra) / 1000, 1), '公里')
@@ -187,7 +204,7 @@ print('遠處的背景', nf)
 
 # ------------------------------------------------------------ 路面：兩包合在一起跑 build_roads.py
 near = [b for b in blocks if b['p'].distance(P) < 160]
-D2 = {**D, 'cutIsles': [fl([(1021, -658.65), (1016, -658.3), (1011.5, -657.75), (1009, -657.1), (1007.5, -656), (1007, -654.8), (1007.6, -653.6), (1009.2, -652.9), (1013, -652.75), (1016.4, -652.4), (1020, -653)])], 'roads': roads, 'simp': .12, 'hx': 2600, 'hy': 2300, 'parking': D['parking'] + [fl(g.exterior.coords[:-1]) for q in use['lot'] for g in polys(q.difference(core_box).difference(WET))],
+D2 = {**D, 'cutIsles': [fl(g.exterior.coords[:-1]) for g in PAD_CUT], 'fillRoad': [fl(q) for q in PAD_ADD], 'roads': roads, 'simp': .12, 'hx': 2600, 'hy': 2300, 'parking': D['parking'] + [fl(g.exterior.coords[:-1]) for q in use['lot'] for g in polys(q.difference(core_box).difference(WET))],
       'buildings': D['buildings'] + [{'p': fl(b['p'].exterior.coords[:-1], 2), 'k': 'x', 'lv': 1, 'id': 0} for b in near]}
 tmp = tempfile.mkdtemp(); f2 = os.path.join(tmp, 'd2.json'); json.dump(D2, open(f2, 'w')); subprocess.run([sys.executable, '-I', os.path.join(HERE, 'build_roads.py'), f2], check=True); D2 = json.load(open(f2))
 
@@ -268,6 +285,7 @@ lawn = rest.difference(unary_union([solid, city, paths, ponds, core_park, *walk]
 lawn2 = south.intersection(P.buffer(900)).difference(core_box).difference(unary_union([city, core_park])).simplify(.8); walk2 = polys(unary_union([q.buffer(.7, join_style='mitre') for q in walk]).intersection(city.union(main).buffer(.5)).difference(unary_union(isles) if isles else Polygon()).intersection(sland).simplify(.3))
 park = U['park'].union(U['wood']).intersection(unary_union([sland, nland]))
 cement += [q for q in polys(paths) if q.area > 2]
+_g = Polygon([(980.5, -666.1), *PAD_S[2:], (1043, -712), (1025, -697), (1000, -686), (980.5, -676)]).buffer(.3); cement += [q for w in walk2 for q in polys(w.intersection(_g)) if q.area > .5]; walk2 = [q for w in walk2 for q in polys(w.difference(_g)) if q.area > .5]      # 牌坊南邊的人行道是灰石磚
 def tri(gs, ang=False):
     v, idx, a = [], [], []
     for g in gs:
@@ -310,6 +328,7 @@ for ri, (r, g) in enumerate(zip(roads, lines)):
                 q = []
                 for e in (s, s + 3):
                     a, b = g.interpolate(max(0, e - .5)), g.interpolate(min(g.length, e + .5)); L = math.hypot(b.x - a.x, b.y - a.y) or 1; u = ((b.x - a.x) / L, (b.y - a.y) / L); c = g.interpolate(e); q.append((c.x + u[1] * off, c.y - u[0] * off)); last = u
+                if PAD_NODASH.contains(Point(q[0])) or PAD_NODASH.contains(Point(q[1])): s += 9; continue
                 if not pc.contains(Point(q[0])) and pd.contains(Point(q[0])) and pd.contains(Point(q[1])) and not crossed(q[0], ri, last) and not crossed(q[1], ri, last): dash += fl(q, 2)
                 s += 9
     if r['w'] >= 6.4 and pP.intersects(g):
@@ -334,6 +353,8 @@ def plant(g, per, kinds, lim=10 ** 9, gap=5.0):
 near_ = P.buffer(90).difference(core_box)
 plant(U['wood'].intersection(near_), 270, (1, 1, 2)); plant(U['park'].intersection(near_), 480, (1, 1, 2, 0)); plant(U['keep'].intersection(near_), 1100, (1, 2)); plant(lawn.difference(U['park']).intersection(near_), 1000, (1, 2, 2, 0)); plant(nland.intersection(near_).difference(unary_union([U['wood'], U['park']])), 900, (0, 0, 1, 2, 2))
 plant(P.buffer(330).difference(near_).difference(core_box).difference(WET), 3600, (1, 1, 2, 0), gap=8)
+trees += [[1021.3, -653.2, 1, .85], [1028.8, -651.6, 1, .95]] + [[x, y, k, z] for x, y, k, z in ((983, -672.5, 2, .85), (986.5, -677.5, 1, 1), (983, -682, 1, 1), (995, -688, 2, .9), (989, -689, 1, 1.1), (1005, -688.5, 1, .9), (1014, -693.5, 2, 1), (1023, -698.5, 1, 1.05), (1032, -703.5, 2, .95), (980, -696, 1, 1))]      # 牌坊兩側（衛星圖）
+lamps = [v for i in range(0, len(lamps), 3) if min(math.hypot(lamps[i] - x, lamps[i + 1] - y) for x, y in ((999.6, -674.6), (1004.1, -665.3), (1005.3, -662.7), (1009.8, -653.4))) > 3.5 for v in lamps[i:i + 3]]      # 不要貼著牌坊的柱子
 print('樹', len(trees), '路燈', len(lamps) // 3, '車道線', len(dash) // 4)
 
 # ------------------------------------------------------------ 河岸、橋、邊界
@@ -370,7 +391,7 @@ for t, p in [(t, o.N[k]) for k, t in o.NT.items()] + [(t, way_poly(k).centroid.c
     if not t.get('name') or not pP.contains(Point(p)) or inside(p, 0): continue
     if t.get('leisure') == 'park' or (z and (t.get('tourism') in ('museum', 'attraction') or t.get('amenity') in ('townhall', 'school', 'place_of_worship'))): pois.append({'n': t['name'], 'z': S2T(z), 'x': round(p[0], 1), 'y': round(p[1], 1), 'r': 120 if t.get('leisure') == 'park' else 38})
 pois = [q for i, q in enumerate(pois) if all(q['n'] != w['n'] for w in pois[:i])]
-pois.append({'n': 'Great Cat of Kuching', 'z': '大貓雕像', 'x': 1025, 'y': -673, 'r': 45})
+pois.append({'n': 'Great Cat of Kuching', 'z': '大貓雕像', 'x': 1027.7, 'y': -671.3, 'r': 45})
 
 out = {'area': fl(P.simplify(.3).exterior.coords[:-1], 2), 'surf': {'v': sv, 'i': si}, 'lot': {'v': lv, 'i': li}, 'kerbs': kh, 'lips': lh,
        'brick': tri([q for q in walk2 if q.area > 8], True), 'cement': tri(cement), 'isle': tri(green), 'green': tri(polys(lawn2)), 'park': tri(polys(park)), 'pond': tri(polys(ponds)), 'pondEdge': [fl(q.exterior.simplify(.3).coords, 1) for q in polys(ponds) if pP.intersects(q)],

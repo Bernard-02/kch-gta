@@ -96,6 +96,9 @@ roads = [dict(r) for r in roads]
 for r in roads:
     q = un(r['p'])
     if r['w'] > 7 and any(tuple(a) in _mv for a in q): r['p'] = fl([b for a in q for b in _mv.get(tuple(a), [a])])
+# 第 59 版：Jalan Ban Hock 東段兩邊停車、13.5 公尺寬
+for r in roads:
+    if r.get('n') == 'Jalan Ban Hock' and min(r['p'][::2]) > 655: r['w'] = 13.5
 # 第 58 版：Jalan Rumbia／Jalan Petanak 是四線道（衛星圖量 13 公尺）；往西那一頭中心線往南 1.5 公尺
 for r in roads:
     if r.get('n') in ('Jalan Rumbia', 'Jalan Petanak') and 7 < r['w'] < 8 and not r.get('o') and max(r['p'][::2]) < 1250:
@@ -211,6 +214,7 @@ _av = unary_union([U['pond'], core_park, *[g.buffer(6) for g in special], *[Poly
 _ms = ms_buildings.build(P, bpoly + cb, _av, WET, bands, U['shops'], lambda c: nor.contains(c), _sh, core_box)
 _in = [b for b in _ms if core_box.contains(b['p'].centroid)]; _ms = [b for b in _ms if not core_box.contains(b['p'].centroid)]
 blocks += _ms; bpoly += [b['p'] for b in _ms]
+_vd = [Point(q) for q in pad_blocks.VOID]; _ht = [Point(q[0]) for q in pad_blocks.OUTER.values() if q[0]] + [Point(q) for q in pad_blocks.EXTRA.values()]; _k = [i for i, b in enumerate(blocks) if b['far'] or not any(b['p'].contains(q) for q in _vd) or any(b['p'].contains(q) for q in _ht)]; blocks, bpoly = [blocks[i] for i in _k], [bpoly[i] for i in _k]      # 沒有的房子在鋪路以前就拿掉，不然地上會留一塊凸起來的洞
 # 老街區裡的北岸木屋（world.js 蓋的）也改成真的位置：[東, 北, 角度, 寬, 深, 顏色]
 def _hs(b):
     q = list(b['p'].minimum_rotated_rectangle.exterior.coords); c = b['p'].centroid; w, d = math.dist(q[0], q[1]), math.dist(q[1], q[2]); return [round(c.x, 1), round(c.y, 1), round(math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]), 2), round(w, 1), round(d, 1), b['c']]
@@ -432,7 +436,7 @@ D['buildings'] += NEWB; D['lotRows'] = D.get('lotRows', []) + pad_blocks.PARK_OU
 out = {'area': fl(P.simplify(.3).exterior.coords[:-1], 2), 'surf': {'v': sv, 'i': si}, 'lot': {'v': lv, 'i': li}, 'kerbs': kh, 'lips': lh,
        'brick': tri([q for q in walk2 if q.area > 8], True), 'cement': tri(cement), 'isle': tri(green), 'green': tri(polys(lawn2)), 'park': tri(polys(park)), 'pond': tri(polys(ponds)), 'pondEdge': [fl(q.exterior.simplify(.3).coords, 1) for q in polys(ponds) if pP.intersects(q)],
        'roads': [{k: r[k] for k in ('n', 'z', 'w', 'p') if k in r} for r, g in zip(roads, lines) if pZ.intersects(g) and not pcore.contains(g)],
-       'dash': dash, 'bw': D.get('bw', []) + [fl(q) for q in [pad_band(.5, 21.5, (3107, 7), (3102, 20)), pad_band(.5, 21.5, (3102, 18), (3102, 75))] + [Polygon(PAD_ISLE).buffer(1).simplify(.3).exterior.coords[:-1], LineString(PAD_S).buffer(1).simplify(.3).exterior.coords[:-1]]], 'bwi': D.get('bwi', []) + [fl(Polygon(q).buffer(1).simplify(.3).exterior.coords[:-1]) for q in PAD_MED + [PAD_ISLE, [pad_pt(3102, 10, 8.5), pad_pt(3102, 50, 8.5), pad_pt(3102, 75, 9), pad_pt(3102, 75, 13), pad_pt(3102, 50, 12), pad_pt(3102, 10, 12.3)]]], 'lamps': lamps, 'trees': trees, 'blocks': [[fl((b['p'].exterior.coords if b['p'].exterior.is_ccw else b['p'].exterior.coords[::-1])[:-1]), b['h'], b['c'], b['r'], int(b['far']), b['k'], b['f'], b['o']] for b in blocks if not b.get('x')],
+       'dash': dash, 'ybars': pad_blocks.YBARS, 'bw': D.get('bw', []) + [fl(q) for q in [pad_band(.5, 21.5, (3107, 7), (3102, 20)), pad_band(.5, 21.5, (3102, 18), (3102, 75))] + [Polygon(PAD_ISLE).buffer(1).simplify(.3).exterior.coords[:-1], LineString(PAD_S).buffer(1).simplify(.3).exterior.coords[:-1]]], 'bwi': D.get('bwi', []) + [fl(Polygon(q).buffer(1).simplify(.3).exterior.coords[:-1]) for q in PAD_MED + [PAD_ISLE, [pad_pt(3102, 10, 8.5), pad_pt(3102, 50, 8.5), pad_pt(3102, 75, 9), pad_pt(3102, 75, 13), pad_pt(3102, 50, 12), pad_pt(3102, 10, 12.3)]]], 'lamps': lamps, 'trees': trees, 'blocks': [[fl((b['p'].exterior.coords if b['p'].exterior.is_ccw else b['p'].exterior.coords[::-1])[:-1]), b['h'], b['c'], b['r'], int(b['far']), b['k'], b['f'], b['o']] for b in blocks if not b.get('x')],
        'kh': [[fl((b['p'].exterior.coords if b['p'].exterior.is_ccw else b['p'].exterior.coords[::-1])[:-1]), b['h'], b['c'], 0, 0, 1, b['f'], b['o']] for b in _in],
        'banks': banks, 'bridges': bridges, 'barrier': barrier, 'pois': pois}
 json.dump(out, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))

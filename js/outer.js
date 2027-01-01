@@ -66,6 +66,7 @@ export function buildOuter(O, TR, Batch, land) {
   };
   for (const f of O.kerbs) edge(f, true); for (const f of O.lips) edge(f, false);
   { const b = bat('marks'), D = O.dash; for (let i = 0; i < D.length; i += 4) { const dx = D[i + 2] - D[i], dy = D[i + 3] - D[i + 1], L = Math.hypot(dx, dy) || 1, ux = dx / L * 0.08, uy = dy / L * 0.08, V = (x, y, s) => [x + uy * s, MARK_Y, -(y - ux * s)]; b.quad(V(D[i], D[i + 1], 1), V(D[i + 2], D[i + 3], 1), V(D[i + 2], D[i + 3], -1), V(D[i], D[i + 1], -1), null, null, up); } }
+  { const b = bat('marks'); for (const [x0, y0, x1, y1] of O.ybars || []) { const L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L * 0.24, uy = (y1 - y0) / L * 0.24, V = (x, y, s) => [x + uy * s, MARK_Y, -(y - ux * s)]; b.quad(V(x0, y0, 1), V(x1, y1, 1), V(x1, y1, -1), V(x0, y0, -1), null, YEL, up); } }
   const lay = new Set(['hole', 'road', 'lot', 'green', 'isle', 'cem', 'pond', 'brick', 'kerb', 'kerbTop', 'lip', 'lipTop', 'marks']);
   for (const k of lay) if (B[k]) TR.drape(B[k]);
 

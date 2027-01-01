@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 58 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 59 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -568,3 +568,10 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - **路**：Jalan Rumbia／Petanak 改成四線道、13 公尺（`build_outer.py`「第 58 版」），Petanak 中間雙白線（`dbl`）。兩條水溝邊的路、店屋前面改成真的停車場（`LOTS`、`ISLES`、`_st`：a→b 是臨街線、站在外面看由左到右，寫反了車會跑到另一邊）。
 - 沒有做的：政黨辦事處的招牌（留黃色空牌）、酒吧店名、別人的海報、過年的布條；看不清楚的招牌留白。大東方後面的內巷、Peak Horizon 那棟沒有街景，照一般樣子。
 - 下一塊候選：Jalan Song Thian Cheok／Ban Hock／Deshon（x 300～900、y −900～−600）。
+
+## 第 59 版做了什麼（2027-01-02）：第二塊——Jalan Ban Hock
+- 範圍：Song Thian Cheok 路口到 Jalan Deshon、後面那條巷子、Denis' Diner 那排、Wisma Tee Soon Yew。`js/lm/blocks_data9.js`（3541～3549，3187 重做）：`U` 是一間四層店（樓上窗 strip／full／oval／arch／narrow／louver／ring），照街景由左到右排。
+- 馬路：Jalan Ban Hock 東段 13.5 公尺、兩邊停車、黃色減速線（`outer.json` 的 `ybars`，`pad_blocks.YBARS`）；店門口和巷子的停車格；分隔草帶一整排大樹＋鐵欄杆。
+- `pad_blocks.VOID` 的方塊改成**鋪路以前**就拿掉（以前拿掉房子、地上還留一塊凸起來，停車場的車會卡在上面）。
+- 沒有做的：借貸店的招牌（留白）、品牌圖案、別人的卡通；看不清楚的留白。轉角彎彎的那排（W.G. Cycle）還是通用的。
+- 下一塊候選：W.G. Cycle 那排、Jalan Deshon、Jalan Central Timur（x 560～900、y −900～−760）；Jalan Song Kheng Hai。

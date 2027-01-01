@@ -530,5 +530,5 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - **墊高的紅磚斑馬道**：`js/humps.js`（三座的範圍、高 10 公分、四邊 0.7 公尺緩坡）。畫磚的（padungan_median.js）和算高度的（world.js 的 `lvl`、`groundAt`、`rideAt`）看同一份；量過磚面只比輪子高 6 公釐。以後再加墊高的路面就加在這裡。
 - **全圖的白色方塊都變成房子**：`js/city.js`。`tools/city_kinds.py` 分 15 種（住家、北岸木屋、店屋、組屋、辦公樓、旅館、學校、商場、廠房、停車樓、棚子、清真寺、廟、小屋、排屋）、挑正面（看馬路大小、對面空多寬）、看門口放不放得下車棚。一格 = 一間一層的貼圖集（`cityTex`，顯示卡差的減半）、屋頂兩張（瓦、浪板）。店屋的騎樓走得進去。招牌只寫行業、不是真的店名。outer.json 的 blocks 現在是 [外框, 高, 色, 斜頂, 遠, 種類, 正面第幾條邊, 門口空不空]。
 - **從衛星圖描的房子**：`tools/trace_sat.py`（地圖檔沒有的才描；`EMPTY` 是真的空地，推測的住家不要放）。疊圖：`/home/claude/v49/over.py 截圖 緯度 經度 出圖`。加在補住家的後面——**不可以動到前面的亂數順序**，pad_blocks.py 是用座標找方塊的。
-- 範圍裡大約六成的住家位置是推測的（沿著路補的），不是真的。下一步（54 版以後）：一區一區換成衛星圖上的位置，地標和大馬路的店照街景蓋：Satok／Jalan Masjid（西）→ Ban Hock／Central／Tabuan（南）→ Ang Cheng Ho／MBKS（東）→ 北岸甘榜。Microsoft 的公開房屋外框（minedbuildings.z5.web.core.windows.net）沙盒連不到，要使用者開網域。
+- 範圍裡一千五百多棟，大約四分之三（都是小住家）的位置是推測的（沿著路補的），不是真的。下一步（54 版以後）：一區一區換成衛星圖上的位置，地標和大馬路的店照街景蓋：Satok／Jalan Masjid（西）→ Ban Hock／Central／Tabuan（南）→ Ang Cheng Ho／MBKS（東）→ 北岸甘榜。Microsoft 的公開房屋外框（minedbuildings.z5.web.core.windows.net）沙盒連不到，要使用者開網域。
 - `build_all.sh`：build_outer 沒跑完會停下來（管線會吃掉錯誤）。

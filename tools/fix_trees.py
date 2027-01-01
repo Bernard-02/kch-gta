@@ -8,4 +8,5 @@ for f in ('js/data/kuching.json', 'js/data/outer.json'):
     for t in D['trees']:
         for a, b in MOVE.items():
             if math.dist(t[:2], a) < .3: t[0], t[1] = b
+    if 'houses' in D: D['houses'] = [h for h in D['houses'] if math.dist(h[:2], (-154.6, 384.3)) > 1]      # 壓在路上的木屋（第 54 版）
     json.dump(D, open(f, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print('長在馬路上的樹', f, n - len(D['trees']))

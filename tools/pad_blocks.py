@@ -53,6 +53,8 @@ OUTER = {3141: ((802, -430), 3, None), 3142: ((835, -470), 3, None), 3143: ((875
          # Jalan Song Thian Cheok、Jalan Ban Hock（衛星圖量的外框；沒寫外框的照地圖檔）
          3181: ((483, -437), 4, None), 3182: ((448, -497), 4, None), 3183: ((491, -523), 4, rc((469.0, -530.6), (511.5, -535.0), 20.5)), 3184: ((508, -470), 2, None), 3185: ((530, -485), 2, None), 3186: ((531, -439), 4, None), 3187: ((477, -631), 4, rc((448.0, -638.8), (507.0, -643.6), 19.0)), 3188: ((425, -629), 4, None),
          3189: ((380, -577), 4, [(399.3, -612.0), (405.0, -545.1), (366.9, -542.0), (361.2, -608.8)]), 3190: ((387, -509), 4, [(404.0, -518.0), (406.3, -503.5), (371.0, -500.1), (369.6, -515.1)]), 3191: ((386, -530), 2, [(402.2, -541.8), (403.9, -520.8), (369.9, -517.6), (367.7, -538.0)]), 3192: ((399, -455), 6, [(416.5, -469.5), (418.3, -441.3), (391.0, -440.5), (390.4, -469.0)]), 3193: ((387, -418), 3, None), 3194: ((360, -645), 8, None)}
+# 西邊的地標（第 54 版，js/lm/blocks_data4.js）
+OUTER |= {3401: ((-978, -90), 3, None), 3402: ((-1060, -345), 4, None), 3403: ((-985, -340), 6, None), 3404: ((-1065, -515), 4, None), 3405: ((-1090, -617), 4, None), 3406: ((-1092, -680), 2, None), 3407: ((-1127, -683), 2, None), 3408: ((-1172, -683), 4, None), 3409: ((-930, -640), 2, None), 3410: ((-900, -562), 11, None), 3411: ((-1094, -385), 4, None), 3415: ((-1067, -410), 4, None), 3412: ((-1110, -413), 4, None), 3413: ((-1066, -228), 5, None), 3414: ((-1117, -778), 4, None)}
 EXTRA = {3164: (890, -215)}      # 往北的第二棟（範圍外一點的那棟粉橘拱窗樓）
 FLAT3, FLAT6, FLAT2 = [(689, -578), (736, -570), (780, -611), (691, -642), (759, -649), (680, -662), (767, -670), (710, -684), (735, -686), (676, -700), (761, -708)], [(687, -724), (750, -730), (726, -790)], [(908, -707), (884, -736), (929, -739), (947, -746), (980, -742)]
 VOID = [(946, -423), (1041, -545), (1038, -557), (671, -614)]      # 街景、衛星圖上是空地的，方塊拿掉
@@ -91,6 +93,8 @@ def outer(blocks, have):
     def hit(pt):
         for b in blocks:
             if not b.get('x') and not b['far'] and b['p'].contains(Point(pt)): return b
+        for b in blocks:      # 護欄外面、看得到的也可以
+            if not b.get('x') and b['p'].contains(Point(pt)): return b
         raise SystemExit(f'找不到方塊 {pt}')
     def add(i, lv, p, st=None, k='modern'):
         q = {'k': k, 'lv': lv, 'p': fl(p), 'id': i, 'x': 1}
@@ -105,10 +109,15 @@ def outer(blocks, have):
     n = 3200
     for L, st, lv in ((FLAT3, 'flat3', 3), (FLAT6, 'flat6', 6), (FLAT2, 'flat2', 2)):
         for pt in L: b = hit(pt); b['x'] = 1; add(n, lv, ring(b['p'].minimum_rotated_rectangle if b['p'].area > .9 * b['p'].minimum_rotated_rectangle.area else b['p']), st); n += 1
-    for pt in VOID: hit(pt)['x'] = 1
+    for pt in VOID:      # 這些點上有東西才拿掉
+        for b in blocks:
+            if not b.get('x') and b['p'].contains(Point(pt)): b['x'] = 1
     new = [Polygon(list(zip(q['p'][::2], q['p'][1::2]))) for q in out]
     for b in blocks:      # 剩下的：照大小挑樣式
         if b.get('x') or b['far'] or not ZONE.contains(b['p'].centroid): continue
+        if b.get('t') == 'ms':      # 微軟外框補的：壓到照街景蓋的就拿掉，其他的留給 js/city.js
+            if any(g.intersection(b['p']).area > .06 * b['p'].area for g in new): b['x'] = 1
+            continue
         b['x'] = 1
         if any(g.intersection(b['p']).area > .15 * b['p'].area for g in new): continue
         a = b['p'].area; lv = max(1, round((b['h'] - 1) / 3.5)); add(n, lv, ring(b['p']), 'house' if a < 230 else 'row' if a < 2600 and lv <= 3 else 'office' if lv > 3 else 'hall'); n += 1

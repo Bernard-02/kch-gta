@@ -198,54 +198,19 @@ for t, m in o.R:
             if role == 'outer' and ref in o.W and way_poly(ref) is not None: add_block(t, way_poly(ref))
 nreal = len(blocks); print('地圖檔裡的房子', nreal, '棟，範圍內', sum(not b['far'] for b in blocks))
 
-# 地圖檔沒畫房子的住宅區：沿著路兩邊補一間一間的（位置是推的，不是真的門牌）
+# 地圖檔沒畫的房子：微軟公開的房屋外框（tools/ms_buildings.py，第 54 版；以前是沿著路推測的）
 nor = prep(LN.buffer(-9)); sou = prep(south.buffer(-9))
-avoid = unary_union([bands.buffer(1.6), WET, U['green'], U['park'], U['wood'], U['keep'], U['pond'], U['lot'], core_park, core_box, P.exterior.buffer(1.2), *[g.buffer(6) for g in special], box(-560, 380, -330, 520)])
-pa = prep(avoid); bt = STRtree(bpoly + cb); allb = bpoly + cb
-grid = {}
-def free(g, m):
-    if pa.intersects(g): return False
-    if any(allb[i].distance(g) < m for i in bt.query(g.buffer(m))): return False
-    c = g.centroid; i, j = int(c.x // 25), int(c.y // 25)
-    return all(g.distance(q) > 2.2 for a in (-1, 0, 1) for b in (-1, 0, 1) for q in grid.get((i + a, j + b), ()))
-def house(x, y, ux, uy, w, d): return Polygon([(x + ux * a - uy * b, y + uy * a + ux * b) for a, b in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2))])
-def along(line, step):
-    s = step * .6
-    while s < line.length - step * .4:
-        a, b = line.interpolate(max(0, s - 2)), line.interpolate(min(line.length, s + 2)); L = math.hypot(b.x - a.x, b.y - a.y) or 1; q = line.interpolate(s); yield q.x, q.y, (b.x - a.x) / L, (b.y - a.y) / L; s += step
-nh = 0
-for r, g in sorted(zip(roads, lines), key=lambda q: {'residential': 0, 'unclassified': 1, 'tertiary': 2, 'service': 3}.get(q[0]['t'], 9)):
-    if r['t'] not in ('residential', 'unclassified', 'tertiary', 'service') or not pZ.intersects(g): continue
-    for x, y, ux, uy in along(g, 13.5):
-        for sd in (1, -1):
-            north = nor.contains(Point(x, y))
-            if r['t'] == 'service' and not north: continue
-            w, d = (random.uniform(8, 10.5), random.uniform(8.5, 11)) if north else (random.uniform(9.5, 11.6), random.uniform(11, 15))
-            off = r['w'] / 2 + (3.6 if north else 5.2) + d / 2; q = house(x - uy * off * sd, y + ux * off * sd, ux, uy, w, d)
-            if random.random() < .06 or not (nor if north else sou).contains(q) or not free(q, 5 if north else 9): continue
-            c = q.centroid; grid.setdefault((int(c.x // 25), int(c.y // 25)), []).append(q); nh += 1
-            blocks.append({'p': q, 'h': 4.0 if north and random.random() < .75 else random.choice((4.2, 6.9, 6.9)), 'c': random.randrange(6), 'r': 1, 'far': not pP.intersects(q)}); bpoly.append(q)
-print('補的住家', nh, '間')
-# 從衛星圖描的（tools/trace_sat.py）：地圖檔已經有的不重複、壓到路的往內縮
-import trace_sat as trace      # noqa: E402
-ntr = 0; _T = unary_union([g for g, _, _ in trace.houses()]); _E = unary_union(trace.empty())      # 推測的住家：壓到描的房子、站在空地上的拿掉（放在補住家之後做，亂數的順序才不會變）
-blocks = [b for b in blocks if 't' in b or not (b['p'].distance(_T) < 1.5 or b['p'].intersects(_E))]
-for g, k, h in trace.houses():
-    if any(b['p'].intersection(g).area > .25 * min(g.area, b['p'].area) for b in blocks) or any(cb[i].intersects(g) for i in ct.query(g)): continue
-    q = g.difference(bands.buffer(.9)) if g.intersects(bands) else g; q = max(polys(q), key=lambda v: v.area, default=None)
-    if q is None or q.area < .5 * g.area: continue
-    v = g if q.area > .995 * g.area else Polygon(q.exterior).simplify(.5); blocks.append({'p': v, 'h': h, 'c': ntr % 6, 'r': 1, 'far': not pP.intersects(v), 't': 'sat', 'n': '', 'k0': k}); bpoly.append(v); ntr += 1
-print('從衛星圖描的房子', ntr)
-# 更遠的背景：隨便放一些，遠遠看過去不會是空地
-far_ok = prep(P.buffer(430).difference(Z).difference(WET.buffer(14)).difference(unary_union([b for b in bpoly if b.distance(P) > 140] or [Polygon()]).buffer(8)))
-bx = P.buffer(430).bounds; nf = 0
-for i in range(5200):
-    x, y = random.uniform(bx[0], bx[2]), random.uniform(bx[1], bx[3])
-    if nf >= 620: break
-    a = random.choice((0.2, 0.2, 1.1, 1.77)); w, d = (random.uniform(22, 46), random.uniform(13, 18)) if y < 0 and random.random() < .4 else (random.uniform(9, 13), random.uniform(9, 14)); q = house(x, y, math.cos(a), math.sin(a), w, d)
-    if not far_ok.contains(q) or any(q.distance(v) < 7 for a_ in (-2, -1, 0, 1, 2) for b_ in (-2, -1, 0, 1, 2) for v in grid.get((int(x // 25) + a_, int(y // 25) + b_), ())): continue
-    grid.setdefault((int(x // 25), int(y // 25)), []).append(q); nf += 1; blocks.append({'p': q, 'h': 10.4 if w > 20 else random.choice((4.2, 6.9)), 'c': random.randrange(6), 'r': 0 if w > 20 else 1, 'far': True})
-print('遠處的背景', nf)
+import ms_buildings      # noqa: E402
+_sh = [b['p'] for b in blocks if b['t'] in ('retail', 'commercial')] + done_real
+_av = unary_union([U['pond'], core_park, *[g.buffer(6) for g in special], *[Polygon(un(q)).buffer(0) for q in []]])
+_ms = ms_buildings.build(P, bpoly + cb, _av, WET, bands, U['shops'], lambda c: nor.contains(c), _sh, core_box)
+_in = [b for b in _ms if core_box.contains(b['p'].centroid)]; _ms = [b for b in _ms if not core_box.contains(b['p'].centroid)]
+blocks += _ms; bpoly += [b['p'] for b in _ms]
+# 老街區裡的北岸木屋（world.js 蓋的）也改成真的位置：[東, 北, 角度, 寬, 深, 顏色]
+def _hs(b):
+    q = list(b['p'].minimum_rotated_rectangle.exterior.coords); c = b['p'].centroid; w, d = math.dist(q[0], q[1]), math.dist(q[1], q[2]); return [round(c.x, 1), round(c.y, 1), round(math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]), 2), round(w, 1), round(d, 1), b['c']]
+_hz = prep(unary_union([b['p'].buffer(1.6) for b in _in])); _n0 = len(D['trees']); D['trees'] = [t for t in D['trees'] if t[1] < 150 or not _hz.contains(Point(t[:2]))]; print('木屋位置上的樹拿掉', _n0 - len(D['trees']))
+print('老街區北岸的木屋', len(D['houses']), '→', len(_in)); D['houses'] = [_hs(b) for b in _in if b['p'].area > 30]
 
 # ------------------------------------------------------------ 路面：兩包合在一起跑 build_roads.py
 near = [b for b in blocks if b['p'].distance(P) < 160]

@@ -24,7 +24,9 @@ def classify(blocks, roads, lines, shops, keep, north, bands):
         b['f'] = best[1] if best else 0; main = bool(best) and best[3] in big and best[2] < 26
         q = g.minimum_rotated_rectangle; C = list(q.exterior.coords); e0, e1 = sorted((math.dist(C[0], C[1]), math.dist(C[1], C[2]))) if q.geom_type == 'Polygon' else (1, 1)
         a, t, nm, H = g.area, b.get('t', ''), b.get('n', ''), b['h']; lo = nm.lower()
-        if 'k0' in b: k = b['k0']
+        if 'k0' in b:
+            k = b['k0']
+            if k in (0, 14) and bool(best) and best[3] in big and best[2] < 15 and a > 200 and not north(c): k = 2; b['h'] = max(b['h'], 7.4)      # 緊貼大馬路的：一樓是店
         elif t == 'roof': k = 10
         elif t == 'mosque' or 'masjid' in lo or 'surau' in lo: k = 11
         elif t in ('cathedral', 'church', 'temple') or 'temple' in lo or 'cathedral' in lo or 'church' in lo: k = 12

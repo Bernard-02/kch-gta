@@ -1,0 +1,4 @@
+ms_buildings.json.gz: building outlines cut out of Microsoft GlobalMLBuildingFootprints (release 2026-02-03, quadkey 132233302),
+https://github.com/microsoft/GlobalMLBuildingFootprints - licensed by Microsoft under the
+Community Data License Agreement - Permissive - Version 2.0: https://cdla.dev/permissive-2-0/
+Coordinates were converted to local metres and rounded to 0.1 m.

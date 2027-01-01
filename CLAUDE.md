@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 53 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 54 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -532,3 +532,11 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - **從衛星圖描的房子**：`tools/trace_sat.py`（地圖檔沒有的才描；`EMPTY` 是真的空地，推測的住家不要放）。疊圖：`/home/claude/v49/over.py 截圖 緯度 經度 出圖`。加在補住家的後面——**不可以動到前面的亂數順序**，pad_blocks.py 是用座標找方塊的。
 - 範圍裡一千五百多棟，大約四分之三（都是小住家）的位置是推測的（沿著路補的），不是真的。下一步（54 版以後）：一區一區換成衛星圖上的位置，地標和大馬路的店照街景蓋：Satok／Jalan Masjid（西）→ Ban Hock／Central／Tabuan（南）→ Ang Cheng Ho／MBKS（東）→ 北岸甘榜。Microsoft 的公開房屋外框（minedbuildings.z5.web.core.windows.net）沙盒連不到，要使用者開網域。
 - `build_all.sh`：build_outer 沒跑完會停下來（管線會吃掉錯誤）。
+
+## 第 54 版做了什麼（2027-01-01）
+- 使用者：「好，繼續吧」，並且把 minedbuildings.z5.web.core.windows.net 加進允許的網域。
+- **推測的住家全部換成真的外框**：`tools/ms_buildings.py` ＋ `tools/data/ms_buildings.json.gz`（微軟 GlobalMLBuildingFootprints，CDLA Permissive 2.0）。跟 OSM 對過，差 1 公尺左右。範圍內補 1900 多棟（OSM 已經有的不重複、壓到馬路的內縮）、外圍 450 公尺 3000 棟當背景；老街區北岸的木屋 168 → 430 多棟（kuching.json 的 houses）。不方正的拆成幾個長方形才畫得出斜屋頂。沒有樓高，樓層照大小和地段推。`trace_sat.py`（手描）拿掉了。
+- **西邊地標**：`js/lm/blocks_data4.js`（3401～3415）：市區清真寺、Hikmah Exchange、Majma' Mall、伊斯蘭法院（兩棟＋大門）、國家銀行、RTM、Wisma Mornie、Dormani Hotel、Rumah Dayak。圓頂用檔案裡的 `lathe`／`onion`、尖拱窗 `archWin`。Hikmah 後面兩棟高樓的位置和高度是從街景方位推的。
+- 緊貼大馬路的排屋改成店屋（city_kinds.py）。
+- 新檢查：房子有沒有壓到馬路、車有沒有停在房子裡（這一版都是 0）。
+- 接下來：55 南邊（Ban Hock、Central、Tabuan）、56 東邊（Ang Cheng Ho、MBKS）、57 北岸的地標和大馬路店面。位置已經全部是真的，剩外觀。

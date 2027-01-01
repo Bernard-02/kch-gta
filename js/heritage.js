@@ -96,6 +96,10 @@ import bazaarW2 from './lm/bazaar_w2.js';
 import bazaarE1 from './lm/bazaar_e1.js';
 import bazaarE2 from './lm/bazaar_e2.js';
 import bazaarW1 from './lm/bazaar_w1.js';
+import padN1 from './lm/padungan_n1.js';
+import padN2 from './lm/padungan_n2.js';
+import padS1 from './lm/padungan_s1.js';
+import padS2 from './lm/padungan_s2.js';
 import bazaarMedian from './lm/bazaar_median.js';
 import tarStreet from './lm/tar_street.js';
 import courtYard from './lm/court_yard.js';
@@ -133,6 +137,10 @@ export const LANDMARKS = {
   '#3031': { build: bazaarW2, face: { to: [-285, -45], exact: true } },               // 第二排（2-01～2-19，Bishopgate 到 China Street）
   '#3032': { build: bazaarE1, face: { to: [-205, -95], exact: true } },               // 第三排西半（3-01～3-20）
   '#3033': { build: bazaarE2, face: { to: [-140, -130], exact: true } },               // 第三排東半（3-21～3-32，到 Wayang 街口）
+  '#3101': { build: padN1, face: { to: [957.3, -663.6], exact: true } },             // 浮羅岸靠牌坊那一段（第 49 版）：北側 Kosmec～天利
+  '#3102': { build: padN2, face: { to: [911.2, -638.5], exact: true } },             // 北側 Lavender～Lima Sekawan
+  '#3103': { build: padS1, face: { to: [968.3, -625.8], exact: true } },             // 南側街角茶室～白牆灰邊那間
+  '#3104': { build: padS2, face: { to: [930.0, -604.8], exact: true } },             // 南側 Saloon Supplies～慶福汽車零件
   '#90738': { build: opengGrey, face: { to: [-459.7, -13.9], exact: true } },       // 白樓南邊隔一條空巷的灰樓（以前是銀行）：凹進去的花崗石板子、直鰭片
   // 第 29 版：Tunku Abdul Rahman／Abell 路口到貓柱（使用者 2026-12-28：「這些店屋在游戲裏都不正確」）
   '#13545': { build: cimbRow, face: { to: [602, -300] } },          // CIMB 那一排：路口東北角的停車場後面

@@ -1141,7 +1141,7 @@ const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length -
   const shops = createShophouses(world, { isParty, inPoly, realBy });
   if (job.near) { const all = shops.fine.get; shops.fine.get = function (x, z, n) { return inReach(x, -z, -20) ? all.call(this, x, z, n) : NO_BATCH; }; }   // 只在近處畫的小零件：遠的先不做
   const BIG = (() => { try { const g = new OffscreenCanvas(1, 1).getContext('webgl2'), m = g.getParameter(g.MAX_TEXTURE_SIZE); g.getExtension('WEBGL_lose_context')?.loseContext(); return m >= 8192; } catch { return false; } })();   // 招牌的大圖：顯示卡放得下就高一點（第 52 版），放不下的舊手機每塊牌子縮一成
-  const lmk = createLandmarks(world, live ? { core: NO_CHUNK, fine: NO_CHUNK } : { core: shops.core, fine: shops.fine, atlasH: job.near ? 2560 : BIG ? 5120 : 4096, atlasK: job.near || BIG ? 1 : 0.9 }); // 照真實外觀蓋的地標（js/heritage.js）
+  const lmk = createLandmarks(world, live ? { core: NO_CHUNK, fine: NO_CHUNK } : { core: shops.core, fine: shops.fine, atlasH: job.near ? 2560 : BIG ? 5632 : 4096, atlasK: job.near || BIG ? 1 : 0.84 }); // 照真實外觀蓋的地標（js/heritage.js）
   const ALWAYS = new Set(['dun', 'ibu-pertiwi', 'dun-front']);   // 河對面的州議會、大旗桿：一開始就看得到，不管多遠都先蓋真的
   const prop = lmk.prop; lmk.prop = (k, x, y, o) => (live ? STEP_ON.has(k) : ALWAYS.has(k) || inReach(x, y)) && prop(k, x, y, o);
   const props = () => {

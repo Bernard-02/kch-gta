@@ -10,10 +10,10 @@ const u1 = (o) => ({ n: 1, ...o });
 export const slab = (E, cx, cy, hd, w, d, y0, y1, col, k = 1.3) => { const a = (180 - hd) * Math.PI / 180, G = box(E, E.W, cx, cy, w, d, a, y0, y1, paint(col, k)), f = (tx, tz, nx, nz) => new E.Frame(cx, -cy, tx, tz, nx, nz); return [[G, w / 2, d / 2], [f(-G.nx, -G.nz, G.tx, G.tz), d / 2, w / 2], [f(-G.tx, -G.tz, -G.nx, -G.nz), w / 2, d / 2], [f(G.nx, G.nz, -G.tx, -G.tz), d / 2, w / 2]]; };
 // 一面上一格一格的窗：a～b 分 n 格，每格窗寬的比例 r，y0 起每 fh 一層到 y1，窗高 h
 export const grid = (E, F, z, a, b, n, y0, y1, fh, h, { r = 0.7, gl = '#3a464c', fr = null, sill = null, sh = 0 } = {}) => { const u = (b - a) / n; let j = 0; for (let y = y0; y + h <= y1 + 0.01; y += fh, j++) for (let i = 0; i < n; i++) { const c = a + u * (i + 0.5) + (sh ? (j % 2 ? sh : -sh) : 0), m = u * r / 2; if (fr) E.panel(E.nq, F, c - m - 0.07, c + m + 0.07, y - 0.07, y + h + 0.07, z + 0.02, null, C(fr)); E.panel(E.GL, F, c - m, c + m, y, y + h, z + 0.035, null, C(gl), 0.85 + 0.3 * E.rnd()); if (sill) F.box(E.nw, c - m - 0.15, c + m + 0.15, y - 0.25, y - 0.05, z, z + 0.25, paint(sill, 1.25), 'ftd', 0); } };
-const bar = (E, F, z, a, b, y0, y1, d, c, m = E.W, f = 'flrtd') => F.box(m, a, b, y0, y1, z, z + d, typeof c === 'string' ? paint(c, 1.28) : c, f, 0);
+export const bar = (E, F, z, a, b, y0, y1, d, c, m = E.W, f = 'flrtd') => F.box(m, a, b, y0, y1, z, z + d, typeof c === 'string' ? paint(c, 1.28) : c, f, 0);
 // 往前凸的小山牆：牆是三角形，後面接一小段屋頂
-const gablet = (E, F, x, w, y0, h, z, back, col, roof) => { const p = (u, y, v) => F.p(x + u, y, v), c = paint(col, 1.3), r = C(roof), m = w / 2, o = 0.45; E.fan(E.W, [p(-m, y0, z), p(m, y0, z), p(0, y0 + h, z)], c, 1); E.fan(E.K('tile'), [p(-m - o, y0 - o * h / m, z + 0.35), p(0, y0 + h + 0.12, z + 0.35), p(0, y0 + h + 0.12, z - back), p(-m - o, y0 - o * h / m, z - back)].reverse(), r, 0.9); E.fan(E.K('tile'), [p(m + o, y0 - o * h / m, z + 0.35), p(0, y0 + h + 0.12, z + 0.35), p(0, y0 + h + 0.12, z - back), p(m + o, y0 - o * h / m, z - back)], r, 1.05); };
-const spire = (E, x, y, r, y0, h, col, n = 4) => lathe(E.W, E, x, y, [[r, y0], [r * 0.5, y0 + h * 0.5], [0, y0 + h]], paint(col, 1.3), n);
+export const gablet = (E, F, x, w, y0, h, z, back, col, roof) => { const p = (u, y, v) => F.p(x + u, y, v), c = paint(col, 1.3), r = C(roof), m = w / 2, o = 0.45; E.fan(E.W, [p(-m, y0, z), p(m, y0, z), p(0, y0 + h, z)], c, 1); E.fan(E.K('tile'), [p(-m - o, y0 - o * h / m, z + 0.35), p(0, y0 + h + 0.12, z + 0.35), p(0, y0 + h + 0.12, z - back), p(-m - o, y0 - o * h / m, z - back)].reverse(), r, 0.9); E.fan(E.K('tile'), [p(m + o, y0 - o * h / m, z + 0.35), p(0, y0 + h + 0.12, z + 0.35), p(0, y0 + h + 0.12, z - back), p(m + o, y0 - o * h / m, z - back)], r, 1.05); };
+export const spire = (E, x, y, r, y0, h, col, n = 4) => lathe(E.W, E, x, y, [[r, y0], [r * 0.5, y0 + h * 0.5], [0, y0 + h]], paint(col, 1.3), n);
 
 // ---- 大洲酒店 Hotel Grand Continental：轉角一束深紫色直條、淡藍白磚牆一格一格交錯的窗；後面矮一點的辦公大樓
 const gcExtra = (E) => { const A = slab(E, 440, -778.5, 299, 22, 30, 9, 55, '#e9edf4'), [fw, , , ln] = A;
@@ -76,7 +76,7 @@ const simExtra = (E) => { for (const [x, y, h] of [[527, -1157, 62], [537, -1182
 // ---- 新古典風的白色公寓
 const condoExtra = (E) => { for (const e of E.E) { const F = e.G; for (const [y, d, h] of [[5.2, 0.7, 0.5], [8.6, 0.5, 0.35], [36, 0.6, 0.45], [41.2, 1.1, 0.8]]) F.box(E.W, -d, e.l + d, y, y + h, 0, d, paint('#f6f5ef', 1.3), 'flrtd', 0); for (const x of [0.5, e.l - 0.5]) F.box(E.W, x - 0.5, x + 0.5, 0, 41.6, 0, 0.35, paint('#f4f3ec', 1.3), 'flr', 0); if (e.l > 40) E.panel(E.Q, F, e.l / 2 - 0.9, e.l / 2 + 0.9, 9.4, 40.5, 0.04, null, C('#3f4448')); } box(E, E.W, 236, -1035, 20, 12, 0.38, 41, 45.5, paint('#efeee7', 1.3)); };
 
-const BL = { win: 'pair', ww: 1.2, np: 2, g: 'plain', ac: 8, old: 0.7 };
+export const BL = { win: 'pair', ww: 1.2, np: 2, g: 'plain', ac: 8, old: 0.7 };
 export const BLOCKS5 = {
   3421: { H: 9.4, lv: 1, gh: 5, fh: 4.0, col: '#eceef2', top: '#a9abae', win: 'strip', np: 4, bay: 6, mg: 0.5, gl: '#2f363c', g: 'plain', px: 24, sides: [[30, { win: 'strip', np: 6, mg: 0.2, gl: '#23282c', g: 'glass', more: (T, w) => { if (w > 20) T.sign(5, 19, 8.0, 9.1, '#eceef2', [t('www.hotelgrand.com.my', 0.5, 0.5, 0.78, '#a8873e', { f: 'wide', it: 1 })], 0.12); } }]], tol: 30, extra: gcExtra },
   3422: { H: 24.6, lv: 0, gh: 4, col: '#4a5056', top: '#5a5f63', win: 'none', g: 'plain', lip: 0, extra: sheetExtra },

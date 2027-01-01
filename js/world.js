@@ -1,5 +1,6 @@
 // 古晉老城區：由 OpenStreetMap 的真實資料（data/kuching.json）生成街道、建築、砂拉越河。
 // 資料座標是 (東, 北)，遊戲世界是 x = 東、z = -北、y = 高度。
+import { humpAt } from './humps.js';
 import { buildTrees, loadTrees, TRUNK } from './trees.js';
 import { json, fonts, step } from './asset.js';
 import { clamp, seeded, mat, canvasTexture, mergeColored } from './util.js';
@@ -737,7 +738,7 @@ export async function createWorld(scene, job) {
     world.onRoad = inSurf;                                  // 在不在馬路的柏油上（不含停車場）
     world.sunk = (x, z) => inSurf(x, z) || inLot(x, z);     // 在不在車走的地面上（比人行道低一階）
     world.flatLvl = (x, z) => (world.sunk(x, z) ? RY : 0);  // 相對於人行道那一層的高度（0 或 RY）：畫圖層用的幾何用這個，地勢由 TR.drape 加上去
-    world.lvl = (x, z) => TR.h(x, z) + (world.sunk(x, z) ? RY : 0); // 這一點的地面實際高度（不算騎樓、橋、地標的平台）：擺東西用這個
+    world.lvl = (x, z) => TR.h(x, z) + (world.sunk(x, z) ? RY + humpAt(x, z) : 0); // 這一點的地面實際高度（不算騎樓、橋、地標的平台）：擺東西用這個
 
     // 離最近車道邊緣的距離（負的代表在路面上）；skipRoad 可以排除自己那條路
     world.roadDist = (x, z, skipRoad = -1, lanes = false) => { // lanes = true：只看車道本身，不管路邊多鋪出去的柏油（路邊的斜停車格）
@@ -1422,7 +1423,7 @@ shopRoofs(b, poly, H, inner, parapet);
   // steps = true：樓梯回傳一階一階的高度（給腳掌踩）；平常樓梯是一道斜坡
   world.groundAt = (x, z, y = 0, steps = false) => {
     const af = world.arcadeY(x, z); // 騎樓、門廊的地板（那一間自己的高度）
-    let h = af !== undefined && y < af + 1.26 ? af : TR.h(x, z) + (world.sunk(x, z) ? RY : 0); // 車走的地面（馬路、停車場）比人行道低一階
+    let h = af !== undefined && y < af + 1.26 ? af : TR.h(x, z) + (world.sunk(x, z) ? RY + humpAt(x, z) : 0); // 車走的地面（馬路、停車場）比人行道低一階
     const bh = bridge.ground(x, z, y, steps); // 達魯哈納橋：橋面、觀景台、南岸的平台和樓梯
     if (bh > h) h = bh;
     const low = river.lowAt(x, z); if (low !== undefined) h = low; // 浮動碼頭、舷梯比岸低
@@ -1433,10 +1434,10 @@ shopRoofs(b, poly, H, inner, parapet);
   // 給車子用的地面高度：馬路邊那一階（路緣石、水泥邊）當成 45 公分長的小斜坡，車身才不會在輪子壓上去的那一格瞬間跳 15 公分
   const RAMP = 0.45;
   world.rideAt = (x, z, y = 0) => {
-    const h = world.groundAt(x, z, y), g = TR.h(x, z);
-    if (Math.abs(h - g - RY) > 1e-4) return h; // 不在車走的地面上（或是在別的東西上面）
+    const h = world.groundAt(x, z, y), g = TR.h(x, z), b = RY + humpAt(x, z); // b：柏油（或墊高的磚路）比人行道低多少
+    if (Math.abs(h - g - b) > 1e-4) return h; // 不在車走的地面上（或是在別的東西上面）
     const t = world.edgeDist(x, z, RAMP) / RAMP;
-    return g + RY * t * t * (3 - 2 * t);
+    return g + b * t * t * (3 - 2 * t);
   };
 
   const R = { x: 0, z: 0, nx: 0, nz: 0, hit: false, other: null };
@@ -1951,7 +1952,7 @@ shopRoofs(b, poly, H, inner, parapet);
   await carsReady; job.early?.(D.spawns);   // 主角旁邊的車先做好，等工人的時候著色器就可以先編
   const samples = () => { const g = new THREE.Group(), M = once('carM', () => carMaterials()), q = once('car-hatch-2', () => parkedCarGeometry('hatch', 2)); q.rest.setAttribute('aPlate', new THREE.InstancedBufferAttribute(new Float32Array(1), 1)); for (const k of ['paint', 'rest', 'glass']) if (q[k]) { const m = new THREE.InstancedMesh(q[k], M[k], 1); if (k === 'paint') m.setColorAt(0, new THREE.Color(1, 1, 1)); m.castShadow = true; g.add(m); } return g; };   // 停著的車的樣品：只拿來先編著色器
   // 擴充的地區：工人蓋好以後交給 js/outer.js 收，這裡給它零件
-  const outer = {
+  const outer = { big: BIG,
     scene, mats, groundState, addSeg, addCircle, ...world.grow,
     async trees(T) { const had = world.trees, list = []; for (let i = 0; i < T.length; i += 4) list.push([T[i], T[i + 1], T[i + 2], T[i + 3]]); world.outerTrees = await buildTrees(scene, world, list, { hash, addCircle, paved: () => false, ready: treesReady }); world.trees = had; },
     lamps(L) { const n = L.length / 3, im = new THREE.InstancedMesh(lampGeometry(), lampMat(), n), o = new THREE.Object3D(), list = []; im.castShadow = true; im.count = 0; for (let i = 0; i < n; i++) { const x = L[i * 3], z = -L[i * 3 + 1]; o.position.set(x, world.lvl(x, z), z); o.rotation.set(0, L[i * 3 + 2], 0); o.updateMatrix(); list.push([x, z, o.matrix.clone()]); } scene.add(im); world.nearInst(im, list, 300); },

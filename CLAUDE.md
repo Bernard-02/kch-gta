@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 52 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 53 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -523,3 +523,12 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - **招牌圖集**：顯示卡吃得下 8192 的給 5120 列，不行的 4096 列、字縮成 0.9 倍（`atlasH`、`atlasK`）。現在用到約 4750 列。空白的招牌不再佔圖集。
 - 檢查工具（`/home/claude/v49/`）：`audit.py`（車有沒有壓路緣、柏油上有沒有東西）、`trees.py`（樹有沒有長在柏油上）、`shot.sh`／`cmp.py`（同一個街景鏡頭左右對照）、`st.sh`（自己給座標拍）、`use.py`（圖集用量）。
 - 沒有做的：酒吧和賣酒的店名、看不清楚的中文招牌（留白）、品牌的商標圖案、別人的海報。後面小路看不到街景的幾排是照衛星圖的外框和附近的樣式挑的。
+
+## 第 53 版做了什麼（2027-01-01）
+- 使用者：「香港面粥家前面的石柱沒有對齊路…車子並沒有照著這個凸起去調整，會讓輪子穿模」「分好幾次調整，目標是把整個地圖大致先有建築，這可能要好幾次版本堆疊…下一步就是細修騎樓、馬路等…之後再調整遊戲的規則」。**順序：先把全圖的房子補齊（分幾版）→ 細修騎樓、馬路 → 遊戲規則。**
+- 柱子：街景只有一排四根，站在分隔島正中線（以前多了一排在南邊車道中間）。
+- **墊高的紅磚斑馬道**：`js/humps.js`（三座的範圍、高 10 公分、四邊 0.7 公尺緩坡）。畫磚的（padungan_median.js）和算高度的（world.js 的 `lvl`、`groundAt`、`rideAt`）看同一份；量過磚面只比輪子高 6 公釐。以後再加墊高的路面就加在這裡。
+- **全圖的白色方塊都變成房子**：`js/city.js`。`tools/city_kinds.py` 分 15 種（住家、北岸木屋、店屋、組屋、辦公樓、旅館、學校、商場、廠房、停車樓、棚子、清真寺、廟、小屋、排屋）、挑正面（看馬路大小、對面空多寬）、看門口放不放得下車棚。一格 = 一間一層的貼圖集（`cityTex`，顯示卡差的減半）、屋頂兩張（瓦、浪板）。店屋的騎樓走得進去。招牌只寫行業、不是真的店名。outer.json 的 blocks 現在是 [外框, 高, 色, 斜頂, 遠, 種類, 正面第幾條邊, 門口空不空]。
+- **從衛星圖描的房子**：`tools/trace_sat.py`（地圖檔沒有的才描；`EMPTY` 是真的空地，推測的住家不要放）。疊圖：`/home/claude/v49/over.py 截圖 緯度 經度 出圖`。加在補住家的後面——**不可以動到前面的亂數順序**，pad_blocks.py 是用座標找方塊的。
+- 範圍裡大約六成的住家位置是推測的（沿著路補的），不是真的。下一步（54 版以後）：一區一區換成衛星圖上的位置，地標和大馬路的店照街景蓋：Satok／Jalan Masjid（西）→ Ban Hock／Central／Tabuan（南）→ Ang Cheng Ho／MBKS（東）→ 北岸甘榜。Microsoft 的公開房屋外框（minedbuildings.z5.web.core.windows.net）沙盒連不到，要使用者開網域。
+- `build_all.sh`：build_outer 沒跑完會停下來（管線會吃掉錯誤）。

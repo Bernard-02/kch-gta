@@ -6,6 +6,7 @@
 import { cutPieces } from './cull.js';
 import { readPieces } from './pack.js';
 import { canvasTexture } from './util.js';
+import { cityTex, drawCity, roofTex } from './city.js';
 import * as MT from './materials.js';
 const THREE = window.THREE;
 const un = (f) => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; };
@@ -68,25 +69,8 @@ export function buildOuter(O, TR, Batch, land) {
   const lay = new Set(['hole', 'road', 'lot', 'green', 'isle', 'cem', 'pond', 'brick', 'kerb', 'kerbTop', 'lip', 'lipTop', 'marks']);
   for (const k of lay) if (B[k]) TR.drape(B[k]);
 
-  // 方塊房子：外框 → 牆（一層樓一格淺淺的線）＋屋頂。坡上：牆腳往下伸到最低的地方
-  const WALL = ['#ece7dc', '#e3ddd0', '#e9e4dd', '#dcd9d1', '#efe9db', '#e2dfd8'].map(col), ROOF = ['#c9c4b8', '#bfbab0', '#c2a896', '#b9b6ae', '#c6b09c', '#b7bbb8'].map(col), box = bat('block'), roof = bat('blockTop'), blocks = [];
-  for (const [f, H, c, slope, far] of O.blocks) {
-    const P = un(f), n = P.length; if (n < 3) continue;
-    let lo = 0, hi = 0; if (!far || TR.top) { [lo, hi] = TR.minMax(P, 6); if (hi < 0.03) lo = hi = 0; }
-    const y1 = hi + H, y0 = lo - 0.3; let s = 0;
-    for (let i = 0; i < n; i++) {
-      const a = P[i], b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) continue;
-      box.quad([a[0], y0, -a[1]], [b[0], y0, -b[1]], [b[0], y1, -b[1]], [a[0], y1, -a[1]], [s / 3.4, (y0 - hi) / 3.4, (s + L) / 3.4, H / 3.4], WALL[c]); s += L;
-      if (!far) wall(a, b, true);
-    }
-    if (slope && n === 4) { // 斜屋頂：屋脊沿著長邊、四面斜
-      const d = (i) => Math.hypot(P[(i + 1) % 4][0] - P[i][0], P[(i + 1) % 4][1] - P[i][1]), k = d(0) >= d(1) ? 0 : 1, Q = [0, 1, 2, 3].map((i) => P[(i + k) % 4]), cx = (Q[0][0] + Q[1][0] + Q[2][0] + Q[3][0]) / 4, cy = (Q[0][1] + Q[1][1] + Q[2][1] + Q[3][1]) / 4;
-      const E = Q.map((q) => { const l = Math.hypot(q[0] - cx, q[1] - cy) || 1; return [q[0] + (q[0] - cx) / l * 0.7, y1 - 0.12, -(q[1] + (q[1] - cy) / l * 0.7)]; }), lx = Q[1][0] - Q[0][0], ly = Q[1][1] - Q[0][1], LL = Math.hypot(lx, ly) || 1, W2 = Math.hypot(Q[2][0] - Q[1][0], Q[2][1] - Q[1][1]) / 2, h = Math.max(0.4, LL / 2 - W2 * 0.85), yr = y1 + Math.min(2.2, W2 * 0.42);
-      const r0 = [cx - lx / LL * h, yr, -(cy - ly / LL * h)], r1 = [cx + lx / LL * h, yr, -(cy + ly / LL * h)];
-      roof.quad(E[0], E[1], r1, r0, null, ROOF[c]); roof.quad(E[2], E[3], r0, r1, null, ROOF[c]); roof.tri(E[1], E[2], r1, ROOF[c]); roof.tri(E[3], E[0], r0, ROOF[c]);
-    } else roof.flat(P, y1, 4, ROOF[c]);
-    if (!far && H > 3.5) blocks.push(P.length, y1 - 0.8, ...f);
-  }
+  // 房子（js/city.js）：還沒照街景做的都在這裡
+  const blocks = []; drawCity(O, TR, bat, wall, circles, blocks);
 
   // 河岸的矮牆（陸地在左手邊）
   { const b = bat('stone'), stone = col('#bdb6a6'), dark = col('#8f897c');
@@ -157,8 +141,6 @@ function drawMap(O, land) {
 export function outerBuffers(pk) { const o = [pk.segs, pk.circles, pk.blocks, pk.kerbs, pk.lips, pk.surf.v, pk.surf.i, pk.lot.v, pk.lot.i, pk.trees, pk.lamps].map((a) => a.buffer); for (const q of pk.mesh) { for (const k in q.a) o.push(q.a[k].buffer); o.push(q.x.buffer, q.it.buffer); } return o; }
 
 // ============================================================ 畫面這邊
-// 方塊牆的貼圖：一格 3.4 公尺見方，一層樓一條線、一點點窗戶的影子，看得出有幾層樓高就好
-const blockTexture = () => { const t = canvasTexture(128, 128, (g, w, h) => { g.fillStyle = '#fbfaf7'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(70,66,58,0.065)'; g.fillRect(w * 0.2, h * 0.24, w * 0.6, h * 0.4); g.fillStyle = 'rgba(60,56,48,0.17)'; g.fillRect(0, h - 5, w, 5); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 // 護欄的貼圖：左半紅板＋土黃座、右半白板＋深灰座（v：0~0.45 水泥座、0.45~1 塑膠板）
 const jerseyTexture = () => { const t = canvasTexture(1024, 1024, (g, W, H) => {
   const Y = (v) => H * (1 - v), rnd = (n) => { const s = Math.sin(n * 91.7) * 43758.5; return s - Math.floor(s); };
@@ -179,13 +161,13 @@ const jerseyTexture = () => { const t = canvasTexture(1024, 1024, (g, W, H) => {
   }); }); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 export async function openOuter(world, K, pk, pause) {
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, ...o }), own = {
-    block: MT.weather(std({ map: blockTexture() }), 'wall', 0.35), blockTop: MT.weather(std({}), 'wall', 0.4), stone: std({ side: THREE.DoubleSide }), jersey: std({ map: jerseyTexture(), roughness: 0.7, side: THREE.DoubleSide }),
+    city: MT.weather(std({ map: cityTex(!K.big) }), 'wall', 0.45), cityTile: MT.weather(std({ map: roofTex('tile') }), 'wall', 0.5), cityZinc: MT.weather(std({ map: roofTex('zinc'), roughness: 0.6 }), 'wall', 0.5), blockTop: MT.weather(std({}), 'wall', 0.4), stone: std({ side: THREE.DoubleSide }), jersey: std({ map: jerseyTexture(), roughness: 0.7, side: THREE.DoubleSide }),
     marks: K.groundState(MT.weather(std({ color: 0xf2f0e8, side: THREE.DoubleSide }), 'paint'), 4, true), pond: K.groundState(new THREE.MeshStandardMaterial({ color: 0x6d8a86, roughness: 0.12, metalness: 0.55, normalMap: world.ripple }), 1.6),
   };
   const group = new THREE.Group(), list = []; group.name = 'outer'; group.matrixAutoUpdate = false;
   for (const q of pk.mesh) {
     const m0 = K.mats[q.m] || own[q.m], g = new THREE.BufferGeometry(); for (const k in q.a) g.setAttribute(k, new THREE.BufferAttribute(q.a[k], k === 'uv' ? 2 : 3));
-    const m = new THREE.Mesh(g, m0); m.receiveShadow = q.m !== 'hole'; m.castShadow = ['block', 'blockTop', 'jersey'].includes(q.m); m.name = 'outer-' + q.m; if (m0.userData.order !== undefined) m.renderOrder = -9 + m0.userData.order;
+    const m = new THREE.Mesh(g, m0); m.receiveShadow = q.m !== 'hole'; m.castShadow = ['city', 'cityTile', 'cityZinc', 'blockTop', 'jersey'].includes(q.m); m.name = 'outer-' + q.m; if (m0.userData.order !== undefined) m.renderOrder = -9 + m0.userData.order;
     const S = world.cull.ready(m, { index: q.x, items: readPieces(q.it) }, { parent: group }); world.cull.open(S); list.push(S); group.add(m); await pause();
   }
   await K.link(group, pause); for (const S of list) await K.warm(S);                    // 著色器、形狀先送上顯示卡

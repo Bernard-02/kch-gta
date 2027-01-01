@@ -11,6 +11,7 @@ python3 -I tools/build_marks.py $K | tail -1
 python3 -I tools/build_decks.py $K | tail -1
 python3 -I tools/build_paving.py $K | tail -1
 python3 tools/build_outer.py "$2" "$1" $K js/data/outer.json | grep -v '^$' | cut -c1-400
+python3 -c "import json; assert 'clipped' in json.load(open('$K')), 'build_outer.py 沒有跑完'"      # 上面那一步有管線，出錯不會自己停
 python3 -I tools/build_shops.py "$2" $K js/data/shops.json | tail -5
 python3 -I tools/build_terrain.py $K
 python3 -I tools/fix_trees.py

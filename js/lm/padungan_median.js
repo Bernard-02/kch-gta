@@ -3,6 +3,7 @@
 // 位置：2026-02 街景十二個鏡頭投影到地面、跟衛星圖對過。Z(排, s, t)：沿著北側店面走 s 公尺（往東）、往馬路 t 公尺；分隔島是 t 8.7～11.5。
 // 過年的布置（燈籠、紅布條、黃色彎燈、棚子、貓臉燈飾）不做。
 import { canvasTexture, mat } from '../util.js';
+import { HUMPS, humpST } from '../humps.js';
 import { plants } from './padungan_garden.js';
 const THREE = window.THREE;
 const ROW = { N5: [751.7, -445.75, 778.8, -485.35], N6: [782.2, -490.9, 815.6, -526.1], N4: [820.9, -530.5, 859.1, -562.0], N3: [863.5, -565.57, 902.4, -595.98], N2: [907.6, -600.9, 946.5, -625.1], N1: [953.3, -627.6, 989.2, -646.5] };
@@ -13,7 +14,6 @@ const ANG = (r) => { if (Array.isArray(r)) return r[2]; const [x0, y0, x1, y1] =
 ROW.X = [621.6, -380.6, 630.9, -381.95];            // 路口的紅磚斑馬道：沿北側車道的內緣量
 ROW.WN = [657, -381.5, 687, -386.3]; ROW.WS = [630.2, -394.7, 665.6, -399.8];
 const LW = [[728.6, -429.6, -0.97], [705.2, -400.6, -0.75], [678.0, -391.0, -0.19], [652.6, -386.9, -0.145]].map((q) => [q, 0, 0]);
-const XW = [['X', 0, 9.3, -5.6, 10.6]];
 function greens({ hedge, bush, grass, cage, mound, ix, green, yel }) {
   hedge(736.3, -439.5, 734.1, -436.2, 1.4, 1.15, { ...ix, bloom: 12 }); hedge(731.75, -432.7, 730.25, -430.6, 1.3, 1.0, ix); hedge(719.9, -415.9, 718.6, -414.0, 1.7, 1.0, ix); bush(721.6, -418.6, 0.8, 1.05, ix); bush(716.9, -411.9, 0.65, 0.95, ix); hedge(725.8, -424.1, 724.6, -422.3, 1.15, 0.8, green);
   const row = (x0, y0, x1, y1, w = 0.9) => { const l = Math.hypot(x1 - x0, y1 - y0), u = (x1 - x0) / l, v = (y1 - y0) / l; for (let s = 0, i = 0; s < l; s += 0.5, i++) for (const d of [-0.6, 0, 0.6]) grass(x0 + u * s - v * d * w + ((i * 7) % 5 - 2) * 0.05, y0 + v * s + u * d * w + ((i * 3) % 5 - 2) * 0.05, 0.6 + ((i * 3) % 4) * 0.06); };
@@ -55,7 +55,7 @@ export function buildMedian(scene, world, west = false) {
   [0x3f8a8a, 0xc8505a, 0x6f9fc8, 0xb08a3a].forEach((c, i) => post('N3', 2.8 + i * 1.6, 11.3, c, 0xa8583a)); [0xb08a3a, 0x3f8a8a, 0xc8505a, 0x6f5a9a].forEach((c, i) => post('N5', 10.6 + i * 1.4, 11.3, c, 0xa8583a));
   }
 
-  if (west) { for (const [q, w, d, h] of [[[727.3, -428.0, -0.97], 0.6, 0.45, 1.5], [[706.6, -401.9, -0.72], 0.75, 0.5, 1.5]]) cab(q, 0, 0, w, d, h, C(0xa9b0a8)); [0xb08a3a, 0x6f9fc8, 0xc8505a, 0x3f8a8a, 0x6f5a9a].forEach((c, i) => post('X', 1.4 + i * 1.65, 2.9, c)); [0x3f9a5a, 0xc8404c, 0x9a82c0, 0xb08a3a].forEach((c, i) => post('X', 2.0 + i * 1.8, 6.2, c, 0xa8583a)); }
+  if (west) { for (const [q, w, d, h] of [[[727.3, -428.0, -0.97], 0.6, 0.45, 1.5], [[706.6, -401.9, -0.72], 0.75, 0.5, 1.5]]) cab(q, 0, 0, w, d, h, C(0xa9b0a8)); for (const [s, c, pot] of [[0.75, 0xb8803c, 0xb8703a], [2.35, 0x5f8296, 0x7fa9c0], [3.95, 0x2f8a6a, 0x3f9a7a], [7.9, 0xc04a5c, 0xc8606c]]) post('X', s, 1.7, c, pot); }   // 街景：只有一排四根，站在分隔島的正中線上（第 53 版：以前多了一排在車道中間）
 
   // ================================================================ 深藍色雙臂路燈：八角燈座、金環、兩邊平的燈頭和金色弧形撐條
   const NV = C(0x121d3a), GD = C(0xc89a3c), HD = C(0x3a3d42), LENS = [1.05, 1.05, 1.0];
@@ -70,8 +70,10 @@ export function buildMedian(scene, world, west = false) {
   const pave = canvasTexture(1024, 1024, (c, W) => { const n = 36, g = W / n; let sd = 7; const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647); c.fillStyle = '#4f4236'; c.fillRect(0, 0, W, W); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = Math.min(i, n - 1 - i), b = Math.min(j, n - 1 - j), m = Math.min(a, b), k = 0.86 + R() * 0.28, q = m >= 6 && m < 9 ? [112, 116, 120] : m >= 14 ? [158, 156, 148] : (i * 7 + j * 3) % 11 === 0 ? [150, 118, 92] : [134, 104, 82]; c.fillStyle = `rgb(${q.map((v) => v * k | 0)})`; c.fillRect(i * g + 1.5, j * g + 1.5, g - 3, g - 3); } for (let i = 0; i < 60; i++) { const x = R() * W, y = R() * W, r = 30 + R() * 90, q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(30,26,22,${0.05 + R() * 0.16})`); q.addColorStop(1, 'rgba(30,26,22,0)'); c.fillStyle = q; c.fillRect(x - r, y - r, r * 2, r * 2); } });
   pave.wrapS = pave.wrapT = THREE.RepeatWrapping; pave.anisotropy = 8;
   const off = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide, roughness: 0.9 }, pos = (p, h = 0.02) => [p[0], at(...p) + h, -p[1]];
-  const sheet = (cells, tex, uvOf) => { const V = [], U = [], g = new THREE.BufferGeometry(); for (const q of cells) for (const i of (q.p[1][0] - q.p[0][0]) * (q.p[2][1] - q.p[0][1]) - (q.p[1][1] - q.p[0][1]) * (q.p[2][0] - q.p[0][0]) > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { V.push(...pos(q.p[i], q.h)); U.push(...uvOf(q.st[i])); } g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(V.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); const m = new THREE.Mesh(g, mat(0xffffff, { ...(tex ? { map: tex } : {}), ...off })); m.receiveShadow = true; scene.add(m); return m; };
-  const cells = []; for (const [r, s0, s1, t0, t1] of west ? XW : [['N5', 7.9, 16.0, 1.95, 19.1], ['N3', 1.2, 9.4, 1.95, 19.1]]) { const a = Math.round((s1 - s0) / 1.4), b = Math.round((t1 - t0) / 1.4); for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) { const S0 = s0 + (s1 - s0) * i / a, S1 = s0 + (s1 - s0) * (i + 1) / a, T0 = t0 + (t1 - t0) * j / b, T1 = t0 + (t1 - t0) * (j + 1) / b, st = [[S0, T0], [S1, T0], [S1, T1], [S0, T1]]; cells.push({ st, p: st.map(([x, y]) => Z(r, x, y)) }); } }
+  const sheet = (cells, tex, uvOf) => { const V = [], U = [], g = new THREE.BufferGeometry(); for (const q of cells) for (const i of (q.p[1][0] - q.p[0][0]) * (q.p[2][1] - q.p[0][1]) - (q.p[1][1] - q.p[0][1]) * (q.p[2][0] - q.p[0][0]) > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { V.push(...(q.up ? [q.p[i][0], world.hAt(q.p[i][0], -q.p[i][1]) - 0.15 + q.up[i], -q.p[i][1]] : pos(q.p[i], q.h))); U.push(...uvOf(q.st[i])); } g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(V.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); const m = new THREE.Mesh(g, mat(0xffffff, { ...(tex ? { map: tex } : {}), ...off })); m.receiveShadow = true; scene.add(m); return m; };
+  // 磚面跟 humps.js 的高度一樣：四邊緩坡、中間平的。高度從柏油算起（不問 at）：碰到人行道、分隔島的角落會藏在下面，不會翹起來
+  const cells = [], cut = (a, b) => { const R = 0.7, n = Math.round((b - a - 2 * R) / 1.4); return [a, a + R / 2, ...Array.from({ length: n + 1 }, (_, i) => a + R + (b - a - 2 * R) * i / n), b - R / 2, b]; };
+  for (const r of west ? ['X'] : ['N5', 'N3']) { const o = HUMPS[r], A = cut(o.s0, o.s1), B = cut(o.t0, o.t1); for (let i = 0; i + 1 < A.length; i++) for (let j = 0; j + 1 < B.length; j++) { const st = [[A[i], B[j]], [A[i + 1], B[j]], [A[i + 1], B[j + 1]], [A[i], B[j + 1]]]; cells.push({ st, p: st.map(([x, y]) => Z(r, x, y)), up: st.map(([x, y]) => humpST(o, x, y) + 0.006) }); } }
   sheet(cells, pave, ([s, t]) => [s / 3.6, t / 3.6]);
 
   // ================================================================ 白漆：斑馬道兩端的橫線、停車格、箭頭、SLOW

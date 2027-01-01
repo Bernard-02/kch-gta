@@ -822,7 +822,7 @@ export async function createWorld(scene, job) {
     const byBay = (x, y) => bayRows.some(({ a, b }) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy); return t > -0.02 && t < 1.02 && Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) < 3; });
     const isleL = (D.isleEdge || []).map(unflat), byIsle = (x, y) => isleL.some((P) => P.some((a, i) => { const b = P[i + 1]; if (!b) return false; const dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) < 1.6; }));   // 分隔島旁邊是白實線，不是黃線
 const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-    const WK = D.whiteKerb && unflat(D.whiteKerb), GK = D.greyKerb && unflat(D.greyKerb), KWHITE = COL('#dedbd2'), KGREY = COL('#a5a298');   // 舊法庭東側：刷白的路緣石；海唇街店家那一側：素水泥、旁邊不畫黃線
+    const WK = D.whiteKerb && unflat(D.whiteKerb), GK = D.greyKerb && unflat(D.greyKerb), KWHITE = COL('#dedbd2'), KGREY = COL('#a5a298'), BWP = D.bw && D.bw.map(unflat), BWI = (D.bwi || []).map(unflat);   // 舊法庭東側：刷白的路緣石；海唇街店家那一側：素水泥、旁邊不畫黃線
     // 舊法庭前庭跟馬路之間沒有高低差：那一段（D.flush）不做立面，改成一小段鋪著波浪石磚的緩坡
     const FL = D.flush && unflat(D.flush), inFL = (x, y) => ptIn(FL, x, y);
     const WL = [[-492, 65.2], [-481.4, 56.4], [-463.2, 42.4], [-450, 32.8]], wuv = ([x, , z]) => { let s = 0, best = null; for (let i = 0; i < 3; i++) { const a = WL[i], L = Math.hypot(WL[i + 1][0] - a[0], WL[i + 1][1] - a[1]), ux = (WL[i + 1][0] - a[0]) / L, uy = (WL[i + 1][1] - a[1]) / L, t = (x - a[0]) * ux + (-z - a[1]) * uy; if (!best || (t > 0 && i < 3)) best = [(s + t) / 10.24, (-(x - a[0]) * uy + (-z - a[1]) * ux) / 10.24]; s += L; } return best; };   // 跟 build_paving.py 的 along() 同一條線
@@ -857,9 +857,16 @@ const ptIn = (P, x, y) => { let c = false; if (P) for (let i = 0, j = P.length -
           for (const [on, e] of [[r0, i], [r1, i + 1]]) if (!on) { const t = at(e, 0, KTOP), f = at(e, -RW, RY), o = at(e, 0, RY); lipTop.tri(t, f, o, CONC); lipTop.tri(f, t, o, CONC); }   // 兩頭的側面
           dist += L; continue;
         }
+        const bw = stone && BWP && BWP.some((f) => ptIn(f, mx, my));
+        if (bw) { // 浮羅岸：黑白相間的路緣，一塊 0.75 公尺（外圍的在 js/outer.js，同一種做法）
+          const A = (t, off, y) => { const p = at(i, off, y), q = at(i + 1, off, y); return [p[0] + (q[0] - p[0]) * t, y, p[2] + (q[2] - p[2]) * t]; }; let a = 0;
+          while (a < L - 1e-3) { const k = Math.floor((dist + a) / 0.75 + 1e-6), b = Math.min(L, (k + 1) * 0.75 - dist), t0 = a / L, t1 = b / L, c = k % 2 ? { r: 1.25, g: 1.24, b: 1.2 } : { r: 0.13, g: 0.13, b: 0.14 }, w4 = [(dist + b) / 2, 0, (dist + a) / 2, 1]; face0.quad(A(t1, 0, RY), A(t0, 0, RY), A(t0, 0, KTOP), A(t1, 0, KTOP), w4, c); top0.quad(A(t1, 0, KTOP), A(t0, 0, KTOP), A(t0, w, KTOP), A(t1, w, KTOP), w4, c, [0, 1, 0]); a = b; }
+          if (BWI.some((f) => ptIn(f, mx, my))) marks.quad(at(i + 1, -0.5, MARK_Y), at(i, -0.5, MARK_Y), at(i, -0.34, MARK_Y), at(i + 1, -0.34, MARK_Y), null, { r: 1, g: 1, b: 1 }, [0, 1, 0]);
+        } else {
         face.quad(at(i + 1, 0, RY), at(i, 0, RY), at(i, 0, KTOP), at(i + 1, 0, KTOP), [u[2], 0, u[0], 1], col);               // 立面：朝著馬路
         top.quad(at(i + 1, 0, KTOP), at(i, 0, KTOP), at(i, w, KTOP), at(i + 1, w, KTOP), [u[2], 0, u[0], 1], col, [0, 1, 0]); // 壓頂：跟人行道齊平
         if (stone && !gk && !byBay(mx, my)) marks.quad(at(i + 1, -0.34, MARK_Y), at(i, -0.34, MARK_Y), at(i, -0.22, MARK_Y), at(i + 1, -0.22, MARK_Y), null, byIsle(mx, my) ? { r: 1, g: 1, b: 1 } : YELLOW, [0, 1, 0]);
+        }
         dist += L;
         // 立面的位置放進格子：車子壓過去、人被擋住時查
         const a = at(i, 0, 0), b = at(i + 1, 0, 0), id = segs.push([a[0], a[2], b[0], b[2]]) - 1;

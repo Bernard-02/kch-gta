@@ -42,7 +42,7 @@ const core = new Chunks(180), fine = new Chunks(70);
 const lm = createLandmarks(world, { core, fine });
 // mod=js/lm/xxx.js&to=東,北：還沒登記到 heritage.js 的地標也可以直接預覽（to 是正面朝著的那個點，資料座標）
 const face = q.get('to') ? { to: q.get('to').split(',').map(Number), exact: !!q.get('poi') || !!q.get('exact') } : LANDMARKS[name] && LANDMARKS[name].face;
-if (q.get('mod')) (await import('../' + q.get('mod') + '?t=' + Date.now())).default(lm.kit.site(b, poly, face), lm.kit);
+if (q.get('mod')) (await import('../' + q.get('mod') + '?t=' + Date.now()))[q.get('fn') || 'default'](lm.kit.site(b, poly, face), lm.kit);
 else if (!lm.build(b, poly)) throw new Error('heritage.js 的 LANDMARKS 裡沒有登記：' + name + '（還沒登記的話用 mod= 和 to= 參數）');
 const site = lm.kit.site(b, poly, face);
 

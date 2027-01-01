@@ -133,6 +133,13 @@ import chungHing from './lm/chung_hing.js';
 import riversideMajestic from './lm/riverside_majestic.js';
 import riverbank from './lm/riverbank.js';
 import dun from './lm/dun.js';
+import { s6a, s6b, s6c } from './lm/padungan_s6.js';
+import { s7, s8a, s8b, s8c, s8d } from './lm/padungan_s7.js';
+import padN7 from './lm/padungan_n7.js';
+import { n8, corner as n8c, hotel as padHotel } from './lm/padungan_n8.js';
+import padS9 from './lm/padungan_s9.js';
+import padN9 from './lm/padungan_n9.js';
+const pw = { s6a, s6b, s6c, s7, s8a, s8b, s8c, s8d, n7: padN7, n8, n8c, ht: padHotel, s9: padS9, n9: padN9 };   // 浮羅岸往西那一段（外框在 tools/padungan_w.py 切）
 import indiaStreet from './lm/india_street.js';
 
 // 名稱要跟 kuching.json 裡 buildings[].n 一樣；地圖上沒有名字的建築用「#編號」（buildings[].id）。face：正面朝哪——{ to: [東, 北] } 朝著那個點（資料座標）
@@ -155,6 +162,20 @@ export const LANDMARKS = {
   '#3109': { build: padS3, face: { to: [889.4, -574.8], exact: true } },            // 南側砂樂水果、HAI-O（第 50 版）
   '#3110': { build: padS4, face: { to: [850.6, -544.7], exact: true } },            // 南側成園～粉紅轉角（第 50 版）
   '#3111': { build: padS5, face: { to: [809.4, -508.0], exact: true } },            // 南側新寶寶茶室～石板藍轉角（第 50 版）
+  '#3112': { build: pw.s6a, face: { to: [775.5, -465.0], exact: true } },            // 南側靜思書軒～Olive（第 51 版）
+  '#3113': { build: pw.s6b, face: { to: [757.0, -437.2], exact: true } },            // 南側正易～保元食品（第 51 版）
+  '#3114': { build: pw.s6c, face: { to: [739.9, -411.5], exact: true } },            // 南側 Nobleman～Lang Er 轉角（第 51 版）
+  '#3115': { build: pw.n7, face: { to: [713.0, -439.0], exact: true } },            // 北側龍記～施工中的空屋（第 51 版）
+  '#3116': { build: pw.n8, face: { to: [679.2, -409.3], exact: true } },            // 北側大賓、Vono～轉角（第 51 版）
+  '#3117': { build: pw.n8c, face: { to: [694.0, -410.3], exact: true } },            // 北側老街美食風味（第 51 版）
+  '#3118': { build: pw.s7, face: { to: [652.0, -367.5], exact: true } },            // 南側 at&a～橘色咖啡店（第 51 版）
+  '#3119': { build: pw.s8a, face: { to: [681.4, -373.1], exact: true } },            // 南側 Padungan Street Food（第 51 版）
+  '#3120': { build: pw.s8b, face: { to: [694.6, -376.0], exact: true } },            // 南側紅色高樓（第 51 版）
+  '#3121': { build: pw.s8c, face: { to: [711.8, -382.8], exact: true } },            // 南側兩間矮紅屋（第 51 版）
+  '#3122': { build: pw.s8d, face: { to: [728.3, -398.7], exact: true } },            // 南側新光福州大包（第 51 版）
+  '#3123': { build: pw.s9, face: { to: [476.1, -311.0], exact: true } },            // 南側 The Red Chamber～Sheraton 旁（第 51 版）
+  '#3124': { build: pw.n9, face: { to: [456.4, -344.3], exact: true } },            // 北側歡樂茶室隔壁～24 Laundry（第 51 版）
+  '#3125': { build: pw.ht, face: { to: [737.2, -407.4], exact: true } },            // Padungan Hotel（第 51 版）
   '#90738': { build: opengGrey, face: { to: [-459.7, -13.9], exact: true } },       // 白樓南邊隔一條空巷的灰樓（以前是銀行）：凹進去的花崗石板子、直鰭片
   // 第 29 版：Tunku Abdul Rahman／Abell 路口到貓柱（使用者 2026-12-28：「這些店屋在游戲裏都不正確」）
   '#13545': { build: cimbRow, face: { to: [602, -300] } },          // CIMB 那一排：路口東北角的停車場後面

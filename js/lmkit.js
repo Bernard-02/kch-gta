@@ -377,11 +377,11 @@ export function createKit(world, env) {
   function art(w, h, draw) {
     w = Math.ceil(w); h = Math.ceil(h);
     let s = null;
-    for (const q of shelves) if (q.h >= h && q.h * 0.6 <= h && q.x + w + 2 <= AW && (!s || q.h < s.h)) s = q;
-    if (!s && top + h + 2 <= AH) { s = { x: 0, y: top, h }; shelves.push(s); top += h + 2; }
-    if (!s) for (const q of shelves) if (q.h >= h && q.x + w + 2 <= AW && (!s || q.h < s.h)) s = q;
+    for (const q of shelves) if (q.h >= h && q.h * 0.6 <= h && q.x + w + 2 <= q.e && (!s || q.h < s.h)) s = q;
+    if (!s && top + h + 2 <= AH) { s = { x: 0, y: top, h, e: AW, main: 1 }; shelves.push(s); top += h + 2; }
+    if (!s) for (const q of shelves) if (q.h >= h && q.x + w + 2 <= q.e && (!s || q.h < s.h)) s = q;
     if (!s) { if (!full) console.warn('地標圖集放不下了（js/lmkit.js 的 AW × AH 要加大）'); full = true; return [0, 0, 0.01, 0.01]; }
-    const x = s.x + 1, y = s.y + 1; s.x += w + 2;
+    const x = s.x + 1, y = s.y + 1; if (s.h - h > 14) shelves.push({ x: s.x, y: s.y + h + 2, h: s.h - h - 2, e: s.x + w + 2 }); s.x += w + 2;      // 這一格比架子矮：底下剩的再當一小格架子用（第 51 版）
     cells.push({ x, y, w, h, draw });
     return [(x + 0.5) / AW, 1 - (y + h - 0.5) / AH, (x + w - 0.5) / AW, 1 - (y + 0.5) / AH];
   }
@@ -404,7 +404,7 @@ export function createKit(world, env) {
     g.restore();
   }
   drawAtlas.size = [AW, AH];
-  drawAtlas.cuts = (min) => { const o = [0]; for (const q of shelves) if (q.y - o[o.length - 1] >= min) o.push(q.y); o.push(Math.min(AH, top + 256)); return o; };   // 從哪裡切條：架子跟架子中間（一塊牌子不會切成兩半）；用不到的下半截不畫
+  drawAtlas.cuts = (min) => { const o = [0]; for (const q of shelves) if (q.main && q.y - o[o.length - 1] >= min) o.push(q.y); o.push(Math.min(AH, top + 256)); return o; };   // 從哪裡切條：架子跟架子中間（一塊牌子不會切成兩半）；用不到的下半截不畫
   const makeAtlas = () => canvasTexture(AW, AH, (g) => drawAtlas(g, 0, AH));
   const kit = { world, core: env.core, fine: env.fine, art, label, makeAtlas, drawAtlas, site: (b, poly, face) => new Site(kit, b, poly, face), atlasUse: () => ({ cells: cells.length, rows: top, of: AH, full }) };
   kit.flags = flagSet(kit, rod, C);   // 會垂、會飄的旗子：kit.flags.add({...})，用法見 js/flags.js 開頭

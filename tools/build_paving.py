@@ -145,7 +145,8 @@ for z, ln in PDG:
     g = carve('brick', Polygon(z).buffer(0)); ln = LineString(ln); band = polys(KL.buffer(0.76, cap_style='flat').difference(KL.buffer(0.46)).intersection(g).buffer(-0.02).buffer(0.02))
     S, P, N = stations(ln, 0.6); bad = [i for i in range(len(S)) if math.sin(i * 0.73) + math.sin(i * 0.31 + 2) > 1.12]       # 斷掉、補成石板的地方
     gap = unary_union([LineString([(P[i][0] - N[i][0] * 16, P[i][1] - N[i][1] * 16), (P[i][0] + N[i][0] * 16, P[i][1] + N[i][1] * 16)]).buffer(0.31, cap_style='flat') for i in bad]) if bad else Polygon()
-    r = unary_union([q for b in band for q in polys(b.difference(gap)) if q.area > 0.2]); ro.append(along(r, ln)); sl.append(along(g.difference(r), ln))
+    _gi = unary_union([Polygon(un(q)).buffer(0) for q in D.get('greenIsle', [])]); g = g.difference(_gi)      # 浮羅岸的分隔島是草地
+    r = unary_union([q for b in band for q in polys(b.difference(gap).difference(_gi)) if q.area > 0.2]); ro.append(along(r, ln)); sl.append(along(g.difference(r), ln))
 if D.get('siamWalk'):                            # Siam 門口那條便道旁邊的人行道：墨綠石板、靠路邊一條粉紅地磚
     W0 = D['siamWalk']; z = Polygon(W0).buffer(0).difference(unary_union([drive, bld, parks])).buffer(-0.02).buffer(0.02); ln = LineString(W0[:2]); [carve(k, z) for k in ('brick', 'green', 'cement')]
     S, P, N = stations(ln, 0.6); bad = [i for i in range(len(S)) if math.sin(i * 0.73) + math.sin(i * 0.31 + 2) > 1.12]
@@ -168,6 +169,9 @@ carve('brick', Polygon([(-45, -332), (-58.5, -346.5), (-46, -347.5), (-24, -370)
 il = LineString([(-55, -317.5), (-57.4, -313.6), (-68, -295.2), (-71.5, -291), (-75.5, -288.2), (-80, -286.2), (-84, -285.5), (-88, -287.2), (-91, -291.5), (-92, -295)]); # 舊法庭（第 35 版）：前庭整片大石板、東側人行道深灰小磚、前面馬路上波浪形的石磚（畫在柏油上面）
 CT = Polygon([(-469.0, 46.0), (-470.6, 35.6), (-476.8, 28.8), (-477.6, 29.9), (-489.5, 14.3), (-502.4, 24.0), (-490.0, 40.3), (-492.8, 43.2), (-487.6, 47.0), (-487.4, 50.6), (-490.6, 55.0), (-491.0, 58.5)]).difference(unary_union([drive, bld, parks])).buffer(0)
 for k in ('brick', 'green', 'cement'): carve(k, CT)
+if D.get('greenIsle'):   # 浮羅岸往西的分隔島：草地（第 51 版，tools/padungan_w.py）
+    gi = unary_union([Polygon(un(q)).buffer(0) for q in D['greenIsle']]); [carve(k, gi) for k in ('brick', 'green', 'cement')]; out['green'] += [q for q in polys(gi.intersection(view).difference(unary_union([drive, bld]))) if q.area > .2]
+grey2 = carve('brick', unary_union([Polygon(un(q)).buffer(0) for q in D.get('stone', [])]))
 grey = carve('brick', Polygon([(-473.5, 37.4), (-468.6, 43.0), (-444.0, 24.0), (-443.0, 12.0), (-470.0, -41.0), (-478.0, -41.0), (-447.9, 13.0), (-449.7, 20.0)]).buffer(0))
 SB = Polygon([(-431.8, 12.8), (-436.5, 10.4), (-451.5, -17.0), (-443.0, -16.0), (-425.5, -17.1), (-353, -66), (-346.8, -72), (-275.5, -120.9), (-272.7, -121.9), (-233.7, -148.5), (-187.8, -168.2), (-166.3, -177.1), (-144.3, -195.4), (-133.7, -186.3), (-128.5, -190.5), (-126, -186.6), (-141, -169.2), (-158, -159.2), (-181, -150.6), (-226, -130.6), (-262, -106.6), (-268, -101.6), (-341, -48.6), (-414, 0.8), (-431.2, 12.6)])
 out['cement'] += [q for q in polys(carve('brick', SB)) if q.area > 0.05]      # 海唇街店家那一側：騎樓外面只有一條窄窄的水泥邊，沒有紅磚人行道（街景 2024-09）
@@ -198,7 +202,7 @@ if D.get('horn'):   # 犀鳥噴泉前後的廣場（第 44 版）：從華族歷
     z = Polygon(un(D['horn']['plaza'])).buffer(0).difference(unary_union([drive, bld])); near = z.buffer(3)
     for k in ('green', 'cement'): carve(k, z.buffer(0.02))
     z = z.difference(unary_union([q for q in out['brick'] if q.intersects(near)]).buffer(-0.02)); out['brick'] += [q for q in polys(z) if q.area > 0.3]
-D['pave'] = {'court': tri(polys(CT), 0.919), 'grey': tri(polys(grey), True), 'wave': along(wave, LineString([(-492, 65.2), (-481.4, 56.4), (-463.2, 42.4), (-450.0, 32.8)]), 14), 'slate': join(*sl), 'rose': join(*ro), 'octa': join(*[along(a, l, w, 1.5) for a, b, l, w in bmw], *tar), 'edge': join(*[along(b, l, w, 1.5) for a, b, l, w in bmw]), 'brick': tri(out['brick'], True), 'green': tri(out['green']), 'cement': tri(out['cement'])}
+D['pave'] = {'court': tri(polys(CT), 0.919), 'grey': tri(polys(unary_union([grey, grey2])), True), 'wave': along(wave, LineString([(-492, 65.2), (-481.4, 56.4), (-463.2, 42.4), (-450.0, 32.8)]), 14), 'slate': join(*sl), 'rose': join(*ro), 'octa': join(*[along(a, l, w, 1.5) for a, b, l, w in bmw], *tar), 'edge': join(*[along(b, l, w, 1.5) for a, b, l, w in bmw]), 'brick': tri(out['brick'], True), 'green': tri(out['green']), 'cement': tri(out['cement'])}
 # 北岸（第 36 版）：碎石拼花、花崗石、河邊步道——一層鋪面、每塊一個顏色（tools/north_bank.py）
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import north_bank

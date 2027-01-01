@@ -18,7 +18,7 @@ export function bazaar(site, kit, front, o = {}) {
   { const P = front, n = P.length; if (WD.addKeepOut) WD.addKeepOut((x, z, r = 0) => { for (let i = 0; i < n - 1; i++) { const [ax, ay] = P[i], dx = P[i + 1][0] - ax, dy = P[i + 1][1] - ay, L = Math.hypot(dx, dy), s = ((x - ax) * dx + (-z - ay) * dy) / L, d = -((x - ax) * dy - (-z - ay) * dx) / L; if (s > -1 - r && s < L + 1 + r && d > -dep && d < 2.6 + r) return true; } return false; }); }   // 店門口不要自動長護柱、花槽、路燈（真的只有一條窄水泥邊）
   const B = { len: SS[SS.length - 1], pt, rnd };
   // 文字、圖：t(字, 中心 x, 中心 y, 字高, 顏色, { f: sans|cjk|kai|serif|script, wt, max 最寬佔幾成, it 斜體, al })，位置大小都是 0～1
-  const art = (B.art = (w, h, bg, draw, px = 64) => kit.art(w * px, h * px, (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.textBaseline = 'middle';
+  const art = (B.art = (w, h, bg, draw, px = o.px || 64) => kit.art(w * px, h * px, (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.textBaseline = 'middle';
     draw(g, W, H, (s, x, y, sz, col, q = {}) => { let e = sz * H; g.textAlign = q.al || 'center'; do { g.font = `${q.it ? 'italic ' : ''}${q.wt || 700} ${e}px ${FONT[q.f || 'sans']}`; e -= 0.5; } while (e > 4 && g.measureText(s).width > (q.max || 0.94) * W); g.fillStyle = col; g.fillText(s, x * W, y * H); }); }));
 
   B.shop = (s0, s1, sp, more) => {

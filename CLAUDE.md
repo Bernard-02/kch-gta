@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 50 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 51 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -505,3 +505,12 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - **`js/lm/padungan_median.js`**：龍船花矮籬、圓灌木、長葉草、深藍金環雙臂路燈、電箱、鐵籠地燈、斑馬道花磚、彩色小柱子、停車格、SLOW、箭頭。植物工具從 `padungan_garden.js` 拆成 `plants(world)` 共用。
 - 沒有做的：賣酒的那家（S5 第 2 間）只做藍房子、不寫店名；阿貴豬腳飯的飲料廣告雨庇留白；N6 第 6 間的招牌只認得出「香」；過年的燈籠、紅布條、黃彎燈、貓臉燈飾；別人的壁畫（N4 西牆、N6 東牆改成自己畫的犀鳥、吃叻沙的貓）。
 - 量地面的工具：`/home/claude/v49/gnd.py`（街景像素 → 地面座標 → 排, s, t）、`strip.py`（衛星圖沿街拉直）、`sat2.py`（疊路緣）、`plan.py`（平面圖）。衛星圖比街景偏南約 1 公尺，以街景為準。
+
+## 第 51 版做了什麼（2027-01-01）
+- 使用者：「做」（回覆「警局再往西是之前的舊範圍，那邊的店面還沒有一間一間照街景做」）。
+- **浮羅岸從警局往西到 Tun Jugah，舊的七棟通用店屋換成 14 塊、62 間＋一棟飯店**：`js/lm/padungan_s6.js`（#3112～3114 警局對面那一長排，中間兩條小巷）、`s7.js`（#3118 at&a～橘色咖啡店；#3119～3122 弧形轉角那排）、`n7.js`（#3115 龍記～施工中的空屋）、`n8.js`（#3116 大賓／Vono～轉角、#3117 老街美食風味、#3125 Padungan Hotel——地圖檔沒有的一棟）、`s9.js`（#3123 The Red Chamber～Sheraton 旁）、`n9.js`（#3124 歡樂茶室隔壁～24 Laundry）。在 `js/heritage.js` 用 `pw` 登記。
+- **`tools/padungan_w.py`**（build_all.sh 裡夾在 build_bays 和 build_roads 中間）：臨街線、切外框、分隔島（警局到路口是連續的，以前中間斷掉）、路緣、鋪面（`stone` 灰石磚、`greenIsle` 草、`lanes` 小巷）、大雨樹、`nl`（自動路燈不要長）。要改這一段的地圖就改這支。kuching.json 多了 cutIsles／fillRoad／bw／bwi／stone／greenIsle／lanes；build_outer.py 會接著用。
+- `padungan_kit.js` 多了 `rowM`（店用「從幾公尺到幾公尺」定位）、`seg`、`zincRoof`／`flatRoof`／`gateC`。`js/world.js` 的路緣也會畫黑白相間（D.bw 範圍裡）。`padungan_median.js` 的 `buildMedian(…, true)` 是往西那一段。
+- **招牌圖集快滿了**（4096 列用到約 4020）：`js/lmkit.js` 的架子底下剩的空間會再利用，浮羅岸的招牌一公尺 51 像素、霉牆 16 像素。下次再加一排店之前要先想辦法（例如把遠的地區分到第二張圖集），不然會印「地標圖集放不下了」、招牌變灰。
+- 沒有做的：酒類廣告、看不清楚的招牌（留白）、龍記的龍、養生足道的立體圖案和 Olive 旁邊的壁畫（換成自己畫的）、過年的燈籠紅布條白帳篷。舊的那段分隔島上過年的黃彎燈和紅布條也拿掉了（`js/lm/abell_street.js`）。
+- 預覽一排店：`python3 -I /home/claude/v49/look.py js/lm/檔名.js:函式 排 名字:s,離牆,高,看s,看高`。

@@ -6,15 +6,24 @@ export const P = (h, k = 1.25) => paint(h, k);
 const PI = Math.PI;
 
 export function row(site, kit, front, o = {}) {
-  const B = bazaar(site, kit, front.slice().reverse(), { dep: 14, seed: 5, ...o }), n = o.n, u = B.len / n;
-  const shop = (i, k, spec, more) => B.shop(B.len - u * (i + k), B.len - u * i, { yb: 2.75, yl: 3.1, pw: 0.5, ...spec }, (T) => { extend(T, B, kit, spec); more && more(T); });
+  const B = bazaar(site, kit, front.slice().reverse(), { dep: 14, seed: 5, px: 51, ...o }), n = o.n, u = B.len / n;
+  const shop = (i, k, spec, more) => B.shop(B.len - u * (i + k), B.len - u * i, { yb: 2.75, yl: 3.1, pw: 0.5, ...spec }, (T) => { extend(T, B, kit, spec, o.dep || 14); more && more(T); });
   return { ...B, shop, u, done: B.done };
 }
 
-function extend(T, B, kit, spec) {
+// 第 51 版：浮羅岸往西那幾排——臨街線上取一段；店用「公尺」定位：shop(從哪裡, 到哪裡, …)（跟 tools/padungan_w.py 的線一樣）
+export const seg = ([[x0, y0], [x1, y1]], a, b) => { const l = Math.hypot(x1 - x0, y1 - y0), p = (s) => [x0 + (x1 - x0) * s / l, y0 + (y1 - y0) * s / l]; return [p(a), p(b)]; };
+export function rowM(site, kit, front, s0, o = {}) { const n = Math.hypot(front[1][0] - front[0][0], front[1][1] - front[0][1]), R = row(site, kit, front, { ...o, n }); return { ...R, shop: (a, b, spec, more) => R.shop(a - s0, b - a, spec, more) }; }
+// 壁面裝飾線、一排直柱：常用的兩三樣
+export const zincRoof = (c, rise = 1.5, over = 0.55) => ({ k: 'zinc', rise, over, col: shade(C(c), 1.15), fas: shade(C(c), 0.6) });
+export const flatRoof = (c, q = {}) => ({ k: 'flat', back: 0.9, fas: C(c), top: C('#a9a59a'), ...q });
+export const gateC = (c, k = 1.25) => shade(C(c), k);
+export const ALU = C('#c9cccb');
+
+function extend(T, B, kit, spec, dep) {
   const { G, rnd } = T, w = T.w, W = kit.world;
   // 平屋頂的頂面（bazaar_kit 那一片朝下，從高處看不到）、水箱
-  if (spec.roof && spec.roof.k === 'flat') { const y = spec.h - (spec.roof.back ?? 0.6) + 0.013; fan(T.Q, [[0, -0.2], [w, -0.2], [w, -14], [0, -14]].map(([x, z]) => G.p(x, y, z)), spec.roof.top || C('#8f8f8a'), 0.9); if (spec.tank !== false) { T.bx(T.nq, w * 0.3, w * 0.3 + 1.1, y, y + 0.9, -9.4, -8.3, C('#b9bab4'), 'fblrt'); } }
+  if (spec.roof && spec.roof.k === 'flat') { const y = spec.h - (spec.roof.back ?? 0.6) + 0.013; fan(T.Q, [[0, -0.2], [w, -0.2], [w, -dep], [0, -dep]].map(([x, z]) => G.p(x, y, z)), spec.roof.top || C('#8f8f8a'), 0.9); if (spec.tank !== false) { T.bx(T.nq, w * 0.3, w * 0.3 + 1.1, y, y + 0.9, 4.6 - dep, 5.7 - dep, C('#b9bab4'), 'fblrt'); } }
   // 半圓線腳：圓心 cx、起拱高 y、半徑 rx × ry、寬 b、凸出 d
   T.arc = (cx, y, rx, ry, b, d, col, a0 = 0, a1 = PI, m = 10) => { const p = (a, k, z) => G.p(cx - Math.cos(a) * (rx + k), y + Math.sin(a) * (ry + k), z); for (let i = 0; i < m; i++) { const a = a0 + (a1 - a0) * i / m, e = a0 + (a1 - a0) * (i + 1) / m; fan(T.Q, [p(a, 0, d), p(e, 0, d), p(e, b, d), p(a, b, d)], col, 1); fan(T.nq, [p(a, b, d), p(e, b, d), p(e, b, 0), p(a, b, 0)], col, 1.08); fan(T.nq, [p(e, 0, d), p(a, 0, d), p(a, 0, 0), p(e, 0, 0)], col, 0.7); } };
   T.arcs = (xs, y, r, b, d, col, ry = r) => { for (const x of xs) T.arc(x, y, r, ry, b, d, col); };
@@ -42,7 +51,7 @@ function extend(T, B, kit, spec) {
   // 百葉門窗一對（簡單版）
   T.shut = (x0, x1, y0, y1, c, q = {}) => T.win({ k: 'louvre', x0, x1, y0, y1, n: 2, fr: shade(c, 0.9), col: c, z: 0.12, dp: 0.1, ...q });
   // 發霉的牆：一張圖
-  T.mould = (H, x0, x1, y0, y1, bg, k = 1, z = 0.011) => panel(T.S, H, x0, x1, y0, y1, z, kit.art(Math.min(420, (x1 - x0) * 24), Math.min(200, (y1 - y0) * 24), (g, W2, H2) => { g.fillStyle = bg; g.fillRect(0, 0, W2, H2); for (let i = 0; i < 170 * k; i++) { const dk = rnd() < 0.55, X = W2 * rnd(), Yy = dk ? H2 * rnd() ** 1.9 : H2 * rnd(), r = H2 * (0.02 + 0.1 * rnd() ** 2); g.fillStyle = dk ? `rgba(38,38,32,${0.08 + 0.24 * rnd()})` : `rgba(232,230,220,${0.1 + 0.25 * rnd()})`; g.beginPath(); for (let j = 0; j < 9; j++) { const a = j * 0.698, u = r * (0.5 + 0.9 * rnd()); g.lineTo(X + Math.cos(a) * u * 1.3, Yy + Math.sin(a) * u); } g.fill(); } for (let i = 0; i < 34 * k; i++) { const X = W2 * rnd(), l = H2 * (0.15 + 0.5 * rnd()), d = g.createLinearGradient(0, 0, 0, l); d.addColorStop(0, `rgba(24,24,20,${0.3 + 0.3 * rnd()})`); d.addColorStop(1, 'rgba(24,24,20,0)'); g.fillStyle = d; g.fillRect(X, 0, W2 * (0.006 + 0.02 * rnd()), l); } }));
+  T.mould = (H, x0, x1, y0, y1, bg, k = 1, z = 0.011) => panel(T.S, H, x0, x1, y0, y1, z, kit.art(Math.min(230, (x1 - x0) * 16), Math.min(110, (y1 - y0) * 16), (g, W2, H2) => { g.fillStyle = bg; g.fillRect(0, 0, W2, H2); for (let i = 0; i < 170 * k; i++) { const dk = rnd() < 0.55, X = W2 * rnd(), Yy = dk ? H2 * rnd() ** 1.9 : H2 * rnd(), r = H2 * (0.02 + 0.1 * rnd() ** 2); g.fillStyle = dk ? `rgba(38,38,32,${0.08 + 0.24 * rnd()})` : `rgba(232,230,220,${0.1 + 0.25 * rnd()})`; g.beginPath(); for (let j = 0; j < 9; j++) { const a = j * 0.698, u = r * (0.5 + 0.9 * rnd()); g.lineTo(X + Math.cos(a) * u * 1.3, Yy + Math.sin(a) * u); } g.fill(); } for (let i = 0; i < 34 * k; i++) { const X = W2 * rnd(), l = H2 * (0.15 + 0.5 * rnd()), d = g.createLinearGradient(0, 0, 0, l); d.addColorStop(0, `rgba(24,24,20,${0.3 + 0.3 * rnd()})`); d.addColorStop(1, 'rgba(24,24,20,0)'); g.fillStyle = d; g.fillRect(X, 0, W2 * (0.006 + 0.02 * rnd()), l); } }));
   // 側牆上的窗、鐵皮雨庇
   T.sw = (H, list, fr = C('#8f9496'), gl = C('#3a4246')) => { for (const [x, y, a = 1, b = 1.2, hood] of list) { H.box(T.nq, x, x + a, y, y + b, 0, 0.035, fr, 'flrtd', 0); for (let i = 0; i < 2; i++) panel(T.GL, H, x + 0.05 + i * (a - 0.05) / 2, x + (i + 1) * (a - 0.05) / 2, y + 0.06, y + b - 0.06, 0.04, null, gl); if (hood) fan(T.A, [H.p(x - 0.2, y + b + 0.05, 0.6), H.p(x + a + 0.2, y + b + 0.05, 0.6), H.p(x + a + 0.2, y + b + 0.35, 0.02), H.p(x - 0.2, y + b + 0.35, 0.02)], C(hood)); } };
   T.mural = (H, x0, x1, y0, y1, draw, px = 34) => panel(T.S, H, x0, x1, y0, y1, 0.02, kit.art((x1 - x0) * px, (y1 - y0) * px, draw));

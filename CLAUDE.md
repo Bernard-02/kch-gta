@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 57 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 58 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -558,3 +558,13 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - **北岸**：`js/lm/blocks_data7.js`（3501～3510）：甘榜波央清真寺和前面的小吃攤、河邊的小吃中心（紅屋頂、四面開著走得進去）＋石板廣場＋白色涼亭圈、Surau Al Kornia、雙溪勿迪的清真寺、SK Gersik 五棟。經文、書法不畫。老街區裡的（3501、3502、3510）在 `pad_blocks.py` 的 `CORE`，`KVOID` 是不放甘榜屋的地方。
 - **甘榜屋重畫**（`js/city.js` 種類 1）：顏色照街景加了紫、綠、土耳其藍、橘；門口有浪板雨棚、木頭走廊、欄杆、有扶手的樓梯；兩層的多半一樓水泥、二樓木板。**老街區北岸那四百棟也改用同一種畫法**：外框在 `outer.json` 的 `kh`，`outer.js` 呼叫 `drawCity` 畫；`world.js` 只留碰撞（`D.houses`）。
 - 使用者說的三版（55 南、56 東、57 北）到這裡做完。**下一步（使用者定的順序）：細修騎樓、馬路 → 再調整遊戲規則。**
+
+## 接下來的做法（使用者 2027-01-02）
+- 「下一步應該是一個個區塊去實際比對，長怎樣就幫我實際的補上去」→ 取代「先細修騎樓、馬路」：一塊一塊來，沿路每隔一段把街景和遊戲同角度並排（`shot.py`＋`sv.py`），房子、騎樓、馬路標線、分隔島、樹、圍牆全部照實際補；一塊一版。
+
+## 第 58 版做了什麼（2027-01-02）：第一塊——大貓圓環東北
+- 範圍：Jalan Rumbia、Jalan Petanak（到橋東邊）、Jalan Sungai Padungan、大東方那兩排、保誠、Jalan Nipah 南側、Jalan Abell Utara 東頭。街景五十幾個點、遊戲同角度並排比。
+- `js/lm/blocks_data8.js`（3511～3533，外框、停車格、草帶、樹在 `tools/pad_blocks.py` 的「第 58 版」兩段）：`bays`／`row3` 是這一帶 1970 年代三層店屋的共用寫法（三公尺一格、直肋、斜角窗洞、發霉；別的街也看得到同一種，直接拿去用），`offRow` 是大東方後面那種四層店樓，`fence`（浪板、欄杆、實牆三種，會擋人擋車），`hedge`。窗簾牆座標用 `T.cuvAt`。
+- **路**：Jalan Rumbia／Petanak 改成四線道、13 公尺（`build_outer.py`「第 58 版」），Petanak 中間雙白線（`dbl`）。兩條水溝邊的路、店屋前面改成真的停車場（`LOTS`、`ISLES`、`_st`：a→b 是臨街線、站在外面看由左到右，寫反了車會跑到另一邊）。
+- 沒有做的：政黨辦事處的招牌（留黃色空牌）、酒吧店名、別人的海報、過年的布條；看不清楚的招牌留白。大東方後面的內巷、Peak Horizon 那棟沒有街景，照一般樣子。
+- 下一塊候選：Jalan Song Thian Cheok／Ban Hock／Deshon（x 300～900、y −900～−600）。

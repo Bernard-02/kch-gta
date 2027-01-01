@@ -96,6 +96,11 @@ roads = [dict(r) for r in roads]
 for r in roads:
     q = un(r['p'])
     if r['w'] > 7 and any(tuple(a) in _mv for a in q): r['p'] = fl([b for a in q for b in _mv.get(tuple(a), [a])])
+# 第 58 版：Jalan Rumbia／Jalan Petanak 是四線道（衛星圖量 13 公尺）；往西那一頭中心線往南 1.5 公尺
+for r in roads:
+    if r.get('n') in ('Jalan Rumbia', 'Jalan Petanak') and 7 < r['w'] < 8 and not r.get('o') and max(r['p'][::2]) < 1250:
+        r['w'], r['l'], r['dbl'] = 13.0, 4, 1 if r['n'] == 'Jalan Petanak' else 0
+        if r['n'] == 'Jalan Rumbia': r['p'] = fl([(x, y - (1.5 if x < 935 else 0)) for x, y in un(r['p'])])
 PAD_S = [(980.5, -666.1), (984.5, -666.5), (988.8, -667.9), (993.4, -669.9), (999.5, -672.6), (1005.3, -675.4), (1011, -678.4), (1018, -681.9), (1025, -685), (1031.3, -687.6), (1036, -690.3), (1039, -693), (1041.6, -696.3), (1045.6, -701.8), (1050.1, -706)]   # 南側路緣
 PAD_N = [(1003.6, -653), (1005, -653.7), (1009, -655.1), (1012, -656), (1016, -656.8), (1019.5, -656.9), (1024, -656.3), (1031, -654.5), (1033.2, -653.4)]                                                                                                         # 北邊那根柱子站的草地，靠路的一側
 PAD_ISLE = [(968, -645.6), (971.5, -647.3), (975, -648.85), (980, -650.9), (984, -652.5), (990.7, -655.4), (995.5, -657.7), (999.5, -659.5), (1003, -660.4), (1006, -661.3), (1009.9, -663.1), (1013.1, -664.1), (1017.3, -664.4), (1021.5, -664.1), (1025.3, -662.9), (1031.4, -660.4),
@@ -143,7 +148,7 @@ for k, (t, _) in o.W.items():
     elif t.get('leisure') in ('park', 'pitch', 'garden') or t.get('landuse') in ('grass', 'recreation_ground'): use['green' if k in old_park else 'park'].append(g)
     elif t.get('amenity') == 'parking' and 'building' not in t and not (k in o0.W and any(inside(p, 40) for p in o0.pts(k))): use['lot'].append(g)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import pad_blocks      # noqa: E402,E702
-use['lot'] += pad_blocks.LOTS
+use['lot'] += [q.difference(unary_union(pad_blocks.ISLES)) for q in pad_blocks.LOTS]
 use['lot'].append(Polygon([(848.6, -410.2), (897.0, -467.6), (890.4, -473.0), (842.6, -415.0)]))      # Yung Kong Abell 前面的停車場（第 52 版，街景）
 U = {k: unary_union(v) if v else Polygon() for k, v in use.items()}
 core_park = unary_union([Polygon(un(p['p']), [un(h) for h in p.get('h', [])]).buffer(0) for p in D['parks']])
@@ -299,7 +304,7 @@ _g = Polygon([(980.5, -666.1), *PAD_S[2:], (1043, -712), (1025, -697), (1000, -6
 # 浮羅岸附近（第 52 版）：組屋中間是草地、店屋和車行門口是水泥地
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import pad_blocks      # noqa: E402,E702
 NEWB = pad_blocks.outer(blocks, {b['id'] for b in D['buildings']}); _lw = unary_union(pad_blocks.LAWN).difference(KL.buffer(3.3)); _fc = unary_union([Polygon(un(b['p'])).buffer(7.5, join_style='mitre') for b in NEWB if b['id'] in pad_blocks.FORE]).difference(_lw)
-lawn2 = lawn2.union(_lw); walk2 = [q for g in walk2 for q in polys(g.difference(unary_union([_lw, _fc])))]; cement = [q for g in cement for q in polys(g.difference(_lw))] + polys(_fc.difference(unary_union(green)) if green else _fc)
+_il = unary_union(pad_blocks.ISLES); green += polys(_il); walk2 = [q for w in walk2 for q in polys(w.difference(_il))]; cement = [q for w in cement for q in polys(w.difference(_il))]; lawn2 = lawn2.union(_lw); walk2 = [q for g in walk2 for q in polys(g.difference(unary_union([_lw, _fc])))]; cement = [q for g in cement for q in polys(g.difference(_lw))] + polys(_fc.difference(unary_union(green)) if green else _fc)
 def tri(gs, ang=False):
     v, idx, a = [], [], []
     for g in gs:
@@ -335,8 +340,16 @@ def crossed(p, ri, u):
 for ri, (r, g) in enumerate(zip(roads, lines)):
     if r['t'] in ('service', 'track') or not pZ.intersects(g): continue
     if r['w'] >= 6 and g.length > 6:
-        n = r.get('l', 2) if r.get('o') else 2; lw = (r['w'] - .8) / n
+        n = r.get('l', 2) if r.get('o') or 'dbl' in r else 2; lw = (r['w'] - .8) / n
         for k in range(1, n):
+            if r.get('dbl') and k == n // 2:      # 中間的雙白線
+                for sd in (-.14, .14):
+                    s = .5
+                    while s + 2 < g.length:
+                        a, b = g.interpolate(s), g.interpolate(min(g.length, s + 3)); L = math.hypot(b.x - a.x, b.y - a.y) or 1; u = ((b.x - a.x) / L, (b.y - a.y) / L); q = [(a.x + u[1] * sd, a.y - u[0] * sd), (b.x + u[1] * sd, b.y - u[0] * sd)]
+                        if not crossed(q[0], ri, u) and not crossed(q[1], ri, u): dash += fl(q, 2)
+                        s += 3
+                continue
             off = (k - n / 2) * lw; s = 3.0
             while s + 3 < g.length:
                 q = []

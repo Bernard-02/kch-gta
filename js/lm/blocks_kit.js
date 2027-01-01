@@ -30,6 +30,7 @@ export function buildBlock(site, kit, D) {
     const f = e.G.p(x0, 0, 0), G = new Frame(f[0], f[2], e.G.tx, e.G.tz, e.G.nx, e.G.nz), H = s.H, gh = s.gh ?? 3.9, fh = s.fh ?? 3.2, lv = s.lv ?? 2, col = P(s.col || '#e9e5da'), ns = Math.max(1, s.n || Math.round(w / (s.bay || 5))), u = w / ns, X = (v) => (v < 0 ? w + v : v);
     const bx = (B, a, b, y0, y1, z0, z1, c, fc = 'flrtd', k = 1) => G.box(B, a, b, y0, y1, z0, z1, c, fc, 0, k);
     const T = { G, w, W, Q, GL, L, S, A, CU, nq, nw, na, nl, K, N, rnd, bx, P, C, shade, panel, fan, rod, cyl, disc, art, kit, gh, H, u, ns, at: (x, z) => G.p(x, 0, z), FLO, F: Frame };
+    T.cuvAt = (a, b, y0, y1, p, f) => curtainUV(e.off + x0 + a, e.off + x0 + b, y0, y1, p, f);
     T.sign = (a, b, y0, y1, bg, list, d = 0.14, px, pre) => { a = X(a); b = X(b); if (!pre && !(list || []).length) { bx(Q, a, b, y0, y1, 0.02, d, C(bg), 'flrtd'); return; } bx(Q, a, b, y0, y1, 0.02, d, C(bg), 'lrtd'); panel(S, G, a, b, y0, y1, d, art(b - a, y1 - y0, bg, list, px, pre)); };
     T.flag = (x, y0, y1, out, bg, list, px) => { x = X(x); const uv = art(out, y1 - y0, bg, list, px); for (const k of [1, -1]) { const p = G.p(x + (k > 0 ? 0.07 : -0.07), 0, k > 0 ? 0.1 + out : 0.1), F = new Frame(p[0], p[2], -G.nx * k, -G.nz * k, G.tx * k, G.tz * k); panel(S, F, 0, out, y0, y1, 0, uv); } bx(Q, x - 0.065, x + 0.065, y0, y1, 0.1, 0.1 + out, C(bg), 'fbtd'); };
     T.ac = (x, y, z = 0) => { bx(nq, x, x + 0.8, y, y + 0.55, z + 0.04, z + 0.36, C('#dcdcd6')); disc(nq, G, x + 0.31, y + 0.28, 0.2, z + 0.372, C('#4a4f52'), { seg: 7 }); };

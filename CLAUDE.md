@@ -91,7 +91,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 62 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 63 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -597,3 +597,9 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - **邊界往外推**：`pad_blocks.MORE`（多邊形）會併進可以走的範圍，紐澤西護欄跟著移到房子後面。放進範圍裡的大方塊會被切成一間一間，要用 `VOID` 整塊清掉，不然地上留洞。
 - 稽核：`audit.json` 裡有車種的車＝停在草地／路緣上，要是空的。
 - 植物：長草地、柏樹、蔓草圍籬、夾竹桃、香蕉；四千多叢。
+
+## 第 63 版做了什麼（2027-01-02）：第五塊（Jalan Song Kheng Hai、橄欖球場一帶）
+- `js/lm/blocks_data12.js`（3601～3607）：白色木屋大宅（橫木板、山牆、粉紅柱黑欄圍牆、長棚子）、粉色平房、六間排屋（正面、北側、後院各一面，屋頂一間一個顏色 `rowRoof`）、球場看台和水塔、Kemena View 酒店、鐵皮廠房。球門、場邊水溝、路邊灰鐵柱畫在 3601 的 `extra`；熟食中心（3172）的樓梯、藍雨棚、塔樓、紅頂小亭畫在 `market(E)`。
+- `blocks_kit.js` 的 `market()`：花台改成矮邊＋真的植物（`pad_blocks.py` 種的龍船花）、咖啡色鐵欄、西邊實牆、屋簷水漬。
+- `pad_blocks.NOTREE`：多邊形裡隨機種的樹全部拿掉（球場上本來長了二十棵樹）。
+- 下一塊候選：x 300～600、y −900～−600；Jalan Central Timur 再往西；Jalan Padungan／Abell 補植物。

@@ -6,9 +6,9 @@ import { hip } from './blocks_data6.js';
 import { fr, roofPost, board, grille, wall, post, home, porch, streak, seg } from './blocks_data10.js';
 const W1 = '#ffffff', INK = '#22252a';
 const t = (s, x = 0.5, y = 0.52, z = 0.6, c = W1, q = {}) => [s, x, y, z, c, q], wd = (s, x, y, z, c, q = {}) => [s, x, y, z, c, { f: 'wide', wt: 900, ...q }], cj = (s, x, y, z, c, q = {}) => [s, x, y, z, c, { f: 'cjk', ...q }], sf = (s, x, y, z, c, q = {}) => [s, x, y, z, c, { f: 'serif', ...q }];
-const bal = (T, a, b, y, z, c, o = {}) => { T.bx(T.W, a, b, y - 0.2, y, 0, z, T.P(o.s || c), 'flrtd'); T.bx(T.nw, a, b, y + 0.85, y + 0.97, z - 0.16, z, T.P(c), 'flrtd'); for (let x = a + 0.1; x < b; x += o.u || 0.24) T.bx(T.nw, x, x + 0.09, y, y + 0.86, z - 0.13, z - 0.03, T.P(c), 'flr'); };
-const arch = (T, x, w, y0, h, z, c, k = 1) => { const r = w / 2, P = [T.G.p(x - r, y0, z), T.G.p(x + r, y0, z)]; for (let i = 0; i <= 10; i++) P.push(T.G.p(x + Math.cos(Math.PI * i / 10) * r, y0 + h - r * 0.8 + Math.sin(Math.PI * i / 10) * r * 0.8, z)); T.fan(T.Q, P, C(c), k); };
-const post2 = (T, x, z, y, c, r = 0.16) => { T.bx(T.W, x - r, x + r, -0.2, y, z - r * 2, z, T.P(c), 'flrb'); const p = T.at(x, z - r); T.kit.world.addCircle(p[0], p[2], 0.25); };
+export const bal = (T, a, b, y, z, c, o = {}) => { T.bx(T.W, a, b, y - 0.2, y, 0, z, T.P(o.s || c), 'flrtd'); T.bx(T.nw, a, b, y + 0.85, y + 0.97, z - 0.16, z, T.P(c), 'flrtd'); for (let x = a + 0.1; x < b; x += o.u || 0.24) T.bx(T.nw, x, x + 0.09, y, y + 0.86, z - 0.13, z - 0.03, T.P(c), 'flr'); };
+export const arch = (T, x, w, y0, h, z, c, k = 1) => { const r = w / 2, P = [T.G.p(x - r, y0, z), T.G.p(x + r, y0, z)]; for (let i = 0; i <= 10; i++) P.push(T.G.p(x + Math.cos(Math.PI * i / 10) * r, y0 + h - r * 0.8 + Math.sin(Math.PI * i / 10) * r * 0.8, z)); T.fan(T.Q, P, C(c), k); };
+export const post2 = (T, x, z, y, c, r = 0.16) => { T.bx(T.W, x - r, x + r, -0.2, y, z - r * 2, z, T.P(c), 'flrb'); const p = T.at(x, z - r); T.kit.world.addCircle(p[0], p[2], 0.25); };
 
 // ---- 3581：兩間並排的洋房：左邊土耳其藍，右邊白色圓拱、紅瓦披簷
 const arches = { win: 'none', g: 'plain', more: (T, w) => { const m = w * 0.46, tq = '#5f9f9c';

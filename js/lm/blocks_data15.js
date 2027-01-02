@@ -7,7 +7,7 @@ import { arch } from './blocks_data11.js';
 import { rowRoof } from './blocks_data12.js';
 import { SR, shop, BACK, H2, wd, cj, sf, tx, win } from './blocks_shops.js';
 const W1 = '#f4f2ec', INK = '#22252a', GO = '#e0b84a';
-const S = (bg, en, c = W1, z = 0.56) => [bg, [wd(en, 0.5, 0.52, z, c)]], Z = (bg, zh, c = W1, z = 0.62) => [bg, [cj(zh, 0.5, 0.5, z, c)]], D = (bg, zh, en, c = W1, d = c) => [bg, [cj(zh, 0.5, 0.33, 0.5, c), wd(en, 0.5, 0.77, 0.28, d)]], E2 = (bg, en, e2, c = W1, d = c) => [bg, [wd(en, 0.5, 0.36, 0.44, c), tx(e2, 0.5, 0.78, 0.24, d)]], at = (s, y, h) => [s[0], s[1], y, h];
+export const S = (bg, en, c = W1, z = 0.56) => [bg, [wd(en, 0.5, 0.52, z, c)]]; const Z = (bg, zh, c = W1, z = 0.62) => [bg, [cj(zh, 0.5, 0.5, z, c)]], D = (bg, zh, en, c = W1, d = c) => [bg, [cj(zh, 0.5, 0.33, 0.5, c), wd(en, 0.5, 0.77, 0.28, d)]], E2 = (bg, en, e2, c = W1, d = c) => [bg, [wd(en, 0.5, 0.36, 0.44, c), tx(e2, 0.5, 0.78, 0.24, d)]], at = (s, y, h) => [s[0], s[1], y, h];
 // 一間一間顏色不同的斜屋頂；g：哪一間正面是三角山牆
 const roofs = (a, b, d, y, R, o = {}) => (E) => { const F = fr(E, ...a, ...b), n = R.length, u = F.l / n; R.forEach((c, i) => rowRoof(E, F, u * i - (i ? 0 : 0.4), u * (i + 1) + (i === n - 1 ? 0.4 : 0), d, y + (i % 2) * 0.06, o.rise || 2, 0.9, c[0] === '!' ? c.slice(1) : c, c[0] !== '!')); for (const [x, s] of [[0, 1], [F.l, -1]]) { const q = [F.p(x, y, 0), F.p(x, y + (o.rise || 2), -d / 2), F.p(x, y, -d)]; E.fan(E.W, s > 0 ? q.reverse() : q, C(o.end || '#cfccc0'), 1); } if (o.g !== undefined) gablet(E, F, u * (o.g + 0.5), u + 0.5, y - 0.1, 2.1, 0.5, d * 0.4, o.gc || W1, o.gr || '#57504a'); if (o.more) o.more(E, F); };
 const two = { lv: 2, gh: 3.7, fh: 3.3 }, tre = { lv: 3, gh: 3.8, fh: 3.3 };
@@ -74,6 +74,7 @@ const wtan = { win: 'none', g: 'plain', more: (T, w) => { const m = w / 2; T.bx(
 const wtanOut = (E) => { const F = fr(E, 1170.5, -943.8, 1178.4, -919.6), G = fr(E, 1152.6, -944.5, 1167.2, -949.3); void G; gablet(E, F, 6.5, 13, 6.9, 3.2, 0.3, 12, '#e6e8e8', '#8f9494'); roofPost(E, F, 15, F.l, 5, 0.1, 3.0, 3.4, '#8a8f90', { post: '#b5b9ba', s: 5 }); const L = [[1180.5, -945.5], [1183.5, -933.5]]; grille(E, L, 1.1, '#8f9496', { u: 0.24 }); };
 const shed = { win: 'none', g: 'plain', old: 0.9, more: (T, w) => { T.bx(T.W, 0, w, 3.2, 7.2, 0, 0.12, T.P('#c9c3ae'), 'flrtd'); for (let x = 0.2; x < w; x += 0.45) T.bx(T.nq, x, x + 0.08, 3.2, 7.2, 0.12, 0.16, C('#b5af9a'), 'f'); for (let x = 3; x < w - 3; x += 9) for (let k = 0; k < 2; k++) T.ac(x + k * 1.9, 2.9, 0.12); for (let x = 1; x < w - 4; x += 11) T.panel(T.Q, T.G, x, x + 3, 0, 2.8, 0.05, null, C('#8a8f8a')); } };
 const sq = (c, H, hd, U, a, b, d, R, o = {}) => ({ ...shop(c, H, hd, U, o), extra: roofs(a, b, d, H - 0.35, R, o.ro || {}) });
+export { Z, D, E2, at };
 export const BLOCKS15 = {
   3680: shop('#cfc6a8', 10.6, 150, U80, { ...tre, pil: '#cfc3a0', pd: 0.35 }),
   3681: shop('#a9a59a', 11.0, 150, U81, { ...tre, slab: '#6a5a52' }),

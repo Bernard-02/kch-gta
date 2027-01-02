@@ -91,7 +91,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 61 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 62 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -591,3 +591,9 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - `js/plants.js`：12 種程式長出來的植物（檳榔樹、紅桿椰子、香蕉、扇葉棕櫚、朱蕉、灌木、九重葛、黃花灌木、雜草、長草、蔓草、柏樹），每種兩三個造型、近遠兩版，`world.nearInst` 只畫附近看得到的；會隨風動。大樹還是 `js/trees.js`（雨樹、行道樹、椰子）。
 - 位置：`tools/pad_blocks.py` 的 `PLANTS`——`pl`（一棵一棵）、`row`（沿線）、`scat`（一塊地撒）；`plants()` 會拿掉壓到路、停車場、房子的，build 的記錄印出拿掉哪些（大量被拿掉＝座標放錯）。輸出 `outer.json` 的 `plants`。
 - 這一版補了第 58～60 版那三塊，共三千多叢。
+
+## 第 62 版做了什麼（2027-01-02）：第四塊（Jalan Central Timur 西段、Jalan Deshon 南段、Jalan Ellis 路口）
+- `js/lm/blocks_data11.js`（3581～3597）：兩棟洋房、黑網棚和陶甕、BHU Auto、鐵工廠、Yew Chien Motors 車棚、Deshon 10 號、Jawhara 禮堂、Havoline＋M&D World of Cars、五間排屋、路口轉角洋房、大豐輪胎、HATCH、深色屋頂洋房；3588 順便做了普德堂朝馬路的門廊。共用的小工具從 `blocks_data10.js` export。
+- **邊界往外推**：`pad_blocks.MORE`（多邊形）會併進可以走的範圍，紐澤西護欄跟著移到房子後面。放進範圍裡的大方塊會被切成一間一間，要用 `VOID` 整塊清掉，不然地上留洞。
+- 稽核：`audit.json` 裡有車種的車＝停在草地／路緣上，要是空的。
+- 植物：長草地、柏樹、蔓草圍籬、夾竹桃、香蕉；四千多叢。

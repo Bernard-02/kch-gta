@@ -38,6 +38,8 @@ for k, (t, n) in o.W.items():
         g = LineString(o.pts(k)).intersection(EDGE.buffer(24))
         if not g.is_empty: side.append(g.buffer((int(t['lanes']) * 3.3 + .8 if t.get('lanes') else 9) / 2 + 4.4))
 side.append(EDGE.buffer(8.5)); P = unary_union([P, *side]).buffer(9).buffer(-15).buffer(6); P = Polygon(max(polys(P), key=lambda g: g.area).exterior).simplify(.25)
+import pad_blocks      # noqa: E402
+P = Polygon(unary_union([P, *[Polygon(q).buffer(.01) for q in pad_blocks.MORE]]).exterior).simplify(.25)      # 護欄往外推：路口對面照街景做好的那幾塊也放進來（第 62 版）
 Z = P.buffer(110)                                                    # 做到範圍外 110 公尺（站在邊上看出去是真的街）
 south = unary_union([LS, *LE]); pP, pZ, pcore = prep(P), prep(Z), prep(core_box)
 

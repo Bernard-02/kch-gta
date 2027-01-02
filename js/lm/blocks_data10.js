@@ -5,7 +5,7 @@ import { roofUV } from '../lmkit.js';
 import { box, lathe } from './blocks_data4.js';
 import { slab, grid } from './blocks_data5.js';
 import { hip } from './blocks_data6.js';
-import { fence, hedge } from './blocks_data8.js';
+import { fence } from './blocks_data8.js';
 const W1 = '#ffffff', INK = '#22252a';
 const t = (s, x = 0.5, y = 0.52, z = 0.6, c = W1, q = {}) => [s, x, y, z, c, q], wd = (s, x, y, z, c, q = {}) => [s, x, y, z, c, { f: 'wide', wt: 900, ...q }], cj = (s, x, y, z, c, q = {}) => [s, x, y, z, c, { f: 'cjk', ...q }], ka = (s, x, y, z, c, q = {}) => [s, x, y, z, c, { f: 'kai', wt: 900, ...q }], sf = (s, x, y, z, c, q = {}) => [s, x, y, z, c, { f: 'serif', ...q }];
 const DP = 0.4;
@@ -85,7 +85,7 @@ const courtOut = (E) => { // 大門的矮牆（Central Court）、警衛室、�
 // 兩層住家的牆
 const home = (o) => ({ win: 'none', g: 'plain', more: (T, w) => { const n = Math.max(1, Math.round(w / (o.u || 4))), u = w / n, fw = C(o.fr || '#e3e5e2'), gl = C(o.gl || '#3f4a50'); for (let f = 0; f < (o.lv || 2); f++) for (let i = 0; i < n; i++) { const x = u * (i + 0.5), y = 0.1 + f * 3.1, r = Math.min(1.1, u * 0.3); T.glassRow(x - r, x + r, y + 0.95, y + 2.25, 3, 0.04, fw, gl); if (o.sill) T.bx(T.nw, x - r - 0.15, x + r + 0.15, y + 0.8, y + 0.93, 0, 0.2, T.P(o.sill), 'ftd'); if (o.hood) T.awn(x - r - 0.25, x + r + 0.25, y + 2.75, y + 2.4, 0.7, o.hood, 'stripe'); } if (o.band) T.bx(T.W, 0, w, 3.0, 3.25, 0, 0.3, T.P(o.band), 'ftd'); if (o.more) o.more(T, w); } });
 const porch = (T, a, b, d, c, up = true) => { T.bx(T.W, a, b, 2.9, 3.2, 0, d, T.P(c), 'flrtd'); for (const x of [a + 0.15, b - 0.15]) { T.bx(T.W, x - 0.14, x + 0.14, -0.2, 2.9, d - 0.35, d - 0.07, T.P(c), 'flrb'); const p = T.at(x, d - 0.2); T.kit.world.addCircle(p[0], p[2], 0.25); } if (up) { for (const q of [0.45, 0.95]) T.bx(T.nq, a, b, 3.2 + q - 0.03, 3.2 + q + 0.03, d - 0.1, d - 0.04, C('#d9dcda'), 'ftd'); for (let x = a; x < b; x += 0.3) T.bx(T.nq, x, x + 0.03, 3.2, 4.15, d - 0.09, d - 0.05, C('#d9dcda'), 'f'); } };
-const oldHouse = (E) => { const c = '#8f7f72'; grille(E, [[605, -798], [600, -804], [595.5, -809.8]], 1.2, c, { u: 0.6 }); hedge(E, [[605.8, -799.6], [601.5, -804.8]], 1.0, 1.2); hedge(E, [[599.8, -806.8], [597, -810.2]], 1.4, 1.3); const F = fr(E, 597.5, -812.5, 603.5, -819); F.box(E.nq, 0, 6, 0, 2.4, -4, 0, C('#c2c8c8'), 'flrb', 0); E.fan(E.nq, [F.p(-0.3, 2.35, 0.3), F.p(6.3, 2.35, 0.3), F.p(6.3, 2.9, -4.2), F.p(-0.3, 2.9, -4.2)], C('#a5836a'), 1); seg(E, F, 0, 6); };
+const oldHouse = (E) => { const c = '#8f7f72'; grille(E, [[605, -798], [600, -804], [595.5, -809.8]], 1.2, c, { u: 0.6 });  const F = fr(E, 597.5, -812.5, 603.5, -819); F.box(E.nq, 0, 6, 0, 2.4, -4, 0, C('#c2c8c8'), 'flrb', 0); E.fan(E.nq, [F.p(-0.3, 2.35, 0.3), F.p(6.3, 2.35, 0.3), F.p(6.3, 2.9, -4.2), F.p(-0.3, 2.9, -4.2)], C('#a5836a'), 1); seg(E, F, 0, 6); };
 const white16 = (E) => { // 白色大宅：路邊白牆、車庫平頂
   wall(E, [[585.2, -825.2], [576.2, -836]], 2.1, '#dfe1e0'); wall(E, [[585.2, -825.2], [592, -830]], 2.1, '#dfe1e0'); post(E, 575.6, -836.8, 0.9, 2.0, '#d9dbda', 1); const F = fr(E, 588, -842.5, 581, -851); F.box(E.W, -0.3, F.l, 3.0, 3.5, 0, 5.2, paint('#e3e5e4', 1.28), 'flrtd', 0); for (const x of [0, F.l - 0.4]) { F.box(E.W, x, x + 0.35, -0.2, 3.0, 4.6, 4.95, paint('#e3e5e4', 1.28), 'flrb', 0); const p = F.p(x + 0.2, 0, 4.8); E.kit.world.addCircle(p[0], p[2], 0.3); } };
 const garden = (E) => wall(E, [[597, -878.5], [568, -852.2], [560, -857], [545.8, -873.8], [584, -907]], 2.2, '#dddfde', { spike: '#6a6f72' });

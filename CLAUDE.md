@@ -91,7 +91,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 60 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 61 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -585,3 +585,9 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - 位置：微軟外框和街景對不上的以街景量（相機位置＋方位角＋地面列數算距離）為準：KTH、弧頂玻璃樓、BETONG。
 - 沒有做的：廟裡圓窗的字（改成幾何格子）、品牌圖案、海報、過年的燈籠；CM-1 的中文小字。Lorong Central Timur 裡面的住家、Lorong Deshon 8 那排還是通用的。
 - 下一塊候選：Jalan Song Kheng Hai；Jalan Central Timur 往西到 Jalan Ellis；x 300～600、y −900～−600。
+
+## 第 61 版做了什麼（2027-01-02）：樹、灌木、草叢照街景還原
+- 使用者：「除了建築物以外，周邊的樹木、草叢等都幫我還原，既然你都用map去看了」→ **以後每一塊都要連植物一起做**。
+- `js/plants.js`：12 種程式長出來的植物（檳榔樹、紅桿椰子、香蕉、扇葉棕櫚、朱蕉、灌木、九重葛、黃花灌木、雜草、長草、蔓草、柏樹），每種兩三個造型、近遠兩版，`world.nearInst` 只畫附近看得到的；會隨風動。大樹還是 `js/trees.js`（雨樹、行道樹、椰子）。
+- 位置：`tools/pad_blocks.py` 的 `PLANTS`——`pl`（一棵一棵）、`row`（沿線）、`scat`（一塊地撒）；`plants()` 會拿掉壓到路、停車場、房子的，build 的記錄印出拿掉哪些（大量被拿掉＝座標放錯）。輸出 `outer.json` 的 `plants`。
+- 這一版補了第 58～60 版那三塊，共三千多叢。

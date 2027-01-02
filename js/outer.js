@@ -123,7 +123,7 @@ export function buildOuter(O, TR, Batch, land) {
     return { m: k, a: { position: p, normal: new Float32Array(b.n), uv: new Float32Array(b.u), color: new Float32Array(b.c) }, x: c.index, it: Float32Array.from(c.items.flatMap((i) => [i.start, i.count, i.x0, i.x1, i.y0, i.y1, i.z0, i.z1])) };
   });
   const row = (list) => { const o = []; for (const f of list) { for (const v of f) o.push(v); o.push(NaN, NaN); } return new Float32Array(o); }, soup = (S) => ({ v: new Float32Array(S.v), i: new Uint32Array(S.i) });
-  return { mesh, segs: new Float64Array(segs), circles: new Float64Array(circles), blocks: new Float64Array(blocks), map: drawMap(O, land), n: O.blocks.length, roads: O.roads, pois: O.pois, kerbs: row(O.kerbs), lips: row(O.lips), surf: soup(O.surf), lot: soup(O.lot), trees: new Float32Array(O.trees.flatMap((t) => t.slice(0, 4))), lamps: new Float32Array(O.lamps) };
+  return { mesh, segs: new Float64Array(segs), circles: new Float64Array(circles), blocks: new Float64Array(blocks), map: drawMap(O, land), n: O.blocks.length, roads: O.roads, pois: O.pois, kerbs: row(O.kerbs), lips: row(O.lips), surf: soup(O.surf), lot: soup(O.lot), trees: new Float32Array(O.trees.flatMap((t) => t.slice(0, 4))), lamps: new Float32Array(O.lamps), plants: new Float32Array(O.plants || []) };
 }
 
 // 小地圖：外圍這一圈（老街區另外有一張比較清楚的，疊在上面）
@@ -140,7 +140,7 @@ function drawMap(O, land) {
   g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); A.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fillStyle = 'rgba(236,238,239,0.62)'; g.fill('evenodd');
   return { c, x0, y1, k: SC };
 }
-export function outerBuffers(pk) { const o = [pk.segs, pk.circles, pk.blocks, pk.kerbs, pk.lips, pk.surf.v, pk.surf.i, pk.lot.v, pk.lot.i, pk.trees, pk.lamps].map((a) => a.buffer); for (const q of pk.mesh) { for (const k in q.a) o.push(q.a[k].buffer); o.push(q.x.buffer, q.it.buffer); } return o; }
+export function outerBuffers(pk) { const o = [pk.segs, pk.circles, pk.blocks, pk.kerbs, pk.lips, pk.surf.v, pk.surf.i, pk.lot.v, pk.lot.i, pk.trees, pk.lamps, pk.plants].map((a) => a.buffer); for (const q of pk.mesh) { for (const k in q.a) o.push(q.a[k].buffer); o.push(q.x.buffer, q.it.buffer); } return o; }
 
 // ============================================================ 畫面這邊
 // 護欄的貼圖：左半紅板＋土黃座、右半白板＋深灰座（v：0~0.45 水泥座、0.45~1 塑膠板）
@@ -177,7 +177,7 @@ export async function openOuter(world, K, pk, pause) {
   const C = pk.segs, nil = (v) => (Number.isNaN(v) ? undefined : v);
   for (let i = 0; i < C.length; i += 7) { K.addSeg(C[i], C[i + 1], C[i + 2], C[i + 3], C[i + 4], nil(C[i + 5]), nil(C[i + 6])); if (i % 2100 === 0) await pause(); }
   for (let i = 0; i < pk.circles.length; i += 3) K.addCircle(pk.circles[i], pk.circles[i + 1], pk.circles[i + 2]);
-  await pause(); await K.trees(pk.trees); await pause(); K.lamps(pk.lamps); await pause();
+  await pause(); await K.trees(pk.trees); await pause(); K.lamps(pk.lamps); await pause(); K.plants(pk.plants); await pause();
   for (let i = 0; i < pk.blocks.length;) { const n = pk.blocks[i], top = pk.blocks[i + 1], P = []; for (let k = 0; k < n; k++) P.push([pk.blocks[i + 2 + k * 2], pk.blocks[i + 3 + k * 2]]); i += 2 + n * 2; world.cull.block(P, top); }
   K.scene.add(group); world.cull.swap([], list, null); world.outerMap = pk.map; K.open(pk); world.cull.dirty = true;
   world.outer = { group, blocks: pk.n, trees: pk.trees.length / 4, tris: pk.mesh.reduce((a, q) => a + q.x.length / 3, 0) };

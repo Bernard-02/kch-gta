@@ -2,6 +2,7 @@
 // 資料座標是 (東, 北)，遊戲世界是 x = 東、z = -北、y = 高度。
 import { humpAt } from './humps.js';
 import { buildTrees, loadTrees, TRUNK } from './trees.js';
+import { buildPlants } from './plants.js';
 import { json, fonts, step } from './asset.js';
 import { clamp, seeded, mat, canvasTexture, mergeColored } from './util.js';
 import { parkedCarGeometry } from './vehicles.js';
@@ -1934,6 +1935,7 @@ shopRoofs(b, poly, H, inner, parapet);
   const outer = { big: BIG,
     scene, mats, groundState, addSeg, addCircle, ...world.grow,
     async trees(T) { const had = world.trees, list = []; for (let i = 0; i < T.length; i += 4) list.push([T[i], T[i + 1], T[i + 2], T[i + 3]]); world.outerTrees = await buildTrees(scene, world, list, { hash, addCircle, paved: () => false, ready: treesReady }); world.trees = had; },
+    plants(L) { if (L.length) buildPlants(scene, world, L, { addCircle }); },
     lamps(L) { const n = L.length / 3, im = new THREE.InstancedMesh(lampGeometry(), lampMat(), n), o = new THREE.Object3D(), list = []; im.castShadow = true; im.count = 0; for (let i = 0; i < n; i++) { const x = L[i * 3], z = -L[i * 3 + 1]; o.position.set(x, world.lvl(x, z), z); o.rotation.set(0, L[i * 3 + 2], 0); o.updateMatrix(); list.push([x, z, o.matrix.clone()]); } scene.add(im); world.nearInst(im, list, 300); },
     open(q) { for (const p of q.pois) world.pois.push({ n: p.n, z: p.z, x: p.x, zz: -p.y, r: p.r }); const xs = AREA.map((p) => p[0]), ys = AREA.map((p) => p[1]); world.box = [Math.min(...xs), Math.max(...xs), -Math.max(...ys), -Math.min(...ys)]; world.opened = true;
       for (const p of world.parked) if (!world.inCore(p.x, p.z)) { if (!p.taken && !p.bike && world.carTypes[p.type] && world.carTypes[p.type].L > 2.6) { const st = world.settle(p.x, p.z, p.h, p.type, 1.4, 1.6, true); if (!st) { world.takeParked(p); continue; } if (st[2]) world.moveParked(p, st[0], st[1]); } p.y = world.lvl(p.x, p.z); p.matrix = world.groundMatrix(new THREE.Matrix4(), p.x, p.y, p.z, p.h); }   // 外圍的路面剛剛才有，停在那裡的車放到路面上

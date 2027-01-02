@@ -384,7 +384,7 @@ def plant(g, per, kinds, lim=10 ** 9, gap=5.0):
             tg.setdefault(c, []).append((x, y)); trees.append([round(x, 1), round(y, 1), random.choice(kinds), round(random.uniform(.75, 1.25), 2)]); got += 1
         n += got
 near_ = P.buffer(90).difference(core_box)
-plant(U['wood'].intersection(near_), 270, (1, 1, 2)); plant(U['park'].intersection(near_), 480, (1, 1, 2, 0)); plant(U['keep'].intersection(near_), 1100, (1, 2)); plant(lawn.difference(U['park']).intersection(near_), 1000, (1, 2, 2, 0)); plant(nland.intersection(near_).difference(unary_union([U['wood'], U['park']])), 900, (0, 0, 1, 2, 2))
+plant(U['wood'].intersection(near_), 270, (1, 1, 2)); plant(U['park'].intersection(near_), 480, (1, 1, 2, 0)); plant(U['keep'].intersection(near_), 1100, (1, 2)); plant(lawn.difference(U['park']).intersection(near_), 1000, (1, 2, 2, 0)); _nl = nland.intersection(near_).difference(unary_union([U['wood'], U['park']])); _th = pad_blocks.thicket(_nl.intersection(P.buffer(60)).difference(solid.buffer(1.5)), 2600, P.buffer(25)); plant(_th.intersection(_nl), 75, (1, 2, 2, 0), gap=4.2); plant(_nl.difference(_th), 1100, (0, 0, 1, 2, 2))
 plant(P.buffer(330).difference(near_).difference(core_box).difference(WET), 3600, (1, 1, 2, 0), gap=8)
 trees += [[1021.3, -653.2, 1, .85], [1028.8, -651.6, 1, .95]] + [[x, y, k, z] for x, y, k, z in ((983, -672.5, 2, .85), (986.5, -677.5, 1, 1), (983, -682, 1, 1), (995, -688, 2, .9), (989, -689, 1, 1.1), (1005, -688.5, 1, .9), (1014, -693.5, 2, 1), (1023, -698.5, 1, 1.05), (1032, -703.5, 2, .95), (980, -696, 1, 1))]      # 牌坊兩側（衛星圖）
 _pb = Polygon(pad_band(0, 21.5, (3107, 7), (3102, 50))).buffer(1).union(unary_union([Polygon(un(q)).buffer(4) for q in D.get('bw', [])[:2]]))      # 這一段的路燈改用 js/lm/padungan_median.js 的深藍金環燈
@@ -433,6 +433,7 @@ import city_kinds      # noqa: E402
 city_kinds.classify(blocks, roads, lines, U['shops'], U['keep'], lambda c: nor.contains(c), bands)
 for b in _in: b['p'] = Polygon(b['p'].minimum_rotated_rectangle.exterior.coords); b['k0'] = 1      # 老街區北岸的甘榜屋：同一種畫法（js/city.js）
 city_kinds.classify(_in, roads, lines, U['shops'], U['keep'], lambda c: True, bands)
+pad_blocks.yards(blocks + _in)
 import collections as _c; print('方塊的種類', sorted(_c.Counter((b['k'], int(b['far'])) for b in blocks if not b.get('x')).items())); print('有名字的', [(b['n'], b['k'], round(b['p'].centroid.x), round(b['p'].centroid.y), round(b['p'].area)) for b in blocks if b.get('n') and not b.get('x') and not b['far']])
 D['buildings'] += NEWB; D['lotRows'] = D.get('lotRows', []) + pad_blocks.PARK_OUT; trees = [t for t in trees if not any(q.contains(Point(t[:2])) for q in pad_blocks.NOTREE)] + [list(t) for t in pad_blocks.PALMS]; D['abellPots'] = [v for q in pad_blocks.POTS for v in q]      # 浮羅岸附近的方塊換成照街景做的房子（第 52 版）
 out = {'plants': pad_blocks.plants(unary_union([bands.buffer(.25), *[Polygon(q) if not hasattr(q, 'area') else q for q in use['lot']]]), [Polygon(un(b['p'])) if isinstance(b['p'], list) else b['p'] for b in list(NEWB) + [q for q in blocks if not q.get('x')]]), 'area': fl(P.simplify(.3).exterior.coords[:-1], 2), 'surf': {'v': sv, 'i': si}, 'lot': {'v': lv, 'i': li}, 'kerbs': kh, 'lips': lh,

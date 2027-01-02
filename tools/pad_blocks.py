@@ -302,6 +302,45 @@ pl(ARECA, (446.2, -819.8, .55)); pl(LIP, (443.2, -823.3, .6), (453, -811, .55))
 scat([TALL, WEED, SHRUB, CREEP], [(337, -762), (349, -758), (349, -788), (342, -796)], 8, (.9, 1.6)); scat([SHRUB, CREEP, BANANA, SHRUB], [(345, -792), (376, -780), (377, -815), (364, -822), (346, -820)], 14, (1.1, 1.9)); scat([WEED, TALL], [(302, -771), (316, -765), (326, -782), (317, -798), (301, -797)], 9, (.7, 1.1)); scat([SHRUB, CREEP, TALL], [(290, -860), (312, -856), (310, -878), (300, -900), (283, -880)], 14, (1.1, 1.9))
 row([SHRUB, BANANA, SHRUB], [(452, -868), (462, -878), (452, -900), (436, -906)], 3, 1.2, j=.8); row([SHRUB, CORDY, SHRUB], [(490, -896), (480, -908), (470, -910)], 2, .9)
 
+def yards(blocks):
+    """還沒照街景一間一間做的住家：院子、屋邊、屋後的植物（第 65 版）。種類看是排屋、洋房還是甘榜屋，照同一區街景常見的"""
+    R = _rd.Random(65); n0 = len(PLANTS)
+    for b in blocks:
+        if b.get('x') or b['far'] or b['k'] not in (0, 1, 14): continue
+        g = b['p']; P = list((g.exterior if g.exterior.is_ccw else Polygon(g.exterior.coords[::-1]).exterior).coords)[:-1]; i = b['f']; a, e = P[i], P[(i + 1) % len(P)]; L = math.dist(a, e) or 1; ux, uy = (e[0] - a[0]) / L, (e[1] - a[1]) / L; o = b['o']; fz = min(o - .5, 6.2 if b['k'] == 14 else 6.8) if o >= 4.6 else 0; dp = max(6, g.area / L)
+        at = lambda x, z: (a[0] + ux * x + uy * z, a[1] + uy * x - ux * z)      # noqa: E731  z > 0 是門外
+        put = lambda k, x, z, s: PLANTS.append([*at(x, z), k, s, 1])      # noqa: E731
+        if b['k'] == 14:
+            if fz:
+                for q in range(max(1, round(L / 6.4))):
+                    if R.random() < .4: put(R.choice((SHRUB, CORDY, PINK, LIP, FAN)), q * 6.4 + R.uniform(4.4, 5.8), fz - .55, R.uniform(.45, .75))
+            if R.random() < .5: put(R.choice((BANANA, SHRUB, SHRUB, ARECA)), R.uniform(0, L), -dp - 1.6, R.uniform(.8, 1.2))
+        elif b['k'] == 0:
+            for _ in range(R.randint(1, 3)):
+                x = R.choice((R.uniform(-2, .3), R.uniform(L - .3, L + 2))); put(R.choice((SHRUB, PINK, YELLOW, CORDY, FAN, LIP, SHRUB, SHRUB, CORDY, PINK)), x, R.uniform(.8, max(1.4, fz - .8)) if o else R.uniform(-3, 0), R.uniform(.6, 1.1))
+            for _ in range(R.randint(0, 2)): put(R.choice((BANANA, SHRUB, SHRUB, ARECA, CREEP)), R.choice((-1.6, L + 1.6, R.uniform(0, L))), R.uniform(-dp - 2.4, -dp * .4), R.uniform(.8, 1.4))
+        else:
+            for _ in range(R.randint(2, 4)): put(R.choice((BANANA, BANANA, SHRUB, CREEP, TALL, CORDY, FAN, SHRUB, LIP)), R.choice((R.uniform(-3, -1), R.uniform(L + 1, L + 3), R.uniform(0, L))), R.uniform(-dp - 3, -dp * .2), R.uniform(.8, 1.6))
+            if o and R.random() < .6: put(R.choice((CORDY, SHRUB, PINK, FAN)), R.choice((-.8, L + .8)), R.uniform(1, 2.5), R.uniform(.6, 1.0))
+    print('院子裡的植物', len(PLANTS) - n0)
+
+
+def thicket(area, per, near):
+    """一團一團的樹林、藤蔓（北岸甘榜的空地，照 2026-02 街景）：回傳每一團的外框，草叢直接加進 PLANTS"""
+    from shapely.prepared import prep
+    R = _rd.Random(66); A = prep(area); N = prep(near); x0, y0, x1, y1 = area.bounds; C = []; want = int(area.area / per); n0 = len(PLANTS)
+    for _ in range(want * 30):
+        if len(C) >= want: break
+        q = Point(R.uniform(x0, x1), R.uniform(y0, y1))
+        if not A.contains(q): continue
+        r = R.uniform(7, 17); e = q.buffer(r, 4); C.append(e)
+        if not N.contains(q): continue
+        for _ in range(int(r * r * 3.1 / 17)):
+            a, d = R.uniform(0, 6.283), r * math.sqrt(R.random()); w = Point(q.x + math.cos(a) * d, q.y + math.sin(a) * d)
+            if A.contains(w): PLANTS.append([w.x, w.y, R.choice((SHRUB, CREEP, TALL, SHRUB, CREEP, TALL)), R.uniform(1.0, 2.3), 1] if R.random() < .85 else [w.x, w.y, R.choice((BANANA, FAN)), R.uniform(.8, 1.2), 1])
+    print('樹林', len(C), '團，草叢', len(PLANTS) - n0); return unary_union(C)
+
+
 def plants(bad, blds):
     """給 build_outer.py：壓到馬路、停車場、房子的拿掉；回傳 [x, y, 種類, 大小, 高度倍數, …]"""
     from shapely.prepared import prep

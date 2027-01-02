@@ -91,7 +91,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 64 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 65 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -609,3 +609,9 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - 大洲酒店朝 Persiaran Lucky 那面：Menara Grand 金字、玻璃雨棚、黑玻璃一樓；興都廟圍牆改短，西邊加一道側牆（`blocks_data5.js`）。
 - Ban Hock 分隔島的大陶盆（`POTS`）、荒地、候車亭、椰子樹、檳榔叢。
 - 下一塊候選：Lorong Tabuan Timur 一帶（x 200～400、y −900～−1050）；Jalan Central Timur 再往西；Padungan／Abell 補植物。
+
+## 第 65 版做了什麼（2027-01-02）：一千八百多間住宅升級
+- 看了二十個住宅區路口的街景（Lorong Ellis 7B／11d、Lorong Tabuan Timur 1、Jalan Tan Sri Datuk William Tan、Jln Kampung Gersik…），歸納出各區的樣子。
+- `js/homes.js`（新）：`homeFront()` 畫門口：排屋一間一間的陽台、欄杆、雨棚、門柱、大門、矮牆、小耳朵；獨棟的車棚（平頂或浪板）、圍籬；甘榜屋的生鏽浪板披簷。`js/city.js`：多了 `upA～upC`、`gdA～gdC`、`mesh` 幾格；排屋一間一個顏色；不是四角形的住家用外接長方形蓋斜屋頂（`MB`，以前是平的白盒子）；甘榜屋顏色變舊、屋頂生鏽，將近一半改成水泥一樓。
+- `tools/city_kinds.py`：`b['o']` 從「門口有沒有空地」改成「有幾公尺」（到 9），圍牆離房子多遠看這個。
+- `tools/pad_blocks.py`：`yards()` 院子植物、`thicket()` 北岸一團一團的樹林藤蔓。

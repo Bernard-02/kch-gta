@@ -45,5 +45,11 @@ def classify(blocks, roads, lines, shops, keep, north, bands):
         else: k = 8 if a > 900 else 2
         if not t and g.area > 260: k = 14      # 遠處背景的長條
         b['k'] = k; i = b['f']; a, e = P[i], P[(i + 1) % n]; l = L[i] or 1; nx, ny = (e[1] - a[1]) / l, -(e[0] - a[0]) / l      # o：門口有沒有 3.4 公尺的空地（放車棚、雨棚）
-        b['o'] = int(not Polygon([a, e, (e[0] + nx * 3.4, e[1] + ny * 3.4), (a[0] + nx * 3.4, a[1] + ny * 3.4)]).buffer(0).intersects(bands))
+        b['o'] = 0      # 門口空地有幾公尺（沒有路、沒有別的房子；到 9 公尺為止）：不到 3.4 就當沒有
+        if not b['far'] or k == 10:
+            near_b = [blocks[j]['p'] for j in BT.query(g.buffer(10)) if blocks[j] is not b and not blocks[j].get('x')]
+            for d in (3.4, 4.2, 5, 5.8, 6.6, 7.4, 8.2, 9):
+                S = Polygon([(a[0] + nx * .25, a[1] + ny * .25), (e[0] + nx * .25, e[1] + ny * .25), (e[0] + nx * d, e[1] + ny * d), (a[0] + nx * d, a[1] + ny * d)]).buffer(0)
+                if S.intersects(bands) or any(q.intersects(S) for q in near_b): break
+                b['o'] = d
     return blocks

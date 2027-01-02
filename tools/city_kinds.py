@@ -43,6 +43,7 @@ def classify(blocks, roads, lines, shops, keep, north, bands):
         elif t in ('retail', 'commercial') or shops.contains(c) or main: k = 2
         elif e1 / max(e0, 1) > 2.0: k = 2 if best and best[2] < 15 and best[3] in big else 14 if e0 < 19 else 3
         else: k = 8 if a > 900 else 2
+        if k == 2 and not t and not main and not shops.contains(c) and a < 900 and 'k0' not in b: k = 14 if e1 / max(e0, 1) > 1.6 else 0; b['h'] = min(b['h'], 7.0)      # 巷子裡沒有資料的不是店，是住家（第 66 版，街景：Lorong Central Timur 12、Lorong Tabuan Timur 2）
         if not t and g.area > 260: k = 14      # 遠處背景的長條
         b['k'] = k; i = b['f']; a, e = P[i], P[(i + 1) % n]; l = L[i] or 1; nx, ny = (e[1] - a[1]) / l, -(e[0] - a[0]) / l      # o：門口有沒有 3.4 公尺的空地（放車棚、雨棚）
         b['o'] = 0      # 門口空地有幾公尺（沒有路、沒有別的房子；到 9 公尺為止）：不到 3.4 就當沒有

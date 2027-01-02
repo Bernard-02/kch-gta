@@ -12,6 +12,7 @@
 - Jalan Tabuan 30 號「?州大廈」頂上第一個字、COUTURE 那間的全名（第 66 版）。
 - Jalan Sekama：黃色店（彩票行，故意不寫）、K CURTAIN 旁邊的牙醫院、粉紅招牌那間、幾間褪色的招牌，留白（第 67 版）。
 - Ang Cheng Ho 商業區：酒吧、彩票、借貸的招牌故意不寫；褪色的招牌、沒有拍到的那幾排（Lorong 7A～11A 背面、Lorong Datuk Abang Abdul Rahim 5）是空白招牌（第 68 版）。
+- Satok 路口、Haji Taha、P. Ramlee：看不清楚的招牌留白；C.L. WONG 那棟醫院、灰褐色飯店不知道名字（第 69 版）。
 - W.G. Cycle 那排：CM-1 的中文小字、樓下黃色招牌；Samplan 旁邊的橘色布條。
 
 ### 位置或高度是推的
@@ -27,6 +28,8 @@
 - Jalan Sekama 文城酒店隔壁的三層舊樓、通吉機件轉角的弧形、SEKAMA 7 往外凸的玻璃角：用平的牆代替；湖南同鄉會的尖角屋脊沒做（第 67 版）。
 - Jalan Mendu 正在修路（紅白護欄、土堆），沒做（第 67 版）。
 - Ang Cheng Ho 後排二十幾排店屋：位置、長短是真的，顏色和窗照同一區的樣子配；RHB Wisma Mahmud 旁的工地（碼頭邊）沒做（第 68 版）。
+- Jalan P. Ramlee 的工地：舊樓 2026 年已經拆了，照街景做藍圍籬和水泥柱；蓋好再換（第 69 版）。
+- Jalan Were、P. Ramlee 大廳、Ajibah Abol 兩棟白樓的背面和高度用推的（第 69 版）。
 - JKR 院子：衛星圖剛好被雲蓋住，房子位置照街景推；街景看到兩棟黃房子，只做了一棟。
 - 達魯哈納橋的橋面高度沒有公開資料，照照片估。
 
@@ -34,6 +37,7 @@
 - 全圖一千八百多間住宅（第 65 版）：位置、大小、朝向是真的；顏色、陽台、雨棚、圍牆、大門照同一區街景的典型樣子隨機配，不是每一間都對。
 - Jalan Tabuan 白樓前面的花園餐廳、竹林（只種了一叢）；Lorong Tabuan Timur 1、2 的紫牆、花磚牆；Jalan Ellis 101 號旁的洗車店（第 66 版）。
 - Jalan Mendu 西段、Jalan Chawan、Taman Pecky 的廠房和住家；Jalan Sekama 後面兩排（Lor Sekama 2、3）（第 67 版）。
+- Satok 高架橋以西（Jalan Satok、Jalan Tun Ahmad Zaidi Adruce 南段）離可以走的範圍 100 公尺以上，還是背景的一般房子（第 69 版）。
 - 所有房子的背面、後巷（街景拍不到的）。
 - Lorong Deshon 8 那排舊屋、Lorong Central Timur 3～11 巷子裡的住家。
 - Jalan Deshon 14 號白色大宅（只做了大門和圍牆）、KMC 社區禮堂。
@@ -46,7 +50,7 @@
 - Gambier 路後排、Satok 高架橋、外圍的紅綠燈和碼頭。
 
 ### 樹、車、小東西
-- 只有第 58～68 版做過的幾塊有照街景種的灌木、雜草、檳榔樹；Padungan、Jalan Abell、西區、東區還是原本隨機種的樹；北岸的樹林、各處院子裡的植物是照街景的感覺撒的，不是一棵一棵對。
+- 只有第 58～69 版做過的幾塊有照街景種的灌木、雜草、檳榔樹；Padungan、Jalan Abell、西區、東區還是原本隨機種的樹；北岸的樹林、各處院子裡的植物是照街景的感覺撒的，不是一棵一棵對。
 - Jalan Deshon 那排店門口的平行停車沒有停車（服務道路太窄，停了會擋路）。
 - Lorong 12 轉角的紅磚三角地。
 

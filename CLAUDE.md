@@ -91,7 +91,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 68 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 69 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -634,3 +634,9 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - `/home/claude/v49/mk.py`：給「方塊編號、朝哪、幾層」→ 印出 `OUTER` 條目（外框先轉成正面在前）和 `HD` 方位表，不用再手算。
 - 樹：Jalan Datuk Wee Kheng Chiang／Ang Cheng Ho 1 和 Padungan 中間兩排雨樹、Blacksmith 路椰子樹、東邊樹林、長草地、安全島紅花叢。先在 Python 裡跟馬路、房子比過距離再寫死座標，trees.py 一次就 0。
 - 招牌圖集 5159／5632 列。
+
+## 第 69 版做了什麼（2027-01-02）：西邊
+- `js/lm/blocks_data17.js`（新，3780～3813）：Satok 路口的螺旋車道停車大樓、Regal Court、深灰玻璃樓、Q3A 電器街；Haji Taha 一排四層店屋（龍西公會、ANDALUSIA、24 SPLASH…）、醫院、飯店；P. Ramlee 的 Wisma Hopoh、Klinik Keluarga、深灰大廳、藍圍籬工地；Ajibah Abol 的 Pondok Anis、矮木屋餐廳；Were 路三棟政府辦公樓（旗子不畫）；Open Air Market、Brooke Dockyard、Lorong Market 花磚牆、防癆協會。
+- `SR`：同一層有樓上招牌（`s2`）就不放冷氣，招牌不會被擋住。
+- `mk.py` 可以用座標 `[x, y]` 指房子，不用編號（編號每次重蓋都會變）。
+- Gambier 後排那棟本來就有老街區的騎樓在前面，只做後牆。

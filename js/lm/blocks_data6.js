@@ -1,13 +1,14 @@
 // 第 56 版：東邊（Jalan Petanak、Ang Cheng Ho、Jalan Padungan 東段、南市市政局）的地標和店面，照 2024-10～2026-05 街景和衛星圖。寫法同 blocks_data.js；
 // 看不清楚的字留白，不猜；酒、香菸、彩票的招牌不寫；國旗、徽章不畫。
 import { C, paint } from './blocks_kit.js';
+import { roofUV } from '../lmkit.js';
 import { lathe, box, archWin } from './blocks_data4.js';
 import { slab, grid, bar, gablet, BL } from './blocks_data5.js';
 const W1 = '#ffffff', INK = '#22252a';
 const t = (s, x = 0.5, y = 0.52, z = 0.6, c = W1, q = {}) => [s, x, y, z, c, q], wd = (s, x, y, z, c, q = {}) => [s, x, y, z, c, { f: 'wide', wt: 900, ...q }], cj = (s, x, y, z, c, q = {}) => [s, x, y, z, c, { f: 'cjk', ...q }], ka = (s, x, y, z, c, q = {}) => [s, x, y, z, c, { f: 'kai', wt: 900, ...q }];
 const u1 = (o) => ({ n: 1, ...o });
 // 四坡屋頂：中心、屋脊沿寬邊
-export const hip = (E, cx, cy, hd, w, d, y, rise, over, col) => { const a = (180 - hd) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), F = new E.Frame(cx, -cy, c, -s, s, c), W = w / 2 + over, D = d / 2 + over, r = Math.max(0, W - D), B = E.K('tile'), k = C(col), A = (x, z, h) => F.p(x, h, z); E.fan(B, [A(-W, D, y), A(W, D, y), A(r, 0, y + rise), A(-r, 0, y + rise)], k, 1); E.fan(B, [A(W, -D, y), A(-W, -D, y), A(-r, 0, y + rise), A(r, 0, y + rise)], k, 0.94); E.fan(B, [A(W, D, y), A(W, -D, y), A(r, 0, y + rise)], k, 1.05); E.fan(B, [A(-W, -D, y), A(-W, D, y), A(-r, 0, y + rise)], k, 0.88); F.box(E.nw, -W, W, y - 0.25, y, -D, D, paint('#d9d5ca', 1.2), 'flrbd', 0); };
+export const hip = (E, cx, cy, hd, w, d, y, rise, over, col) => { const a = (180 - hd) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), F = new E.Frame(cx, -cy, c, -s, s, c), W = w / 2 + over, D = d / 2 + over, r = Math.max(0, W - D), B = E.K('tile'), k = C(col), A = (x, z, h) => F.p(x, h, z), R = (p, m) => E.fan(B, p, k, m, roofUV(p)); R([A(-W, D, y), A(W, D, y), A(r, 0, y + rise), A(-r, 0, y + rise)], 1); R([A(W, -D, y), A(-W, -D, y), A(-r, 0, y + rise), A(r, 0, y + rise)], 0.94); R([A(W, D, y), A(W, -D, y), A(r, 0, y + rise)], 1.05); R([A(-W, -D, y), A(-W, D, y), A(-r, 0, y + rise)], 0.88); F.box(E.nw, -W, W, y - 0.25, y, -D, D, paint('#d9d5ca', 1.2), 'flrbd', 0); };
 
 // ---- 南市市政局 MBKS：草坡上九片像扇葉的樓，一層一層往外挑的白色大屋簷，中間收成一根白色尖塔、藍色的玻璃瓦
 const mbks = (E) => { const cx = 1602, cy = -1197, P = (r, th, y) => [cx + r * Math.sin(th), y, -(cy + r * Math.cos(th))], wh = paint('#f2f4f6', 1.34), top = C('#9a98ae'), gl = C('#33434f'), blue = C('#3f74d8'), rad = Math.PI / 180;

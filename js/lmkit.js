@@ -206,7 +206,7 @@ export function rod(B, a, b, r0, r1, col, o = {}) {
 }
 
 // ---------------------------------------------------------------- 屋頂
-const roofUV = (pts) => { // u 沿第一條邊（屋簷）、v 沿斜坡，單位 2.4 公尺
+export const roofUV = (pts) => { // u 沿第一條邊（屋簷）、v 沿斜坡，單位 2.4 公尺
   const a = pts[0], b = pts[1], ex = b[0] - a[0], ey = b[1] - a[1], ez = b[2] - a[2], L = Math.hypot(ex, ey, ez) || 1;
   return pts.map((p) => { const dx = p[0] - a[0], dy = p[1] - a[1], dz = p[2] - a[2], s = (dx * ex + dy * ey + dz * ez) / L; return [s / 2.4, Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - s * s)) / 2.4]; });
 };

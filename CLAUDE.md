@@ -89,7 +89,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 59 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 60 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -575,3 +575,11 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - `pad_blocks.VOID` 的方塊改成**鋪路以前**就拿掉（以前拿掉房子、地上還留一塊凸起來，停車場的車會卡在上面）。
 - 沒有做的：借貸店的招牌（留白）、品牌圖案、別人的卡通；看不清楚的留白。轉角彎彎的那排（W.G. Cycle）還是通用的。
 - 下一塊候選：W.G. Cycle 那排、Jalan Deshon、Jalan Central Timur（x 560～900、y −900～−760）；Jalan Song Kheng Hai。
+
+## 第 60 版做了什麼（2027-01-02）：第三塊——Jalan Deshon、KMC 組屋、Jalan Central Timur
+- 範圍：W.G. Cycle 那排彎彎的店（3551，九面、一面一間，`V` 是一間四層店：樓上 pair／strip／slat／bal／open）、Jalan Deshon 兩邊（3558～3569）、KMC 組屋（`KMC()`：七層、圓角陽台、兩道長走廊；`STYLES.flat6` 也換成它；3552～3555，3555 是地圖檔沒有的那棟 BETONG）、Central Court（3556、3557）、Jalan Central Timur 南側（3571～3579：MK、大興輪胎、義發、古晉汽車保養、廟）。都在 `js/lm/blocks_data10.js`。
+- 共用的寫法：`cnRoof`（中式翹角瓦頂）、`home`（住家的牆）、`grille` 鐵柵欄、`wall` 白牆、`roofPost` 棚子、`board` 看板。`hip()`（data6）以前沒有瓦片的紋理，這一版補上（`roofUV`）。
+- 彎的一排：每間一個面，`ends: ''` 表示騎樓兩頭不封（只有最外面兩間封一頭）。多邊形正面不垂直長邊的話，山形屋頂會歪、蓋住招牌——山形屋頂要用真正的長方形。
+- 位置：微軟外框和街景對不上的以街景量（相機位置＋方位角＋地面列數算距離）為準：KTH、弧頂玻璃樓、BETONG。
+- 沒有做的：廟裡圓窗的字（改成幾何格子）、品牌圖案、海報、過年的燈籠；CM-1 的中文小字。Lorong Central Timur 裡面的住家、Lorong Deshon 8 那排還是通用的。
+- 下一塊候選：Jalan Song Kheng Hai；Jalan Central Timur 往西到 Jalan Ellis；x 300～600、y −900～−600。

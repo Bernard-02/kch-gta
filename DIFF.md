@@ -38,6 +38,7 @@
 - Jalan Tabuan 白樓前面的花園餐廳、竹林（只種了一叢）；Lorong Tabuan Timur 1、2 的紫牆、花磚牆；Jalan Ellis 101 號旁的洗車店（第 66 版）。
 - Jalan Mendu 西段、Jalan Chawan、Taman Pecky 的廠房和住家；Jalan Sekama 後面兩排（Lor Sekama 2、3）（第 67 版）。
 - Satok 高架橋以西（Jalan Satok、Jalan Tun Ahmad Zaidi Adruce 南段）離可以走的範圍 100 公尺以上，還是背景的一般房子（第 69 版）。
+- 北岸：甘榜裡的木屋是照同一區的樣子配的，不是一間一間對；總督府裡面、達魯哈納清真寺走不到，照衛星圖和遠處的街景做，北邊幾棟是猜的；Lorong Kampung Semarang 1 學校的藍牌子看不清楚，留白；達魯哈納新住宅區（x 1900 以東）太遠，還是一般房子；墓園只種樹，沒有放墓碑（第 70 版）。
 - 所有房子的背面、後巷（街景拍不到的）。
 - Lorong Deshon 8 那排舊屋、Lorong Central Timur 3～11 巷子裡的住家。
 - Jalan Deshon 14 號白色大宅（只做了大門和圍牆）、KMC 社區禮堂。
@@ -50,7 +51,7 @@
 - Gambier 路後排、Satok 高架橋、外圍的紅綠燈和碼頭。
 
 ### 樹、車、小東西
-- 只有第 58～69 版做過的幾塊有照街景種的灌木、雜草、檳榔樹；Padungan、Jalan Abell、西區、東區還是原本隨機種的樹；北岸的樹林、各處院子裡的植物是照街景的感覺撒的，不是一棵一棵對。
+- 只有第 58～70 版做過的幾塊有照街景種的灌木、雜草、檳榔樹；Padungan、Jalan Abell、西區、東區還是原本隨機種的樹；北岸樹林的範圍照衛星圖、各處院子裡的植物照街景的感覺撒，不是一棵一棵對。
 - Jalan Deshon 那排店門口的平行停車沒有停車（服務道路太窄，停了會擋路）。
 - Lorong 12 轉角的紅磚三角地。
 

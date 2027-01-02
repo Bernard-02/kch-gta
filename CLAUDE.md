@@ -91,7 +91,7 @@
   - 地圖檔裡沒有的建築：`build_map.py` 的 `EXTRA_BUILDINGS`（對著衛星圖描外框補上；Riverside Majestic 的 Astana Wing）。其實連在一起的兩棟：`MERGE`（外框合成一塊交給同一個地標；Riverbank Suites + Imperial Riverbank Hotel）。
   - 衛星圖怎麼來的、怎麼對位：見下面「對照衛星圖」。整理用的腳本留在 `tools/ref/`（`satmosaic.py` 拼圖對位、`veg*.py` 找樹冠和草地、`greens.py` 輸出 json、`mapplot.py` 畫地圖俯視圖檢查）；它們讀的衛星圖截圖在 `/home/claude/refs/sat/`，**不進 repo、也不能當貼圖**。
 - `tools/build_map.py`：OSM → `js/data/kuching.json`。`tools/build_roads.py`：路口整理（見上）。`tools/build_decks.py`：河面上的平台和靠河步道的鋪面（見上）。`tools/bake_hero.py`：GLB → `js/data/hero*`。`tools/bake_player.py`：使用者的角色 GLB → `js/data/hero2*`。`tools/bake_static.py`：靜態模型（地標）GLB → `js/data/<名稱>*`，可以指定不要的節點（`--drop`）和離遠就不畫的小東西（`--detail`）。
-- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 69 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
+- `tools/build.py N`：打包到 `dist/`：`index.html`（最前面塞了 `tools/boot.js`）、`g/app-<指紋>.js`（全部程式併成一個檔）、`d/<名字>-<指紋>.*`（資料）。內容沒改的檔案檔名不變，瀏覽器不用重新下載。HUD 顯示「第 N 版」。目前是第 70 版。**正式發版加 `--docs`**：同一份成品也寫進 `docs/`（進 git），GitHub Pages 公開的就是這個資料夾；程式有用到、但還沒 `git add` 的檔案會讓它停下來。測試時不要加。
 - `tools/load_test.py [--net] [--again]`：量載入（請求數、下載量、每個階段花多久、最花時間的函數）。
 - `tools/shot.py steps.json`：無頭 Chrome 截圖測試（見下）。介面和招牌用的窄體字（Barlow Condensed）測試機連不到 Google Fonts，`shot.py` 會換成本機的同一套字（`/home/claude/kr-test/node_modules/@fontsource/barlow-condensed`），截圖裡的招牌才跟玩家看到的一樣；`KR_MAXOUT=數字` 可以讓步驟的回傳值印長一點。`tools/flicker_check.js`：一格一格比畫面、找會閃的地方（用法寫在檔案開頭）。`tools/pose_check.js`：量人物姿勢。
 
@@ -640,3 +640,11 @@ Jalan Padungan 後半段到大貓：14 排方塊換成店屋（使用者要求�
 - `SR`：同一層有樓上招牌（`s2`）就不放冷氣，招牌不會被擋住。
 - `mk.py` 可以用座標 `[x, y]` 指房子，不用編號（編號每次重蓋都會變）。
 - Gambier 後排那棟本來就有老街區的騎樓在前面，只做後牆。
+
+## 第 70 版做了什麼（2027-01-02）：北岸
+- `js/lm/blocks_data18.js`（新，3820～3834）：總督府東側大廳（尖拱、深灰大屋頂）、白圍牆（`spear`）、大門警衛亭；達魯哈納清真寺（藍綠屋頂、古銅圓頂，在範圍外、遠遠看得到）；Jalan Gersik 的變電所；州議會大門的警衛亭；停車場旁的白平房；Lorong Kampung Semarang 1 的學校；SK Gersik 東邊的 C.Bo 和灰藍圍牆那間；路邊鐵護欄（`rail`）。
+- `js/plants.js` 多一種 `bismarck`（霸王棕，編號 12）；柏樹改得比較密、比較亮。大王椰用放大的檳榔樹。
+- 樹林改成照衛星圖的範圍：`pad_blocks.FOREST`（`_sat()` 把衛星圖上的點換成公尺），`thicket(area, near)` 只在裡面種；不再是隨機一團一團。
+- 可以走的範圍（`MORE`）多了 Jalan Gersik 到變電所、SK Gersik 東邊那條路，接成一圈。
+- `pub.py` 之前會漏掉「改名」的檔案（shops-*.json），改用 `--no-renames`。
+- **一區一區比對街景的計畫（58～70 版）到這裡做完。** 剩下的差異都在 `DIFF.md`。下一步（使用者定的順序）：調整遊戲規則。
